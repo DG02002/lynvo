@@ -533,11 +533,21 @@ function DocsScreenshotZoom({
 export function DocsZoomableFigure({
   alt,
   className,
+  fetchPriority,
+  height,
+  loading = "lazy",
   source,
+  thumbnailClassName,
+  width,
 }: {
   alt: string
   className?: string
+  fetchPriority?: "high" | "low" | "auto"
+  height?: number
+  loading?: "eager" | "lazy"
   source: string
+  thumbnailClassName?: string
+  width?: number
 }) {
   const thumbnailRef = useRef<HTMLButtonElement>(null)
   const [zoomOpen, setZoomOpen] = useState(false)
@@ -550,14 +560,20 @@ export function DocsZoomableFigure({
         onClick={() => setZoomOpen(true)}
         aria-label={`Open image: ${alt}`}
         aria-expanded={zoomOpen}
-        className="mx-auto block w-full cursor-zoom-in overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          "mx-auto block w-full cursor-zoom-in overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          thumbnailClassName
+        )}
       >
         {/* Framed captures share one canvas per set, so full-width
             rendering keeps every figure in a set the same size. */}
         <img
           src={source}
           alt={alt}
-          loading="lazy"
+          width={width}
+          height={height}
+          loading={loading}
+          fetchPriority={fetchPriority}
           className="h-auto w-full object-cover"
         />
       </button>

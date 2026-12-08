@@ -17,10 +17,29 @@ describe("folder path URL helpers", () => {
 
     const encodedPath = encodeFolderPath(folderPath)
 
-    expect(encodedPath).toBe("parent%2Fid%2B%25/child%3Fname")
-    expect(parseFolderPath(`?path=${encodedPath}`)).toEqual({
+    expect(encodedPath).toBe("parent%252Fid%2B%2525/child%3Fname")
+    expect(parseFolderPath(createFolderPathSearch("", folderPath))).toEqual({
       hasSearchParam: true,
       ids: ["parent/id+%", "child?name"],
+    })
+  })
+
+  it("reads the same folder path whether the separator is raw or re-serialized by the server", () => {
+    const browserSearch =
+      "?path=1%3Agroup%3Afolder-s02/1.0%3Agroup%3Afolder-s02-avc-amzn-1080p-web-dl-h264"
+    // React Router serializes the query with URLSearchParams before SSR.
+    const serverSearch = `?${new URLSearchParams(browserSearch).toString()}`
+
+    expect(serverSearch).not.toBe(browserSearch)
+    expect(parseFolderPath(serverSearch)).toEqual(
+      parseFolderPath(browserSearch)
+    )
+    expect(parseFolderPath(serverSearch)).toEqual({
+      hasSearchParam: true,
+      ids: [
+        "1:group:folder-s02",
+        "1.0:group:folder-s02-avc-amzn-1080p-web-dl-h264",
+      ],
     })
   })
 

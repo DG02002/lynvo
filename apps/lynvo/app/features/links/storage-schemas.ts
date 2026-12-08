@@ -40,6 +40,7 @@ export const extractedLinkSchema: Schema.Codec<ExtractedLink> = Schema.suspend(
       size: Schema.optional(Schema.String),
       sourceName: Schema.optional(Schema.String),
       selectable: Schema.optional(Schema.Boolean),
+      copyOnly: Schema.optional(Schema.Boolean),
       mediaNodeKind: Schema.Literals(["group", "resolvable", "playable"]),
       resolutionKind: Schema.optional(Schema.Literals(["folder", "mirrors"])),
     }).pipe(

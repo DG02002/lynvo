@@ -54,7 +54,7 @@ export const createRoutes = (isDevelopment: boolean) =>
         "features/site/routes/_site.developer-markdown.ts"
       ),
       route("developer/*", "features/site/routes/_site.developer.tsx"),
-      route("changelog", "features/site/routes/_site.changelog.tsx"),
+      route("changelog/:slug?", "features/site/routes/_site.changelog.tsx"),
       route("plugins", "features/site/routes/_site.plugins.tsx"),
       route("pricing", "features/site/routes/_site.pricing.tsx"),
       route(

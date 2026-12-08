@@ -4,7 +4,7 @@ import {
   ApiIcon,
   ArrowDown01Icon,
   ArrowUpRight01Icon,
-  CopyIcon,
+  Copy01Icon,
   FileEmpty01Icon,
   Link02Icon,
   StarsIcon,
@@ -45,7 +45,7 @@ import { DocsZoomableFigure } from "./screenshot-zoom"
 
 const TypeScriptIcon = () => (
   // oxlint-disable shadcn/no-raw-colors -- Official TypeScript logo colors, per https://www.typescriptlang.org/branding
-  <svg aria-hidden="true" className="size-4" viewBox="0 0 256 256">
+  <svg aria-hidden="true" className="size-5" viewBox="0 0 256 256">
     <path
       d="M20 0h216c11.046 0 20 8.954 20 20v216c0 11.046-8.954 20-20 20H20c-11.046 0-20-8.954-20-20V20C0 8.954 8.954 0 20 0Z"
       fill="#3178C6"
@@ -64,7 +64,7 @@ const JsonIcon = () => {
 
   return (
     // oxlint-disable shadcn/no-raw-colors -- Official JSON icon gradient, per https://json.org
-    <svg aria-hidden="true" className="size-4" viewBox="0 0 160 160">
+    <svg aria-hidden="true" className="size-5" viewBox="0 0 160 160">
       <defs>
         <linearGradient id={gradientId}>
           <stop offset="0" />
@@ -108,7 +108,7 @@ const JsonIcon = () => {
 
 const EnvIcon = () => (
   // oxlint-disable shadcn/no-raw-colors -- Official Vercel env-file icon colors, per https://vercel.com/design
-  <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24">
+  <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">
     <rect width="24" height="24" fill="#09090B" />
     <path
       fill="#ECD53F"
@@ -122,7 +122,7 @@ const CodeLabelIcon = ({ label }: { label: string }) => {
   const normalizedLabel = label.toLowerCase()
 
   if (normalizedLabel === "terminal") {
-    return <HugeiconsIcon icon={TerminalIcon} className="size-4" />
+    return <HugeiconsIcon icon={TerminalIcon} className="size-5" />
   }
 
   if (normalizedLabel.endsWith(".ts") || normalizedLabel.endsWith(".tsx")) {
@@ -139,7 +139,7 @@ const CodeLabelIcon = ({ label }: { label: string }) => {
   }
 
   if (/^(get|post|put|patch|delete) /.test(normalizedLabel)) {
-    return <HugeiconsIcon icon={ApiIcon} className="size-4" />
+    return <HugeiconsIcon icon={ApiIcon} className="size-5" />
   }
 
   if (normalizedLabel.includes("env")) {
@@ -147,10 +147,10 @@ const CodeLabelIcon = ({ label }: { label: string }) => {
   }
 
   if (normalizedLabel.includes("prompt")) {
-    return <HugeiconsIcon icon={StarsIcon} className="size-4" />
+    return <HugeiconsIcon icon={StarsIcon} className="size-5" />
   }
 
-  return <HugeiconsIcon icon={FileEmpty01Icon} className="size-4" />
+  return <HugeiconsIcon icon={FileEmpty01Icon} className="size-5" />
 }
 
 function DocSection({ id, children }: { id: string; children: ReactNode }) {
@@ -403,7 +403,7 @@ function DocsCodeBlockCopyButton({
     >
       <span className="relative size-3.5" aria-hidden="true">
         <HugeiconsIcon
-          icon={CopyIcon}
+          icon={Copy01Icon}
           className={getCodeCopyIconClassName(copyState === "idle")}
         />
         <HugeiconsIcon
@@ -442,7 +442,10 @@ function CodeBlock({
           <header className="flex min-h-10 items-center justify-between gap-3 border-b border-foreground/15 bg-muted/30 pl-4 pr-1 text-sm text-muted-foreground">
             <CodeBlockTitle className="contents">
               <span className="flex min-w-0 items-center gap-2 font-normal text-muted-foreground">
-                <span className="size-4 shrink-0" aria-hidden="true">
+                <span
+                  className="flex size-5 shrink-0 items-center justify-center"
+                  aria-hidden="true"
+                >
                   <CodeLabelIcon label={label} />
                 </span>
                 <span className="min-w-0 truncate">{label}</span>

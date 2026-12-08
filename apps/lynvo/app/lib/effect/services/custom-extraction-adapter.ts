@@ -3,7 +3,11 @@ import { Effect, Result } from "effect"
 
 import { getD1Database } from "../../../../workers/d1/db"
 import { recordPluginServerVerificationFailure } from "../../../../workers/d1/plugin-servers"
-import { ExtractionError, ValidationError } from "../errors"
+import {
+  isExtractionError,
+  type ExtractionError,
+  ValidationError,
+} from "../errors"
 import {
   discoverCustomPlugin,
   extractFromCustomPluginServer,
@@ -16,7 +20,10 @@ import type {
   MetadataResult,
   RegisteredPluginServer,
 } from "./extraction-types"
-import { resolvePluginCredential } from "./plugin-credential-resolution"
+import {
+  attachCredentialSource,
+  resolvePluginCredential,
+} from "./plugin-credential-resolution"
 import type { PluginCredentialVaultContract } from "./plugin-credential-vault"
 
 export interface CustomExtractionAdapterOptions {
@@ -181,6 +188,18 @@ export const extractWithCustomPluginServer = Effect.fn(
       route.pluginServer.id,
       outcome.failure
     )
+    if (outcome.failure._tag === "ExtractionError" && route.plugin) {
+      return yield* Effect.fail(
+        attachCredentialSource(
+          outcome.failure,
+          yield* getCustomPluginServerMetadata(
+            route.pluginServer,
+            options.targetUrl,
+            route.plugin.id
+          )
+        )
+      )
+    }
     return yield* Effect.fail(outcome.failure)
   }
   return outcome.success
@@ -199,7 +218,7 @@ const tripCircuitBreakerOnTransportFailure = (
   error: ExtractionError | ValidationError
 ): void => {
   if (
-    !(error instanceof ExtractionError) ||
+    !isExtractionError(error) ||
     error.message !== "TEMPORARY_FAILURE" ||
     !options.userId
   ) {

@@ -33,6 +33,7 @@ jobs:
       PLUGIN_SERVER_AUTH_KEY: ci-test-plugin-server-auth-key
     outputs:
       package-version: ${{ steps.release.outputs.package-version }}
+      node-version: ${{ steps.node-version.outputs.value }}
     steps:
       - name: Check out tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +44,9 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Read Node version
+        id: node-version
+        run: echo "value=$(tr -d '[:space:]' < .node-version)" >> "$GITHUB_OUTPUT"
       # No pnpm store cache: this job builds the artifact that npm publish ships,
       # so the dependency graph must come from the lockfile, not a restored cache
       # (zizmor cache-poisoning).
@@ -126,7 +130,7 @@ jobs:
     steps:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.12.0
+          node-version: ${{ needs.build.outputs.node-version }}
           package-manager-cache: false
 
       - name: Verify npm supports trusted publishing

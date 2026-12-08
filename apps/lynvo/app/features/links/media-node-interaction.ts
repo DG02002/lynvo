@@ -16,7 +16,9 @@ export const getMediaNodeInteractionState = (
   const isFolder = kind !== "playable"
   const hasChildren = Boolean(link.children?.length)
   const resolutionKind =
-    kind === "resolvable" ? (link.resolutionKind ?? "mirrors") : undefined
+    kind === "resolvable" && !link.copyOnly
+      ? (link.resolutionKind ?? "mirrors")
+      : undefined
 
   return {
     kind,
@@ -25,7 +27,10 @@ export const getMediaNodeInteractionState = (
       kind === "playable" || kind === "resolvable" || link.selectable === true,
     canExpand: isFolder && hasChildren,
     needsResolution:
-      kind === "resolvable" && !hasChildren && link.childrenResolved !== true,
+      kind === "resolvable" &&
+      !link.copyOnly &&
+      !hasChildren &&
+      link.childrenResolved !== true,
     resolutionKind,
   }
 }

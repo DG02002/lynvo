@@ -222,6 +222,93 @@ export const selectLeadingTitleMatch = (
   return bestResult
 }
 
+// "Episode 1" and "Part 2" name no particular episode, so a title made only of
+// these words must not select one.
+const GENERIC_EPISODE_LABEL_WORDS = new Set([
+  "a",
+  "an",
+  "chapter",
+  "and",
+  "ep",
+  "episode",
+  "in",
+  "of",
+  "on",
+  "part",
+  "pt",
+  "scene",
+  "the",
+  "to",
+])
+
+/**
+ * The words of a normalized episode title that name a particular episode.
+ * Digits are dropped from each word first, so "Ep3" reads as the generic
+ * label "Ep" rather than a distinctive word.
+ */
+const distinctiveWords = (normalizedTitle: string): readonly string[] =>
+  normalizedTitle
+    .split(" ")
+    .map((word) => word.replaceAll(/\d/g, ""))
+    .filter((word) => word !== "" && !GENERIC_EPISODE_LABEL_WORDS.has(word))
+
+const SHORTEST_SUFFIX_MATCH_TITLE_LENGTH = 8
+
+/**
+ * Whether a filename title is specific enough to search TMDB episodes for. It
+ * is the gate before any season is fetched, so a title made only of generic
+ * labels or digits ("Episode 1", "Ep 3") or of 1-2 letter words never costs a
+ * season lookup. Short titles pass here because an exact match is still safe;
+ * selectEpisodeByTitle applies the stricter rule for suffix matches.
+ */
+export const canSearchEpisodesByTitle = (episodeTitle: string): boolean =>
+  distinctiveWords(normalizeTitle(episodeTitle)).some(
+    (word) => word.length >= 3
+  )
+
+/**
+ * Release filenames can carry an episode title under numbers TMDB never used.
+ * A title selects an episode only when exactly one episode's title equals it,
+ * or ends with it at a word boundary ("Narumi's Week at Work - Day 1: The
+ * Platoon Leaders' Real Feelings" ends with "The Platoon Leaders Real
+ * Feelings"). An exact match outranks a suffix match, and a tie between
+ * equal-ranked matches selects nothing. A suffix match also needs a title of
+ * at least eight characters with two distinctive words, so "Special Part 1"
+ * does not select "Bonus Special Part 1" and "Wall" does not select "The Great
+ * Wall".
+ */
+export const selectEpisodeByTitle = <
+  Episode extends { readonly title: string },
+>(
+  episodeTitle: string,
+  episodes: readonly Episode[]
+): Episode | undefined => {
+  if (!canSearchEpisodesByTitle(episodeTitle)) {
+    return undefined
+  }
+  const normalizedQuery = normalizeTitle(episodeTitle)
+  const normalizedEpisodes = episodes.map((episode) => ({
+    episode,
+    normalizedTitle: normalizeTitle(episode.title),
+  }))
+  const exactMatches = normalizedEpisodes.filter(
+    ({ normalizedTitle }) => normalizedTitle === normalizedQuery
+  )
+  if (exactMatches.length > 0) {
+    return exactMatches.length === 1 ? exactMatches[0]?.episode : undefined
+  }
+  if (
+    normalizedQuery.length < SHORTEST_SUFFIX_MATCH_TITLE_LENGTH ||
+    distinctiveWords(normalizedQuery).length < 2
+  ) {
+    return undefined
+  }
+  const suffixMatches = normalizedEpisodes.filter(({ normalizedTitle }) =>
+    normalizedTitle.endsWith(` ${normalizedQuery}`)
+  )
+  return suffixMatches.length === 1 ? suffixMatches[0]?.episode : undefined
+}
+
 /** The season name must account for every query token the parent title did not. */
 export const doesSeasonNameCoverRemainder = (
   query: string,

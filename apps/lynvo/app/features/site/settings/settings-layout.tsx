@@ -16,6 +16,7 @@ import {
   settingsListClass,
   settingsRowClass,
   settingsRowDescriptionClass,
+  settingsRowIconClass,
   settingsRowLabelClass,
   settingsWarningTextClass,
 } from "./settings-layout-classes"
@@ -121,6 +122,7 @@ export function SettingsDisclosure({
       <HugeiconsIcon
         icon={ArrowDown01Icon}
         className={cn(
+          settingsRowIconClass,
           "transition-transform duration-200",
           isExpanded ? "rotate-180" : "rotate-0"
         )}
@@ -133,7 +135,8 @@ export function SettingsDisclosure({
       {renderHeader(disclosureButton)}
       <SettingsDisclosureContent
         id={contentId}
-        className={cn(!isExpanded && "hidden", contentClassName)}
+        className={contentClassName}
+        hidden={!isExpanded}
       >
         {isExpanded ? children : null}
       </SettingsDisclosureContent>
@@ -364,7 +367,7 @@ export function SettingsUsageMeter({
   trailing: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-2 pt-2">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         {title}
         <div className="flex shrink-0 items-center gap-2 text-base font-normal tabular-nums text-foreground">

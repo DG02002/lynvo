@@ -218,7 +218,7 @@ describe("ProxySettings", () => {
     expect(refreshPluginServer).not.toHaveBeenCalled()
   })
 
-  it("shows the refreshed balance and checked time after a refresh", async () => {
+  it("shows the refreshed balance after a refresh", async () => {
     const initialCheckedAt = Date.now()
     const refreshedCheckedAt = initialCheckedAt + 60_000
     let proxyState: ProxyState = {
@@ -278,11 +278,6 @@ describe("ProxySettings", () => {
     )
 
     expect(await screen.findByText("99 of 1,000 credits used")).toBeVisible()
-    expect(
-      document.querySelector(
-        `time[datetime="${new Date(refreshedCheckedAt).toISOString()}"]`
-      )
-    ).not.toBeNull()
   })
 
   it("saves the account key once for every server", async () => {

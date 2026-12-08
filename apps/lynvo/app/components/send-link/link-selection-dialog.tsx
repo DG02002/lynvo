@@ -1,11 +1,10 @@
 import * as React from "react"
 
-import { DialogActionButton } from "~/components/dialog-action-button"
-import { Checkbox } from "~/components/ui/checkbox"
-import { Dialog, DialogClose, DialogContent } from "~/components/ui/dialog"
+import { Dialog, DialogContent } from "~/components/ui/dialog"
 import { getMediaNodeKey } from "~/features/links/media-node-interaction"
 import type { ExtractedLink } from "~/features/links/types"
 
+import { LinkSelectionFooter } from "./link-selection-footer"
 import { LinkSelectionHeader } from "./link-selection-header"
 import { LinkSelectionTree } from "./link-selection-tree"
 import {
@@ -207,55 +206,13 @@ export function LinkSelectionDialog({
           />
         </div>
 
-        <div className="z-10 flex flex-col gap-3 border-t bg-popover px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8 md:py-6">
-          {selectableIds.length > 0 && (
-            <div className="flex min-h-11 w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
-              <label
-                className="grid cursor-pointer grid-cols-[1.25rem_auto] items-center gap-x-3 rounded-lg pl-2 focus-within:ring-2 focus-within:ring-ring"
-                onClick={(event) => {
-                  if (
-                    event.target instanceof Element &&
-                    event.target.closest('[data-slot="checkbox"]')
-                  ) {
-                    return
-                  }
-                  event.preventDefault()
-                  handleToggleSelectAll()
-                }}
-              >
-                <span className="flex size-5 items-center justify-center">
-                  <Checkbox
-                    checked={isAllSelected}
-                    onCheckedChange={handleToggleSelectAll}
-                  />
-                </span>
-                <span className="text-sm font-medium">Select all</span>
-              </label>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {selectedCount} selected
-              </span>
-            </div>
-          )}
-          <div className="flex w-full flex-row gap-3 sm:ml-auto sm:w-auto">
-            <DialogClose
-              render={
-                <DialogActionButton
-                  variant="secondary"
-                  className="w-auto min-w-0 flex-1 shrink sm:flex-none"
-                />
-              }
-            >
-              Cancel
-            </DialogClose>
-            <DialogActionButton
-              onClick={handleConfirm}
-              disabled={selectedIds.size === 0}
-              className="w-auto min-w-0 flex-1 shrink sm:flex-none"
-            >
-              Save
-            </DialogActionButton>
-          </div>
-        </div>
+        <LinkSelectionFooter
+          selectableCount={selectableIds.length}
+          isAllSelected={isAllSelected}
+          selectedCount={selectedCount}
+          onToggleSelectAll={handleToggleSelectAll}
+          onConfirm={handleConfirm}
+        />
       </DialogContent>
     </Dialog>
   )

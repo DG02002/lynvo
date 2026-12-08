@@ -139,6 +139,29 @@ describe("media artwork client cache", () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
+  it("reads cached artwork on the first render after a reload, before any request", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ results: [{ posterPath: "/poster.jpg" }] }),
+          { headers: { "Content-Type": "application/json" } }
+        )
+      )
+    vi.stubGlobal("fetch", fetchMock)
+    const client = await importMediaArtworkClient()
+    const artworkKey = client.getMediaArtworkKey(artworkRequest)
+    client.requestMediaArtwork(artworkKey, artworkRequest)
+    await flushArtworkRequests()
+
+    const reloadedClient = await importMediaArtworkClient()
+
+    expect(reloadedClient.getMediaArtworkForKey(artworkKey)).toEqual({
+      posterPath: "/poster.jpg",
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
   it("refetches entries whose cache lifetime has expired", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ results: [{}] }), {
@@ -231,5 +254,35 @@ describe("media artwork client cache", () => {
     await flushArtworkRequests()
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("Media artwork client key episode titles", () => {
+  it("keys episode requests by their filename episode title", async () => {
+    const client = await importMediaArtworkClient()
+    const episodeRequest = {
+      mediaKind: "tv" as const,
+      title: "Kaiju No 8",
+      seasonNumber: 4,
+      episodeNumber: 1,
+    }
+
+    const titledKey = client.getMediaArtworkKey({
+      ...episodeRequest,
+      episodeTitle: "The Platoon Leaders Real Feelings",
+    })
+    expect(titledKey).not.toBe(client.getMediaArtworkKey(episodeRequest))
+    expect(titledKey).not.toBe(
+      client.getMediaArtworkKey({
+        ...episodeRequest,
+        episodeTitle: "The Vice Captains Troubles",
+      })
+    )
+    expect(
+      client.getMediaArtworkKey({
+        ...episodeRequest,
+        episodeTitle: "  THE platoon leaders real feelings ",
+      })
+    ).toBe(titledKey)
   })
 })

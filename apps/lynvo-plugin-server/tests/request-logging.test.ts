@@ -12,6 +12,7 @@ beforeAll(() => {
 })
 
 // SAFETY: request-logging tests never call the Durable Object namespace.
+// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
 const unusedUsageLimiter = {} as DurableObjectNamespace
 const environment: LynvoPluginServerBindings = {
   ENVIRONMENT: "production",

@@ -604,6 +604,180 @@ describe("Extraction interface routing", () => {
     })
   })
 
+  it("names the Plugin when a recognized Source needs credentials", async () => {
+    // SAFETY: This fixture supplies the Cloudflare bindings used by the sign-in test.
+    const testEnvironment = {
+      ...environment,
+      MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
+      LYNVO_PLUGIN_SERVER: {
+        fetch: async (request: Request) => {
+          if (request.url.endsWith("/manifest")) {
+            return lynvoManifestResponse(
+              [
+                {
+                  id: "example-drive-index",
+                  displayName: "Example Drive Index",
+                  status: "active",
+                  version: "1.0.0",
+                  hosts: ["drive.example.invalid"],
+                  matchers: [
+                    {
+                      hosts: ["drive.example.invalid"],
+                      hostPatterns: ["*"],
+                      pathPatterns: ["/0:/**", "/fallback"],
+                      schemes: ["https"],
+                    },
+                  ],
+                  credential: {
+                    kind: "domain-password",
+                    scope: "domain",
+                    required: false,
+                  },
+                },
+              ],
+              ["drive.example"]
+            )
+          }
+          return Response.json(
+            {
+              ok: false,
+              error: {
+                code: "PASSWORD_REQUIRED",
+                message: "This index requires sign-in.",
+              },
+              extensions: {},
+            },
+            { status: 401 }
+          )
+        },
+      },
+      DB: createFakeD1Database(() => undefined),
+    } as Env
+
+    await expect(
+      Effect.runPromise(
+        ExtractionService.use((service) =>
+          service.extract({
+            url: "https://other-index.example/fallback?id=folder",
+            requestId: "lynvo-route-sign-in",
+            userId: "user-1",
+          })
+        ).pipe(Effect.provide(buildLayer(testEnvironment)))
+      )
+    ).rejects.toMatchObject({
+      _tag: "ExtractionError",
+      message: "PASSWORD_REQUIRED",
+      credentialSource: {
+        pluginServerId: LYNVO_PLUGIN_SERVER_ID,
+        pluginId: "example-drive-index",
+        sourceName: "Example Drive Index",
+        sourceCredentialKind: "domain-password",
+      },
+    })
+  })
+
+  it("names the Custom Plugin when a recognized Source needs credentials", async () => {
+    const manifest = JSON.stringify({
+      protocolVersion: "1.0",
+      pluginServerId: "dev.example.custom",
+      displayName: "Custom",
+      auth: { type: "bearer" },
+      usage: { endpoint: "/usage" },
+      matchers: [
+        {
+          hosts: ["drive.example.invalid"],
+          hostPatterns: ["*"],
+          pathPatterns: ["/0:/**", "/fallback"],
+          schemes: ["https"],
+        },
+      ],
+      features: {},
+      extensions: {
+        lynvo: {
+          plugins: [
+            {
+              id: "example-drive-index",
+              displayName: "Example Drive Index",
+              status: "active",
+              version: "1.0.0",
+              hosts: ["drive.example.invalid"],
+              matchers: [
+                {
+                  hosts: ["drive.example.invalid"],
+                  hostPatterns: ["*"],
+                  pathPatterns: ["/0:/**", "/fallback"],
+                  schemes: ["https"],
+                },
+              ],
+              credential: {
+                kind: "http-basic",
+                scope: "domain",
+                required: false,
+              },
+            },
+          ],
+        },
+      },
+    })
+    const storedPluginServer = storedCustomServerRow(
+      "custom-server",
+      "https://custom-plugin-server.example",
+      manifest
+    )
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () =>
+        Response.json(
+          {
+            ok: false,
+            error: {
+              code: "AUTH_REQUIRED",
+              message: "This index requires sign-in.",
+            },
+            extensions: {},
+          },
+          { status: 401 }
+        )
+      )
+    // SAFETY: This fixture supplies the Cloudflare bindings used by the Custom sign-in test.
+    const testEnvironment = {
+      ...environment,
+      PLUGIN_SERVER_CREDENTIAL_VAULT: {
+        getByName: () => ({
+          fetch: async () => Response.json({ apiKey: "custom-api-key" }),
+        }),
+      },
+      DB: createFakeD1Database((sql) =>
+        sql.includes("FROM user_plugin_servers")
+          ? { rows: [storedPluginServer] }
+          : undefined
+      ),
+    } as Env
+
+    await expect(
+      Effect.runPromise(
+        ExtractionService.use((service) =>
+          service.extract({
+            url: "https://other-index.example/fallback?id=folder",
+            requestId: "custom-route-sign-in",
+            userId: "user-1",
+          })
+        ).pipe(Effect.provide(buildLayer(testEnvironment)))
+      )
+    ).rejects.toMatchObject({
+      _tag: "ExtractionError",
+      message: "AUTH_REQUIRED",
+      credentialSource: {
+        pluginServerId: "custom-server",
+        pluginId: "example-drive-index",
+        pluginName: "Custom",
+        sourceName: "Example Drive Index",
+        sourceCredentialKind: "http-basic",
+      },
+    })
+    fetchMock.mockRestore()
+  })
+
   it("stops a metered Lynvo route when quota reservation fails", async () => {
     let pluginExtractionCount = 0
     // SAFETY: This fixture supplies the Cloudflare bindings used by the metering test.

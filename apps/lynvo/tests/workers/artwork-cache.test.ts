@@ -189,6 +189,57 @@ describe("media artwork cache", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it("looks up an episode again when its filename title is new to the cache", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      if (url.includes("/search/tv?")) {
+        return jsonResponse({
+          results: [{ id: 42, name: "Cache Show", poster_path: "/show.jpg" }],
+        })
+      }
+      return new Response(JSON.stringify({ status_message: "Not found" }), {
+        status: 404,
+      })
+    })
+    const dependencies = {
+      waitUntil: () => {},
+      fetch: fetchMock,
+    }
+    const episodeRequest = {
+      title: "Cache Show",
+      seasonNumber: 4,
+      episodeNumber: 1,
+    }
+    await lookupMediaArtworkCached(
+      { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
+      [episodeRequest],
+      dependencies
+    )
+    const callsBeforeTitledLookup = fetchMock.mock.calls.length
+
+    const titled = await lookupMediaArtworkCached(
+      { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
+      [{ ...episodeRequest, episodeTitle: "Some Episode Title" }],
+      dependencies
+    )
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBeforeTitledLookup)
+    expect(titled).toEqual([
+      {
+        posterPath: "/show.jpg",
+        identity: { providerId: 42, title: "Cache Show" },
+        candidates: [
+          {
+            providerId: 42,
+            title: "Cache Show",
+            mediaKind: "tv",
+            posterPath: "/show.jpg",
+          },
+        ],
+      },
+    ])
+  })
+
   it("ignores a negative entry from the previous cache namespace", async () => {
     const title = "Legacy Cache Test"
     const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>

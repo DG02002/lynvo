@@ -1,4 +1,4 @@
-import { ComputerIcon, Refresh03Icon } from "@hugeicons/core-free-icons"
+import { ComputerIcon, Refresh01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { ReactNode } from "react"
 
@@ -70,7 +70,7 @@ export const RemoteSessionList = ({
             aria-label="Search again"
             title="Search again"
           >
-            <HugeiconsIcon icon={Refresh03Icon} data-icon="inline-start" />
+            <HugeiconsIcon icon={Refresh01Icon} data-icon="inline-start" />
             <span className="sr-only">Search again</span>
           </Button>
         </div>
@@ -98,7 +98,7 @@ export const RemoteSessionList = ({
   }
 
   return (
-    <div className="px-2 pb-2">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
       <div className="flex flex-col gap-2">{sessionContent}</div>
     </div>
   )

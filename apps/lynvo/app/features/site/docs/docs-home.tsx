@@ -2,6 +2,8 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Link } from "react-router"
 
 import { useViewTransition } from "~/lib/client-profile"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { cn } from "~/lib/utils"
 
 import { docsCatalog } from "./docs-catalog"
 import { DocsShell } from "./docs-document-layout"
@@ -15,7 +17,7 @@ export const DocsHome = ({ section }: { section: DocumentationSectionKey }) => {
 
   return (
     <DocsShell section={section}>
-      <div className="px-6 pb-16 pt-10 md:px-8 lg:pt-16 xl:px-10">
+      <div className={cn(PAGE_GUTTER_CLASS, "pb-16 pt-10 lg:pt-16")}>
         <div className="mx-auto max-w-6xl">
           <header className="flex flex-col gap-3">
             <h1 className="text-4xl font-medium text-balance md:text-6xl">

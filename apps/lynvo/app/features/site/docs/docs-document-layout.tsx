@@ -1,27 +1,18 @@
-import {
-  ArrowDown01Icon,
-  ArrowRight01Icon,
-  ChevronRightIcon,
-} from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "~/components/ui/accordion"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { useDocsBreadcrumb } from "./docs-breadcrumb"
 import { docsCatalog } from "./docs-catalog"
-import { getDocumentationPageIcon } from "./docs-navigation-icons"
 import { DocsPageActions } from "./docs-page-actions"
 import type { DocumentationSectionKey } from "./docs-sections"
+import { DocsSidebarContents } from "./docs-sidebar-contents"
 
 // The outline column is fixed at the container's right edge and the article
 // centers in the remaining column through its own max-w-3xl mx-auto wrapper,
@@ -35,78 +26,6 @@ const lastModifiedDateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   year: "numeric",
 })
-
-// The non-current press previews the selected bg-muted instead of the shared
-// press tint: pressing darker than the page you land on would read wrong.
-const getNavigationLinkStateClassName = (isCurrentPage: boolean) =>
-  isCurrentPage
-    ? "bg-muted font-medium text-foreground"
-    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground active:bg-muted"
-
-const DocsSidebarContents = ({
-  section,
-  currentSlug,
-}: {
-  section: DocumentationSectionKey
-  currentSlug?: string
-}) => {
-  const groups = docsCatalog.getGroups(section)
-  const currentGroup = currentSlug
-    ? groups.find((group) =>
-        group.pages.some((page) => page.slug === currentSlug)
-      )
-    : undefined
-
-  return (
-    <nav aria-label="Documentation navigation" className="flex-1 space-y-0.5">
-      {groups.map((group) => (
-        <Accordion
-          key={group.group}
-          multiple
-          variant="plain"
-          defaultValue={
-            !currentSlug || currentGroup === group ? [group.group] : []
-          }
-        >
-          <AccordionItem value={group.group} variant="borderless">
-            <AccordionTrigger variant="nav">{group.group}</AccordionTrigger>
-            <AccordionContent variant="nav" className="-mx-4">
-              <ul className="flex flex-col gap-0.5">
-                {group.pages.map((page) => {
-                  const isCurrentPage = page.slug === currentSlug
-
-                  return (
-                    <li key={page.slug}>
-                      <Link
-                        to={page.url}
-                        prefetch="intent"
-                        onFocus={page.preloadContent}
-                        onMouseEnter={page.preloadContent}
-                        aria-current={isCurrentPage ? "page" : undefined}
-                        className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm leading-5 tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                          getNavigationLinkStateClassName(isCurrentPage)
-                        )}
-                      >
-                        <HugeiconsIcon
-                          icon={getDocumentationPageIcon(page.slug)}
-                          aria-hidden="true"
-                          className="size-4 shrink-0"
-                          strokeWidth={1.75}
-                        />
-                        <span className="truncate">{page.navLabel}</span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      ))}
-    </nav>
-  )
-}
 
 /**
  * Shared documentation shell: the section sidebar sits flush with the left
@@ -124,27 +43,13 @@ export const DocsShell = ({
 }) => (
   <div className="docs-shell w-full lg:flex">
     <aside className="sticky top-16 hidden h-[calc(100svh-4rem)] w-72 shrink-0 flex-col self-start overflow-y-auto border-r border-border px-5 py-7 lg:flex xl:w-80 xl:px-6">
-      <DocsSidebarContents section={section} currentSlug={currentSlug} />
+      <DocsSidebarContents
+        groups={docsCatalog.getGroups(section)}
+        currentSlug={currentSlug}
+      />
     </aside>
 
-    <div className="min-w-0 flex-1">
-      <details className="group border-b border-border px-6 py-3 lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-          Browse documentation
-          <HugeiconsIcon
-            icon={ArrowDown01Icon}
-            aria-hidden="true"
-            strokeWidth={2}
-            className="size-4 shrink-0 transition-transform duration-300 ease-out-smooth group-open:rotate-180 motion-reduce:transition-none"
-          />
-        </summary>
-        <div className="mt-4 flex max-h-[65svh] flex-col gap-5 overflow-y-auto pb-1">
-          <DocsSidebarContents section={section} currentSlug={currentSlug} />
-        </div>
-      </details>
-
-      {children}
-    </div>
+    <div className="min-w-0 flex-1">{children}</div>
   </div>
 )
 
@@ -202,20 +107,18 @@ export const DocsDocumentLayout = ({
 
   return (
     <DocsShell section={context.section} currentSlug={context.page.slug}>
-      <div className="px-6 md:px-8 lg:hidden">
-        <MobilePageOutline
-          headings={headings}
-          targetId="docs-content"
-          revealAfterSelector="#docs-page-introduction"
-          className="-mb-10"
-        />
-      </div>
+      <MobilePageOutline
+        headings={headings}
+        targetId="docs-content"
+        revealAfterSelector="#docs-page-introduction"
+        className="-mb-10 lg:hidden"
+      />
 
       {/* One grid holds the introduction, the article, and the outline; the
        outline cell spans both rows so "On this page" starts beside the page
        title instead of below the introduction separator. */}
       <div className={docsContentGridClassName}>
-        <div className="min-w-0 px-6 pb-4 pt-8 md:px-8 lg:pt-12 xl:px-10">
+        <div className={cn(PAGE_GUTTER_CLASS, "min-w-0 pb-4 pt-8 lg:pt-12")}>
           <header
             id="docs-page-introduction"
             className="mx-auto flex max-w-3xl flex-col gap-5"
@@ -242,13 +145,11 @@ export const DocsDocumentLayout = ({
                 </span>
               </nav>
             )}
-            <div className="flex items-start justify-between gap-x-4">
-              <h1 className="min-w-0 text-docs-title font-semibold text-balance md:text-docs-title-lg">
-                {context.page.title}
-              </h1>
-              <div className="mt-2.5 shrink-0">
-                <DocsPageActions page={context.page} />
-              </div>
+            <h1 className="min-w-0 text-docs-title font-semibold text-balance md:text-docs-title-lg">
+              {context.page.title}
+            </h1>
+            <div className="flex justify-start">
+              <DocsPageActions page={context.page} />
             </div>
           </header>
         </div>
@@ -259,7 +160,7 @@ export const DocsDocumentLayout = ({
           </aside>
         </div>
 
-        <article className="min-w-0 px-6 pb-16 pt-4 md:px-8 xl:px-10">
+        <article className={cn(PAGE_GUTTER_CLASS, "min-w-0 pb-16 pt-4")}>
           <div className="mx-auto max-w-3xl">
             <div
               id="docs-content"

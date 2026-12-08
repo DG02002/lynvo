@@ -1,3 +1,6 @@
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { cn } from "~/lib/utils"
+
 import type { Route } from "./+types/_site.about"
 
 const externalLinkClassName =
@@ -13,7 +16,7 @@ export const meta = (_: Route.MetaArgs) => [
 ]
 
 const About = () => (
-  <div className="w-full px-6 py-12 md:px-8 lg:px-10 xl:px-14">
+  <div className={cn(PAGE_GUTTER_CLASS, "w-full py-12")}>
     <article className="mx-auto w-full max-w-2xl font-normal">
       <header className="flex flex-col items-center gap-4 text-center">
         <p className="text-sm">Company</p>

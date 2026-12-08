@@ -38,7 +38,7 @@ declare global {
   interface UsageReadCustomGroup {
     key: string
     serverName: string
-    remainingPercent: number
+    usedPercent: number
     resetsAt?: string
     entries: readonly UsageReadEntry[]
   }

@@ -295,7 +295,7 @@ export const SaveListBrowser = ({
                           <ExtractionFailedActions
                             item={item}
                             onDelete={() => actions.remove(item.url, item.id)}
-                            onRetry={() => actions.hardRefresh(item.url)}
+                            onRetry={() => actions.retry(item.url)}
                             isRetrying={isExtracting}
                             className="mt-1.5"
                           />

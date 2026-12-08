@@ -1,4 +1,5 @@
 import { getMediaNodeKey } from "~/features/links/media-node-interaction"
+import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink } from "~/features/links/types"
 
 import { LinkSelectionTreeItem } from "./link-selection-tree-item"
@@ -21,7 +22,7 @@ export const LinkSelectionTree = ({
     aria-label="Choose links to save"
     className="flex min-w-0 select-none flex-col gap-1"
   >
-    {links.map((link, index) => (
+    {sortMediaNodes(links).map((link, index) => (
       <LinkSelectionTreeItem
         key={getMediaNodeKey(link)}
         link={link}

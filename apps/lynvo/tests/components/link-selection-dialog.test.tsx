@@ -486,6 +486,56 @@ describe("LinkSelectionDialog", () => {
     expect(screen.queryByText(/Audio:/)).not.toBeInTheDocument()
   })
 
+  it("lists quality folders highest resolution first, then by total size", () => {
+    const qualityFolder = (label: string, fileSize: string): ExtractedLink => ({
+      id: label,
+      url: "",
+      label,
+      mediaNodeKind: "group",
+      type: "folder",
+      selectable: false,
+      children: [
+        {
+          id: `${label}-file`,
+          url: `https://cdn.example/${label.replaceAll(" ", "-")}.mkv`,
+          label: `${label}.mkv`,
+          mediaNodeKind: "playable",
+          type: "file",
+          size: fileSize,
+        },
+      ],
+    })
+    const expectedLabels = [
+      "AVC 1080p BluRay REMUX",
+      "AVC AMZN 1080p WEB-DL",
+      "HEVC AMZN 1080p WEB-DL",
+      "AVC AMZN 720p WEB-DL",
+    ]
+
+    render(
+      <LinkSelectionDialog
+        open
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+        links={[
+          qualityFolder("AVC AMZN 720p WEB-DL", "2.10 GB"),
+          qualityFolder("HEVC AMZN 1080p WEB-DL", "900 MB"),
+          qualityFolder("AVC AMZN 1080p WEB-DL", "933.24 MB"),
+          qualityFolder("AVC 1080p BluRay REMUX", "1.57 GB"),
+        ]}
+      />
+    )
+
+    const topLevelTreeItems = screen
+      .getAllByRole("treeitem")
+      .filter((treeItem) => treeItem.getAttribute("aria-level") === "1")
+    expect(
+      topLevelTreeItems.map((treeItem) =>
+        expectedLabels.find((label) => treeItem.textContent?.includes(label))
+      )
+    ).toEqual(expectedLabels)
+  })
+
   it("closes from the Cancel action without showing a close icon", () => {
     const onOpenChange = vi.fn()
     render(

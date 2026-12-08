@@ -37,7 +37,7 @@ const getResolvableContainerState = (
   return "unresolved"
 }
 
-const isMirrorAvailable = (mirror: ExtractedLink): boolean =>
+export const isMirrorAvailable = (mirror: ExtractedLink): boolean =>
   mirror.status !== "down" && isPlayableLinkFresh(mirror)
 
 const EMPTY_MIRRORS: ExtractedLink[] = []
@@ -93,11 +93,9 @@ export const useResolvableContainerState = ({
     setIsExpanded(true)
     setIsResolving(true)
     try {
-      const resolvedLinks = await actions.expandMirror(
-        item.url,
-        linkTarget,
-        bypassCache
-      )
+      const resolvedLinks = await actions.expandMirror(item.url, linkTarget, {
+        bypassCache,
+      })
       const availableMirrors = resolvedLinks?.filter(isMirrorAvailable) ?? []
       if (currentMetadata.current !== metadata) {
         return

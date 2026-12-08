@@ -23,7 +23,10 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
 export default function PluginsSettingsRoute() {
   const { lynvoPlugins, requestOrigin } = useLoaderData<typeof loader>()
   return (
-    <section className="flex flex-col">
+    <section
+      className="flex flex-col"
+      data-screenshot-target="plugins-settings"
+    >
       <header className="pb-4">
         <h1 className="text-2xl font-normal">Plugins</h1>
       </header>

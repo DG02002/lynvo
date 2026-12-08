@@ -10,6 +10,9 @@ import {
 
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean
+  // The show's premiere year from its season listing. Episode filenames rarely
+  // carry it, and without it same-titled shows cannot be told apart.
+  readonly showYear?: number
 }
 
 const getTwoDigitLabel = (value: number): string =>
@@ -49,20 +52,23 @@ export const getMediaArtworkRequest = (
     (candidate.kind === "episode" || candidate.kind === "episode-range") &&
     candidate.episodeNumber !== undefined
   ) {
+    const year = candidate.year ?? options.showYear
     if (candidate.seasonNumber === undefined) {
       return {
         mediaKind: "tv",
         title: candidate.title,
-        year: candidate.year,
+        year,
         episodeNumber: candidate.episodeNumber,
+        episodeTitle: candidate.episodeTitle,
       }
     }
     return {
       mediaKind: "tv",
       title: candidate.title,
-      year: candidate.year,
+      year,
       seasonNumber: candidate.seasonNumber,
       episodeNumber: candidate.episodeNumber,
+      episodeTitle: candidate.episodeTitle,
     }
   }
 

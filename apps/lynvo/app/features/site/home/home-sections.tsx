@@ -1,178 +1,290 @@
+import { Link } from "react-router"
+
+import { PluginIcon } from "~/components/plugin-icon"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { PlayerCardSwap } from "./player-card-swap"
 import { PlayerEdgeCarousel } from "./player-edge-carousel"
 
+const FOCUS_RING_CLASS =
+  "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+
+// The vertical rhythm for home content sections. Each section pads both
+// edges with it, so the gap between two sections is the bottom padding of the
+// upper one plus the top padding of the lower one. The hero is the exception:
+// its top clears the fixed header, so it takes only the bottom half.
+export const HOME_SECTION_PB_CLASS = "pb-16 md:pb-24"
+export const HOME_SECTION_PY_CLASS = cn("pt-16 md:pt-24", HOME_SECTION_PB_CLASS)
+
+// Two columns from lg: the intro and Plugins visual on the left, the feature
+// list on the right. Below lg the columns stack in DOM order.
+const SECTION_CONTAINER_CLASS = cn(
+  PAGE_GUTTER_CLASS,
+  "flex w-full flex-col gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16"
+)
+
+const HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS = [480, 640, 960] as const
+
+// Pixel sizes of the cropped captures in public/images/homepage. The capture
+// script only writes responsive widths smaller than the source, so the srcset
+// is derived from these sizes.
+const HOMEPAGE_IMAGE_SIZES = {
+  "sources-proxy-key": { width: 896, height: 1020 },
+  "sources-plugins": { width: 992, height: 1148 },
+  "sources-usage": { width: 992, height: 1292 },
+} as const
+
+type HomepageImageName = keyof typeof HOMEPAGE_IMAGE_SIZES
+
+const getHomepageImageSrcSet = (fileName: string, sourceWidth: number) =>
+  [
+    ...HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS.filter(
+      (width) => width < sourceWidth
+    ).map((width) => `/images/homepage/${fileName}-${width}.webp ${width}w`),
+    `/images/homepage/${fileName}.webp ${sourceWidth}w`,
+  ].join(", ")
+
+// Both themes stay in the DOM; app.css hides the inactive one under `.dark`,
+// so the light/dark choice never reaches React.
+const HomeThemeImage = ({
+  imageName,
+  alt,
+  sizes,
+  className,
+}: {
+  imageName: HomepageImageName
+  alt: string
+  sizes: string
+  className?: string
+}) => {
+  const { width, height } = HOMEPAGE_IMAGE_SIZES[imageName]
+  return (
+    <>
+      <img
+        src={`/images/homepage/${imageName}.webp`}
+        srcSet={getHomepageImageSrcSet(imageName, width)}
+        sizes={sizes}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        className={cn("home-theme-image--light", className)}
+      />
+      <img
+        src={`/images/homepage/${imageName}-dark.webp`}
+        srcSet={getHomepageImageSrcSet(`${imageName}-dark`, width)}
+        sizes={sizes}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        className={cn("home-theme-image--dark", className)}
+      />
+    </>
+  )
+}
+
+export const LearnMoreLink = ({ to, label }: { to: string; label: string }) => (
+  <Link
+    prefetch="intent"
+    to={to}
+    className={cn(
+      "inline-flex min-h-11 w-fit items-center text-base text-foreground underline-offset-4 hover:underline",
+      FOCUS_RING_CLASS
+    )}
+  >
+    {label}
+  </Link>
+)
+
 const SectionIntro = ({
   title,
   description,
-  centered = false,
+  learnMoreTo,
+  learnMoreLabel,
 }: {
   title: string
   description: string
-  centered?: boolean
+  learnMoreTo?: string
+  learnMoreLabel?: string
 }) => (
-  <div
-    className={cn(
-      "flex flex-col gap-4 max-w-2xl",
-      centered && "items-center text-center mx-auto"
-    )}
-  >
-    <h2 className="text-balance text-4xl font-normal md:text-5xl lg:text-6xl">
+  <div className="flex max-w-3xl flex-col gap-5">
+    <h2 className="text-balance text-3xl font-normal text-foreground sm:text-4xl md:text-5xl lg:text-6xl">
       {title}
     </h2>
-    <p className="text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
+    <p className="max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
       {description}
     </p>
+    {learnMoreTo && learnMoreLabel ? (
+      <LearnMoreLink to={learnMoreTo} label={learnMoreLabel} />
+    ) : null}
   </div>
 )
 
-export const PlayerSection = () => (
-  <section className="hidden overflow-hidden bg-background py-24 md:py-32 lg:block">
+export const HomeOpenSection = () => (
+  <section
+    className={cn("overflow-hidden bg-background", HOME_SECTION_PY_CLASS)}
+  >
     <div className="player-showcase">
       <div className="player-showcase__copy">
-        <h2 className="text-balance text-4xl font-normal text-foreground md:text-5xl lg:text-6xl">
+        <h2 className="text-balance text-3xl font-normal text-foreground sm:text-4xl md:text-5xl lg:text-6xl">
           Open links in one of four Android players.
         </h2>
         <p className="mt-6 max-w-md text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          Lynvo sends each link to the external Android player you choose. Use
-          Just (Video) Player, VLC for Android, MPV, or MX Player.
+          Lynvo sends each Playable link to the external Android player you
+          choose: Just (Video) Player, VLC for Android, mpv, or MX Player.
         </p>
+        <div className="mt-8">
+          <LearnMoreLink
+            to="/docs/opening-links"
+            label="Learn more about opening links →"
+          />
+        </div>
       </div>
 
       <div className="player-showcase__visual">
         <PlayerCardSwap />
       </div>
     </div>
-  </section>
-)
 
-export const PlayerSectionEdgeToEdge = () => (
-  <section className="overflow-hidden bg-background py-24 md:py-32 lg:hidden">
-    <div className="mx-auto flex max-w-3xl flex-col items-center px-6 text-center md:px-8">
-      <h2 className="text-balance text-4xl font-normal text-foreground md:text-5xl lg:text-6xl">
-        Open links in one of four Android players.
-      </h2>
-      <p className="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-        Lynvo sends each link to the external Android player you choose. Use
-        Just (Video) Player, VLC for Android, MPV, or MX Player.
-      </p>
-    </div>
-
-    <div className="mt-16 md:mt-24">
+    <div className="mt-12 md:mt-16 lg:hidden">
       <PlayerEdgeCarousel />
     </div>
   </section>
 )
 
-export const ExtractionSection = () => (
-  <section className="relative overflow-hidden bg-background py-24 md:py-32">
-    <div className="grid w-full gap-16 px-6 md:px-8 lg:grid-cols-2 lg:items-center lg:px-10 xl:px-14">
-      <div className="flex flex-col gap-5">
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Lynvo reads links through Plugins — small add-ons that understand
-          specific sites.
-        </p>
+const SOURCE_FEATURES = [
+  {
+    id: "proxy-keys",
+    title: "Proxy keys",
+    description:
+      "Use your own Scrape.do key with Custom Plugin Servers that support Scrape.do.",
+    linkLabel: "Learn about proxy keys →",
+    linkTo: "/docs/proxy-keys",
+    imageName: "sources-proxy-key",
+    imageAlt: "Proxy key settings in Lynvo",
+  },
+  {
+    id: "usage",
+    title: "Usage",
+    description:
+      "See how much of your monthly Plugin Server allowance you have used.",
+    linkLabel: "Learn about usage →",
+    linkTo: "/docs/usage",
+    imageName: "sources-usage",
+    imageAlt: "Plugin Server usage in Lynvo",
+  },
+] as const
+
+export const HomeSourcesSection = () => (
+  <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
+    <div className={SECTION_CONTAINER_CLASS}>
+      <div className="flex flex-col gap-12">
         <SectionIntro
           title="Open links from Sources."
-          description="Use Plugins managed by Lynvo, or connect a compatible Custom Plugin Server for additional Sources."
+          description="Plugins read supported Source pages and return Playable links. Use Lynvo Plugins, or connect a Custom Plugin Server."
+          learnMoreTo="/docs/plugins"
+          learnMoreLabel="Learn more about Plugins →"
         />
+
+        <div className="home-sources-visual max-h-[33rem] overflow-hidden rounded-xl border border-border bg-background p-5 sm:p-6">
+          <HomeThemeImage
+            imageName="sources-plugins"
+            alt="Settings > Plugins showing Lynvo Plugins and Custom Plugin Servers"
+            sizes="(min-width: 1024px) 448px, 90vw"
+            className="mx-auto h-auto w-full max-w-md"
+          />
+        </div>
       </div>
 
-      <div className="flex flex-col gap-8">
-        <div>
-          <p className="text-lg">Lynvo Plugin Server</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Open links from Sources handled by Lynvo-managed Plugins. Current
-            availability appears in Settings → Plugins.
-          </p>
-        </div>
-        <div>
-          <p className="text-lg">Custom Plugin Servers</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Connect a compatible Custom Plugin Server to add its Plugins and the
-            Sources they handle.
-          </p>
-        </div>
+      <div className="flex flex-col gap-6">
+        <ul className="flex flex-col gap-20 lg:gap-12">
+          {SOURCE_FEATURES.map((feature) => (
+            <li key={feature.id} className="flex flex-col gap-6">
+              <div className="flex flex-col items-start gap-4">
+                <h3 className="text-xl font-normal text-foreground">
+                  {feature.title}
+                </h3>
+                <p className="text-pretty text-lg leading-relaxed text-muted-foreground">
+                  {feature.description}
+                </p>
+                <LearnMoreLink to={feature.linkTo} label={feature.linkLabel} />
+              </div>
+              <div className="home-sources-visual max-h-[22rem] overflow-hidden rounded-xl border border-border bg-background p-5 sm:p-6 lg:max-h-[15rem]">
+                <HomeThemeImage
+                  imageName={feature.imageName}
+                  alt={feature.imageAlt}
+                  sizes="(min-width: 1024px) 448px, 90vw"
+                  className="mx-auto h-auto w-full max-w-md"
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>
 )
 
-export const AndroidScreensSection = () => (
-  <section className="relative overflow-hidden bg-background py-24 md:py-32">
-    <div className="grid w-full gap-16 px-6 md:px-8 lg:grid-cols-2 lg:items-center lg:px-10 xl:px-14">
+// Mirrors the active entries of LYNVO_PLUGIN_CATALOG. The app bundle cannot
+// import the Plugin Server, so tests/home-plugin-showcase.test.ts fails when
+// these ids, names, or logo paths drift from the catalog.
+export const HOME_PLUGIN_SHOWCASE = [
+  {
+    id: "bhadoo-google-drive-index",
+    displayName: "Bhadoo’s Google Drive Index",
+    summary: "Folders and files from a Bhadoo Google Drive Index.",
+    iconPath: "/lynvo-plugin-server-assets/icons/sources/bhadoo-cloud.svg",
+  },
+  {
+    id: "google-drive-public-files",
+    displayName: "Google Drive Public Folders & Files",
+    summary:
+      "Google Drive files and folders that anyone with the link can open.",
+    iconPath:
+      "/lynvo-plugin-server-assets/icons/sources/google-drive-public-files.webp",
+  },
+  {
+    id: "direct-media",
+    displayName: "Direct Media",
+    summary: "Direct links to audio and video files.",
+    iconPath: "/lynvo-plugin-server-assets/icons/sources/direct-media.webp",
+  },
+  {
+    id: "onedrive-index",
+    displayName: "Spencerwooo’s OneDrive Vercel Index",
+    summary: "Folders and files from a OneDrive Vercel Index.",
+    iconPath: "/lynvo-plugin-server-assets/icons/sources/onedrive-index.webp",
+  },
+] as const
+
+export const HomePluginsSection = () => (
+  <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
+    <div className={cn(PAGE_GUTTER_CLASS, "flex w-full flex-col gap-12")}>
       <SectionIntro
-        title="Use Lynvo across Android devices."
-        description="Open links on Android TV, Android phones, and Android tablets from a library that stays in sync."
+        title="Plugins for the Sources you use."
+        description="Lynvo runs these Plugins for you. Paste a link to start; index sites need a Plugin Domain first."
+        learnMoreTo="/docs/plugins#configure-a-plugin-domain"
+        learnMoreLabel="Set up a Plugin Domain →"
       />
 
-      <div className="relative mx-auto w-full max-w-3xl pb-12 sm:pb-20">
-        <div className="relative rounded-lg bg-gradient-to-b from-frame-600 via-frame-900 to-frame-950 p-1.25 shadow-tv-frame">
-          <div className="overflow-hidden rounded-sm bg-black">
-            <img
-              src="/images/device-previews/lynvo-tv-screen.webp"
-              alt="Lynvo library displayed on a television"
-              className="aspect-video h-auto w-full object-cover object-top"
-              width="1600"
-              height="1067"
-              loading="lazy"
-            />
-          </div>
-          <div className="absolute bottom-1 left-1/2 h-px w-10 -translate-x-1/2 rounded-full bg-white/25" />
-          <div className="absolute -bottom-5 left-1/2 h-5 w-14 -translate-x-1/2 bg-gradient-to-b from-frame-700 to-frame-950 [clip-path:polygon(35%_0,65%_0,100%_100%,0_100%)] sm:-bottom-7 sm:h-7 sm:w-20" />
-          <div className="absolute -bottom-6 left-1/2 h-1.5 w-28 -translate-x-1/2 rounded-full bg-frame-900 shadow-lg sm:-bottom-9 sm:w-40" />
-        </div>
-
-        <div className="absolute -bottom-2 right-[5%] w-[24%] min-w-24 max-w-44 rounded-xl bg-frame-800 p-0.75 shadow-phone-frame sm:rounded-2xl sm:p-1">
-          <div className="relative overflow-hidden rounded-lg bg-black sm:rounded-xl">
-            <img
-              src="/images/device-previews/lynvo-phone-screen.webp"
-              alt="Lynvo library displayed on an Android phone"
-              className="h-auto w-full"
-              width="884"
-              height="1921"
-              loading="lazy"
-            />
-          </div>
-        </div>
-      </div>
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {HOME_PLUGIN_SHOWCASE.map((plugin) => (
+          <li
+            key={plugin.id}
+            className="flex flex-col gap-4 rounded-2xl bg-muted/60 p-6"
+          >
+            <PluginIcon iconUrl={plugin.iconPath} className="size-12" />
+            <div className="flex flex-col gap-2">
+              <h3 className="text-base font-medium text-foreground">
+                {plugin.displayName}
+              </h3>
+              <p className="text-sm text-muted-foreground">{plugin.summary}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 )
-
-export const PlanSection = () => {
-  return (
-    <section className="relative overflow-hidden bg-background py-32 md:py-48">
-      <div className="relative z-10 flex w-full flex-col items-center gap-16 px-6 text-center md:px-8 lg:px-10 xl:px-14">
-        <h2 className="text-balance text-4xl font-normal text-foreground md:text-6xl lg:text-8xl">
-          The Free plan is available now.
-        </h2>
-
-        <div className="grid w-full grid-cols-1 gap-12 sm:grid-cols-3">
-          <div className="flex flex-col items-center gap-3">
-            <span className="text-2xl text-foreground">3 MB of storage</span>
-            <span className="text-sm text-muted-foreground text-center">
-              Save up to 1,000 links, subject to the storage limit.
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-3">
-            <span className="text-2xl text-foreground">Real-time sync</span>
-            <span className="text-sm text-muted-foreground text-center">
-              A link saved in one browser or device appears in the library on
-              connected browsers and devices.
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-3">
-            <span className="text-2xl text-foreground">
-              Android TV, phones, and tablets
-            </span>
-            <span className="text-sm text-muted-foreground text-center">
-              Open links in supported external Android players.
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}

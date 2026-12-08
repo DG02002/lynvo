@@ -139,6 +139,36 @@ describe("link extraction runner", () => {
     })
   })
 
+  it("claims and settles a manual retry after an earlier attempt", async () => {
+    const user = await createUser()
+    const queued = await enqueueLink(user.id)
+    const recorder = createDataChangedRecorder()
+    const extract = vi.fn(() => Effect.succeed({ links: [playableLink] }))
+
+    await processWithExtraction(queued.id, recorder.realtime, extract)
+    await enqueueSavedLinkExtraction(env.DB, user.id, {
+      meta: EMPTY_LINK_METADATA_JSON,
+      operationId: "runner:manual-retry",
+      url: queued.url,
+      now: Date.now(),
+    })
+    await expect(
+      processWithExtraction(queued.id, recorder.realtime, extract)
+    ).resolves.toBe(true)
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      Date.now()
+    )
+    expect(snapshot.results[0]?.extractionState).toBe("complete")
+    expect(extract).toHaveBeenCalledTimes(2)
+    expect(extract.mock.calls[0]).not.toEqual(extract.mock.calls[1])
+    await expect(
+      countExtractionOperations(user.id, queued.id, "link-extraction-claim")
+    ).resolves.toBe(2)
+  })
+
   it("requeues a pending extraction with its retry delay", async () => {
     const user = await createUser()
     const queued = await enqueueLink(user.id)
@@ -229,6 +259,51 @@ describe("link extraction runner", () => {
     await expect(
       countExtractionOperations(user.id, queued.id, "link-extraction-settle")
     ).resolves.toBe(1)
+  })
+
+  it("keeps the Plugin that needs credentials on a failed Saved link", async () => {
+    const user = await createUser()
+    const queued = await enqueueLink(user.id)
+    const recorder = createDataChangedRecorder()
+    const extractionError = {
+      _tag: "ExtractionError",
+      message: "AUTH_REQUIRED",
+      url: queued.url,
+      detail: "The index needs sign-in.",
+      status: 401,
+      credentialSource: {
+        pluginServerId: "lynvo-plugin-server",
+        pluginId: "example-drive-index",
+        sourceName: "Example Drive Index",
+        sourceCredentialKind: "http-basic",
+      },
+    }
+
+    await processWithExtraction(queued.id, recorder.realtime, () =>
+      Effect.fail(extractionError)
+    )
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      Date.now()
+    )
+    const [savedLink] = snapshot.results
+    expect(savedLink?.extractionState).toBe("failed")
+    const metadata = JSON.parse(savedLink?.metaJson ?? "{}")
+    expect(metadata.source).toMatchObject({
+      pluginServerId: "lynvo-plugin-server",
+      pluginId: "example-drive-index",
+      sourceName: "Example Drive Index",
+      sourceCredentialKind: "http-basic",
+    })
+    expect(metadata.debugLog.at(-1)).toMatchObject({
+      outcome: "failed",
+      errorCode: "AUTH_REQUIRED",
+      detail: "The index needs sign-in.",
+      httpStatus: 401,
+      pluginId: "example-drive-index",
+    })
   })
 
   it("retries a transient failure and completes on the next attempt", async () => {

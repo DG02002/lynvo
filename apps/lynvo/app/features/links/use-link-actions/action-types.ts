@@ -25,6 +25,7 @@ export interface SoftRefreshOptions {
 }
 
 export interface MirrorExpandOptions {
+  throwOnError?: boolean
   itemUrl: string
   lazyItemUrl: string
   links: LinkViewItem[]

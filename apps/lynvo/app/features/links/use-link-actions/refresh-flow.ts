@@ -214,11 +214,17 @@ export const softRefreshLink = async ({
   }
 }
 
+/**
+ * Extracts the Source again. `askForSelection` opens the selection dialog for
+ * several links, as "Refresh link choices" does; without it every link is
+ * kept, as the first save does, and the card still offers "Choose links".
+ */
 export const hardRefreshLink = async ({
   itemUrl,
   links,
   reporter,
-}: SoftRefreshOptions) => {
+  askForSelection,
+}: SoftRefreshOptions & { askForSelection: boolean }) => {
   const item = links.find((linkItem) => linkItem.url === itemUrl)
   const startedAt = Date.now()
 
@@ -230,7 +236,7 @@ export const hardRefreshLink = async ({
         existingMeta: item ? getLinkViewItemFlatMeta(item) : undefined,
       })
 
-    if (presentation.kind === "selectionDialog") {
+    if (presentation.kind === "selectionDialog" && askForSelection) {
       publishRefreshAttempt({
         reporter,
         itemUrl,
@@ -252,12 +258,15 @@ export const hardRefreshLink = async ({
       return
     }
 
-    if (presentation.kind === "directSave") {
+    if (presentation.kind !== "error") {
       publishUpdatedLinks({
         reporter,
         itemUrl,
         item,
-        links: [presentation.link],
+        links:
+          presentation.kind === "directSave"
+            ? [presentation.link]
+            : presentation.links,
         meta: mergedMeta,
         startedAt,
       })
@@ -289,7 +298,9 @@ export const hardRefreshLink = async ({
     reportRefreshFailure(
       reporter,
       error,
-      "Link choices couldn’t be loaded. Try again."
+      askForSelection
+        ? "Link choices couldn’t be loaded. Try again."
+        : SAVED_LINK_REFRESH_ERROR_MESSAGE
     )
   }
 }
@@ -299,16 +310,19 @@ export const expandMirrorLinks = async ({
   lazyItemUrl,
   links,
   reporter,
+  throwOnError,
 }: MirrorExpandOptions): Promise<ExtractedLink[] | null> => {
   try {
     const item = links.find((linkItem) => linkItem.url === itemUrl)
     return await extractionOrchestration.resolveMirror(item, lazyItemUrl)
   } catch (error) {
-    reportRefreshFailure(
-      reporter,
-      error,
-      "Playable links couldn’t be loaded. Try again."
-    )
+    const fallback = "Playable links couldn’t be loaded. Try again."
+    if (throwOnError) {
+      throw new Error(getExtractionErrorMessage(error, fallback), {
+        cause: error,
+      })
+    }
+    reportRefreshFailure(reporter, error, fallback)
     return null
   }
 }

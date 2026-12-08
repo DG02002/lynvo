@@ -1,3 +1,5 @@
+import { Search01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import {
   useCallback,
   useEffect,
@@ -22,7 +24,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
-import { Badge } from "~/components/ui/badge"
 import {
   Dialog,
   DialogContent,
@@ -33,17 +34,17 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
 } from "~/components/ui/input-group"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { linkCopy } from "~/features/links/link-copy"
 import {
   fetchMediaArtwork,
+  getGalleryGroups,
   getMediaDisplayTitle,
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { LinkViewItem } from "~/features/links/types"
+import { MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS } from "~/lib/constants"
 
 interface ArtworkDialogProps {
   readonly item: LinkViewItem | undefined
@@ -86,6 +87,10 @@ interface SearchFailedAction {
   readonly type: "search-failed"
 }
 
+interface SearchClearedAction {
+  readonly type: "search-cleared"
+}
+
 interface DialogResetAction {
   readonly type: "dialog-reset"
 }
@@ -117,6 +122,7 @@ type ChangeArtworkDialogAction =
   | SearchStartedAction
   | SearchSucceededAction
   | SearchFailedAction
+  | SearchClearedAction
   | DialogResetAction
   | CandidateSelectedAction
   | CandidateClearedAction
@@ -155,9 +161,12 @@ const changeArtworkDialogReducer = (
     case "search-failed":
       return {
         ...state,
+        candidates: [],
         isSearching: false,
         searchFailed: true,
       }
+    case "search-cleared":
+      return { ...initialChangeArtworkDialogState, query: state.query }
     case "dialog-reset":
       return initialChangeArtworkDialogState
     case "candidate-selected":
@@ -171,25 +180,104 @@ const getCandidateKey = (candidate: MediaArtworkCandidate): string =>
   `${candidate.mediaKind ?? "movie"}:${candidate.providerId}`
 
 const getCandidateCaption = (candidate: MediaArtworkCandidate): string =>
-  candidate.year === undefined ? "Year unavailable" : String(candidate.year)
+  [
+    candidate.mediaKind === "tv" ? "TV show" : "Movie",
+    candidate.year === undefined ? "Year unavailable" : String(candidate.year),
+  ].join(" · ")
 
-const getCandidatesByKind = (
+// TMDB matches words literally: "dr dolittle" misses the film listed as
+// "Doctor Dolittle", so the picker also searches the other spelling.
+const TITLE_WORD_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
+  ["dr", "doctor"],
+  ["mr", "mister"],
+  ["st", "saint"],
+  ["vs", "versus"],
+  ["jr", "junior"],
+  ["vol", "volume"],
+  ["pt", "part"],
+  ["&", "and"],
+]
+
+const getOtherSpelling = (word: string): string | undefined => {
+  const bareWord = word.toLowerCase().replace(/\.$/u, "")
+  for (const [short, long] of TITLE_WORD_SPELLINGS) {
+    if (bareWord === short) {
+      return long
+    }
+    if (bareWord === long) {
+      return short
+    }
+  }
+  return undefined
+}
+
+const getSearchQueryVariants = (query: string): readonly string[] => {
+  const words = query.split(/\s+/u)
+  const respelledWords = words.map((word) => getOtherSpelling(word) ?? word)
+  const respelledQuery = respelledWords.join(" ")
+  return respelledWords.some((word, index) => word !== words[index])
+    ? [query, respelledQuery]
+    : [query]
+}
+
+const normalizeCandidateTitle = (title: string): string =>
+  title
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}&]+/gu, " ")
+    .trim()
+
+type ArtworkMediaKind = "movie" | "tv"
+
+// Exact title matches for any spelling lead, dated releases before undated
+// stubs, and within each tier the kind the card already is (a show's
+// episodes rank the show above same-named movies). TMDB's own relevance
+// order is kept otherwise.
+const rankCandidates = (
   candidates: readonly MediaArtworkCandidate[],
-  mediaKind: "movie" | "tv"
-): readonly MediaArtworkCandidate[] =>
-  candidates.filter((candidate) => candidate.mediaKind === mediaKind)
+  queryVariants: readonly string[],
+  preferredKind: ArtworkMediaKind | undefined
+): readonly MediaArtworkCandidate[] => {
+  const exactTitles = new Set(queryVariants.map(normalizeCandidateTitle))
+  const isExactMatch = (candidate: MediaArtworkCandidate) =>
+    exactTitles.has(normalizeCandidateTitle(candidate.title))
+  const getTier = (candidate: MediaArtworkCandidate) => {
+    const kindPenalty =
+      preferredKind !== undefined &&
+      (candidate.mediaKind ?? "movie") !== preferredKind
+        ? 1
+        : 0
+    if (!isExactMatch(candidate)) {
+      return 4 + kindPenalty
+    }
+    return (candidate.year === undefined ? 2 : 0) + kindPenalty
+  }
+  return candidates.toSorted(
+    (first, second) => getTier(first) - getTier(second)
+  )
+}
 
 const getSearchQuery = (searchQuery: string): string | undefined => {
   const trimmedQuery = searchQuery.trim()
   return trimmedQuery || undefined
 }
 
-// Keep a chosen artwork title verbatim. Otherwise parse release noise from
-// the saved filename before starting the search.
+// Keep a chosen artwork title verbatim. Otherwise start from the title the
+// Library card shows, which reads extracted filenames: a saved title can be a
+// bare URL segment such as a file id.
+const getPreferredMediaKind = (
+  item: LinkViewItem | undefined
+): ArtworkMediaKind | undefined =>
+  item &&
+  (item.metadata.artwork?.mediaKind ??
+    getGalleryGroups([{ ...item, kind: "saved" }])[0]?.artworkRequest
+      ?.mediaKind)
+
 const getArtworkPrefillQuery = (item: LinkViewItem): string => {
   const savedTitle = item.title ?? ""
   return (
     item.metadata.artwork?.title ??
+    getGalleryGroups([{ ...item, kind: "saved" }])[0]?.artworkRequest?.title ??
     getMediaDisplayTitle(savedTitle) ??
     savedTitle
   ).trim()
@@ -240,16 +328,22 @@ const getUniqueCandidates = (
 
 const fetchArtworkCandidates = async (
   query: string,
+  preferredKind: ArtworkMediaKind | undefined,
   signal: AbortSignal
 ): Promise<readonly MediaArtworkCandidate[]> => {
+  const queryVariants = getSearchQueryVariants(query)
   const response = await fetchMediaArtwork(
-    [
-      { title: query, mediaKind: "movie" },
-      { title: query, mediaKind: "tv" },
-    ],
+    queryVariants.flatMap((title) => [
+      { title, mediaKind: "movie" as const },
+      { title, mediaKind: "tv" as const },
+    ]),
     signal
   )
-  return getUniqueCandidates(response.results)
+  return rankCandidates(
+    getUniqueCandidates(response.results),
+    queryVariants,
+    preferredKind
+  )
 }
 
 interface CandidateGridProps {
@@ -302,8 +396,6 @@ const CandidateGrid = ({
 
 interface ArtworkSearchResultsProps {
   readonly candidates: readonly MediaArtworkCandidate[]
-  readonly tvCandidates: readonly MediaArtworkCandidate[]
-  readonly movieCandidates: readonly MediaArtworkCandidate[]
   readonly isSearching: boolean
   readonly didSearch: boolean
   readonly searchFailed: boolean
@@ -318,10 +410,24 @@ const ARTWORK_SEARCH_COPY = {
     `Found ${count} artwork result${count === 1 ? "" : "s"}.`,
 } as const
 
+const SEARCH_SKELETON_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h"]
+
+const CandidateGridSkeleton = () => (
+  <div
+    aria-hidden="true"
+    className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4"
+  >
+    {SEARCH_SKELETON_KEYS.map((key) => (
+      <span
+        key={key}
+        className="loading-skeleton-pulse aspect-2/3 w-full rounded-2xl bg-muted"
+      />
+    ))}
+  </div>
+)
+
 const ArtworkSearchResults = ({
   candidates,
-  tvCandidates,
-  movieCandidates,
   isSearching,
   didSearch,
   searchFailed,
@@ -340,56 +446,38 @@ const ArtworkSearchResults = ({
 
   let resultsContent: ReactNode = null
   if (candidates.length > 0) {
+    // Earlier results stay while a new search runs so the grid does not
+    // collapse on every keystroke.
     resultsContent = (
-      <Tabs defaultValue="tv" className="min-h-0 flex-1 gap-5 overflow-hidden">
-        <TabsList className="w-full shrink-0">
-          <TabsTrigger value="tv">
-            TV shows
-            <Badge variant="secondary">{tvCandidates.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="movies">
-            Movies
-            <Badge variant="secondary">{movieCandidates.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="all">All</TabsTrigger>
-        </TabsList>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          <TabsContent value="tv">
-            <CandidateGrid
-              candidates={tvCandidates}
-              onSelectCandidate={onSelectCandidate}
-            />
-          </TabsContent>
-          <TabsContent value="movies">
-            <CandidateGrid
-              candidates={movieCandidates}
-              onSelectCandidate={onSelectCandidate}
-            />
-          </TabsContent>
-          <TabsContent value="all">
-            <CandidateGrid
-              candidates={candidates}
-              onSelectCandidate={onSelectCandidate}
-            />
-          </TabsContent>
-        </div>
-      </Tabs>
+      <CandidateGrid
+        candidates={candidates}
+        onSelectCandidate={onSelectCandidate}
+      />
     )
-  } else if (!isSearching && didSearch) {
+  } else if (isSearching) {
+    resultsContent = <CandidateGridSkeleton />
+  } else if (!didSearch) {
     resultsContent = (
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div className="flex min-h-56 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="font-medium">
-            {searchFailed
-              ? ARTWORK_SEARCH_COPY.failed
-              : ARTWORK_SEARCH_COPY.empty}
-          </p>
-          <p className="max-w-md text-sm text-muted-foreground text-pretty">
-            {searchFailed
-              ? "Check your connection and try again."
-              : "Try the original title, remove the year, or check the spelling."}
-          </p>
-        </div>
+      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="font-medium">Search for a movie or TV show</p>
+        <p className="max-w-md text-sm text-muted-foreground text-pretty">
+          Type a title to see matching artwork from TMDB.
+        </p>
+      </div>
+    )
+  } else {
+    resultsContent = (
+      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="font-medium">
+          {searchFailed
+            ? ARTWORK_SEARCH_COPY.failed
+            : ARTWORK_SEARCH_COPY.empty}
+        </p>
+        <p className="max-w-md text-sm text-muted-foreground text-pretty">
+          {searchFailed
+            ? "Check your connection and try again."
+            : "Try the original title, remove the year, or check the spelling."}
+        </p>
       </div>
     )
   }
@@ -399,7 +487,11 @@ const ArtworkSearchResults = ({
       <div className="sr-only" role="status">
         {searchStatus}
       </div>
-      {resultsContent}
+      {/* The padding keeps poster rings and focus rings inside the scroll
+          area's clip. */}
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
+        {resultsContent}
+      </div>
     </>
   )
 }
@@ -414,66 +506,101 @@ const ArtworkDialog = ({
     changeArtworkDialogReducer,
     initialChangeArtworkDialogState
   )
+  const itemKey = item?.id ?? item?.url
+  const itemRef = useRef(item)
   const searchAbortController = useRef<AbortController | undefined>(undefined)
+  const scheduledSearch = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
+  const cancelScheduledSearch = () => {
+    clearTimeout(scheduledSearch.current)
+    scheduledSearch.current = undefined
+  }
   const abortActiveSearch = useEffectEvent(() => {
+    cancelScheduledSearch()
     searchAbortController.current?.abort()
   })
 
-  const search = useCallback(async (searchQuery: string) => {
-    const query = getSearchQuery(searchQuery)
-    if (!query) {
-      return
-    }
-    const abortController = startArtworkSearch(searchAbortController)
-    dispatch({ type: "search-started" })
-    try {
-      const candidates = await fetchArtworkCandidates(
-        query,
-        abortController.signal
-      )
-      dispatchSearchCompletion({
-        searchAbortController,
-        abortController,
-        dispatch,
-        action: { type: "search-succeeded", candidates },
-      })
-    } catch {
-      dispatchSearchCompletion({
-        searchAbortController,
-        abortController,
-        dispatch,
-        action: {
-          type: "search-failed",
-        },
-      })
-    }
-  }, [])
+  useEffect(() => {
+    itemRef.current = item
+  }, [item])
+
+  const search = useCallback(
+    async (
+      searchQuery: string,
+      preferredKind: ArtworkMediaKind | undefined
+    ) => {
+      const query = getSearchQuery(searchQuery)
+      if (!query) {
+        return
+      }
+      const abortController = startArtworkSearch(searchAbortController)
+      dispatch({ type: "search-started" })
+      try {
+        const candidates = await fetchArtworkCandidates(
+          query,
+          preferredKind,
+          abortController.signal
+        )
+        dispatchSearchCompletion({
+          searchAbortController,
+          abortController,
+          dispatch,
+          action: { type: "search-succeeded", candidates },
+        })
+      } catch {
+        dispatchSearchCompletion({
+          searchAbortController,
+          abortController,
+          dispatch,
+          action: {
+            type: "search-failed",
+          },
+        })
+      }
+    },
+    []
+  )
 
   useEffect(() => {
-    if (!open || !item) {
+    const currentItem = itemRef.current
+    const currentItemKey = currentItem?.id ?? currentItem?.url
+    if (!open || !currentItem || currentItemKey !== itemKey) {
       abortActiveSearch()
       return undefined
     }
     dispatch({ type: "dialog-reset" })
-    const prefillQuery = getArtworkPrefillQuery(item)
+    const prefillQuery = getArtworkPrefillQuery(currentItem)
     if (prefillQuery) {
       // Prefill and run the search so the picker opens with candidates
       // for the title Lynvo already parsed.
       dispatch({ type: "query-changed", query: prefillQuery })
-      void search(prefillQuery)
+      void search(prefillQuery, getPreferredMediaKind(currentItem))
     }
     return () => abortActiveSearch()
-  }, [open, item, search])
+  }, [open, itemKey, search])
 
-  const tvCandidates = getCandidatesByKind(state.candidates, "tv")
-  const movieCandidates = getCandidatesByKind(state.candidates, "movie")
+  const handleQueryChange = (query: string) => {
+    dispatch({ type: "query-changed", query })
+    cancelScheduledSearch()
+    if (getSearchQuery(query) === undefined) {
+      searchAbortController.current?.abort()
+      dispatch({ type: "search-cleared" })
+      return
+    }
+    searchAbortController.current?.abort()
+    scheduledSearch.current = setTimeout(() => {
+      scheduledSearch.current = undefined
+      void search(query, getPreferredMediaKind(itemRef.current))
+    }, MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS)
+  }
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           size="wide"
-          className="flex max-h-[90vh] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"
+          className="flex h-[min(90vh,52rem)] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"
         >
           <DialogHeader className="w-full min-w-0 shrink-0">
             <DialogTitle size="lg">
@@ -490,41 +617,35 @@ const ArtworkDialog = ({
             className="shrink-0"
             onSubmit={(event) => {
               event.preventDefault()
-              void search(state.query)
+              cancelScheduledSearch()
+              void search(state.query, getPreferredMediaKind(itemRef.current))
             }}
           >
-            <InputGroup className="h-12">
+            <InputGroup variant="url">
+              <InputGroupAddon className="mr-1.5">
+                <HugeiconsIcon
+                  icon={Search01Icon}
+                  aria-hidden="true"
+                  className="size-5"
+                />
+              </InputGroupAddon>
               <InputGroupInput
+                variant="url"
                 value={state.query}
-                onChange={(event) =>
-                  dispatch({
-                    type: "query-changed",
-                    query: event.target.value,
-                  })
-                }
+                onChange={(event) => handleQueryChange(event.target.value)}
                 aria-label="Search title"
                 placeholder="Search by title"
                 autoFocus
               />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  type="submit"
-                  variant="secondary"
-                  size="sm"
-                  disabled={
-                    state.isSearching || state.query.trim().length === 0
-                  }
-                >
-                  {state.isSearching ? <Spinner aria-hidden="true" /> : null}
-                  Search
-                </InputGroupButton>
-              </InputGroupAddon>
+              {state.isSearching ? (
+                <InputGroupAddon align="inline-end">
+                  <Spinner aria-hidden="true" />
+                </InputGroupAddon>
+              ) : null}
             </InputGroup>
           </form>
           <ArtworkSearchResults
             candidates={state.candidates}
-            tvCandidates={tvCandidates}
-            movieCandidates={movieCandidates}
             isSearching={state.isSearching}
             didSearch={state.didSearch}
             searchFailed={state.searchFailed}
@@ -578,7 +699,9 @@ const ArtworkDialog = ({
                 if (!state.selectedCandidate) {
                   return
                 }
-                onSelect(state.selectedCandidate)
+                const { posterPath: _posterPath, ...identity } =
+                  state.selectedCandidate
+                onSelect(identity)
                 dispatch({ type: "candidate-cleared" })
                 onOpenChange(false)
               }}

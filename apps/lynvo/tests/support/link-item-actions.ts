@@ -12,6 +12,7 @@ export const createLinkItemActions = (
   expandFolder: vi.fn(),
   softRefresh: vi.fn(),
   hardRefresh: vi.fn(),
+  retry: vi.fn(),
   expandMirror: vi.fn().mockResolvedValue(null),
   ...overrides,
 })

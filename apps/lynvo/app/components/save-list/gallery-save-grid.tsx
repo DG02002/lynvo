@@ -2,7 +2,7 @@ import {
   AlertCircleIcon,
   Bug01Icon,
   Delete02Icon,
-  Folder01Icon,
+  Folder02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
@@ -16,13 +16,15 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkViewItemExtractedLinks } from "~/features/links/link-metadata-accessors"
 import {
   type GalleryGroup,
-  useMediaArtwork,
+  useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
 import { useShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
-import { useLongPress } from "~/hooks/use-long-press"
+import { useCardMenu } from "~/hooks/use-card-menu-gesture"
+import { useHasHydrated } from "~/hooks/use-has-hydrated"
+import type { CSSVariableStyle } from "~/lib/style"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -37,13 +39,20 @@ import {
   type LinkExtractionState,
   type ExtractionStatusTitleSpec,
 } from "./extraction-status-utils"
-import { GalleryGroupMenu } from "./gallery-group-menu"
+import {
+  GalleryCardArtworkFrame,
+  GalleryCardArtworkGloss,
+} from "./gallery-card-artwork-frame"
+import {
+  createGalleryGroupArtworkSetter,
+  GalleryGroupMenu,
+} from "./gallery-group-menu"
 import { getGallerySaveItemAriaLabel } from "./item-aria-label"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { SaveDateGroupSection } from "./save-date-group-heading"
 import { getItemTitle } from "./save-list-browser-model"
-import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import {
+  GALLERY_CARD_RADIUS_CLASS,
   GALLERY_GRID_CLASS,
   GALLERY_IMAGE_SIZES,
 } from "./save-list-layout-constants"
@@ -54,6 +63,10 @@ import {
   SaveListEmptyState,
   SaveListLoadingState,
 } from "./save-list-state"
+
+type MenuAnchorStyle = CSSVariableStyle<
+  "--menu-anchor-left" | "--menu-anchor-top"
+>
 
 interface GallerySaveItemProps {
   readonly group: GalleryGroup
@@ -147,7 +160,7 @@ const GallerySaveItemArtwork = ({
     return (
       <div className="flex size-full items-center justify-center bg-muted">
         <HugeiconsIcon
-          icon={Folder01Icon}
+          icon={Folder02Icon}
           aria-hidden="true"
           className="size-16 text-muted-foreground"
         />
@@ -274,17 +287,24 @@ const GallerySaveItem = ({
     isFolderContainer,
     statusSpec,
   } = getGallerySingleItemState(group, extractingItems, currentTimeMs)
-  const artwork = useMediaArtwork(group.artworkRequest)
+  const artworkLookup = useMediaArtworkLookup(group.artworkRequest)
+  const artwork = artworkLookup.artwork ?? undefined
+  const hasHydrated = useHasHydrated()
+  // Server HTML cannot read the browser's artwork cache, so an artwork card
+  // waits for hydration and then enters with its poster already in place.
+  const isAwaitingArtworkCache =
+    !hasHydrated && group.artworkRequest !== undefined
   const imagePath = artwork?.stillPath ?? artwork?.posterPath
   const imageType = artwork?.stillPath ? "still" : "poster"
   const isArtworkPending =
-    group.artworkRequest !== undefined && artwork === undefined
+    group.artworkRequest !== undefined &&
+    artworkLookup.artwork === undefined &&
+    !artworkLookup.isFailed
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
   const issueItem = failedItem ?? item
   const [isReportDialogOpen, setIsReportDialogOpen] = React.useState(false)
   const [isArtworkDialogOpen, setIsArtworkDialogOpen] = React.useState(false)
-  const [isMenuOpen, setIsMenuOpen] = React.useState(false)
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   // Once a manual selection is confirmed, the card stops offering the
   // choice; the item menu's "Refresh link choices" reopens it.
@@ -295,17 +315,28 @@ const GallerySaveItem = ({
     !isExtractionVisual &&
     !item.metadata.extraction.selectionFinalized &&
     (item.metadata?.extraction?.extractedLinks?.length ?? 0) > 1
-  const { longPressHandlers, consumeLongPress } = useLongPress({
-    enabled: canOpenMenu,
-    onLongPress: () => setIsMenuOpen(true),
-  })
+  const {
+    menuGestureHandlers,
+    consumeLongPress,
+    isMenuOpen,
+    setMenuOpen,
+    onMenuOpenChangeComplete,
+    anchorBoxRef,
+    pointerAnchor,
+  } = useCardMenu(canOpenMenu)
+  const menuAnchorStyle: MenuAnchorStyle | undefined = pointerAnchor
+    ? {
+        "--menu-anchor-left": `${pointerAnchor.left}px`,
+        "--menu-anchor-top": `${pointerAnchor.top}px`,
+      }
+    : undefined
 
   const handleActivate = () => {
     if (consumeLongPress()) {
       return
     }
     if (isExtractionVisual && isExtractionFailed) {
-      setIsMenuOpen(true)
+      setMenuOpen(true)
       return
     }
     if (!isSingleItem || directLink) {
@@ -334,8 +365,12 @@ const GallerySaveItem = ({
       data-extraction-state={extractionState}
       className={cn(
         "group relative w-full",
-        TVBRO_FILTER_FREE_ENTER_CLASS,
-        "animate-in animation-duration-500 fill-mode-both fade-in slide-in-from-bottom-4 zoom-in-95 motion-reduce:animate-none"
+        isAwaitingArtworkCache
+          ? "opacity-0"
+          : [
+              TVBRO_FILTER_FREE_ENTER_CLASS,
+              "animate-in animation-duration-500 fill-mode-both fade-in slide-in-from-bottom-4 zoom-in-95 motion-reduce:animate-none",
+            ]
       )}
     >
       {isExtractionVisual && !isExtractionFailed ? null : (
@@ -344,19 +379,15 @@ const GallerySaveItem = ({
         <button
           type="button"
           onClick={handleActivate}
-          {...longPressHandlers}
-          className="absolute inset-0 z-1 cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:rounded-3xl"
+          {...menuGestureHandlers}
+          className={cn(
+            GALLERY_CARD_RADIUS_CLASS,
+            "absolute inset-0 z-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          )}
           aria-label={activationLabel}
         />
       )}
-      <div
-        className={cn(
-          "relative aspect-2/3 overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m transition-colors duration-150 motion-reduce:transition-none sm:rounded-3xl",
-          "group-hover:border-foreground/25 group-has-[:focus-visible]:border-foreground/25 has-aria-expanded:border-foreground/25",
-          SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.highlighted,
-          SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.failed
-        )}
-      >
+      <GalleryCardArtworkFrame ref={anchorBoxRef}>
         <GallerySaveItemArtwork
           displayTitle={group.displayTitle}
           imagePath={imagePath}
@@ -377,9 +408,7 @@ const GallerySaveItem = ({
               : undefined
           }
         />
-        {/* The press is a black step over artwork; the shared press tint is
-            tuned for plain surfaces and would wash out the poster. */}
-        <div className="pointer-events-none absolute inset-0 bg-black/0 shadow-depth-gloss transition-colors duration-150 group-hover:bg-black/20 group-active:bg-black/30 group-has-[:focus-visible]:bg-black/20 group-has-aria-expanded:bg-black/20 motion-reduce:transition-none" />
+        <GalleryCardArtworkGloss />
         {shouldOfferLinkChoice && item && actions.chooseLinks && (
           <Button
             type="button"
@@ -396,7 +425,18 @@ const GallerySaveItem = ({
           </Button>
         )}
         {canOpenMenu && (
-          <div className="absolute right-4 bottom-4 z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none focus-within:pointer-events-auto has-aria-expanded:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7!">
+          // The whole card opens this menu with a right click or long press,
+          // so the trigger only appears for keyboard focus. It stays mounted
+          // because the open menu is anchored to it.
+          <div
+            className={cn(
+              "pointer-events-none absolute z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 focus-within:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7!",
+              pointerAnchor
+                ? "top-(--menu-anchor-top) left-(--menu-anchor-left) -translate-y-full"
+                : "right-4 bottom-4"
+            )}
+            style={menuAnchorStyle}
+          >
             {isSingleItem && item ? (
               <LinkItemMenu
                 item={item}
@@ -406,7 +446,9 @@ const GallerySaveItem = ({
                 isRefreshing={isExtracting}
                 triggerLook="gallery-overlay"
                 menuOpen={isMenuOpen}
-                onMenuOpenChange={setIsMenuOpen}
+                onMenuOpenChange={setMenuOpen}
+                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
+                menuAlign={pointerAnchor ? "start" : "end"}
               />
             ) : (
               <GalleryGroupMenu
@@ -414,12 +456,14 @@ const GallerySaveItem = ({
                 actions={actions}
                 triggerLook="gallery-overlay"
                 menuOpen={isMenuOpen}
-                onMenuOpenChange={setIsMenuOpen}
+                onMenuOpenChange={setMenuOpen}
+                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
+                menuAlign={pointerAnchor ? "start" : "end"}
               />
             )}
           </div>
         )}
-      </div>
+      </GalleryCardArtworkFrame>
       <div className="px-1 pt-3 text-center">
         <ExtractionStatusTitle
           {...statusSpec}
@@ -449,7 +493,7 @@ const GallerySaveItem = ({
         item={item}
         open={isArtworkDialogOpen}
         onOpenChange={setIsArtworkDialogOpen}
-        setArtwork={actions.setArtwork}
+        setArtwork={createGalleryGroupArtworkSetter(group, actions.setArtwork)}
       />
     </article>
   )

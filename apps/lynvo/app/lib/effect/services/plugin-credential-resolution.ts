@@ -3,11 +3,13 @@ import type {
   PluginMetadata,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Effect } from "effect"
+import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
 
 import { getPluginCredentialByDomainForService } from "../../../../workers/d1/plugin-domains"
 import { parseHttpBasicCredential } from "../../plugins/http-basic-credential"
 import { ExtractionError } from "../errors"
 import { requireDatabaseEffectAs } from "../require-database"
+import type { MetadataResult } from "./extraction-types"
 import type { PluginCredentialVaultContract } from "./plugin-credential-vault"
 
 export interface ResolvedPluginCredential {
@@ -113,3 +115,35 @@ export const resolvePluginCredential = Effect.fn(
   })
   return { basicAuth }
 })
+
+/**
+ * Names the Plugin that recognized the URL on a sign-in failure, so the Saved
+ * link can ask for its credentials instead of only reporting the failure.
+ */
+export const attachCredentialSource = (
+  error: ExtractionError,
+  metadata: MetadataResult | undefined
+): ExtractionError => {
+  if (
+    !isCredentialRequiredErrorCode(error.message) ||
+    !metadata?.pluginServerId ||
+    !metadata.pluginId ||
+    !metadata.sourceCredentialKind
+  ) {
+    return error
+  }
+  return new ExtractionError({
+    message: error.message,
+    url: error.url,
+    detail: error.detail,
+    status: error.status,
+    credentialSource: {
+      pluginServerId: metadata.pluginServerId,
+      pluginId: metadata.pluginId,
+      pluginName: metadata.pluginName,
+      sourceName: metadata.sourceName,
+      sourceIconUrl: metadata.sourceIconUrl,
+      sourceCredentialKind: metadata.sourceCredentialKind,
+    },
+  })
+}

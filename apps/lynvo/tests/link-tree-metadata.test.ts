@@ -17,6 +17,12 @@ describe("attachResolvedChildren", () => {
             label: "Playable Item",
             type: "folder" as const,
           },
+          {
+            id: "sibling",
+            url: "https://example.com/playable-item",
+            label: "Sibling with the same URL",
+            type: "folder" as const,
+          },
         ],
       },
     ]
@@ -35,6 +41,7 @@ describe("attachResolvedChildren", () => {
     })
 
     expect(result[0].children?.[0].children).toEqual(resolvedChildren)
+    expect(result[0].children?.[1].children).toBeUndefined()
     expect(source[0].children[0].children).toBeUndefined()
   })
 })

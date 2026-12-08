@@ -38,6 +38,8 @@ When a URL already points to media and passes Lynvo's Direct Media validation, L
 
 Choose a Folder to see its child Media Nodes. If a Folder needs another Extraction, Lynvo resolves it when you open it. Use the breadcrumb or **Back** control to return to a parent Folder. Browser Back and Forward restore folder navigation where available. Press Escape to move to the parent Folder.
 
+Folders list before files. A Folder whose name includes a resolution, such as 1080p or 4K, lists the highest resolution first, then the largest size. Other items list in natural order, so Episode 2 comes before Episode 10.
+
 <DocsScreenshot
   name="opening-links-resolving-folder"
   alt="Lynvo folder browser loading the children of a Folder after opening a Resolvable link"
@@ -46,6 +48,8 @@ Choose a Folder to see its child Media Nodes. If a Folder needs another Extracti
 ### Open a Playable link
 
 Choose a Playable link to open its final URL in the configured Android player. Open an item's menu and choose **Open in** to select a different player for one open. After Lynvo hands the link to a player, it records an opened marker when the handoff is accepted.
+
+Some Resolvable links need resolving before Lynvo can send a final URL. Choose one to resolve it first. If the Source returns one Playable link, Lynvo opens it; if it returns several, Lynvo lists them so you choose one. If resolution fails, the row shows **Couldn’t resolve — retry**. Choose the row again to retry.
 
 ### Mark an item as watched
 

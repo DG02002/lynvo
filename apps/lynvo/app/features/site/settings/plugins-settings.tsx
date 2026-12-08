@@ -3,7 +3,6 @@ import {
   Alert01Icon,
   Delete02Icon,
   Edit02Icon,
-  Link01Icon,
   PlugSocketIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -39,6 +38,7 @@ import {
   SettingsRow,
   SectionHeading,
 } from "./settings-layout"
+import { settingsRowIconClass } from "./settings-layout-classes"
 import { usePluginDomainSettings } from "./use-plugin-domain-settings"
 import { usePluginServerSettings } from "./use-plugin-server-settings"
 
@@ -310,8 +310,8 @@ const AddPluginDomainDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon-sm" />}>
-        <HugeiconsIcon icon={Add01Icon} />
+      <DialogTrigger render={<Button variant="quiet" size="icon-sm" />}>
+        <HugeiconsIcon icon={Add01Icon} className={settingsRowIconClass} />
         <span className="sr-only">Add domain for {plugin.name}</span>
       </DialogTrigger>
       <FormDialogContent
@@ -354,7 +354,7 @@ const AddPluginDomainDialog = ({
                   }
                 />
                 <FieldLabel htmlFor={`plugin-http-basic-${plugin.id}`}>
-                  This domain uses HTTP Basic Auth
+                  This domain requires a username and password
                 </FieldLabel>
               </Field>
               {isPasswordProtected && (
@@ -441,7 +441,7 @@ const PluginDomainList = ({
   onSaveCredential,
   onDeleteDomain,
 }: PluginDomainListProps) => (
-  <div className="ml-[3.25rem] divide-y border-t pr-1">
+  <div className="ml-[3.25rem] divide-y border-t">
     {domains.length === 0 ? (
       <p className="py-4 text-sm text-muted-foreground" role="status">
         No domains configured yet.
@@ -452,6 +452,7 @@ const PluginDomainList = ({
           <PluginCredentialEditor
             key={domain.id}
             domain={domain}
+            pluginIcon={plugin.icon}
             credentialKind={plugin.credentialKind}
             onSave={onSaveCredential}
             onDeleteDomain={onDeleteDomain}
@@ -512,7 +513,10 @@ export const CustomPluginServersSection = ({
   })
 
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      className="flex flex-col gap-3"
+      data-screenshot-target="custom-plugin-servers"
+    >
       <div className="flex items-center justify-between">
         <SectionHeading
           title="Custom Plugin Servers"
@@ -530,14 +534,13 @@ export const CustomPluginServersSection = ({
           <DialogTrigger
             render={
               <Button
-                variant="ghost"
-                size="icon"
-                className="size-8"
+                variant="quiet"
+                size="icon-sm"
                 aria-label="Add Custom Plugin Server"
               />
             }
           >
-            <HugeiconsIcon icon={Add01Icon} />
+            <HugeiconsIcon icon={Add01Icon} className={settingsRowIconClass} />
           </DialogTrigger>
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(isSubmitting) => (
@@ -636,6 +639,7 @@ export const CustomPluginServersSection = ({
 
 interface PluginCredentialEditorProps {
   domain: PluginDomain
+  pluginIcon: LynvoPlugin["icon"]
   credentialKind?: "domain-password" | "http-basic"
   onSave: (
     domainId: string,
@@ -647,6 +651,7 @@ interface PluginCredentialEditorProps {
 
 const PluginCredentialEditor = ({
   domain,
+  pluginIcon,
   credentialKind,
   onSave,
   onDeleteDomain,
@@ -675,17 +680,18 @@ const PluginCredentialEditor = ({
   }
 
   return (
-    <div className="flex min-w-0 flex-col py-3 first:pt-1 last:pb-1">
-      <div className="flex min-h-12 min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <HugeiconsIcon
-            icon={Link01Icon}
-            className="size-5 shrink-0 text-muted-foreground"
-          />
-          <span className="min-w-0 truncate text-sm" title={domain.domain}>
-            {domain.domain}
-          </span>
-        </div>
+    <div className="flex min-w-0 flex-col py-3">
+      <div className="flex min-h-12 min-w-0 items-center justify-between gap-3 pr-1">
+        {/* Domains are stored as hostnames and always used over HTTPS. */}
+        <a
+          href={`https://${domain.domain}`}
+          target="_blank"
+          rel="noreferrer"
+          className="min-w-0 truncate text-sm underline-offset-2 hover:underline focus-visible:underline"
+          title={`https://${domain.domain}`}
+        >
+          https://{domain.domain}
+        </a>
         <div className="flex shrink-0 items-center gap-1">
           <Dialog
             open={isEditing}
@@ -706,16 +712,16 @@ const PluginCredentialEditor = ({
                 />
               }
             >
-              <HugeiconsIcon icon={Edit02Icon} />
+              <HugeiconsIcon
+                icon={Edit02Icon}
+                className={settingsRowIconClass}
+              />
             </DialogTrigger>
             <FormDialogContent
               title="Edit Plugin Credentials"
               description={`Update the credentials Lynvo uses to access ${domain.domain}.`}
               media={
-                <HugeiconsIcon
-                  icon={Link01Icon}
-                  className="mx-auto size-16 text-foreground"
-                />
+                <PluginIcon icon={pluginIcon} className="mx-auto size-16" />
               }
               onSubmit={handleSubmit}
               submitLabel="Save credentials"
@@ -759,7 +765,10 @@ const PluginCredentialEditor = ({
             aria-label={`Remove ${domain.domain}`}
             onClick={() => setIsRemoveDomainDialogOpen(true)}
           >
-            <HugeiconsIcon icon={Delete02Icon} />
+            <HugeiconsIcon
+              icon={Delete02Icon}
+              className={settingsRowIconClass}
+            />
           </Button>
         </div>
       </div>

@@ -7,63 +7,53 @@ export interface ParsedFolderPath {
   ids: string[]
 }
 
-const decodeSearchComponent = (value: string): string | undefined => {
+// React Router re-serializes the query before server rendering, so a raw "/"
+// reaches the server as "%2F" while the browser keeps "/". Decoding through
+// URLSearchParams gives both sides the same folder path; splitting the raw
+// query string would make the server resolve a different folder.
+const readFolderPathValue = (search: string): string | null =>
+  new URLSearchParams(search).get(SAVE_FOLDER_PATH_SEARCH_PARAM)
+
+// Links saved before this format may carry a literal "%" in an id; keep the
+// segment as written rather than dropping the whole folder path.
+const decodeFolderId = (segment: string): string => {
   try {
-    return decodeURIComponent(value.replaceAll("+", " "))
+    return decodeURIComponent(segment)
   } catch {
-    return undefined
+    return segment
   }
 }
 
-const getRawSearchParam = (
-  search: string,
-  parameterName: string
-): string | null => {
-  const query = search.startsWith("?") ? search.slice(1) : search
-  for (const entry of query.split("&")) {
-    if (!entry) {
-      continue
-    }
-    const separatorIndex = entry.indexOf("=")
-    const rawName =
-      separatorIndex === -1 ? entry : entry.slice(0, separatorIndex)
-    if (decodeSearchComponent(rawName) !== parameterName) {
-      continue
-    }
-    return separatorIndex === -1 ? "" : entry.slice(separatorIndex + 1)
-  }
-  return null
-}
+// Escaping "%" keeps decodeURIComponent exact, and escaping "/" keeps an id
+// from being read as a separator, so an opaque identifier may contain a slash.
+const escapeFolderId = (id: string): string =>
+  id.replaceAll("%", "%25").replaceAll("/", "%2F")
 
 export const parseFolderPath = (search: string): ParsedFolderPath => {
-  const rawPath = getRawSearchParam(search, SAVE_FOLDER_PATH_SEARCH_PARAM)
-  if (rawPath === null) {
+  const folderPathValue = readFolderPathValue(search)
+  if (folderPathValue === null) {
     return { hasSearchParam: false, ids: [] }
   }
-  if (rawPath === "") {
-    return { hasSearchParam: true, ids: [] }
-  }
-
-  // Keep slash separators readable in the URL and decode each segment
-  // independently so an opaque identifier may contain an encoded slash.
-  const rawSegments = rawPath.split("/")
-  if (rawSegments.some((segment) => segment === "")) {
+  if (folderPathValue === "") {
     return { hasSearchParam: true, ids: [] }
   }
 
   const ids: string[] = []
-  for (const rawSegment of rawSegments) {
-    const id = decodeSearchComponent(rawSegment)
-    if (!id) {
+  for (const segment of folderPathValue.split("/")) {
+    if (!segment) {
       return { hasSearchParam: true, ids: [] }
     }
-    ids.push(id)
+    ids.push(decodeFolderId(segment))
   }
   return { hasSearchParam: true, ids }
 }
 
+// The value is URI-encoded once so that URLSearchParams decodes it back to the
+// escaped path; the "/" separators stay readable in the URL.
 export const encodeFolderPath = (folderPath: FolderLevel[]): string =>
-  folderPath.map((folder) => encodeURIComponent(folder.id)).join("/")
+  folderPath
+    .map((folder) => encodeURIComponent(escapeFolderId(folder.id)))
+    .join("/")
 
 export const createFolderPathSearch = (
   currentSearch: string,

@@ -137,7 +137,7 @@ interface PluginServerAvatarProps {
 }
 
 const PLUGIN_SERVER_AVATAR_SURFACE_CLASS =
-  "flex shrink-0 items-center justify-center rounded-lg border border-foreground/15 bg-gradient-to-br text-white"
+  "flex shrink-0 items-center justify-center rounded-lg border border-foreground/15 bg-linear-to-br text-white"
 
 export const PluginServerAvatar = ({
   serverId,

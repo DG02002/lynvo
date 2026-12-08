@@ -18,6 +18,7 @@ export const DEFAULT_SOURCE_RETRY_POLICY: PluginRetryPolicy = {
 
 export interface FetchWithSourceRetriesOptions extends Partial<SourceRequestContext> {
   readonly requestReplaySafe?: boolean | undefined
+  readonly maxRedirects?: number | undefined
   readonly now?: (() => number) | undefined
   readonly sleep?: ((delayMs: number) => Promise<void>) | undefined
 }
@@ -87,6 +88,7 @@ export const fetchWithSourceRetries = (
 
     const response = await fetchValidatedUpstream(targetUrl, requestOptions, {
       timeoutMs,
+      maxRedirects: options.maxRedirects,
     })
     return response
   }

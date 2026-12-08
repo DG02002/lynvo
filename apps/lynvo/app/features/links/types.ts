@@ -24,6 +24,7 @@ export interface ExtractedLink {
   size?: string // Human readable size (e.g. "1.5 GB")
   sourceName?: string
   selectable?: boolean // false for non-checkable containers
+  copyOnly?: boolean
   /**
    * Internal marker used by the extraction decision layer to distinguish
    * media node kinds after they have been mapped to the user-facing

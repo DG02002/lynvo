@@ -1,9 +1,17 @@
+import {
+  AlertCircleIcon,
+  PackageSearchIcon,
+  PlayIcon,
+} from "@hugeicons/core-free-icons"
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { useLocation, useNavigate } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SaveListBrowser as SaveListBrowserView } from "~/components/save-list/save-list-browser"
+import { toast } from "~/components/ui/toast"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { withOpenedUrl } from "~/features/links/link-playback-metadata"
 import { TEST_PLAYABLE_EXPIRY_AT_MS } from "~/features/links/testing/constants"
@@ -12,6 +20,7 @@ import type {
   LinkListItem,
   LinkViewItem,
 } from "~/features/links/types"
+import { mapNodeToExtractedLink } from "~/lib/plugin-server-utils"
 
 import { createLinkItemActions } from "../support/link-item-actions"
 import { renderWithMemoryRouter as render } from "../support/render-with-memory-router"
@@ -129,6 +138,12 @@ const createResolvableItem = ({
     },
   },
 })
+
+const renderIconMarkup = (icon: IconSvgElement) =>
+  renderToStaticMarkup(<HugeiconsIcon icon={icon} className="size-6" />)
+
+const getRowIconMarkup = (row: HTMLElement | null) =>
+  row?.querySelector("svg")?.outerHTML
 
 const SavedLinkMetadataHarness = ({
   initialItem,
@@ -882,6 +897,107 @@ describe("SaveListBrowser", () => {
     }
   })
 
+  it("refreshes a previously resolved nested folder without refreshing its parent or sibling", async () => {
+    const folderUrl = "https://index.example.com/folders/alpha"
+    const folder: ExtractedLink = {
+      id: "folder-alpha",
+      url: folderUrl,
+      label: "Folder Alpha",
+      mediaNodeKind: "resolvable",
+      resolutionKind: "folder",
+      childrenResolved: true,
+      children: [
+        {
+          url: "https://media.example/old.mp4",
+          label: "Old file",
+          mediaNodeKind: "playable",
+        },
+      ],
+    }
+    const sibling: ExtractedLink = {
+      id: "folder-beta",
+      label: "Folder Beta",
+      mediaNodeKind: "group",
+      children: [
+        {
+          url: "https://media.example/kept.mp4",
+          label: "Kept file",
+          mediaNodeKind: "playable",
+        },
+      ],
+    }
+    const parent: ExtractedLink = {
+      id: "parent",
+      label: "Parent",
+      mediaNodeKind: "group",
+      children: [folder, sibling],
+    }
+    const expandFolder = vi.fn().mockResolvedValue([
+      {
+        ...parent,
+        children: [
+          {
+            ...folder,
+            children: [
+              {
+                url: "https://media.example/fresh.mp4",
+                label: "Fresh file",
+                mediaNodeKind: "playable",
+              },
+            ],
+          },
+          sibling,
+        ],
+      },
+    ])
+    const actions = createLinkItemActions({ expandFolder })
+    const item: LinkViewItem = {
+      url: "https://index.example.com/",
+      timestamp: Date.now(),
+      metadata: {
+        schemaVersion: 3,
+        source: { sourceName: "Index" },
+        extraction: { extractedLinks: [parent] },
+        playback: { openedUrls: [] },
+      },
+    }
+
+    render(
+      <SaveListBrowser
+        items={[{ ...item, kind: "saved" }]}
+        selectedItemUrl={item.url}
+        onSelectedItemUrlChange={vi.fn()}
+        actions={actions}
+        extractingItems={new Set()}
+        highlightedId={null}
+        isHydrating={false}
+      />
+    )
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu for Folder Alpha" })
+    )
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh" }))
+
+    await waitFor(() =>
+      expect(expandFolder).toHaveBeenCalledExactlyOnceWith(
+        item.url,
+        "folder-alpha",
+        folderUrl
+      )
+    )
+    expect(actions.softRefresh).not.toHaveBeenCalled()
+    expect(actions.hardRefresh).not.toHaveBeenCalled()
+    expect(
+      screen.getAllByRole("button", { name: /^Folder Beta/ })
+    ).not.toHaveLength(0)
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^Folder Alpha/ }).at(-1)!
+    )
+    expect(await screen.findByText("Fresh file")).toBeVisible()
+    expect(screen.queryByText("Old file")).not.toBeInTheDocument()
+  })
+
   it("lazily extracts an unresolved folder when it is opened", async () => {
     Object.defineProperty(HTMLElement.prototype, "scrollTo", {
       configurable: true,
@@ -1103,7 +1219,9 @@ describe("SaveListBrowser", () => {
     expect(sourceName.parentElement).toHaveTextContent("Source Beta·8.2 GB")
     expect(screen.queryByText("1.2 GB")).not.toBeInTheDocument()
     expect(onSelectedItemUrlChange).not.toHaveBeenCalled()
-    expect(expandMirror).toHaveBeenCalledWith(item.url, item.url, false)
+    expect(expandMirror).toHaveBeenCalledWith(item.url, item.url, {
+      bypassCache: false,
+    })
 
     fireEvent.click(
       screen.getByRole("button", { name: "Play from Source Route Alpha" })
@@ -1340,6 +1458,470 @@ describe("SaveListBrowser", () => {
     ).toBeVisible()
   })
 
+  it.each(["success", "failure", "copy-only"])(
+    "copies the correct URL for a nested mirror: %s",
+    async (outcome) => {
+      const itemUrl = "https://source.example/season"
+      const hubCloudUrl = "https://hubcloud.example/drive/file"
+      const resolverUrl = `${hubCloudUrl}#resolve`
+      const pageUrl = "https://rotating-mirror.example/file"
+      const copyOnly = outcome === "copy-only"
+      const mirrorLabel = copyOnly ? "Buzz Server" : "Resolver mirror"
+      const playableUrl = "https://cdn.example/d/file?v=signed"
+      const item = createResolvableItem({
+        url: itemUrl,
+        lazyItemUrl: hubCloudUrl,
+        label: "480p",
+      })
+      item.metadata.playback.resolvedMirrors = {
+        [hubCloudUrl]: [
+          mapNodeToExtractedLink({
+            kind: "resolvable",
+            nodeUrl: copyOnly ? pageUrl : resolverUrl,
+            label: mirrorLabel,
+            resolutionKind: "mirrors",
+            extensions: copyOnly ? { lynvo: { copyOnly: true } } : undefined,
+          }),
+        ],
+      }
+      const expandMirror = vi.fn<LinkItemActions["expandMirror"]>()
+      if (outcome === "success") {
+        expandMirror.mockResolvedValue([
+          {
+            url: playableUrl,
+            label: "Play from Buzz Server",
+            mediaNodeKind: "playable",
+          },
+        ])
+      } else {
+        expandMirror.mockRejectedValue(
+          new Error("Buzz Server returned HTTP 403.")
+        )
+      }
+      const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      const addToast = vi.spyOn(toast, "add")
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText },
+      })
+      try {
+        render(
+          <SaveListBrowser
+            items={[{ ...item, kind: "saved" }]}
+            selectedItemUrl={item.url}
+            onSelectedItemUrlChange={vi.fn()}
+            actions={createLinkItemActions({ expandMirror })}
+            extractingItems={new Set()}
+            highlightedId={null}
+            isHydrating={false}
+          />
+        )
+
+        fireEvent.click(screen.getByRole("button", { name: /^480p/ }))
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: `Open menu for ${mirrorLabel}`,
+          })
+        )
+        if (copyOnly) {
+          expect(
+            screen.queryByRole("menuitem", { name: "Open in" })
+          ).not.toBeInTheDocument()
+        }
+        fireEvent.click(
+          await screen.findByRole("menuitem", { name: "Copy link" })
+        )
+
+        if (copyOnly) {
+          await waitFor(() =>
+            expect(writeText).toHaveBeenCalledExactlyOnceWith(pageUrl)
+          )
+          expect(expandMirror).not.toHaveBeenCalled()
+          return
+        }
+
+        await waitFor(() =>
+          expect(expandMirror).toHaveBeenCalledExactlyOnceWith(
+            itemUrl,
+            resolverUrl,
+            {
+              throwOnError: true,
+            }
+          )
+        )
+        if (outcome === "success") {
+          await waitFor(() =>
+            expect(writeText).toHaveBeenCalledExactlyOnceWith(playableUrl)
+          )
+        } else {
+          await waitFor(() =>
+            expect(addToast).toHaveBeenCalledWith(
+              expect.objectContaining({
+                type: "error",
+                description: "Buzz Server returned HTTP 403.",
+              })
+            )
+          )
+          expect(writeText).not.toHaveBeenCalled()
+        }
+      } finally {
+        addToast.mockRestore()
+        if (clipboard) {
+          Object.defineProperty(navigator, "clipboard", clipboard)
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard")
+        }
+      }
+    }
+  )
+
+  describe("activating an unresolved nested mirror", () => {
+    const itemUrl = "https://source.example/season"
+    const hubCloudUrl = "https://hubcloud.example/drive/file"
+    const resolverUrl = `${hubCloudUrl}#resolve`
+    const playableUrl = "https://cdn.example/d/file?v=signed"
+
+    const createItemWithNestedMirror = (mirror: ExtractedLink) => {
+      const item = createResolvableItem({
+        url: itemUrl,
+        lazyItemUrl: hubCloudUrl,
+        label: "480p",
+      })
+      item.metadata.playback.resolvedMirrors = { [hubCloudUrl]: [mirror] }
+      return item
+    }
+
+    const unresolvedMirror = mapNodeToExtractedLink({
+      kind: "resolvable",
+      nodeUrl: resolverUrl,
+      label: "Resolver mirror",
+      resolutionKind: "mirrors",
+    })
+
+    const renderNestedMirror = (item: LinkViewItem, actions: LinkItemActions) =>
+      render(
+        <SaveListBrowser
+          items={[{ ...item, kind: "saved" }]}
+          selectedItemUrl={item.url}
+          onSelectedItemUrlChange={vi.fn()}
+          actions={actions}
+          extractingItems={new Set()}
+          highlightedId={null}
+          isHydrating={false}
+        />
+      )
+
+    const openTopLevelRow = async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^480p/ }))
+      return screen.findByRole("button", { name: "Resolver mirror" })
+    }
+
+    it("resolves through the plugin server and plays the single playable result", async () => {
+      let finishResolution: ((links: ExtractedLink[]) => void) | undefined
+      const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
+        () =>
+          new Promise<ExtractedLink[] | null>((resolve) => {
+            finishResolution = (links) => resolve(links)
+          })
+      )
+      const play = vi.fn().mockResolvedValue({ accepted: true })
+      const markOpened = vi.fn()
+      renderNestedMirror(
+        createItemWithNestedMirror(unresolvedMirror),
+        createLinkItemActions({ expandMirror, play, markOpened })
+      )
+
+      fireEvent.click(await openTopLevelRow())
+
+      expect(
+        await screen.findByRole("status", {
+          name: "Loading playable links for Resolver mirror…",
+        })
+      ).toBeVisible()
+      expect(expandMirror).toHaveBeenCalledExactlyOnceWith(
+        itemUrl,
+        resolverUrl,
+        { throwOnError: true }
+      )
+      expect(play).not.toHaveBeenCalled()
+
+      finishResolution?.([
+        {
+          url: playableUrl,
+          label: "Play from Buzz Server",
+          mediaNodeKind: "playable",
+          type: "file",
+        },
+      ])
+
+      await waitFor(() =>
+        expect(play).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ url: playableUrl })
+        )
+      )
+      await waitFor(() =>
+        expect(markOpened).toHaveBeenCalledWith(itemUrl, hubCloudUrl)
+      )
+      expect(
+        screen.queryByRole("status", {
+          name: "Loading playable links for Resolver mirror…",
+        })
+      ).not.toBeInTheDocument()
+    })
+
+    it("shows several playable results as child rows instead of playing one", async () => {
+      const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(async () => [
+        {
+          url: `${playableUrl}&quality=720`,
+          label: "Play 720p",
+          mediaNodeKind: "playable",
+          type: "file",
+        },
+        {
+          url: `${playableUrl}&quality=1080`,
+          label: "Play 1080p",
+          mediaNodeKind: "playable",
+          type: "file",
+        },
+      ])
+      const play = vi.fn().mockResolvedValue({ accepted: true })
+      renderNestedMirror(
+        createItemWithNestedMirror(unresolvedMirror),
+        createLinkItemActions({ expandMirror, play })
+      )
+
+      fireEvent.click(await openTopLevelRow())
+
+      expect(await screen.findByText("Play 720p")).toBeVisible()
+      expect(screen.getByText("Play 1080p")).toBeVisible()
+      expect(play).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole("button", { name: "Play 1080p" }))
+
+      await waitFor(() =>
+        expect(play).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ url: `${playableUrl}&quality=1080` })
+        )
+      )
+    })
+
+    it("does not play the resolver URL when resolution fails", async () => {
+      const expandMirror = vi
+        .fn<LinkItemActions["expandMirror"]>()
+        .mockRejectedValue(new Error("Buzz Server returned HTTP 403."))
+      const play = vi.fn().mockResolvedValue({ accepted: true })
+      const markOpened = vi.fn()
+      const addToast = vi.spyOn(toast, "add")
+      try {
+        renderNestedMirror(
+          createItemWithNestedMirror(unresolvedMirror),
+          createLinkItemActions({ expandMirror, play, markOpened })
+        )
+
+        fireEvent.click(await openTopLevelRow())
+
+        await waitFor(() =>
+          expect(addToast).toHaveBeenCalledWith(
+            expect.objectContaining({
+              type: "error",
+              description: "Buzz Server returned HTTP 403.",
+            })
+          )
+        )
+        expect(expandMirror).toHaveBeenCalledExactlyOnceWith(
+          itemUrl,
+          resolverUrl,
+          { throwOnError: true }
+        )
+        expect(play).not.toHaveBeenCalled()
+        expect(markOpened).not.toHaveBeenCalled()
+        expect(
+          screen.queryByRole("status", {
+            name: "Loading playable links for Resolver mirror…",
+          })
+        ).not.toBeInTheDocument()
+      } finally {
+        addToast.mockRestore()
+      }
+    })
+
+    it("falls back to writeText when ClipboardItem rejects a promise payload", async () => {
+      const clipboardDescriptor = Object.getOwnPropertyDescriptor(
+        navigator,
+        "clipboard"
+      )
+      const clipboardItemDescriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        "ClipboardItem"
+      )
+      const write = vi.fn().mockResolvedValue(undefined)
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(globalThis, "ClipboardItem", {
+        configurable: true,
+        value: function () {
+          throw new TypeError("Promise clipboard data is unsupported")
+        },
+      })
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write, writeText },
+      })
+      try {
+        const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
+          async () => [
+            {
+              url: playableUrl,
+              label: "Play from Buzz Server",
+              mediaNodeKind: "playable",
+              type: "file",
+            },
+          ]
+        )
+        renderNestedMirror(
+          createItemWithNestedMirror(unresolvedMirror),
+          createLinkItemActions({ expandMirror })
+        )
+
+        fireEvent.click(await openTopLevelRow())
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Open menu for Resolver mirror",
+          })
+        )
+        const expansionCountBeforeCopy = expandMirror.mock.calls.length
+        fireEvent.click(
+          await screen.findByRole("menuitem", { name: "Copy link" })
+        )
+
+        await waitFor(() =>
+          expect(writeText).toHaveBeenCalledExactlyOnceWith(playableUrl)
+        )
+        expect(write).not.toHaveBeenCalled()
+        expect(expandMirror).toHaveBeenCalledTimes(expansionCountBeforeCopy + 1)
+        expect(expandMirror).toHaveBeenLastCalledWith(itemUrl, resolverUrl, {
+          throwOnError: true,
+        })
+      } finally {
+        if (clipboardItemDescriptor) {
+          Object.defineProperty(
+            globalThis,
+            "ClipboardItem",
+            clipboardItemDescriptor
+          )
+        } else {
+          Reflect.deleteProperty(globalThis, "ClipboardItem")
+        }
+        if (clipboardDescriptor) {
+          Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard")
+        }
+      }
+    })
+
+    it("falls back to writeText when clipboard.write rejects with TypeError", async () => {
+      const clipboardDescriptor = Object.getOwnPropertyDescriptor(
+        navigator,
+        "clipboard"
+      )
+      const clipboardItemDescriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        "ClipboardItem"
+      )
+      const write = vi
+        .fn()
+        .mockRejectedValue(
+          new TypeError("Promise clipboard data is unsupported")
+        )
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(globalThis, "ClipboardItem", {
+        configurable: true,
+        value: function () {},
+      })
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write, writeText },
+      })
+      try {
+        const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
+          async () => [
+            {
+              url: playableUrl,
+              label: "Play from Buzz Server",
+              mediaNodeKind: "playable",
+              type: "file",
+            },
+          ]
+        )
+        renderNestedMirror(
+          createItemWithNestedMirror(unresolvedMirror),
+          createLinkItemActions({ expandMirror })
+        )
+
+        fireEvent.click(await openTopLevelRow())
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Open menu for Resolver mirror",
+          })
+        )
+        fireEvent.click(
+          await screen.findByRole("menuitem", { name: "Copy link" })
+        )
+
+        await waitFor(() =>
+          expect(writeText).toHaveBeenCalledExactlyOnceWith(playableUrl)
+        )
+        expect(write).toHaveBeenCalledOnce()
+      } finally {
+        if (clipboardItemDescriptor) {
+          Object.defineProperty(
+            globalThis,
+            "ClipboardItem",
+            clipboardItemDescriptor
+          )
+        } else {
+          Reflect.deleteProperty(globalThis, "ClipboardItem")
+        }
+        if (clipboardDescriptor) {
+          Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard")
+        }
+      }
+    })
+
+    it("plays a playable nested mirror directly without resolving it", async () => {
+      const expandMirror = vi.fn<LinkItemActions["expandMirror"]>()
+      const play = vi.fn().mockResolvedValue({ accepted: true })
+      const markOpened = vi.fn()
+      renderNestedMirror(
+        createItemWithNestedMirror({
+          url: playableUrl,
+          label: "Direct mirror",
+          mediaNodeKind: "playable",
+          type: "file",
+        }),
+        createLinkItemActions({ expandMirror, play, markOpened })
+      )
+
+      fireEvent.click(await screen.findByRole("button", { name: /^480p/ }))
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Direct mirror" })
+      )
+
+      await waitFor(() =>
+        expect(play).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ url: playableUrl })
+        )
+      )
+      expect(expandMirror).not.toHaveBeenCalled()
+      await waitFor(() =>
+        expect(markOpened).toHaveBeenCalledWith(itemUrl, hubCloudUrl)
+      )
+    })
+  })
+
   it("preserves cached mirrors when refresh is clicked during an external resolve", async () => {
     const lazyItemUrl = "https://resolver-beta.example/cached-playable-item"
     const item: LinkViewItem = {
@@ -1507,6 +2089,98 @@ describe("SaveListBrowser", () => {
     fireEvent.click(itemButton)
     expect(await screen.findByText("Fresh cached mirror")).toBeVisible()
   })
+
+  it("shows a failed icon and retry label when resolution fails without mirrors", async () => {
+    const lazyItemUrl = "https://resolver-beta.example/failed-resolution-icon"
+    const item = createResolvableItem({
+      url: "https://source-alpha.example/failed-resolution-icon",
+      lazyItemUrl,
+      label: "Failed Resolution Icon Item",
+    })
+
+    render(
+      <SaveListBrowser
+        items={[{ ...item, kind: "saved" }]}
+        selectedItemUrl={item.url}
+        onSelectedItemUrlChange={vi.fn()}
+        actions={createLinkItemActions({
+          expandMirror: vi.fn().mockResolvedValue(null),
+        })}
+        extractingItems={new Set()}
+        highlightedId={null}
+        isHydrating={false}
+      />
+    )
+    const itemButton = screen.getByRole("button", {
+      name: "Failed Resolution Icon Item, new",
+    })
+    const itemRow = itemButton.parentElement
+    expect(getRowIconMarkup(itemRow)).toBe(renderIconMarkup(PackageSearchIcon))
+
+    fireEvent.click(itemButton)
+
+    await waitFor(() => {
+      expect(itemRow).toHaveAttribute("data-resolution-state", "failed")
+    })
+    expect(getRowIconMarkup(itemRow)).toBe(renderIconMarkup(AlertCircleIcon))
+    expect(itemRow?.querySelector('[role="alert"]')).toHaveTextContent(
+      "Couldn’t resolve — retry"
+    )
+  })
+
+  it.each([
+    {
+      outcome: "unresolved mirror",
+      mirror: mapNodeToExtractedLink({
+        kind: "resolvable",
+        nodeUrl: "https://hubcloud.example/drive/unresolved-mirror",
+        label: "HubCloud mirror",
+        resolutionKind: "mirrors",
+      }),
+      expectedIcon: PackageSearchIcon,
+    },
+    {
+      outcome: "playable mirror",
+      mirror: {
+        url: "https://cdn.example/playable-mirror.mp4",
+        label: "Playable mirror",
+        mediaNodeKind: "playable",
+        type: "file",
+      } satisfies ExtractedLink,
+      expectedIcon: PlayIcon,
+    },
+  ])(
+    "shows the expected row icon for an $outcome",
+    async ({ mirror, expectedIcon }) => {
+      const lazyItemUrl = "https://resolver-beta.example/mirror-icon-item"
+      const item = createResolvableItem({
+        url: "https://source-alpha.example/mirror-icon-item",
+        lazyItemUrl,
+        label: "Mirror Icon Item",
+      })
+      item.metadata.playback.resolvedMirrors = { [lazyItemUrl]: [mirror] }
+
+      render(
+        <SaveListBrowser
+          items={[{ ...item, kind: "saved" }]}
+          selectedItemUrl={item.url}
+          onSelectedItemUrlChange={vi.fn()}
+          actions={createLinkItemActions()}
+          extractingItems={new Set()}
+          highlightedId={null}
+          isHydrating={false}
+        />
+      )
+      fireEvent.click(screen.getByRole("button", { name: /^Mirror Icon Item/ }))
+
+      const mirrorButton = await screen.findByRole("button", {
+        name: mirror.label,
+      })
+      expect(getRowIconMarkup(mirrorButton.parentElement)).toBe(
+        renderIconMarkup(expectedIcon)
+      )
+    }
+  )
 
   it("keeps fresh mirrors expanded when an older resolution finishes", async () => {
     const lazyItemUrl = "https://resolver-beta.example/stale-resolution"
@@ -2136,7 +2810,7 @@ describe("SaveListBrowser", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
 
-    expect(actions.hardRefresh).toHaveBeenCalledOnce()
-    expect(actions.hardRefresh).toHaveBeenCalledWith(item.url)
+    expect(actions.retry).toHaveBeenCalledOnce()
+    expect(actions.retry).toHaveBeenCalledWith(item.url)
   })
 })

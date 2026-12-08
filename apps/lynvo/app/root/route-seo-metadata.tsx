@@ -1,4 +1,5 @@
-import { useLocation } from "react-router"
+import { Schema } from "effect"
+import { useLocation, useMatches } from "react-router"
 
 export const PRODUCTION_ORIGIN = "https://lynvo.dg02002.workers.dev"
 
@@ -20,6 +21,15 @@ const PUBLIC_EXACT_PATHS = new Set([
 
 export const PUBLIC_SITEMAP_PATHS = [...PUBLIC_EXACT_PATHS]
 
+const changelogPostDataSchema = Schema.Struct({
+  changelogPostExists: Schema.Literal(true),
+})
+
+export const hasValidChangelogPostMatch = (
+  matches: readonly { readonly loaderData: unknown }[]
+) =>
+  matches.some((match) => Schema.is(changelogPostDataSchema)(match.loaderData))
+
 const normalizePathname = (pathname: string) => {
   if (pathname === "/") {
     return pathname
@@ -27,15 +37,29 @@ const normalizePathname = (pathname: string) => {
   return pathname.replace(/\/+$/, "")
 }
 
-const isPublicPath = (pathname: string) =>
+export const isPublicPath = (pathname: string, changelogPostExists = false) =>
   PUBLIC_EXACT_PATHS.has(pathname) ||
+  (pathname.startsWith("/changelog/") && changelogPostExists) ||
   pathname.startsWith("/docs/") ||
   pathname.startsWith("/developer/")
 
+export const getCanonicalUrl = (pathname: string, search: string) => {
+  const canonicalUrl = `${PRODUCTION_ORIGIN}${normalizePathname(pathname)}`
+  if (!pathname.startsWith("/changelog")) {
+    return canonicalUrl
+  }
+  const type = new URLSearchParams(search).get("type")
+  return type === "general" || type === "plugin-server"
+    ? `${canonicalUrl}?type=${type}`
+    : canonicalUrl
+}
+
 export const RouteSeoMetadata = () => {
-  const pathname = normalizePathname(useLocation().pathname)
-  const indexable = isPublicPath(pathname)
-  const canonicalUrl = `${PRODUCTION_ORIGIN}${pathname}`
+  const location = useLocation()
+  const pathname = normalizePathname(location.pathname)
+  const changelogPostExists = hasValidChangelogPostMatch(useMatches())
+  const indexable = isPublicPath(pathname, changelogPostExists)
+  const canonicalUrl = getCanonicalUrl(pathname, location.search)
   const socialImageUrl = `${PRODUCTION_ORIGIN}/icons/brand/logo-512x512.png`
 
   return (

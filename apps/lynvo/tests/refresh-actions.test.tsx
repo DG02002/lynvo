@@ -174,6 +174,68 @@ describe("link refresh actions", () => {
     )
   })
 
+  it("keeps every link when a failed Saved link is retried", async () => {
+    const item: LinkViewItem = {
+      url: "https://source.example/show",
+      timestamp: 1,
+      metadata: {
+        schemaVersion: 3,
+        source: {},
+        extraction: { extractedLinks: [] },
+        playback: { openedUrls: [] },
+      },
+    }
+    const links = [
+      {
+        url: "https://cdn.example/show-episode-one.mp4",
+        label: "Episode one",
+        type: "file" as const,
+        mediaNodeKind: "playable" as const,
+      },
+      {
+        url: "https://cdn.example/show-episode-two.mp4",
+        label: "Episode two",
+        type: "file" as const,
+        mediaNodeKind: "playable" as const,
+      },
+    ]
+    vi.spyOn(extractionOrchestration, "prepareSource").mockResolvedValue({
+      metadata: {},
+      mergedMeta: {},
+      presentation: { kind: "selectionDialog", links },
+    })
+    const updateLinks = vi.fn()
+    const openSelectionDialog = vi.fn()
+    const { result } = renderHook(() =>
+      useRefreshActions({
+        links: [{ ...item, kind: "saved" }],
+        updateLinks,
+        appendDebugLog: vi.fn(),
+        cacheResolvedMirrors: vi.fn(),
+        openSelectionDialog,
+        extractingItems: new Set(),
+        runWithExtractingItem: async (_itemKey, task) => task(),
+        ensureSessionIdentity: async () => true,
+      })
+    )
+
+    await act(async () => {
+      await result.current.handleRetry(item.url)
+    })
+
+    expect(openSelectionDialog).not.toHaveBeenCalled()
+    expect(updateLinks).toHaveBeenCalledWith(
+      item.url,
+      links,
+      expect.objectContaining({
+        debugLogEntry: expect.objectContaining({
+          outcome: "complete",
+          nodeCount: 2,
+        }),
+      })
+    )
+  })
+
   it("returns persisted mirrors without repeating extraction", async () => {
     const lazyItemUrl = "https://resolver.example/playable-item-one"
     const mirrors = [
@@ -262,7 +324,11 @@ describe("link refresh actions", () => {
     )
 
     await expect(
-      act(() => result.current.handleMirrorExpand(item.url, lazyItemUrl, true))
+      act(() =>
+        result.current.handleMirrorExpand(item.url, lazyItemUrl, {
+          bypassCache: true,
+        })
+      )
     ).rejects.toThrow("cache bypass reached Plugin Server boundary")
 
     expect(runWithExtractingItem).toHaveBeenCalledOnce()

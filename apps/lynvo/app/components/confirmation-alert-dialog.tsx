@@ -16,8 +16,11 @@ interface ConfirmationAlertDialogProps {
   title: ReactNode
   description: ReactNode
   media?: ReactNode
+  /** Extra content, such as form fields, between the text and the actions. */
+  children?: ReactNode
   confirmLabel: ReactNode
   onConfirm: () => void
+  confirmForm?: string
   cancelLabel?: ReactNode | null
   confirmVariant?: React.ComponentProps<typeof Button>["variant"]
   disabled?: boolean
@@ -30,8 +33,10 @@ export function ConfirmationAlertDialog({
   title,
   description,
   media,
+  children,
   confirmLabel,
   onConfirm,
+  confirmForm,
   cancelLabel = "Cancel",
   confirmVariant = "default",
   disabled = false,
@@ -44,13 +49,16 @@ export function ConfirmationAlertDialog({
       <AlertDialogContent initialFocus={cancelRef} size="hero">
         {media}
         <AlertDialogHeroHeader title={title} description={description} />
+        {children}
         <div className="mt-4 flex w-full flex-col gap-3">
           <AlertDialogAction
+            type={confirmForm ? "submit" : "button"}
+            form={confirmForm}
             size="lg"
             className="h-13.5 w-full"
             variant={confirmVariant}
             disabled={disabled || pending}
-            onClick={onConfirm}
+            onClick={confirmForm ? undefined : onConfirm}
           >
             {pending && <Spinner data-icon="inline-start" aria-hidden="true" />}
             {confirmLabel}
@@ -60,7 +68,7 @@ export function ConfirmationAlertDialog({
               ref={cancelRef}
               size="lg"
               className="h-13.5 w-full"
-              disabled={disabled || pending}
+              disabled={pending}
             >
               {cancelLabel}
             </AlertDialogCancel>

@@ -1,24 +1,57 @@
-import { HomeSaveDemo } from "./home-save-demo"
-import { HomeScreenshotFrame } from "./home-screenshot-frame"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { cn } from "~/lib/utils"
 
-export const HomeHero = () => {
-  return (
-    <section className="relative flex min-h-[90vh] w-full flex-col items-center justify-center overflow-hidden bg-background px-0 pt-32 pb-20 lg:pt-36">
-      <div className="relative z-10 flex w-full flex-col items-center gap-10 px-6 md:px-8 lg:px-10 xl:px-14">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <h1 className="t-stagger-line t-stagger-line--2 mt-8 max-w-4xl text-balance text-5xl font-normal md:text-7xl lg:text-display">
-            Save it here. Open it in an Android player.
-          </h1>
-          <p className="t-stagger-line t-stagger-line--3 mt-2 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-            Use the Lynvo website in any browser to save supported video links
-            in a library that stays in sync, then open each URL in the selected
-            player on Android TV, an Android phone, or an Android tablet.
-          </p>
-        </div>
+import { HomeScreenshotPicture } from "./home-screenshot-frame"
+import { HOME_SECTION_PB_CLASS } from "./home-sections"
 
-        <HomeSaveDemo />
+// The framed hero capture is 2940 x 1792: the 1470 x 836 viewport at 2x, with
+// the postprocess backdrop and frame baked in (see frameScreenshot in
+// scripts/frame-screenshot.mjs). Re-check after capturing.
+const HERO_APP_IMAGE_HEIGHT = 1792
+const HERO_PHONE_IMAGE_HEIGHT = 1594
+const HERO_ALT = "Lynvo in a browser window showing the Library in Gallery view"
+
+export const HomeHero = () => (
+  <section
+    className={cn(
+      "relative flex w-full flex-col gap-12 overflow-x-clip bg-background pt-10 md:pt-32 lg:pt-36",
+      HOME_SECTION_PB_CLASS
+    )}
+  >
+    <div className={cn(PAGE_GUTTER_CLASS, "relative z-10 w-full")}>
+      <div className="flex max-w-4xl flex-col gap-4">
+        <h1 className="t-stagger-line t-stagger-line--2 mt-8 text-balance text-5xl font-normal md:text-7xl lg:text-display">
+          Save it here. Open it in an Android player.
+        </h1>
+        <p className="t-stagger-line t-stagger-line--3 mt-2 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
+          Use Lynvo in any browser to save supported links to your Library. Then
+          open them in an Android player on Android TV, an Android phone, or an
+          Android tablet.
+        </p>
       </div>
-      <HomeScreenshotFrame />
-    </section>
-  )
-}
+    </div>
+
+    <HomeScreenshotPicture
+      name="home-hero-app"
+      theme="light"
+      alt={HERO_ALT}
+      desktopHeight={HERO_APP_IMAGE_HEIGHT}
+      phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
+      desktopSizes="100vw"
+      phoneSizes="100vw"
+      loading="eager"
+      fetchPriority="high"
+    />
+    <HomeScreenshotPicture
+      name="home-hero-app"
+      theme="dark"
+      alt={HERO_ALT}
+      desktopHeight={HERO_APP_IMAGE_HEIGHT}
+      phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
+      desktopSizes="100vw"
+      phoneSizes="100vw"
+      loading="eager"
+      fetchPriority="high"
+    />
+  </section>
+)

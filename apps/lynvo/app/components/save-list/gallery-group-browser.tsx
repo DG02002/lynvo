@@ -14,6 +14,7 @@ import {
 } from "~/features/links/media-artwork"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
@@ -36,7 +37,6 @@ import {
 } from "./media-list-row"
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
-import { compareByEpisodeNumber } from "./save-list-browser-model"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   GALLERY_GROUP_CONTENT_CLASS,
@@ -59,6 +59,7 @@ interface GalleryGroupItemRowProps {
   readonly itemLabel: string
   readonly displayTitle: string
   readonly titleDisplay: FolderTitleDisplay
+  readonly showYear: number | undefined
   readonly shouldShowRowArtwork: boolean
   readonly artworkSource: GalleryItemArtworkSource | undefined
 }
@@ -72,6 +73,7 @@ const GalleryGroupItemRow = ({
   itemLabel,
   displayTitle,
   titleDisplay,
+  showYear,
   shouldShowRowArtwork,
   artworkSource,
 }: GalleryGroupItemRowProps) => {
@@ -100,7 +102,10 @@ const GalleryGroupItemRow = ({
   const episodeStill = useFinderEpisodeStill(
     isEpisodeRow ? artworkSource.label : itemLabel,
     undefined,
-    shouldShowRowArtwork && isEpisodeRow
+    {
+      isEnabled: shouldShowRowArtwork && isEpisodeRow,
+      showYear,
+    }
   )
   const seasonPoster = useFinderArtwork(
     isSeasonFolder ? artworkSource.request : undefined,
@@ -150,6 +155,7 @@ const GalleryGroupItemRow = ({
               imagePath={rowArtwork.imagePath}
               imageType={rowArtwork.imageType}
               isLookupPending={rowArtwork.isLookupPending}
+              hasNoEpisodeStill={isEpisodeRow && episodeStill.hasNoEpisodeStill}
             />
           </span>
         ) : (
@@ -258,24 +264,22 @@ export const GalleryGroupBrowser = ({
       item,
       itemLabel: itemLabels[itemIndex] ?? "",
       artworkSource: itemArtworkSources[itemIndex],
-      originalIndex: itemIndex,
+      artworkRequest: getMediaArtworkRequest(itemLabels[itemIndex] ?? ""),
     }))
-    if (!canShowEpisodeNames) {
-      return itemEntries
-    }
-    return itemEntries.toSorted((firstEntry, secondEntry) =>
-      compareByEpisodeNumber(
-        {
-          label: firstEntry.itemLabel,
-          originalIndex: firstEntry.originalIndex,
-        },
-        {
-          label: secondEntry.itemLabel,
-          originalIndex: secondEntry.originalIndex,
-        }
-      )
-    )
-  }, [group.items, itemLabels, itemArtworkSources, canShowEpisodeNames])
+    return sortMediaEntries(itemEntries, (entry) => ({
+      label: entry.itemLabel,
+      isFolder: false,
+      sizeBytes: 0,
+      seasonNumber:
+        entry.artworkSource?.kind === "episode"
+          ? entry.artworkRequest?.seasonNumber
+          : undefined,
+      episodeNumber:
+        entry.artworkSource?.kind === "episode"
+          ? entry.artworkRequest?.episodeNumber
+          : undefined,
+    }))
+  }, [group.items, itemLabels, itemArtworkSources])
 
   return (
     <section className="flex h-svh flex-col overflow-hidden bg-background">
@@ -340,6 +344,7 @@ export const GalleryGroupBrowser = ({
                   itemLabel={itemLabel}
                   displayTitle={displayTitle}
                   titleDisplay={groupTitleDisplay}
+                  showYear={group.artworkRequest?.year}
                   shouldShowRowArtwork={
                     group.artworkRequest?.mediaKind === "tv" &&
                     artworkSource !== undefined

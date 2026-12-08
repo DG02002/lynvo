@@ -7,6 +7,7 @@ import {
   type MediaArtworkResult,
 } from "~shared/api-contracts"
 import {
+  getMediaArtworkEpisodeTitleCacheKeyParts,
   getMediaArtworkTitleMatchCacheKeyParts,
   isCurrentMediaArtworkTitleMatchVersion,
   isUnresolvedMediaArtworkResult,
@@ -34,13 +35,31 @@ export const getMediaArtworkKey = (request: MediaArtworkRequest): string => {
     request.seasonNumber ?? "",
     request.episodeNumber ?? "",
   ]
-  keyParts.push(...getMediaArtworkTitleMatchCacheKeyParts(request))
+  keyParts.push(
+    ...getMediaArtworkTitleMatchCacheKeyParts(request),
+    ...getMediaArtworkEpisodeTitleCacheKeyParts(request)
+  )
   return keyParts.join("|")
 }
 
-const mediaArtworkResults = new Map<string, MediaArtworkResult | null>()
+// A transient failure is stored as a marker rather than an absent entry: an
+// absent entry reads as "still loading", which would keep the row on its
+// skeleton until a reload.
+export const MEDIA_ARTWORK_LOOKUP_FAILED = Symbol("media-artwork-lookup-failed")
+
+export type MediaArtworkSnapshot =
+  | MediaArtworkResult
+  | null
+  | typeof MEDIA_ARTWORK_LOOKUP_FAILED
+  | undefined
+
+const mediaArtworkResults = new Map<
+  string,
+  MediaArtworkResult | null | typeof MEDIA_ARTWORK_LOOKUP_FAILED
+>()
 const mediaArtworkListeners = new Map<string, Set<() => void>>()
 const pendingMediaArtworkRequests = new Map<string, MediaArtworkRequest>()
+const storageCheckedMediaArtworkKeys = new Set<string>()
 let mediaArtworkFlushTimer: ReturnType<typeof setTimeout> | undefined
 
 interface CachedMediaArtworkEntry {
@@ -173,9 +192,30 @@ export const subscribeToMediaArtwork = (
   }
 }
 
+// Reading the browser cache here, during render, lets a cached poster paint
+// with its card instead of one frame later. Each key is read once.
+export const getMediaArtworkSnapshotForKey = (
+  key: string
+): MediaArtworkSnapshot => {
+  if (
+    !mediaArtworkResults.has(key) &&
+    !storageCheckedMediaArtworkKeys.has(key)
+  ) {
+    storageCheckedMediaArtworkKeys.add(key)
+    const cachedResult = readCachedMediaArtwork(key)
+    if (cachedResult !== undefined) {
+      mediaArtworkResults.set(key, cachedResult)
+    }
+  }
+  return mediaArtworkResults.get(key)
+}
+
 export const getMediaArtworkForKey = (
   key: string
-): MediaArtworkResult | null | undefined => mediaArtworkResults.get(key)
+): MediaArtworkResult | null | undefined => {
+  const snapshot = getMediaArtworkSnapshotForKey(key)
+  return snapshot === MEDIA_ARTWORK_LOOKUP_FAILED ? undefined : snapshot
+}
 
 const scheduleMediaArtworkFlush = (): void => {
   if (mediaArtworkFlushTimer !== undefined) {
@@ -191,12 +231,15 @@ export const requestMediaArtwork = (
   key: string,
   request: MediaArtworkRequest
 ): void => {
+  // A consumer asking again (such as a remount) retries a failed lookup.
+  if (mediaArtworkResults.get(key) === MEDIA_ARTWORK_LOOKUP_FAILED) {
+    mediaArtworkResults.delete(key)
+  }
   if (mediaArtworkResults.has(key) || pendingMediaArtworkRequests.has(key)) {
     return
   }
-  const cachedResult = readCachedMediaArtwork(key)
+  const cachedResult = getMediaArtworkForKey(key)
   if (cachedResult !== undefined) {
-    mediaArtworkResults.set(key, cachedResult)
     notifyMediaArtworkListeners(key)
     return
   }
@@ -253,7 +296,7 @@ const flushPendingMediaArtwork = async (): Promise<void> => {
         // Provider-transient failures arrive as data with a marker; treat
         // them like transport failures so the next mount retries instead
         // of negative-caching a day of missing posters.
-        mediaArtworkResults.delete(key)
+        mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
         notifyMediaArtworkListeners(key)
         return
       }
@@ -263,10 +306,10 @@ const flushPendingMediaArtwork = async (): Promise<void> => {
     })
   } catch {
     batchEntries.forEach(([key]) => {
-      // Transient failures are not negative-cached: the entry stays absent so
-      // the next mount retries instead of hiding posters for the whole
-      // session.
-      mediaArtworkResults.delete(key)
+      // Transient failures are not negative-cached: the marker is not
+      // persisted, so the next mount retries instead of hiding posters for
+      // the whole session.
+      mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
       notifyMediaArtworkListeners(key)
     })
   }

@@ -1,11 +1,11 @@
 import {
-  CopyIcon,
+  Copy01Icon,
   Delete02Icon,
-  EllipsisIcon,
+  MoreHorizontalIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
@@ -17,11 +17,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { showLinkCopiedToast } from "~/lib/toast-notifications"
+import { notifyClipboardWrite } from "~/lib/clipboard-events"
+import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 interface ResolvableLinkMenuProps {
   itemLabel: string
-  onCopyLink: () => void
+  onCopyLink: () => void | Promise<void>
   onRefresh: () => void
   onRemove: () => void
 }
@@ -33,6 +34,26 @@ export const ResolvableLinkMenu = ({
   onRemove,
 }: ResolvableLinkMenuProps) => {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
+  const copyInFlight = useRef(false)
+
+  const handleCopy = async () => {
+    if (copyInFlight.current) {
+      return
+    }
+    copyInFlight.current = true
+    try {
+      await onCopyLink()
+      notifyClipboardWrite()
+      showLinkCopiedToast()
+    } catch (error) {
+      showErrorToast({
+        title: "Couldn’t copy the link",
+        description: error instanceof Error ? error.message : undefined,
+      })
+    } finally {
+      copyInFlight.current = false
+    }
+  }
 
   return (
     <>
@@ -40,20 +61,15 @@ export const ResolvableLinkMenu = ({
         <DropdownMenuTrigger
           render={
             <MenuTriggerButton look="media-row">
-              <HugeiconsIcon icon={EllipsisIcon} />
+              <HugeiconsIcon icon={MoreHorizontalIcon} />
               <span className="sr-only">Open menu for {itemLabel}</span>
             </MenuTriggerButton>
           }
         />
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuGroup>
-            <DropdownMenuItem
-              onClick={() => {
-                onCopyLink()
-                showLinkCopiedToast()
-              }}
-            >
-              <HugeiconsIcon icon={CopyIcon} />
+            <DropdownMenuItem onClick={() => void handleCopy()}>
+              <HugeiconsIcon icon={Copy01Icon} />
               Copy link
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onRefresh}>

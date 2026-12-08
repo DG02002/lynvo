@@ -2,6 +2,8 @@ import * as React from "react"
 
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { cn } from "~/lib/utils"
 
 const createPolicySectionId = (title: string) =>
   title
@@ -49,11 +51,12 @@ export function PolicyLayout({
   })
 
   return (
-    <article className="w-full px-6 py-12 font-normal md:px-8 lg:px-10 xl:px-14">
+    <article className={cn(PAGE_GUTTER_CLASS, "w-full py-12 font-normal")}>
       <MobilePageOutline
         headings={outlineHeadings}
         targetId="policy-content"
         revealAfterSelector="#policy-content > p:first-child"
+        bleedToGutter
         className="-mt-12 xl:hidden"
       />
 

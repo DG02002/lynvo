@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { selectBestSearchResult } from "../../workers/media-metadata/search-result-selection"
+import {
+  canSearchEpisodesByTitle,
+  selectBestSearchResult,
+  selectEpisodeByTitle,
+} from "../../workers/media-metadata/search-result-selection"
 
 const result = (title: string, providerId: number, year?: number) => ({
   providerId,
@@ -111,5 +115,138 @@ describe("search result selection", () => {
       result("The Avengers", 24428, 2012),
     ])
     expect(selected?.providerId).toBe(101)
+  })
+})
+
+describe("episode title selection", () => {
+  const episode = (
+    title: string,
+    seasonNumber: number,
+    episodeNumber: number
+  ) => ({
+    title,
+    seasonNumber,
+    episodeNumber,
+  })
+
+  it("selects the one episode whose title ends with the filename title", () => {
+    const selected = selectEpisodeByTitle("The Platoon Leaders Real Feelings", [
+      episode(
+        "Narumi's Week at Work - Day 1: The Platoon Leaders' Real Feelings",
+        0,
+        33
+      ),
+      episode("The Ambush", 1, 1),
+    ])
+    expect(selected?.episodeNumber).toBe(33)
+  })
+
+  it("prefers an exact title over a suffix match", () => {
+    const selected = selectEpisodeByTitle("The Platoon Leaders Real Feelings", [
+      episode(
+        "Narumi's Week at Work - Day 1: The Platoon Leaders' Real Feelings",
+        0,
+        33
+      ),
+      episode("The Platoon Leaders Real Feelings", 1, 9),
+    ])
+    expect(selected?.seasonNumber).toBe(1)
+  })
+
+  it("selects nothing when more than one episode matches", () => {
+    expect(
+      selectEpisodeByTitle("The Vice-Captains Troubles", [
+        episode("Day 2: The Vice-Captain's Troubles", 0, 34),
+        episode("Day 2: The Vice-Captain's Troubles", 1, 2),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("does not match a title that only shares its ending with a longer word", () => {
+    expect(
+      selectEpisodeByTitle("Real Feelings", [episode("Unreal Feelings", 1, 2)])
+    ).toBeUndefined()
+  })
+
+  it("does not select an episode for a generic episode label", () => {
+    expect(
+      selectEpisodeByTitle("Episode 1", [episode("Recap - Episode 1", 0, 1)])
+    ).toBeUndefined()
+    expect(
+      selectEpisodeByTitle("Part 2", [episode("Part 2", 1, 2)])
+    ).toBeUndefined()
+  })
+
+  it("selects an exact title with a single distinctive word", () => {
+    const selected = selectEpisodeByTitle("Special Part 1", [
+      episode("Special: Part 1", 0, 2),
+      episode("Special: Part 2", 0, 3),
+    ])
+    expect(selected?.seasonNumber).toBe(0)
+    expect(selected?.episodeNumber).toBe(2)
+  })
+
+  it("does not select a single distinctive word by suffix alone", () => {
+    expect(
+      selectEpisodeByTitle("Special Part 1", [
+        episode("Bonus Special Part 1", 0, 2),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("selects nothing when a single-word exact title appears in two seasons", () => {
+    expect(
+      selectEpisodeByTitle("Special Part 1", [
+        episode("Special: Part 1", 0, 2),
+        episode("Special: Part 1", 1, 2),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("selects a short exact title that is unique across seasons", () => {
+    const selected = selectEpisodeByTitle("Wall", [
+      episode("Wall", 1, 19),
+      episode("The Ambush", 1, 1),
+    ])
+    expect(selected?.seasonNumber).toBe(1)
+    expect(selected?.episodeNumber).toBe(19)
+  })
+
+  it("selects nothing when a short exact title appears in two episodes", () => {
+    expect(
+      selectEpisodeByTitle("Wall", [
+        episode("Wall", 1, 19),
+        episode("Wall", 0, 3),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("does not select a short single word by suffix alone", () => {
+    expect(
+      selectEpisodeByTitle("Wall", [episode("The Great Wall", 1, 19)])
+    ).toBeUndefined()
+  })
+
+  it("does not select an episode for a generic label with a number", () => {
+    expect(
+      selectEpisodeByTitle("Ep 3", [episode("Ep 3", 1, 3)])
+    ).toBeUndefined()
+    expect(selectEpisodeByTitle("Ep3", [episode("Ep3", 1, 3)])).toBeUndefined()
+  })
+})
+
+describe("episode title search gate", () => {
+  it("allows a short title with a distinctive word", () => {
+    expect(canSearchEpisodesByTitle("Wall")).toBe(true)
+  })
+
+  it("rejects generic labels, bare digits, and tiny words", () => {
+    expect(canSearchEpisodesByTitle("Episode 1")).toBe(false)
+    expect(canSearchEpisodesByTitle("Part 2")).toBe(false)
+    expect(canSearchEpisodesByTitle("Ep 12")).toBe(false)
+    expect(canSearchEpisodesByTitle("Ep 3")).toBe(false)
+    expect(canSearchEpisodesByTitle("12")).toBe(false)
+    expect(canSearchEpisodesByTitle("Ok")).toBe(false)
+    expect(canSearchEpisodesByTitle("A")).toBe(false)
   })
 })

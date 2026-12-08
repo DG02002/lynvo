@@ -1,8 +1,14 @@
-import { Delete02Icon, EllipsisIcon } from "@hugeicons/core-free-icons"
+import {
+  AiImageEditIcon,
+  Delete02Icon,
+  MoreHorizontalIcon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
+import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
+import { ChangeArtworkDialog } from "~/components/links/change-artwork-dialog"
 import {
   MenuTriggerButton,
   type MenuTriggerLook,
@@ -12,8 +18,10 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { linkCopy } from "~/features/links/link-copy"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { GalleryGroup } from "~/features/links/media-artwork"
 import { formatItemCount } from "~/lib/format-item-count"
@@ -25,6 +33,23 @@ interface GalleryGroupMenuProps {
   readonly triggerLook: MenuTriggerLook
   readonly menuOpen?: boolean
   readonly onMenuOpenChange?: (open: boolean) => void
+  readonly onMenuOpenChangeComplete?: (open: boolean) => void
+  /** "start" when the trigger sits at a pointer, so the menu opens beside it. */
+  readonly menuAlign?: "start" | "end"
+}
+
+export const createGalleryGroupArtworkSetter = (
+  group: GalleryGroup,
+  setArtwork: LinkItemActions["setArtwork"]
+): LinkItemActions["setArtwork"] => {
+  if (!setArtwork) {
+    return undefined
+  }
+  return (_itemUrl: string, identity: MediaArtworkIdentity) => {
+    for (const item of group.items) {
+      setArtwork(item.url, identity)
+    }
+  }
 }
 
 export const GalleryGroupMenu = ({
@@ -34,8 +59,12 @@ export const GalleryGroupMenu = ({
   triggerLook,
   menuOpen,
   onMenuOpenChange,
+  onMenuOpenChangeComplete,
+  menuAlign = "end",
 }: GalleryGroupMenuProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [isArtworkDialogOpen, setIsArtworkDialogOpen] = useState(false)
+  const { setArtwork } = actions
   const itemCountLabel = formatItemCount(group.items.length)
 
   const removeAllItems = () => {
@@ -47,21 +76,36 @@ export const GalleryGroupMenu = ({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={onMenuOpenChange}
+        onOpenChangeComplete={onMenuOpenChangeComplete}
+      >
         <DropdownMenuTrigger
           render={
             <MenuTriggerButton
               look={triggerLook}
               aria-label={`Open menu for ${group.displayTitle}`}
             >
-              <HugeiconsIcon icon={EllipsisIcon} />
+              <HugeiconsIcon icon={MoreHorizontalIcon} />
               <span className="sr-only">
                 Open menu for {group.displayTitle}
               </span>
             </MenuTriggerButton>
           }
         />
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align={menuAlign} className="w-48">
+          {setArtwork && (
+            <>
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => setIsArtworkDialogOpen(true)}>
+                  <HugeiconsIcon icon={AiImageEditIcon} />
+                  {linkCopy.actions.changeArtwork}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuGroup>
             <DropdownMenuItem
               variant="destructive"
@@ -73,6 +117,14 @@ export const GalleryGroupMenu = ({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      {/* The group shows the first stored pick, so a new pick is written to
+          every member to keep them from disagreeing. */}
+      <ChangeArtworkDialog
+        item={group.items[0]}
+        open={isArtworkDialogOpen}
+        onOpenChange={setIsArtworkDialogOpen}
+        setArtwork={createGalleryGroupArtworkSetter(group, setArtwork)}
+      />
       <ConfirmationAlertDialog
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}

@@ -10,11 +10,9 @@ export const useAnimationActivity = <
 >(): AnimationActivity<ElementType> => {
   const animationContainerRef = useRef<ElementType>(null)
   const [isInViewport, setIsInViewport] = useState(true)
-  const [isPageVisible, setIsPageVisible] = useState(
-    () =>
-      globalThis.document === undefined ||
-      document.visibilityState === "visible"
-  )
+  // Start visible on both server and client so hydration matches even when the
+  // page loads in a background tab; the effect corrects it after mount.
+  const [isPageVisible, setIsPageVisible] = useState(true)
 
   useEffect(() => {
     const updatePageVisibility = () =>

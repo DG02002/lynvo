@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Skeleton } from "~/components/ui/skeleton"
 import {
@@ -80,6 +80,7 @@ const TmdbImageContent = ({
 }: TmdbImageProps) => {
   const [isPreviewLoaded, setIsPreviewLoaded] = useState(false)
   const [isFullLoaded, setIsFullLoaded] = useState(false)
+  const [wasFullCachedOnMount, setWasFullCachedOnMount] = useState(false)
   const previewImageRef = useRef<HTMLImageElement | null>(null)
   const fullImageRef = useRef<HTMLImageElement | null>(null)
 
@@ -91,14 +92,17 @@ const TmdbImageContent = ({
   const fullSrcSet =
     path && !isRemotePath ? getTmdbImageSrcSet(path, imageType) : undefined
 
-  useEffect(() => {
+  // Layout effects run before paint, so an image the browser already has
+  // shows with its card instead of after an empty frame.
+  useLayoutEffect(() => {
     if (hasImageLoaded(previewImageRef.current)) {
       setIsPreviewLoaded(true)
     }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hasImageLoaded(fullImageRef.current)) {
+      setWasFullCachedOnMount(true)
       setIsFullLoaded(true)
     }
   }, [])
@@ -142,6 +146,7 @@ const TmdbImageContent = ({
         className={cn(
           "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
           isFullLoaded ? "opacity-100" : "opacity-0",
+          wasFullCachedOnMount && "transition-none",
           className
         )}
         loading={isLazy ? "lazy" : "eager"}

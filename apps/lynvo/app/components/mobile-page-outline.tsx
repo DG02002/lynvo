@@ -16,11 +16,13 @@ const getOutlineScrollOffset = () => (window.innerWidth >= 768 ? 112 : 96)
 
 export function MobilePageOutline({
   className,
+  bleedToGutter = false,
   headings: providedHeadings,
   revealAfterSelector,
   targetId,
 }: {
   className?: string
+  bleedToGutter?: boolean
   headings?: readonly PageHeading[]
   revealAfterSelector?: string
   targetId?: string
@@ -88,7 +90,8 @@ export function MobilePageOutline({
     <nav
       aria-label="On this page"
       className={cn(
-        "sticky top-14 z-40 -mx-6 -mb-10 h-10 md:top-16 md:-mx-8 md:-mb-12 md:h-12",
+        "sticky top-14 z-40 -mb-10 h-10 md:top-16 md:-mb-12 md:h-12",
+        bleedToGutter && "-mx-6 lg:-mx-8 xl:-mx-10",
         className
       )}
     >
@@ -99,7 +102,7 @@ export function MobilePageOutline({
         tabIndex={visible ? undefined : -1}
         onClick={() => visible && setOpen((current) => !current)}
         className={cn(
-          "flex min-h-10 w-full items-center justify-between gap-4 border-b bg-background/95 px-6 text-left text-xs font-normal backdrop-blur-xl transition-colors-opacity duration-300 ease-out-smooth hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-muted/60 md:min-h-12 md:px-8",
+          "flex min-h-10 w-full items-center justify-between gap-4 border-b bg-background/95 px-6 text-left text-xs font-normal backdrop-blur-xl transition-colors-opacity duration-300 ease-out-smooth hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-muted/60 md:min-h-12 lg:px-8 xl:px-10",
           visible ? "opacity-100" : "pointer-events-none opacity-0"
         )}
       >
@@ -124,7 +127,7 @@ export function MobilePageOutline({
         )}
       >
         <div className="overflow-y-auto overscroll-contain">
-          <ul className="flex max-h-[min(65svh,32rem)] flex-col px-6 py-3 md:px-8 md:py-4">
+          <ul className="flex max-h-[min(65svh,32rem)] flex-col px-6 py-3 md:py-4 lg:px-8 xl:px-10">
             {headings.map((heading) => {
               const active = heading.id === activeHeading.id
 

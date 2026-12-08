@@ -73,7 +73,7 @@ export const useAsyncResource = <Result>(
   const previousDependencySignal = useRef<object | undefined>(undefined)
   // The dependency array is this hook's public parameter, so it cannot be an
   // array literal at this call site.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
   const dependencySignal = useMemo(() => ({}), dependencies)
 
   useEffect(() => {
@@ -157,6 +157,8 @@ export const useAsyncResource = <Result>(
       Date.now() - cachedEntry.cachedAt < cacheTtlMs
 
     if (cachedEntry) {
+      // A cache-key change must replace the previous resource's data.
+      // oxlint-disable-next-line react/set-state-in-effect
       setData(cachedEntry.data)
       setIsLoading(false)
     } else {

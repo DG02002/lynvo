@@ -1,8 +1,4 @@
-import {
-  ArrowDown01Icon,
-  Folder02Icon,
-  PlayIcon,
-} from "@hugeicons/core-free-icons"
+import { Copy01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useMemo, useState, type ReactNode, type RefObject } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
@@ -32,7 +28,9 @@ import {
   isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
+import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { copyLinkWithFeedback } from "~/lib/clipboard-events"
 import {
   openInSpecificPlayerForHandoff,
   type PlayerDefinition,
@@ -45,6 +43,7 @@ import {
   FinderArtworkDisplay,
   useFinderEpisodeStill,
 } from "./finder-media-artwork"
+import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import {
   MediaListRowMeta,
   MediaListRow,
@@ -53,12 +52,10 @@ import {
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
 import {
-  compareByEpisodeNumber,
   getFolderIcon,
   getFolderVisualState,
   getItemTitle,
   getResolvableSourceName,
-  type FolderLevel,
 } from "./save-list-browser-model"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
@@ -87,20 +84,6 @@ interface FinderEmptyStateProps {
   extractingItems: Set<string>
   onExit: () => void
   contentRef: RefObject<HTMLDivElement | null>
-}
-
-interface FolderTreeProps {
-  rootLabel: string
-  folderPath: FolderLevel[]
-  links: ExtractedLink[]
-  onSelectRoot: () => void
-  onSelectFolder: (link: ExtractedLink, path: FolderLevel[]) => void
-}
-
-interface MobileFolderTreeToggleProps {
-  currentFolderLabel: string
-  isOpen: boolean
-  onToggle: () => void
 }
 
 interface ShowFolderArtworkRequestOptions {
@@ -224,153 +207,6 @@ const SaveListBrowserItemIcon = ({
   )
 }
 
-const isVisibleTreeFolder = (link: ExtractedLink) =>
-  getMediaNodeInteractionState(link).isFolder &&
-  !isMirrorResolvableMediaNode(link)
-
-const MobileFolderTreeToggle = ({
-  currentFolderLabel,
-  isOpen,
-  onToggle,
-}: MobileFolderTreeToggleProps) => (
-  <Button
-    type="button"
-    variant="finder-row"
-    size="finder-row"
-    className="md:hidden"
-    aria-expanded={isOpen}
-    aria-label={isOpen ? "Collapse folder tree" : "Expand folder tree"}
-    onClick={onToggle}
-  >
-    <SaveListRowIcon>
-      <HugeiconsIcon icon={Folder02Icon} className="size-6" />
-    </SaveListRowIcon>
-    <span className="min-w-0 flex-1 truncate">{currentFolderLabel}</span>
-    <span className="flex size-9 shrink-0 items-center justify-center">
-      <HugeiconsIcon
-        icon={ArrowDown01Icon}
-        className={cn("size-4 transition-transform", isOpen && "rotate-180")}
-      />
-    </span>
-  </Button>
-)
-
-const FolderTree = ({
-  rootLabel,
-  folderPath,
-  links,
-  onSelectRoot,
-  onSelectFolder,
-}: FolderTreeProps) => {
-  const renderFolders = (
-    folderLinks: ExtractedLink[],
-    parentPath: FolderLevel[]
-  ) => {
-    const visibleFolderLinks = folderLinks.filter(isVisibleTreeFolder)
-    const activeFolderIndex = visibleFolderLinks.findIndex((link) =>
-      folderPath.some((folder) => folder.id === getMediaNodeKey(link))
-    )
-
-    return visibleFolderLinks.map((link, index) => {
-      const linkKey = getMediaNodeKey(link)
-      const path = [...parentPath, { id: linkKey, label: link.label }]
-      const isCurrent = folderPath.at(-1)?.id === linkKey
-      const isInPath = folderPath.some((folder) => folder.id === linkKey)
-      const isLastFolder = index === visibleFolderLinks.length - 1
-      const doesActiveBranchContinue = activeFolderIndex > index
-
-      return (
-        <div key={linkKey} className="relative flex min-w-0 flex-col gap-1">
-          {!isLastFolder && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute inset-y-0 -left-3 w-px",
-                doesActiveBranchContinue ? "bg-link" : "bg-border/60"
-              )}
-            />
-          )}
-          <div
-            className={cn(
-              "group relative before:absolute before:top-0 before:bottom-1/2 before:-left-3 before:w-px after:absolute after:top-1/2 after:-left-3 after:h-px after:w-3",
-              isInPath || doesActiveBranchContinue
-                ? "before:bg-link"
-                : "before:bg-border/60",
-              isInPath ? "after:bg-link" : "after:bg-border/60"
-            )}
-          >
-            <button
-              type="button"
-              aria-label={link.label}
-              aria-current={isCurrent ? "page" : undefined}
-              data-folder-state={getFolderVisualState(link, isInPath)}
-              className={cn(
-                "absolute inset-0 cursor-pointer rounded-lg transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:bg-accent",
-                isCurrent && "bg-accent"
-              )}
-              onClick={() => onSelectFolder(link, path)}
-            />
-            <div
-              className={cn(
-                "pointer-events-none relative flex h-auto min-h-9 w-full gap-2 whitespace-normal px-2 py-1.5 text-left text-sm font-normal transition-none group-hover:text-accent-foreground",
-                isCurrent && "text-accent-foreground"
-              )}
-            >
-              <HugeiconsIcon
-                icon={getFolderIcon(link, isInPath)}
-                className="shrink-0"
-              />
-              <ExpandableFilename
-                value={link.label}
-                className="w-0 min-w-0 flex-1"
-                isInsideActivationOverlay
-              />
-            </div>
-          </div>
-          {link.children?.some(isVisibleTreeFolder) && (
-            <div className="ml-4 flex min-w-0 flex-col gap-1 pl-3">
-              {renderFolders(link.children, path)}
-            </div>
-          )}
-        </div>
-      )
-    })
-  }
-
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <div className="group relative">
-        <button
-          type="button"
-          aria-label={rootLabel}
-          aria-current={folderPath.length === 0 ? "page" : undefined}
-          className={cn(
-            "absolute inset-0 cursor-pointer rounded-lg transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:bg-accent",
-            folderPath.length === 0 && "bg-accent"
-          )}
-          onClick={onSelectRoot}
-        />
-        <div
-          className={cn(
-            "pointer-events-none relative flex h-auto min-h-9 w-full gap-2 whitespace-normal px-2 py-1.5 text-left text-sm font-normal transition-none group-hover:text-accent-foreground",
-            folderPath.length === 0 && "text-accent-foreground"
-          )}
-        >
-          <HugeiconsIcon icon={Folder02Icon} className="shrink-0" />
-          <ExpandableFilename
-            value={rootLabel}
-            className="w-0 min-w-0 flex-1"
-            isInsideActivationOverlay
-          />
-        </div>
-      </div>
-      <div className="ml-4 flex min-w-0 flex-col gap-1 pl-3">
-        {renderFolders(links, [])}
-      </div>
-    </div>
-  )
-}
-
 const FinderEmptyState = ({
   item,
   actions,
@@ -435,11 +271,13 @@ interface FinderBrowserLinkRowProps {
   readonly actions: LinkItemActions
   readonly extractingItems: Set<string>
   readonly parentFolderName?: string
+  readonly showYear?: number
   readonly isEpisodeListing: boolean
   readonly shouldStackEpisodeStill: boolean
   readonly titleDisplay: FolderTitleDisplay
   readonly displayTitle: string
   readonly onActivate: () => void
+  readonly onRefreshFolder: (linkKey: string, folderUrl: string) => void
 }
 
 const FinderBrowserLinkRow = ({
@@ -449,26 +287,31 @@ const FinderBrowserLinkRow = ({
   actions,
   extractingItems,
   parentFolderName,
+  showYear,
   isEpisodeListing,
   shouldStackEpisodeStill,
   titleDisplay,
   displayTitle,
   onActivate,
+  onRefreshFolder,
 }: FinderBrowserLinkRowProps) => {
   const currentTimeMs = useMinuteTimeBucket()
   const linkTarget = getMediaNodeTargetOrUndefined(link)
   const { isFolder } = getMediaNodeInteractionState(link)
+  const folderUrl =
+    isFolder && link.mediaNodeKind !== "group" && !link.copyOnly
+      ? linkTarget
+      : undefined
   const isEpisodeRow =
     isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
   const shouldShowEpisodeStillForLink = isEpisodeRow
   const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
   const isResolving =
     linkTarget !== undefined && extractingItems.has(linkTarget)
-  const episodeStill = useFinderEpisodeStill(
-    link.label,
-    parentFolderName,
-    shouldShowEpisodeStillForLink
-  )
+  const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
+    isEnabled: shouldShowEpisodeStillForLink,
+    showYear,
+  })
   const rowDisplayTitle =
     isEpisodeRow && titleDisplay === "episode"
       ? episodeStill.episodeDisplayTitle
@@ -506,9 +349,17 @@ const FinderBrowserLinkRow = ({
       imagePath={episodeStill.imagePath}
       imageType={episodeStill.imageType}
       isLookupPending={episodeStill.isLookupPending}
+      hasNoEpisodeStill={episodeStill.hasNoEpisodeStill}
     />
   )
   const renderRowIcon = (): ReactNode => {
+    if (link.copyOnly) {
+      return (
+        <SaveListRowIcon>
+          <HugeiconsIcon icon={Copy01Icon} className="size-6" />
+        </SaveListRowIcon>
+      )
+    }
     if (!shouldShowEpisodeStillForLink) {
       if (isEpisodeRow) {
         return (
@@ -548,11 +399,11 @@ const FinderBrowserLinkRow = ({
     )
   }
   const rowIcon = renderRowIcon()
-  const copyLink = () => {
+  const copyLink = async () => {
     if (linkTarget === undefined) {
       return
     }
-    void navigator.clipboard.writeText(linkTarget)
+    await navigator.clipboard.writeText(linkTarget)
   }
   const openLinkInPlayer = (player: PlayerDefinition) => {
     if (linkTarget === undefined) {
@@ -599,7 +450,10 @@ const FinderBrowserLinkRow = ({
             itemLabel={link.label}
             onCopyLink={copyLink}
             onOpenInPlayer={openLinkInPlayer}
-            isPlayable={!isFolder}
+            onRefresh={
+              folderUrl ? () => onRefreshFolder(linkKey, folderUrl) : undefined
+            }
+            isPlayable={!isFolder && !link.copyOnly}
             removeRequest={
               isFolder
                 ? {
@@ -613,7 +467,11 @@ const FinderBrowserLinkRow = ({
           />
         ) : undefined
       }
-      onActivate={onActivate}
+      onActivate={
+        link.copyOnly && linkTarget
+          ? () => void copyLinkWithFeedback(linkTarget)
+          : onActivate
+      }
       isOpened={link.opened === true}
       shouldStackIconOnMobile={shouldStackIconOnMobile}
       buttonClassName={isExpired ? "text-muted-foreground" : undefined}
@@ -637,6 +495,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     contentRef,
     openFolder,
     openLink,
+    refreshFolder,
     navigateToParentFolder,
     selectRoot,
   } = useFinderBrowserState({ item, actions, onExit })
@@ -705,27 +564,10 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       seasonNumber: sharedSeasonIdentity.seasonNumber,
     }
   }, [item, sharedSeasonIdentity])
-  const sortedCurrentLinks = useMemo(() => {
-    if (!sharedSeasonIdentity) {
-      return currentLinks
-    }
-    const linkEntries = currentLinks.map((link, linkIndex) => ({
-      link,
-      linkIndex,
-    }))
-    return linkEntries
-      .toSorted((firstEntry, secondEntry) =>
-        compareByEpisodeNumber(
-          { label: firstEntry.link.label, originalIndex: firstEntry.linkIndex },
-          {
-            label: secondEntry.link.label,
-            originalIndex: secondEntry.linkIndex,
-          },
-          parentFolderName
-        )
-      )
-      .map((entry) => entry.link)
-  }, [currentLinks, parentFolderName, sharedSeasonIdentity])
+  const sortedCurrentLinks = useMemo(
+    () => sortMediaNodes(currentLinks),
+    [currentLinks]
+  )
   const [titleDisplay, toggleTitleDisplay] = useFolderTitleDisplay(
     shouldShowRowPosters ? "episode" : "filename"
   )
@@ -873,6 +715,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     hasEpisodeMarker(link.label, parentFolderName)
                       ? {
                           parentFolderName,
+                          showYear: seasonArtworkRequest?.year,
                           titleDisplay: currentTitleDisplay,
                           stackOnMobile: Boolean(sharedSeasonIdentity),
                         }
@@ -895,6 +738,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 actions={actions}
                 extractingItems={extractingItems}
                 parentFolderName={parentFolderName}
+                showYear={seasonArtworkRequest?.year}
                 isEpisodeListing={isEpisodeListing}
                 shouldStackEpisodeStill={
                   isEpisodeListing && sharedSeasonIdentity !== undefined
@@ -902,6 +746,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 titleDisplay={currentTitleDisplay}
                 displayTitle={getRowDisplayTitle(link)}
                 onActivate={() => void openLink(link)}
+                onRefreshFolder={refreshFolder}
               />
             )
           })}

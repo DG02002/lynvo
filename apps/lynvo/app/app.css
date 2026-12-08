@@ -6,6 +6,254 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@layer components {
+  .changelog-timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4rem;
+    margin-inline: auto;
+  }
+
+  .changelog-timeline::before,
+  .changelog-post-layout::before {
+    position: absolute;
+    top: 8px;
+    bottom: 0;
+    left: 9px;
+    width: 1px;
+    background: color-mix(in oklab, var(--border) 75%, transparent);
+    content: "";
+  }
+
+  .changelog-timeline__group,
+  .changelog-post-layout {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 48rem) minmax(0, 1fr);
+    align-items: start;
+    width: 100%;
+  }
+
+  .changelog-timeline__date,
+  .changelog-post__date {
+    position: sticky;
+    top: 5rem;
+    grid-column: 1;
+    align-self: start;
+    height: fit-content;
+    padding-left: 25px;
+    color: color-mix(in oklab, var(--foreground) 88%, transparent);
+  }
+
+  .changelog-timeline__date::before,
+  .changelog-post__date::before {
+    position: absolute;
+    top: 5px;
+    left: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--foreground) 32%, transparent);
+    content: "";
+  }
+
+  .changelog-timeline__date[data-current="true"]::before,
+  .changelog-post__date[data-current="true"]::before {
+    background: var(--warning);
+  }
+
+  .changelog-timeline__posts {
+    grid-column: 2;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4rem;
+  }
+
+  .changelog-timeline__post {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .changelog-timeline__title,
+  .changelog-post__title {
+    color: var(--foreground);
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.125;
+    text-wrap: pretty;
+  }
+
+  .changelog-timeline__title a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .changelog-timeline__content,
+  .changelog-post__content {
+    margin-block-start: calc(var(--typeset-flow) * 2);
+    --typeset-size: 17px;
+    --typeset-leading: 1.6;
+    font-size: var(--typeset-size);
+    line-height: var(--typeset-leading);
+  }
+
+  .changelog-post__content h2 {
+    font-size: 1.4118em;
+    line-height: 1.3333;
+  }
+
+  .changelog-timeline__content > .text-pretty + section,
+  .changelog-post__content > .text-pretty + section {
+    margin-block-start: calc(var(--typeset-flow) * 1.8);
+  }
+
+  .changelog-post-layout {
+    min-height: 100%;
+  }
+
+  .changelog-post__date {
+    grid-row: 1;
+  }
+
+  .changelog-post {
+    grid-column: 2;
+    min-width: 0;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .changelog-post__header {
+    margin-bottom: 0;
+  }
+
+  .changelog-update-groups {
+    margin-block-start: calc(var(--typeset-flow) * 1.8);
+    font-size: var(--typeset-size);
+    line-height: var(--typeset-leading);
+  }
+
+  .changelog-update-groups h3 {
+    margin-block: 0;
+    font-size: var(--typeset-size);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .changelog-update-groups [data-slot="accordion-content"] {
+    margin-block-start: 0;
+    padding: 0 !important;
+  }
+
+  .changelog-update-item .changelog-area-badge {
+    margin-inline-end: 0.375rem;
+  }
+
+  .changelog-update-groups [data-slot="accordion-content"] > div {
+    font-size: var(--typeset-size);
+    line-height: var(--typeset-leading);
+    padding: 0 0 1rem !important;
+  }
+
+  .changelog-update-groups li:first-child {
+    margin-block-start: 0;
+  }
+
+  .changelog-area-badge {
+    --changelog-area-color: var(--foreground);
+
+    display: inline-flex;
+    width: fit-content;
+    height: auto;
+    min-height: 1.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+    border-radius: 9999px;
+    padding-block: 0.3em;
+    padding-inline: 0.625em 0.75em;
+    background: var(--background);
+    color: inherit;
+    font-size: 0.875em;
+    font-weight: 400;
+    line-height: 1.35;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .changelog-area-badge[data-tone="success"] {
+    --changelog-area-color: var(--success-foreground);
+  }
+
+  .changelog-area-badge[data-tone="warning"] {
+    --changelog-area-color: var(--warning-foreground);
+  }
+
+  .changelog-area-badge[data-tone="link"] {
+    --changelog-area-color: var(--link);
+  }
+
+  .changelog-area-badge[data-tone="stable"] {
+    --changelog-area-color: var(--stable-foreground);
+  }
+
+  .changelog-area-badge__dot {
+    width: 0.625em;
+    height: 0.625em;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--changelog-area-color);
+  }
+
+  .changelog-area-badge__label {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+@media (max-width: 1099px) {
+  .changelog-timeline::before,
+  .changelog-post-layout::before {
+    display: none;
+  }
+
+  .changelog-timeline__group,
+  .changelog-post-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .changelog-timeline__date,
+  .changelog-post__date {
+    position: relative;
+    top: auto;
+    grid-column: 1;
+    grid-row: auto;
+    padding-left: 0;
+  }
+
+  .changelog-timeline__date::before,
+  .changelog-post__date::before {
+    display: none;
+  }
+
+  .changelog-timeline__posts,
+  .changelog-post {
+    grid-column: 1;
+  }
+}
+
+.changelog-tabs-scope [data-slot="tabs-trigger"][data-active] {
+  border-color: transparent;
+  background-color: transparent;
+}
+
 @theme inline {
   --font-inter: "Inter Variable", sans-serif;
   --font-heading: var(--font-sans);
@@ -39,11 +287,6 @@
   --color-link: var(--link);
   /* Keep opened states on their original sky accent, separate from links. */
   --color-opened: var(--color-sky-500);
-  --color-frame-600: var(--frame-600);
-  --color-frame-700: var(--frame-700);
-  --color-frame-800: var(--frame-800);
-  --color-frame-900: var(--frame-900);
-  --color-frame-950: var(--frame-950);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -94,8 +337,6 @@
   --color-mac-green: #28c840;
   --drop-shadow-cursor: 0 2px 2px rgb(0 0 0 / 0.25);
   --shadow-window-dot: inset 0 0 0 0.5px rgb(0 0 0 / 0.18);
-  --shadow-tv-frame: 0 30px 60px -28px rgb(0 0 0 / 0.7);
-  --shadow-phone-frame: 0 24px 40px -14px rgb(0 0 0 / 0.75);
   /* The docs card's hover shadow is identical in both modes today; only the
      resting shadow flips. */
   --shadow-docs-card-hover:
@@ -192,13 +433,6 @@
   --stable: oklch(27.4% 0.072 132.109);
   --stable-foreground: oklch(93.8% 0.127 124.321);
   --link: oklch(62.3% 0.214 259.815);
-  /* Mode-independent ramp for the home page's Android device-frame
-     illustration; it must not flip when the theme changes. */
-  --frame-600: oklch(43.9% 0 0);
-  --frame-700: oklch(37.1% 0 0);
-  --frame-800: oklch(26.9% 0 0);
-  --frame-900: oklch(20.5% 0 0);
-  --frame-950: oklch(14.5% 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -405,84 +639,6 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18));
 }
 
-.home-demo-clipboard-reveal {
-  transform-origin: left top;
-  transition-timing-function: var(--ease-out-strong);
-}
-
-@keyframes home-demo-item-swap {
-  from {
-    opacity: 0.35;
-    transform: translateY(-0.35rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.home-save-demo[data-demo-item-created="true"]
-  .home-demo-library-item:first-child {
-  animation: home-demo-item-swap 420ms var(--ease-out-strong) both;
-}
-
-.home-screenshot-stage {
-  --home-screenshot-frame-width: min(
-    var(--home-screenshot-desktop-frame-width),
-    var(--home-screenshot-frame-max-width)
-  );
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-}
-
-.home-screenshot-frame {
-  flex: none;
-  width: var(--home-screenshot-frame-width);
-  padding: var(--home-screenshot-frame-padding);
-  border-radius: var(--home-screenshot-frame-radius);
-  background: var(--home-screenshot-frame-color);
-  box-shadow: var(--home-screenshot-frame-shadow);
-}
-
-.home-screenshot-frame__image {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--home-screenshot-screen-radius);
-}
-
-@media (max-width: 767px) {
-  .home-screenshot-stage {
-    --home-screenshot-frame-width: var(--home-screenshot-phone-frame-width);
-  }
-}
-
-@keyframes home-demo-layer-in {
-  from {
-    opacity: 0;
-    transform: translateY(-0.25rem) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.home-demo-menu {
-  animation: home-demo-layer-in 180ms var(--ease-out-strong) both;
-}
-
-.home-demo-remove-dialog {
-  animation: page-fade 160ms var(--ease-out-strong) both;
-}
-
-.home-demo-remove-dialog__surface {
-  animation: home-demo-layer-in 220ms var(--ease-out-strong) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .clipboard-icon-shimmer {
     animation: none;
@@ -491,16 +647,6 @@
 
   .home-demo-cursor {
     display: none;
-  }
-
-  .home-demo-clipboard-reveal,
-  .home-save-demo[data-demo-item-created="true"]
-    .home-demo-library-item:first-child,
-  .home-demo-menu,
-  .home-demo-remove-dialog,
-  .home-demo-remove-dialog__surface {
-    animation: none;
-    transition: none;
   }
 }
 
@@ -659,6 +805,33 @@
   flex-direction: column;
 }
 
+/* This stays unlayered so it overrides the typeset list spacing in changelog accordions. */
+.changelog-update-groups ul {
+  margin-block: 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+.changelog-update-groups li {
+  color: color-mix(in oklab, var(--foreground) 80%, var(--background));
+  margin-block: 0.5rem 0;
+  padding-inline-start: 0.25em;
+}
+
+.changelog-update-groups li:first-child {
+  margin-block-start: 0;
+}
+
+.changelog-update-groups li::marker {
+  color: var(--foreground);
+}
+
+.changelog-update-groups
+  [data-slot="accordion-item"]
+  + [data-slot="accordion-item"] {
+  border-top: 1px solid var(--border);
+}
+
 .dark .docs-content .shiki {
   color: var(--shiki-dark) !important;
   background-color: transparent !important;
@@ -701,9 +874,10 @@
   }
 }
 
+/* Desktop puts the copy on the left and the card stack on the right. The front
+   card drops past the showcase bottom, which clips it. */
 .player-showcase {
   position: relative;
-  min-height: 46rem;
   overflow: hidden;
 }
 
@@ -711,16 +885,37 @@
   position: relative;
   z-index: 10;
   display: flex;
-  min-height: 46rem;
-  width: 38%;
   justify-content: center;
   flex-direction: column;
-  padding: 4rem 3.5rem;
+  padding-inline: 1.5rem;
 }
 
 .player-showcase__visual {
-  position: absolute;
-  inset: 0 0 0 36%;
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .player-showcase__copy {
+    padding-inline: 3rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .player-showcase {
+    min-height: 46rem;
+  }
+
+  .player-showcase__copy {
+    min-height: 46rem;
+    width: 38%;
+    padding: 4rem 3.5rem;
+  }
+
+  .player-showcase__visual {
+    position: absolute;
+    display: block;
+    inset: 0 0 0 36%;
+  }
 }
 
 .player-card-swap {
@@ -729,6 +924,7 @@
   bottom: 3rem;
   width: min(72vw, 52rem);
   aspect-ratio: 52 / 33;
+  isolation: isolate;
   perspective: 900px;
   transform: translate(5%, 0);
   transform-origin: bottom right;
@@ -755,27 +951,24 @@
 }
 
 .player-card-swap__preview {
+  position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--muted);
 }
 
-.player-card-swap__placeholder {
-  display: flex;
+/* The blur is fixed here and rendered once; the card only animates this
+   layer's opacity, never the filter itself. */
+.player-card-swap__depth {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 1rem;
-  color: var(--muted-foreground);
-  background:
-    radial-gradient(
-      circle at 50% 38%,
-      color-mix(in oklab, var(--foreground) 10%, transparent),
-      transparent 42%
-    ),
-    var(--muted);
+  object-fit: contain;
+  filter: blur(4.5px) saturate(0.76);
+  transform: scale(1.04);
+  opacity: var(--card-depth-opacity, 0);
+  pointer-events: none;
 }
 
 .player-card-swap__footer {
@@ -788,13 +981,18 @@
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.1);
 }
 
+/* The bottom room keeps the card shadows inside the carousel's overflow clip.
+   It sits at the end of the Open section, so the negative margin hands it back
+   and the section's bottom padding alone sets the gap below the cards. */
 .player-edge-carousel {
+  --player-carousel-bottom-room: clamp(7rem, 12vw, 11rem);
   position: relative;
   isolation: isolate;
   width: 100%;
   overflow: hidden;
   padding-top: clamp(3rem, 6vw, 6rem);
-  padding-bottom: clamp(7rem, 12vw, 11rem);
+  padding-bottom: var(--player-carousel-bottom-room);
+  margin-bottom: calc(-1 * var(--player-carousel-bottom-room));
   background: var(--background);
 }
 
@@ -866,15 +1064,6 @@
   background: var(--muted);
 }
 
-.player-edge-carousel__placeholder {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted-foreground);
-}
-
 .player-edge-carousel__footer {
   display: flex;
   min-height: 3.75rem;
@@ -924,59 +1113,45 @@
   }
 }
 
-@media (max-width: 40rem) {
-  .player-showcase {
-    min-height: 39rem;
-  }
-
-  .player-showcase__copy {
-    min-height: 0;
-    width: 100%;
-    padding: 1rem 1.5rem 2.5rem;
-  }
-
-  .player-showcase__visual {
-    inset: 13rem 0 0;
-  }
-
-  .player-card-swap {
-    bottom: 1.25rem;
-    width: 100vw;
-    height: auto;
-    transform: translate(7%, 0);
-  }
-
-  .player-card-swap__card {
-    width: 100%;
-  }
-}
-
-@media (min-width: 40.001rem) and (max-width: 64rem) {
-  .player-showcase {
-    min-height: 43rem;
-  }
-
-  .player-showcase__copy {
-    min-height: 0;
-    width: 100%;
-    padding: 2.5rem 3rem;
-  }
-
-  .player-showcase__visual {
-    inset: 14rem 0 0;
-  }
-
-  .player-showcase .player-card-swap {
-    bottom: 2rem;
-    width: min(88vw, 48rem);
-    transform: translate(5%, 0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .player-card-swap__card {
     transition-duration: 0.01ms;
   }
+}
+
+/* Home section visuals: light and dark images are both in the DOM, and the
+   inactive one is hidden here so React never branches on the theme. */
+.home-theme-image--dark {
+  display: none;
+}
+
+.dark .home-theme-image--light {
+  display: none;
+}
+
+.dark .home-theme-image--dark {
+  display: block;
+}
+
+/* Tall settings crops are cut by max-height; fade the cut edge instead of
+   ending on a hard line. */
+.home-sources-visual {
+  mask-image: linear-gradient(to bottom, #000 78%, transparent);
+}
+
+/* The row scrolls by touch below md; the mask hints that more entries follow. */
+.home-changelog-row {
+  scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .home-changelog-row {
+    mask-image: linear-gradient(to right, #000 calc(100% - 6rem), transparent);
+  }
+}
+
+.home-changelog-row::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes fade-in {

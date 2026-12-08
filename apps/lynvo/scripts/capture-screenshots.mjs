@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 
 import { Schema } from "effect"
 import { chromium } from "playwright"
+import sharp from "sharp"
 
 import screenshotFrameSpec from "../app/features/site/home/screenshot-frame-spec.json" with { type: "json" }
 import {
@@ -28,6 +29,9 @@ const MANIFEST_PATH = path.join(
 )
 const DOCS_IMAGES_DIRECTORY =
   path.join(APP_DIRECTORY, "app", "features", "site", "docs", "images") +
+  path.sep
+const CHANGELOG_IMAGES_DIRECTORY =
+  path.join(APP_DIRECTORY, "app", "features", "site", "changelog", "images") +
   path.sep
 const DESKTOP_USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
@@ -63,6 +67,11 @@ const StepSchema = Schema.Union([
   }),
   Schema.Struct({
     action: Schema.Literal("click"),
+    expectVisible: LocatorDescriptorSchema,
+    target: LocatorDescriptorSchema,
+  }),
+  Schema.Struct({
+    action: Schema.Literal("scrollIntoView"),
     expectVisible: LocatorDescriptorSchema,
     target: LocatorDescriptorSchema,
   }),
@@ -106,6 +115,8 @@ const ShotSchema = Schema.Struct({
   seedScenario: Schema.Literals(["docs", "none"]),
   setup: Schema.optional(Schema.Array(Schema.NonEmptyString)),
   steps: Schema.Array(StepSchema),
+  // The app's own light or dark choice, stored in localStorage for next-themes.
+  theme: Schema.optional(Schema.Literals(["light", "dark"])),
   userAgent: Schema.NonEmptyString,
   viewport: Schema.Struct({
     deviceScaleFactor: Schema.Number,
@@ -236,24 +247,37 @@ const validateOutput = (shot, state) => {
   const homepageImageDirectory =
     path.join(APP_DIRECTORY, "public", "images", "homepage") + path.sep
   const isDocsOutput = outputPath.startsWith(DOCS_IMAGES_DIRECTORY)
+  const isChangelogOutput = outputPath.startsWith(CHANGELOG_IMAGES_DIRECTORY)
   const isMarketingOutput = outputPath.startsWith(marketingDirectory)
   const isHomepageImageOutput = outputPath.startsWith(homepageImageDirectory)
   const extension = path.extname(outputPath)
   if (
     state.outputs.has(outputPath) ||
     ![".png", ".webp"].includes(extension) ||
-    (!isDocsOutput && !isMarketingOutput && !isHomepageImageOutput) ||
+    (!isDocsOutput &&
+      !isChangelogOutput &&
+      !isMarketingOutput &&
+      !isHomepageImageOutput) ||
     (isDocsOutput &&
       path.basename(outputPath) !== `${shot.name}${extension}`) ||
     (isDocsOutput && shot.framing === false) ||
-    (isHomepageImageOutput && shot.framing !== false)
+    (isHomepageImageOutput &&
+      shot.framing !== false &&
+      shot.framing.mode !== "postprocess")
   ) {
     throw new Error(
-      `${shot.name} output must be unique and use PNG or WebP in the docs images, ignored marketing directory, or raw homepage image directory.`
+      `${shot.name} output must be unique and use PNG or WebP in the docs or changelog images, ignored marketing directory, or homepage image directory (homepage outputs may be unframed or use postprocess framing).`
     )
   }
   state.outputs.add(outputPath)
 }
+
+// A dark twin (`<name>-dark`) of a light shot shares its framing palette, so
+// both theme variants of one image sit on the same backdrop.
+const isLightDarkPair = (light, dark) =>
+  light.theme !== "dark" &&
+  dark.theme === "dark" &&
+  dark.name === `${light.name}-dark`
 
 const validateShotFraming = (shot, state, palettes) => {
   if (shot.framing === false) {
@@ -271,10 +295,14 @@ const validateShotFraming = (shot, state, palettes) => {
       `${shot.name} references an unknown framing palette: ${shot.framing.theme}.`
     )
   }
-  if (state.themes.has(shot.framing.theme)) {
-    throw new Error(
-      `${shot.name} reuses the framing palette ${shot.framing.theme}.`
-    )
+  const claimant = state.themes.get(shot.framing.theme)
+  if (claimant !== undefined) {
+    if (!isLightDarkPair(claimant, shot)) {
+      throw new Error(
+        `${shot.name} reuses the framing palette ${shot.framing.theme}.`
+      )
+    }
+    return
   }
   const signature = paletteSignature(palette)
   if (state.palettes.has(signature)) {
@@ -282,7 +310,7 @@ const validateShotFraming = (shot, state, palettes) => {
       `${shot.name} reuses a background palette already assigned to another screenshot.`
     )
   }
-  state.themes.add(shot.framing.theme)
+  state.themes.set(shot.framing.theme, shot)
   state.palettes.add(signature)
 }
 
@@ -366,7 +394,7 @@ const readManifest = async () => {
     names: new Set(),
     outputs: new Set(),
     palettes: new Set(),
-    themes: new Set(),
+    themes: new Map(),
   }
   const shots = manifest.shots.map((shot) =>
     expandShotSetup(shot, manifest.setups)
@@ -555,6 +583,8 @@ const runStep = async ({ page, step, shot, origin, variables }) => {
     })
   } else if (step.action === "click") {
     await getLocator(page, step.target).click()
+  } else if (step.action === "scrollIntoView") {
+    await getLocator(page, step.target).scrollIntoViewIfNeeded()
   } else if (step.action === "fill") {
     await getLocator(page, step.target).fill(step.value)
   }
@@ -734,6 +764,18 @@ const preparePageForCapture = async ({ page, shot }) => {
   }
 }
 
+// Responsive variants must be narrower than their source, so narrow element
+// crops emit only the widths they can produce, or none.
+const saveCaptureResponsiveVariants = async (capture, outputPath) => {
+  const { width } = await sharp(capture).metadata()
+  const widths = screenshotFrameSpec.responsiveImageWidths.filter(
+    (responsiveWidth) => responsiveWidth < width
+  )
+  return widths.length === 0
+    ? []
+    : saveResponsiveWebpVariants(capture, outputPath, widths)
+}
+
 const saveCapturedShot = async ({ page, shot, palettes }) => {
   const outputPath = path.resolve(APP_DIRECTORY, shot.output)
   const screenshotOptions = {
@@ -744,7 +786,8 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
   const capture = shot.captureTarget
     ? await getLocator(page, shot.captureTarget).screenshot(screenshotOptions)
     : await page.screenshot({ ...screenshotOptions, fullPage: false })
-  if (shot.framing !== false && shot.framing.mode === "postprocess") {
+  const isFramed = shot.framing !== false && shot.framing.mode === "postprocess"
+  if (isFramed) {
     // Documentation images share the fixed docs canvas; marketing captures
     // keep the viewport-proportional frame.
     const frameCapture = outputPath.startsWith(DOCS_IMAGES_DIRECTORY)
@@ -757,13 +800,14 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
   } else {
     await saveScreenshot(capture, outputPath)
   }
+  // Framed homepage images need their responsive variants from the framed
+  // output; the raw capture would drop the backdrop and frame.
   const responsiveOutputs = outputPath.startsWith(
     path.join(APP_DIRECTORY, "public", "images", "homepage") + path.sep
   )
-    ? await saveResponsiveWebpVariants(
-        capture,
-        outputPath,
-        screenshotFrameSpec.responsiveImageWidths
+    ? await saveCaptureResponsiveVariants(
+        isFramed ? outputPath : capture,
+        outputPath
       )
     : []
   if (outputPath.startsWith(DOCS_IMAGES_DIRECTORY)) {
@@ -888,6 +932,18 @@ const openShotPage = async (context, shot) => {
   return { page, pageErrors, releaseHeldExtraction }
 }
 
+// next-themes reads the stored "theme" key on the client while the server
+// renders from the lynvo-theme cookie, so both must agree to avoid a
+// hydration mismatch on the first page load.
+const installStoredTheme = async (context, theme, origin) => {
+  await context.addCookies([
+    { name: "lynvo-theme", value: theme, url: String(origin) },
+  ])
+  await context.addInitScript((storedTheme) => {
+    window.localStorage.setItem("theme", storedTheme)
+  }, theme)
+}
+
 const captureShot = async ({ browser, shot, origin, palettes }) => {
   const context = await browser.newContext({
     viewport: { width: shot.viewport.width, height: shot.viewport.height },
@@ -895,12 +951,15 @@ const captureShot = async ({ browser, shot, origin, palettes }) => {
     userAgent: shot.userAgent,
     locale: "en-US",
     timezoneId: "UTC",
-    colorScheme: "dark",
+    colorScheme: shot.theme ?? "dark",
     reducedMotion: "reduce",
     isMobile: shot.context === "phone",
     hasTouch: shot.context === "phone",
   })
   await installScreenshotActivityTouchStub(context)
+  if (shot.theme) {
+    await installStoredTheme(context, shot.theme, origin)
+  }
   let companionReceiver
   let releaseHeldExtraction
   try {

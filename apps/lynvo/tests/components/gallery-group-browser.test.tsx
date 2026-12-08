@@ -308,7 +308,9 @@ describe("GalleryGroupBrowser", () => {
     const view = renderBrowser([
       createEpisodeItem(
         "sample-episode-9",
-        episodeFilename.replace("S04E01", "S04E09")
+        episodeFilename
+          .replace("Sample.Series", "[SubsPlease] Sample.Series")
+          .replace("S04E01", "S04E09")
       ),
       createEpisodeItem("sample-episode-1", episodeFilename),
       createEpisodeItem(
@@ -372,9 +374,8 @@ describe("GalleryGroupBrowser", () => {
     const folderRow = screen.getByRole("button", {
       name: "Sample Series Sample Arc Season 4, new",
     }).parentElement
-    const episodeRow = screen.getByRole("button", {
-      name: /^3\./,
-    }).parentElement
+    const episodeRow = (await screen.findByRole("button", { name: /^3\./ }))
+      .parentElement
     await waitFor(() => {
       expect(
         folderRow?.querySelector('img:not([aria-hidden="true"])')
@@ -385,6 +386,81 @@ describe("GalleryGroupBrowser", () => {
     })
     expect(
       folderRow?.querySelector('img[src*="episode-still-1.jpg"]')
+    ).not.toBeInTheDocument()
+  })
+
+  it("shows a text placeholder for a loose episode TMDB has no still for, not the season poster", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        // SAFETY: requests are serialized by the real artwork client.
+        const requestBody = readJsonInitBody(init) as MediaArtworkBatchRequest
+        const results = requestBody.requests.map((request) =>
+          request.episodeNumber === undefined
+            ? { posterPath: "/season-poster.jpg" }
+            : {
+                posterPath: "/season-poster.jpg",
+                episodeTitle: "The Seventh",
+                identity: { providerId: 1, title: "Sample Series Sample Arc" },
+              }
+        )
+        return new Response(JSON.stringify({ results }), {
+          headers: { "Content-Type": "application/json" },
+        })
+      })
+    )
+    renderBrowser([
+      createEpisodeItem(
+        "sample-episode-7",
+        episodeFilename.replace("S04E01", "S04E07")
+      ),
+    ])
+
+    const episodeRow = (await screen.findByRole("button", { name: /^7\./ }))
+      .parentElement
+    await waitFor(() => {
+      expect(episodeRow).toHaveTextContent("No episode image")
+    })
+    expect(
+      episodeRow?.querySelector('img[src*="season-poster.jpg"]')
+    ).not.toBeInTheDocument()
+  })
+
+  it("keeps the fallback icon, not the text or a poster, for a loose episode TMDB does not know", async () => {
+    const artworkFetch = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        // SAFETY: requests are serialized by the real artwork client.
+        const requestBody = readJsonInitBody(init) as MediaArtworkBatchRequest
+        const results = requestBody.requests.map((request) =>
+          request.episodeNumber === undefined
+            ? { posterPath: "/season-poster.jpg" }
+            : {
+                posterPath: "/season-poster.jpg",
+                identity: { providerId: 1, title: "Sample Series Sample Arc" },
+              }
+        )
+        return new Response(JSON.stringify({ results }), {
+          headers: { "Content-Type": "application/json" },
+        })
+      }
+    )
+    vi.stubGlobal("fetch", artworkFetch)
+    renderBrowser([
+      createEpisodeItem(
+        "sample-episode-7",
+        episodeFilename.replace("S04E01", "S04E08")
+      ),
+    ])
+
+    const episodeRow = (await screen.findByRole("button", { name: /^8\./ }))
+      .parentElement
+    await waitFor(() => {
+      expect(artworkFetch).toHaveBeenCalled()
+      expect(episodeRow?.querySelector(".loading-skeleton-pulse")).toBeNull()
+    })
+    expect(episodeRow).not.toHaveTextContent("No episode image")
+    expect(
+      episodeRow?.querySelector('img[src*="season-poster.jpg"]')
     ).not.toBeInTheDocument()
   })
 
@@ -423,9 +499,8 @@ describe("GalleryGroupBrowser", () => {
     const folderRow = screen.getByRole("button", {
       name: "Sample Series Sample Arc, new",
     }).parentElement
-    const episodeRow = screen.getByRole("button", {
-      name: /^3\./,
-    }).parentElement
+    const episodeRow = (await screen.findByRole("button", { name: /^3\./ }))
+      .parentElement
     await waitFor(() => {
       expect(
         episodeRow?.querySelector('img:not([aria-hidden="true"])')

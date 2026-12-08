@@ -116,7 +116,11 @@ export const RemotePlayButton = ({
           }
         />
       )}
-      <DialogContent size="hero" showCloseButton={false}>
+      <DialogContent
+        size="hero"
+        showCloseButton={false}
+        className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden max-h-[calc(100dvh-2rem)]"
+      >
         <HugeiconsIcon
           icon={AirplayLineIcon}
           className="mx-auto size-16 text-foreground"
@@ -125,7 +129,7 @@ export const RemotePlayButton = ({
           title="Connect Remote Play"
           description="Open Lynvo in a browser on another device. Keep Lynvo open, then choose that device from the list."
         />
-        <div className="flex flex-col">
+        <div className="flex min-h-0 flex-col">
           <RemotePlayConnectionStatus
             activeSessionId={activeSessionId}
             connectedDeviceName={connectedDeviceName}

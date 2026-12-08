@@ -40,7 +40,7 @@ export const UserMenu = ({
             size="adaptive"
             aria-label={name || email || "Account"}
           >
-            <HugeiconsIcon icon={UserIcon} className="size-4" />
+            <HugeiconsIcon icon={UserIcon} className="size-4" strokeWidth={2} />
             <span className="hidden text-base font-normal sm:inline">
               {name || email}
             </span>
@@ -58,7 +58,7 @@ export const UserMenu = ({
               }}
               className="cursor-pointer"
             >
-              <HugeiconsIcon icon={AirplayLineIcon} />
+              <HugeiconsIcon icon={AirplayLineIcon} strokeWidth={2} />
               <span>Remote Play</span>
             </Link>
           }
@@ -71,7 +71,7 @@ export const UserMenu = ({
               viewTransition={viewTransition}
               className="cursor-pointer"
             >
-              <HugeiconsIcon icon={Settings01Icon} />
+              <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />
               <span>Settings</span>
             </Link>
           }
@@ -84,7 +84,7 @@ export const UserMenu = ({
               onClick={onLogout}
               className="w-full cursor-pointer"
             >
-              <HugeiconsIcon icon={Logout05Icon} />
+              <HugeiconsIcon icon={Logout05Icon} strokeWidth={2} />
               <span>Sign out</span>
             </button>
           }

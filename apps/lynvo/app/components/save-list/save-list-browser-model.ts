@@ -1,11 +1,10 @@
 import {
-  Folder01Icon,
   Folder02Icon,
+  Folder03Icon,
   FolderSymlinkIcon,
 } from "@hugeicons/core-free-icons"
 
 import { toLinkViewModel } from "~/features/links/link-view-models"
-import { parseMediaFilename } from "~/features/links/media-artwork"
 import {
   getMediaNodeInteractionState,
   getMediaNodeKey,
@@ -21,21 +20,6 @@ export interface FolderLevel {
   label: string
 }
 
-interface EpisodeSortEntry {
-  readonly label: string
-  readonly originalIndex: number
-}
-
-export const compareByEpisodeNumber = (
-  firstEntry: EpisodeSortEntry,
-  secondEntry: EpisodeSortEntry,
-  parentFolderName?: string
-) =>
-  (parseMediaFilename(firstEntry.label, parentFolderName).episodeNumber ??
-    firstEntry.originalIndex) -
-  (parseMediaFilename(secondEntry.label, parentFolderName).episodeNumber ??
-    secondEntry.originalIndex)
-
 const isLazyFolder = (link: ExtractedLink) =>
   getMediaNodeInteractionState(link).needsResolution
 
@@ -49,9 +33,9 @@ export const getFolderVisualState = (link: ExtractedLink, isOpen: boolean) => {
 export const getFolderIcon = (link: ExtractedLink, isOpen: boolean) => {
   const visualState = getFolderVisualState(link, isOpen)
   if (visualState === "open") {
-    return Folder02Icon
+    return Folder03Icon
   }
-  return visualState === "lazy-closed" ? FolderSymlinkIcon : Folder01Icon
+  return visualState === "lazy-closed" ? FolderSymlinkIcon : Folder02Icon
 }
 
 export const getResolvableSourceName = (

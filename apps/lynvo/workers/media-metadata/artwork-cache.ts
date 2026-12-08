@@ -4,6 +4,7 @@ import {
   type MediaArtworkResult,
 } from "../../shared/api-contracts"
 import {
+  getMediaArtworkEpisodeTitleCacheKeyParts,
   getMediaArtworkTitleMatchCacheKeyParts,
   isCurrentMediaArtworkTitleMatchVersion,
   isUnresolvedMediaArtworkResult,
@@ -44,6 +45,7 @@ const canonicalRequestJson = (request: MediaArtworkRequest): string =>
     request.seasonNumber ?? null,
     request.episodeNumber ?? null,
     ...getMediaArtworkTitleMatchCacheKeyParts(request),
+    ...getMediaArtworkEpisodeTitleCacheKeyParts(request),
   ])
 
 const buildCacheUrl = async (request: MediaArtworkRequest): Promise<string> => {
@@ -68,7 +70,7 @@ const readCachedResult = async (
   try {
     // SAFETY: cache entries are written exclusively by writeCachedResult,
     // whose bodies are MediaArtworkResult JSON.
-    const result = (await cached.json()) as MediaArtworkResult
+    const result = await cached.json<MediaArtworkResult>()
     if (
       isUnresolvedMediaArtworkResult(result) &&
       !isCurrentMediaArtworkTitleMatchVersion(

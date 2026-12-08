@@ -44,7 +44,7 @@ export const attachResolvedChildren = ({
 }): ExtractedLink[] =>
   links.map((link) => {
     if (
-      getMediaNodeKey(link) === linkId ||
+      getMediaNodeKey(link) === linkId &&
       getMediaNodeTargetOrUndefined(link) === linkUrl
     ) {
       return { ...link, children: resolvedChildren, childrenResolved: true }

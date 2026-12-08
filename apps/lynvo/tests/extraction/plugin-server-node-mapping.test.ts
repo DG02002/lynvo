@@ -68,6 +68,34 @@ describe("mapNodeToExtractedLink", () => {
     expect(link.sourceName).toBe("Source Beta")
   })
 
+  it("maps the protocol-documented nested copy-only extension", () => {
+    const link = mapNodeToExtractedLink({
+      kind: "resolvable",
+      id: "source-page",
+      label: "Source page",
+      nodeUrl: "https://example.com/watch/123",
+      extensions: { lynvo: { copyOnly: true } },
+    })
+
+    expect(link).toMatchObject({
+      mediaNodeKind: "resolvable",
+      nodeUrl: "https://example.com/watch/123",
+      copyOnly: true,
+    })
+  })
+
+  it("continues to accept the legacy flat copy-only extension", () => {
+    const link = mapNodeToExtractedLink({
+      kind: "resolvable",
+      id: "source-page",
+      label: "Source page",
+      nodeUrl: "https://example.com/watch/123",
+      extensions: { "lynvo.copyOnly": true },
+    })
+
+    expect(link.copyOnly).toBe(true)
+  })
+
   it("preserves resource-only resolvable nodes", () => {
     const link = mapNodeToExtractedLink({
       kind: "resolvable",

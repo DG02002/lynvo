@@ -44,10 +44,7 @@ export const presentSavedLinkCommandFailure = (
   }
 }
 
-export const getLinkErrorMessage = (
-  cause: unknown,
-  fallback: string
-): string =>
+export const getLinkErrorMessage = (cause: unknown, fallback: string): string =>
   cause instanceof SavedLinkCommandError
     ? presentSavedLinkCommandFailure(cause.failure)
     : getUserFacingErrorMessage(cause, fallback)

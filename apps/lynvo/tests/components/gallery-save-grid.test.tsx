@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { createGalleryGroupArtworkSetter } from "~/components/save-list/gallery-group-menu"
 import { GallerySaveGrid as GallerySaveGridView } from "~/components/save-list/gallery-save-grid"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { GalleryGroup } from "~/features/links/media-artwork"
@@ -145,6 +146,37 @@ const renderGroupGrid = (
 }
 
 describe("GallerySaveGrid", () => {
+  it("applies a group artwork choice to every saved item", () => {
+    const firstItem = createQueuedItem()
+    const secondItem: LinkListItem = {
+      ...firstItem,
+      id: "second-queued-item",
+      url: "https://media.example/second-queued-item",
+    }
+    const group: GalleryGroup = {
+      key: "movie:sample",
+      displayTitle: "Sample movie",
+      artworkRequest: undefined,
+      lastAddedAt: Date.now(),
+      items: [firstItem, secondItem],
+    }
+    const setArtwork = vi.fn()
+    const identity = {
+      providerId: 42,
+      title: "Sample movie",
+      mediaKind: "movie" as const,
+    }
+
+    createGalleryGroupArtworkSetter(group, setArtwork)?.(
+      firstItem.url,
+      identity
+    )
+
+    expect(setArtwork).toHaveBeenNthCalledWith(1, firstItem.url, identity)
+    expect(setArtwork).toHaveBeenNthCalledWith(2, secondItem.url, identity)
+    expect(setArtwork).toHaveBeenCalledTimes(2)
+  })
+
   it("shows its groups in one Recent section", () => {
     renderQueuedGrid(createQueuedItem())
 
@@ -277,8 +309,8 @@ describe("GallerySaveGrid", () => {
 
     const movieElement = screen.getByTestId("gallery-save-item")
     expect(movieElement.querySelector(".aspect-2\\/3")).toHaveClass(
-      "rounded-2xl",
-      "sm:rounded-3xl"
+      "rounded-xl",
+      "sm:rounded-2xl"
     )
     expect(movieElement.closest(".grid")).toHaveClass(
       "grid-cols-2",
@@ -312,6 +344,21 @@ describe("GallerySaveGrid", () => {
     })
     void act(() => vi.advanceTimersByTime(CARD_MENU_LONG_PRESS_DURATION_MS))
 
+    expect(screen.getByText("Copy Source link")).toBeInTheDocument()
+  })
+
+  it("opens the item menu on right click instead of the browser menu", () => {
+    const movieItem: LinkListItem = {
+      ...createQueuedItem(undefined),
+      title: "Right click item",
+    }
+    renderQueuedGrid(movieItem)
+
+    const wasNotPrevented = fireEvent.contextMenu(
+      screen.getByRole("button", { name: "View Right click item" })
+    )
+
+    expect(wasNotPrevented).toBe(false)
     expect(screen.getByText("Copy Source link")).toBeInTheDocument()
   })
 
@@ -362,6 +409,19 @@ describe("GallerySaveGrid", () => {
     ).toBeInTheDocument()
   })
 
+  it("offers Change artwork on a Gallery group card", () => {
+    renderGroupGrid(createLinkItemActions({ setArtwork: vi.fn() }))
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu for Moonlight" })
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change artwork" }))
+
+    expect(
+      screen.getByRole("dialog", { name: "Change artwork" })
+    ).toBeInTheDocument()
+  })
+
   it("deletes every Saved link from a Gallery group menu", () => {
     const actions = createLinkItemActions()
     const [firstItem, secondItem] = renderGroupGrid(actions)
@@ -385,7 +445,7 @@ describe("GallerySaveGrid", () => {
   it("shows a poster skeleton while artwork is being looked up", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(
       // SAFETY: never-settling promise mimics an in-flight lookup; the assertion-free mock needs no Response body
-      () => new Promise(() => {}) as Promise<Response>
+      () => new Promise(() => {})
     )
 
     render(
@@ -490,6 +550,80 @@ describe("GallerySaveGrid", () => {
     expect(
       screen.getByRole("heading", { name: "Change artwork" })
     ).toBeVisible()
+  })
+
+  it("applies artwork chosen from a posterless group card to every item", async () => {
+    const items = createGroupItems()
+    const setArtwork = vi.fn()
+    const artworkIdentity = {
+      providerId: 42,
+      title: "Moonlight",
+      year: 2016,
+      mediaKind: "movie" as const,
+    }
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          results: [
+            {
+              candidates: [
+                {
+                  ...artworkIdentity,
+                  posterPath: "/moonlight.jpg",
+                },
+              ],
+            },
+          ],
+        })
+      )
+    )
+
+    try {
+      render(
+        <GallerySaveGrid
+          groups={[
+            {
+              key: "movie:moonlight",
+              displayTitle: "Moonlight",
+              artworkRequest: undefined,
+              lastAddedAt: Date.now(),
+              items,
+            },
+          ]}
+          actions={{ ...createLinkItemActions(), setArtwork }}
+          extractingItems={new Set()}
+          isHydrating={false}
+          highlightedId={null}
+          onOpenItem={vi.fn()}
+          onOpenGroup={vi.fn()}
+        />
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Change artwork" }))
+      const searchInput = screen.getByRole("textbox", { name: "Search title" })
+      fireEvent.change(searchInput, { target: { value: "Moonlight" } })
+      fireEvent.submit(searchInput.closest("form")!)
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Moonlight (2016)" })
+      )
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Use artwork" })
+      )
+
+      expect(setArtwork).toHaveBeenNthCalledWith(
+        1,
+        items[0].url,
+        artworkIdentity
+      )
+      expect(setArtwork).toHaveBeenNthCalledWith(
+        2,
+        items[1].url,
+        artworkIdentity
+      )
+      expect(setArtwork).toHaveBeenCalledTimes(2)
+    } finally {
+      fetch.mockRestore()
+    }
   })
 
   it("keeps a merged group openable while one episode is still extracting", () => {

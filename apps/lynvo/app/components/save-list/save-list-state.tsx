@@ -6,6 +6,7 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { cn } from "~/lib/utils"
 
 import {
+  GALLERY_CARD_RADIUS_CLASS,
   FINDER_FOLDER_CONTENT_GRID_CLASS,
   GALLERY_GROUP_CONTENT_CLASS,
   GALLERY_GRID_CLASS,
@@ -45,7 +46,11 @@ const SaveListSkeletonRow = () => (
 const SaveListSkeletonTile = () => (
   <div className="w-full">
     <div
-      className={`aspect-2/3 w-full rounded-2xl sm:rounded-3xl ${SKELETON_BLOCK_CLASS}`}
+      className={cn(
+        GALLERY_CARD_RADIUS_CLASS,
+        "aspect-2/3 w-full",
+        SKELETON_BLOCK_CLASS
+      )}
     />
     <div className={`mx-auto mt-3 h-4 w-2/3 ${SKELETON_BLOCK_CLASS}`} />
   </div>

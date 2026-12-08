@@ -33,6 +33,11 @@ interface OpenRealtimeSocketOptions {
   receiveMessage: (message: RealtimeMessage) => void
   onOpen: () => void
   onSessionRevoked: () => void
+  /**
+   * A refused handshake, such as a 401 for a signed-out session, reaches the
+   * browser only as an abnormal close, so the caller checks the session.
+   */
+  onConnectFailed: () => void
 }
 
 const closeSocket = (socket: WebSocket) => {
@@ -127,8 +132,10 @@ export const openRealtimeSocket = ({
   receiveMessage,
   onOpen,
   onSessionRevoked,
+  onConnectFailed,
 }: OpenRealtimeSocketOptions) => {
   let socket: WebSocket | null = null
+  let didSocketOpen = false
   let closed = false
   let reconnectTimer: number | undefined
   let heartbeatTimer: number | undefined
@@ -136,6 +143,7 @@ export const openRealtimeSocket = ({
   let lastServerContactAt = Date.now()
 
   const handleOpen = () => {
+    didSocketOpen = true
     attempt = 0
     clearReconnectFailures()
     lastServerContactAt = Date.now()
@@ -203,6 +211,9 @@ export const openRealtimeSocket = ({
     }
 
     dispatch({ type: "SET_STATUS", status: "disconnected" })
+    if (!didSocketOpen) {
+      onConnectFailed()
+    }
     const failedAttempts = recordReconnectFailure(Date.now())
     const baseDelay = Math.min(30_000, 1_000 * 2 ** attempt)
     // Jitter prevents every client from reconnecting in lockstep after a deploy.
@@ -217,6 +228,7 @@ export const openRealtimeSocket = ({
     }
 
     dispatch({ type: "SET_STATUS", status: "connecting" })
+    didSocketOpen = false
     const currentSocket = new WebSocket(websocketUrl())
     socket = currentSocket
 

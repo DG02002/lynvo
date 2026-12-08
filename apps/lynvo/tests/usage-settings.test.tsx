@@ -118,6 +118,30 @@ describe("UsageSettings", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("hides the usage panel until it is expanded and hides it again on collapse", async () => {
+    vi.stubGlobal(
+      "fetch",
+      stubUsageFetch(() => Response.json({ metrics: [] }))
+    )
+    render(<UsageSettings lynvoPlugins={[]} />)
+
+    const expandButton = await screen.findByRole("button", {
+      name: "Expand Lynvo Plugin Server usage",
+    })
+    const panel = document.getElementById(
+      expandButton.getAttribute("aria-controls") ?? ""
+    )
+    expect(panel).not.toBeVisible()
+
+    fireEvent.click(expandButton)
+    expect(panel).toBeVisible()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse Lynvo Plugin Server usage" })
+    )
+    expect(panel).not.toBeVisible()
+  })
+
   it("uses the loaded plugin catalog for Lynvo usage names and icons", async () => {
     vi.stubGlobal(
       "fetch",

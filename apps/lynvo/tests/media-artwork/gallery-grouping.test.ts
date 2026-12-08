@@ -120,6 +120,32 @@ describe("getGalleryGroups", () => {
     ])
   })
 
+  it("groups the same season when releases repeat the marker or omit an article after as", () => {
+    const groups = getGalleryGroups([
+      createItem(
+        "https://example.com/slime-s04e11",
+        "That.Time.I.Got.Reincarnated.as.Slime.S04E11.Milims.Friend.1080p.mkv",
+        2_000
+      ),
+      createItem(
+        "https://example.com/slime-s04e07",
+        "That.Time.I.Got.Reincarnated.as.a.Slime.Season.4.S04E07.Episode.79.The.True.Mastermind.1080p.mkv",
+        1_000
+      ),
+    ])
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.items).toHaveLength(2)
+    expect(groups[0]?.displayTitle).toBe(
+      "That Time I Got Reincarnated as a Slime S04"
+    )
+    expect(groups[0]?.artworkRequest).toMatchObject({
+      mediaKind: "tv",
+      title: "That Time I Got Reincarnated as a Slime",
+      seasonNumber: 4,
+    })
+  })
+
   it("keeps same-title releases with conflicting years apart", () => {
     const groups = getGalleryGroups([
       createItem(
@@ -693,6 +719,142 @@ describe("getGalleryGroups", () => {
       title: "Sample Show",
       year: 2015,
       seasonNumber: 1,
+    })
+  })
+
+  it("identifies a show whose sequel-season releases carry matching season numerals", () => {
+    const groups = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/overlord/",
+        "Overlord (2015)",
+        2_000,
+        [
+          {
+            nodeKey: "season-1",
+            label: "Season 1",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [
+              {
+                nodeKey: "season-1-episode-1",
+                label: "Overlord.S01E01.1080p.mkv",
+                type: "file",
+                mediaNodeKind: "playable",
+              },
+            ],
+          },
+          {
+            nodeKey: "season-2",
+            label: "Season 2",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [
+              {
+                nodeKey: "season-2-episode-1",
+                label: "Overlord II S02E01.1080p.mkv",
+                type: "file",
+                mediaNodeKind: "playable",
+              },
+            ],
+          },
+          {
+            nodeKey: "season-3",
+            label: "Season 3",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [
+              {
+                nodeKey: "season-3-episode-1",
+                label: "Overlord III S03E01.1080p.mkv",
+                type: "file",
+                mediaNodeKind: "playable",
+              },
+            ],
+          },
+          {
+            nodeKey: "season-4",
+            label: "Season 4",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [
+              {
+                nodeKey: "season-4-episode-1",
+                label: "OVERLORD IV S04E01.1080p.mkv",
+                type: "file",
+                mediaNodeKind: "playable",
+              },
+            ],
+          },
+        ]
+      ),
+    ])
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.displayTitle).toBe("Overlord (2015)")
+    expect(groups[0]?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Overlord",
+      year: 2015,
+      requireExactTitleMatch: true,
+    })
+  })
+
+  it("keeps a numeral title apart when it does not match the release season", () => {
+    const groups = getGalleryGroups([
+      createEpisodeItem("https://example.com/rocky/", "Rocky (2010)", 2_000, [
+        {
+          nodeKey: "season-1-episode-1",
+          label: "Rocky.II.S01E01.1080p.mkv",
+          type: "file",
+          mediaNodeKind: "playable",
+        },
+      ]),
+    ])
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.artworkRequest).toMatchObject({
+      mediaKind: "tv",
+      title: "Rocky II",
+      seasonNumber: 1,
+    })
+  })
+
+  it("still refuses to identify a group whose releases name different titles", () => {
+    const groups = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/overlord/",
+        "Overlord (2015)",
+        2_000,
+        [
+          {
+            nodeKey: "season-1-episode-1",
+            label: "Overlord.S01E01.1080p.mkv",
+            type: "file",
+            mediaNodeKind: "playable",
+          },
+          {
+            nodeKey: "season-2-episode-1",
+            label: "Other.Show.II.S02E01.1080p.mkv",
+            type: "file",
+            mediaNodeKind: "playable",
+          },
+        ]
+      ),
+    ])
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.artworkRequest).toBeUndefined()
+  })
+
+  it("keeps a roman numeral movie title when the release has no season marker", () => {
+    const groups = getGalleryGroups([
+      createItem("https://example.com/rocky", "Rocky.II.1979.1080p.mkv", 2_000),
+    ])
+
+    expect(groups[0]?.artworkRequest).toEqual({
+      mediaKind: "movie",
+      title: "Rocky II",
+      year: 1979,
     })
   })
 
