@@ -1,6 +1,6 @@
 {
   "name": "create-lynvo-plugin-server",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Create a standalone Lynvo-compatible Plugin Server Worker.",
   "keywords": [
     "cloudflare-workers",
@@ -48,6 +48,6 @@
     "node": ">=26.12.0"
   },
   "lynvo": {
-    "protocolPackageVersion": "0.1.5"
+    "protocolPackageVersion": "0.2.0"
   }
 }
