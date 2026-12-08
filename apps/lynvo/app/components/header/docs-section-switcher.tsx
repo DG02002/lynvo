@@ -83,6 +83,7 @@ export const DocsSectionSwitcher = ({
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault()
+                event.stopPropagation()
                 closeSectionList(true)
                 return
               }

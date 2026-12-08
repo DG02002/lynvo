@@ -31,7 +31,6 @@ const HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS = [480, 640, 960] as const
 // is derived from these sizes.
 const HOMEPAGE_IMAGE_SIZES = {
   "sources-proxy-key": { width: 896, height: 1020 },
-  // Corrected after capture.
   "sources-plugins": { width: 992, height: 1148 },
   "sources-usage": { width: 992, height: 1292 },
 } as const
@@ -86,7 +85,7 @@ const HomeThemeImage = ({
   )
 }
 
-const LearnMoreLink = ({ to, label }: { to: string; label: string }) => (
+export const LearnMoreLink = ({ to, label }: { to: string; label: string }) => (
   <Link
     prefetch="intent"
     to={to}
@@ -210,16 +209,7 @@ export const HomeSourcesSection = () => (
                 <p className="text-pretty text-lg leading-relaxed text-muted-foreground">
                   {feature.description}
                 </p>
-                <Link
-                  prefetch="intent"
-                  to={feature.linkTo}
-                  className={cn(
-                    "inline-flex min-h-11 w-fit items-center text-base text-foreground underline-offset-4 hover:underline",
-                    FOCUS_RING_CLASS
-                  )}
-                >
-                  {feature.linkLabel}
-                </Link>
+                <LearnMoreLink to={feature.linkTo} label={feature.linkLabel} />
               </div>
               <div className="home-sources-visual max-h-[22rem] overflow-hidden rounded-xl border border-border bg-background p-5 sm:p-6 lg:max-h-[15rem]">
                 <HomeThemeImage

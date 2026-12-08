@@ -134,7 +134,7 @@ export const changelogEntries: ChangelogEntry[] = [
       {
         title: "Browse a show by season",
         paragraphs: [
-          "Open a show group to browse its seasons and saved links. Gallery uses posters, season artwork, and episode stills when a Source provides them; Show episode names controls whether episode names appear in the Library.",
+          "Open a show group to browse its seasons and saved links. Gallery uses posters, season artwork, and episode stills from TMDB when available; Show episode names controls whether episode names appear in the Library.",
         ],
         image: {
           src: galleryGroupPagesImage,
@@ -170,7 +170,7 @@ export const changelogEntries: ChangelogEntry[] = [
           },
           {
             area: "Library",
-            text: "Episode stills match when a Source numbers seasons differently from TMDB, including episodes filed under Specials.",
+            text: "Episode stills match for releases whose season numbering differs from TMDB, including episodes filed under Specials.",
           },
           {
             area: "Library",
@@ -352,15 +352,6 @@ export const changelogEntries: ChangelogEntry[] = [
           },
         ],
       },
-      {
-        category: "API",
-        items: [
-          {
-            area: "API",
-            text: "Managed Plugin adapters retry transient network errors, HTTP 429 responses, and HTTP 5xx responses while Extraction time remains.",
-          },
-        ],
-      },
     ],
   },
   {
@@ -424,7 +415,7 @@ export const changelogEntries: ChangelogEntry[] = [
       height: 1672,
     },
     description: [
-      "The in-app guides now cover saving links, browsing the Library, choosing a player, Remote Play, settings, and Plugin Server setup. Find user guides under Docs in Lynvo’s header.",
+      "The in-app guides now cover saving links, browsing the Library, choosing a player, Remote Play, settings, and Plugin Server setup. Find user guides under Docs in Lynvo’s footer.",
     ],
     sections: [
       {
@@ -516,19 +507,6 @@ export const changelogEntries: ChangelogEntry[] = [
     sections: [],
     updates: [
       {
-        category: "Fixes",
-        items: [
-          {
-            area: "Library",
-            text: "Nested folders keep their own names, sidecar files do not create false media matches, and mixed folders stay folders instead of borrowing a child’s title.",
-          },
-          {
-            area: "Library",
-            text: "Folder paths, Back, and Show episode names stay in sync.",
-          },
-        ],
-      },
-      {
         category: "Improvements",
         items: [
           {
@@ -537,7 +515,7 @@ export const changelogEntries: ChangelogEntry[] = [
           },
           {
             area: "Save",
-            text: "A single Playable mirror can be saved directly, and the Save page works on smaller screens.",
+            text: "A single Playable link can be saved directly, and the Library works on smaller screens.",
           },
           {
             area: "Extraction",

@@ -1164,31 +1164,6 @@
       }
     },
     {
-      "name": "homepage-library-source",
-      "seedScenario": "docs",
-      "route": "/save",
-      "context": "desktop",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important}",
-      "viewport": {
-        "width": 1470,
-        "height": 836,
-        "deviceScaleFactor": 2
-      },
-      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-      "steps": [
-        {
-          "action": "navigate",
-          "path": "/save",
-          "expectVisible": {
-            "role": "button",
-            "name": "Open menu for 12 Angry Men"
-          }
-        }
-      ],
-      "output": "public/images/homepage/library-overview.webp",
-      "framing": false
-    },
-    {
       "name": "library-view-list",
       "seedScenario": "docs",
       "route": "/save",

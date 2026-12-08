@@ -225,12 +225,20 @@ export const selectLeadingTitleMatch = (
 // "Episode 1" and "Part 2" name no particular episode, so a title made only of
 // these words must not select one.
 const GENERIC_EPISODE_LABEL_WORDS = new Set([
+  "a",
+  "an",
   "chapter",
+  "and",
   "ep",
   "episode",
+  "in",
+  "of",
+  "on",
   "part",
   "pt",
   "scene",
+  "the",
+  "to",
 ])
 
 /**

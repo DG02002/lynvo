@@ -39,12 +39,18 @@ import {
   type LinkExtractionState,
   type ExtractionStatusTitleSpec,
 } from "./extraction-status-utils"
-import { GalleryGroupMenu } from "./gallery-group-menu"
+import {
+  GalleryCardArtworkFrame,
+  GalleryCardArtworkGloss,
+} from "./gallery-card-artwork-frame"
+import {
+  createGalleryGroupArtworkSetter,
+  GalleryGroupMenu,
+} from "./gallery-group-menu"
 import { getGallerySaveItemAriaLabel } from "./item-aria-label"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { SaveDateGroupSection } from "./save-date-group-heading"
 import { getItemTitle } from "./save-list-browser-model"
-import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import {
   GALLERY_CARD_RADIUS_CLASS,
   GALLERY_GRID_CLASS,
@@ -380,16 +386,7 @@ const GallerySaveItem = ({
           aria-label={activationLabel}
         />
       )}
-      <div
-        ref={anchorBoxRef}
-        className={cn(
-          GALLERY_CARD_RADIUS_CLASS,
-          "relative aspect-2/3 overflow-hidden border border-foreground/15 bg-muted shadow-depth-m transition-colors duration-150 motion-reduce:transition-none",
-          "group-has-[:focus-visible]:border-foreground/25",
-          SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.highlighted,
-          SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.failed
-        )}
-      >
+      <GalleryCardArtworkFrame ref={anchorBoxRef}>
         <GallerySaveItemArtwork
           displayTitle={group.displayTitle}
           imagePath={imagePath}
@@ -410,7 +407,7 @@ const GallerySaveItem = ({
               : undefined
           }
         />
-        <div className="pointer-events-none absolute inset-0 shadow-depth-gloss" />
+        <GalleryCardArtworkGloss />
         {shouldOfferLinkChoice && item && actions.chooseLinks && (
           <Button
             type="button"
@@ -463,7 +460,7 @@ const GallerySaveItem = ({
             )}
           </div>
         )}
-      </div>
+      </GalleryCardArtworkFrame>
       <div className="px-1 pt-3 text-center">
         <ExtractionStatusTitle
           {...statusSpec}
@@ -493,7 +490,7 @@ const GallerySaveItem = ({
         item={item}
         open={isArtworkDialogOpen}
         onOpenChange={setIsArtworkDialogOpen}
-        setArtwork={actions.setArtwork}
+        setArtwork={createGalleryGroupArtworkSetter(group, actions.setArtwork)}
       />
     </article>
   )

@@ -217,7 +217,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1099px) {
   .changelog-timeline::before,
   .changelog-post-layout::before {
     display: none;
@@ -1133,8 +1133,6 @@
   display: block;
 }
 
-/* Accordion height uses grid-template-rows, which transitions without
-   measuring content. Visibility keeps collapsed links out of focus order. */
 /* Tall settings crops are cut by max-height; fade the cut edge instead of
    ending on a hard line. */
 .home-sources-visual {

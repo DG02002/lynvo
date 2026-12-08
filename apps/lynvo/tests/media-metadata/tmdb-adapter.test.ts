@@ -91,6 +91,21 @@ describe("TMDB adapter", () => {
     })
   })
 
+  it.each([{}, { titles: null }, { titles: [{ title: null }, {}] }])(
+    "accepts absent and null alternative title fields %#",
+    async (payload) => {
+      const adapter = createTmdbAdapter({
+        fetch: createFetch(Response.json(payload)),
+        token: "secret-token",
+      })
+
+      await expect(adapter.getMovieAlternativeTitles(42)).resolves.toEqual({
+        kind: "success",
+        value: [],
+      })
+    }
+  )
+
   it("supports HTTP-date and clamped Retry-After values", async () => {
     const now = Date.parse("2025-06-15T12:00:00Z")
     const fetch = vi.fn().mockResolvedValueOnce(
@@ -604,6 +619,58 @@ describe("TMDB adapter", () => {
 })
 
 describe("TMDB season episodes", () => {
+  it("shares the season response between detail and episode lookups", async () => {
+    const fetch = createFetch(
+      Response.json({
+        id: 207468,
+        name: "Specials",
+        poster_path: "/specials.jpg",
+        season_number: 0,
+        episodes: [
+          {
+            name: "Sample Special",
+            episode_number: 1,
+            still_path: "/special.jpg",
+          },
+        ],
+      })
+    )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    const [details, episodes] = await Promise.all([
+      adapter.getTvSeasonDetails(207468, 0),
+      adapter.getTvSeasonEpisodes(207468, 0),
+    ])
+
+    expect(details).toMatchObject({
+      kind: "success",
+      value: { title: "Specials", posterPath: "/specials.jpg" },
+    })
+    expect(episodes).toMatchObject({
+      kind: "success",
+      value: {
+        posterPath: "/specials.jpg",
+        episodes: [{ title: "Sample Special" }],
+      },
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("accepts a season response larger than the default 1 MiB cap", async () => {
+    const largeResponse = `${" ".repeat(2 * 1024 * 1024)}${JSON.stringify({ episodes: [] })}`
+    const adapter = createTmdbAdapter({
+      fetch: createFetch(new Response(largeResponse)),
+      token: "secret-token",
+    })
+
+    await expect(adapter.getTvSeasonEpisodes(207468, 1)).resolves.toMatchObject(
+      {
+        kind: "success",
+        value: { episodes: [] },
+      }
+    )
+  })
+
   it("lists a season's titled episodes with their stills and poster", async () => {
     const fetch = createFetch(
       new Response(

@@ -19,7 +19,7 @@ interface MenuGesturePoint {
 
 interface CardMenuGestureOptions {
   readonly enabled: boolean
-  readonly onOpenMenu: (point: MenuGesturePoint) => void
+  readonly onOpenMenu: (point: MenuGesturePoint | undefined) => void
 }
 
 interface CardMenuGestureHandlers {
@@ -43,6 +43,9 @@ const useCardMenuGesture = ({
   const pointerId = useRef<number | undefined>(undefined)
   const startPosition = useRef<{ x: number; y: number } | undefined>(undefined)
   const didLongPress = useRef(false)
+  const longPressResetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
   const onOpenMenuRef = useRef(onOpenMenu)
 
   useEffect(() => {
@@ -74,6 +77,8 @@ const useCardMenuGesture = ({
         return
       }
       cancel()
+      clearTimeout(longPressResetTimer.current)
+      longPressResetTimer.current = undefined
       didLongPress.current = false
       pointerId.current = event.pointerId
       startPosition.current = { x: event.clientX, y: event.clientY }
@@ -105,7 +110,16 @@ const useCardMenuGesture = ({
   )
 
   const onPointerEnd = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => cancel(event),
+    (event: ReactPointerEvent<HTMLElement>) => {
+      cancel(event)
+      if (didLongPress.current) {
+        clearTimeout(longPressResetTimer.current)
+        longPressResetTimer.current = setTimeout(() => {
+          didLongPress.current = false
+          longPressResetTimer.current = undefined
+        }, 100)
+      }
+    },
     [cancel]
   )
 
@@ -121,7 +135,11 @@ const useCardMenuGesture = ({
         return
       }
       event.preventDefault()
-      onOpenMenuRef.current({ x: event.clientX, y: event.clientY })
+      onOpenMenuRef.current(
+        event.clientX === 0 && event.clientY === 0
+          ? undefined
+          : { x: event.clientX, y: event.clientY }
+      )
     },
     [enabled]
   )
@@ -174,18 +192,17 @@ export const useCardMenu = (enabled: boolean): CardMenuControls => {
     onOpenMenu: (point) => {
       const box = anchorBoxRef.current?.getBoundingClientRect()
       setPointerAnchor(
-        box && {
-          left: Math.min(Math.max(point.x - box.left, 0), box.width),
-          top: Math.min(Math.max(point.y - box.top, 0), box.height),
-        }
+        point &&
+          box && {
+            left: Math.min(Math.max(point.x - box.left, 0), box.width),
+            top: Math.min(Math.max(point.y - box.top, 0), box.height),
+          }
       )
       setIsMenuOpen(true)
     },
   })
   const setMenuOpen = useCallback((open: boolean) => {
-    if (open) {
-      setPointerAnchor(undefined)
-    }
+    setPointerAnchor(undefined)
     setIsMenuOpen(open)
   }, [])
 

@@ -14,6 +14,8 @@ interface MediaSortEntry {
   readonly label: string
   readonly isFolder: boolean
   readonly sizeBytes: number
+  readonly seasonNumber?: number
+  readonly episodeNumber?: number
 }
 
 interface MediaSortKey extends MediaSortEntry {
@@ -116,6 +118,21 @@ const compareSortKeys = (first: MediaSortKey, second: MediaSortKey): number => {
   }
   if (first.isFolder) {
     return compareFolderKeys(first, second)
+  }
+  if (
+    first.seasonNumber !== undefined &&
+    first.episodeNumber !== undefined &&
+    second.seasonNumber !== undefined &&
+    second.episodeNumber !== undefined
+  ) {
+    const seasonDifference = first.seasonNumber - second.seasonNumber
+    if (seasonDifference !== 0) {
+      return seasonDifference
+    }
+    const episodeDifference = first.episodeNumber - second.episodeNumber
+    if (episodeDifference !== 0) {
+      return episodeDifference
+    }
   }
   return compareNaturalLabels(first.label, second.label)
 }

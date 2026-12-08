@@ -9,6 +9,7 @@ export const notifyClipboardWrite = () => {
 export const copyLinkWithFeedback = async (url: string): Promise<void> => {
   try {
     await navigator.clipboard.writeText(url)
+    notifyClipboardWrite()
     showLinkCopiedToast()
   } catch {
     showErrorToast({ title: "Couldn’t copy the link" })

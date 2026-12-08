@@ -15,6 +15,7 @@ type HomeScreenshotPictureProps = {
   theme: "light" | "dark"
   alt: string
   desktopHeight: number
+  phoneHeight: number
   desktopSizes: string
   phoneSizes: string
   loading: "eager" | "lazy"
@@ -36,6 +37,7 @@ export const HomeScreenshotPicture = ({
   theme,
   alt,
   desktopHeight,
+  phoneHeight,
   desktopSizes,
   phoneSizes,
   loading,
@@ -51,6 +53,8 @@ export const HomeScreenshotPicture = ({
     >
       <source
         media={PHONE_MEDIA_QUERY}
+        width={PHONE_IMAGE_WIDTH}
+        height={phoneHeight}
         sizes={phoneSizes}
         srcSet={[
           ...PHONE_VARIANT_WIDTHS.map(

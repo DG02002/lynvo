@@ -119,9 +119,13 @@ export const useFinderBrowserState = ({
   // Folder navigation can run after awaits (unresolved item expansion), when the
   // creating render's location is stale. Read the latest committed location.
   const locationRef = useRef(location)
+  const itemRef = useRef(item)
   useLayoutEffect(() => {
     locationRef.current = location
   }, [location])
+  useLayoutEffect(() => {
+    itemRef.current = item
+  }, [item])
   const isMountedRef = useRef(true)
   const folderOpenRequestRef = useRef(0)
   const parsedFolderPath = useMemo(
@@ -460,12 +464,21 @@ export const useFinderBrowserState = ({
   }
 
   const refreshFolder = async (linkKey: string, folderUrl: string) => {
+    const folderRefreshRequest = ++folderOpenRequestRef.current
+    const refreshedFromLocationKey = locationRef.current.key
+    const refreshedForItemId = item.id ?? item.url
     const resolvedLinks = await actions.expandFolder(
       item.url,
       linkKey,
       folderUrl
     )
-    if (resolvedLinks && isMountedRef.current) {
+    if (
+      resolvedLinks &&
+      isMountedRef.current &&
+      folderRefreshRequest === folderOpenRequestRef.current &&
+      refreshedFromLocationKey === locationRef.current.key &&
+      refreshedForItemId === (itemRef.current.id ?? itemRef.current.url)
+    ) {
       setRootLinks(resolvedLinks)
     }
   }

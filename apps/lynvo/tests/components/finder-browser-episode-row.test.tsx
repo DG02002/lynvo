@@ -134,6 +134,29 @@ const movieItem: LinkViewItem = {
   },
 }
 
+const copyOnlyItem: LinkViewItem = {
+  ...item,
+  id: "copy-only-link",
+  url: "https://media.example/copy-only-link",
+  title: "Copy-only item",
+  metadata: {
+    ...item.metadata,
+    extraction: {
+      ...item.metadata.extraction,
+      extractedLinks: [
+        {
+          id: "copy-only-file",
+          url: "https://media.example/copy-only-file",
+          label: "Copy-only file",
+          mediaNodeKind: "playable",
+          copyOnly: true,
+          type: "file",
+        },
+      ],
+    },
+  },
+}
+
 // Golden fixture mirrored from a real saved link: a "New" wrapper whose only
 // child is a mirror-classified resolvable season folder with playable episodes.
 const wrappedSeasonItem: LinkViewItem = {
@@ -335,6 +358,31 @@ afterEach(() => {
 })
 
 describe("FinderBrowser episode rows", () => {
+  it("does not offer player handoff for copy-only files", async () => {
+    render(
+      <FinderBrowserHarness
+        items={[copyOnlyItem]}
+        selectedItemUrl={copyOnlyItem.url}
+        onSelectedItemUrlChange={vi.fn()}
+        actions={createLinkItemActions()}
+        extractingItems={new Set()}
+        highlightedId={null}
+        isHydrating={false}
+      />
+    )
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu for Copy-only file" })
+    )
+
+    expect(
+      await screen.findByRole("menuitem", { name: "Copy link" })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("menuitem", { name: "Open in" })
+    ).not.toBeInTheDocument()
+  })
+
   it.each(["Breaking Bad", "The Last of Us"])(
     "shows an exact-matched show poster for the %s folder",
     async (showTitle) => {

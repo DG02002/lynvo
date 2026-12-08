@@ -1,4 +1,5 @@
 import { isLynvoPluginServerId } from "~shared/constants"
+import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
 
 import {
   parsePluginDomainCandidate,
@@ -47,7 +48,7 @@ export const createCredentialRequiredSuggestion = (
   const latestAttempt = getLinkViewItemMetadata(item).debugLog?.at(-1)
   if (
     latestAttempt?.outcome !== "failed" ||
-    latestAttempt.errorCode !== "AUTH_REQUIRED"
+    !isCredentialRequiredErrorCode(latestAttempt.errorCode)
   ) {
     return undefined
   }

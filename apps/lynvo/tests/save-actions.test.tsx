@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { toast } from "~/components/ui/toast"
+import { createCredentialRequiredSuggestion } from "~/features/links/plugin-domain-suggestion"
 import {
   dismissPluginDomainSuggestion,
   shouldOfferPluginDomainSuggestion,
@@ -17,7 +18,40 @@ describe("useSaveActions", () => {
     vi.restoreAllMocks()
   })
 
-  it("dismisses a Plugin Domain suggestion when adding it fails", async () => {
+  it("offers the domain password for PASSWORD_REQUIRED extraction failures", () => {
+    const suggestion = createCredentialRequiredSuggestion({
+      id: "password-link",
+      url: "https://index.example.com/fallback?id=folder",
+      timestamp: 1,
+      metadata: {
+        schemaVersion: 3,
+        source: {
+          pluginId: "example-drive-index",
+          sourceName: "Example Drive Index",
+          pluginServerId: "lynvo:dev.lynvo.plugin-server",
+          sourceCredentialKind: "domain-password",
+        },
+        extraction: { extractedLinks: [] },
+        playback: { openedUrls: [] },
+        debugLog: [
+          { at: 1, outcome: "failed", errorCode: "PASSWORD_REQUIRED" },
+        ],
+      },
+      extractionStatus: {
+        state: "failed",
+        error: "Set up this source to load the link.",
+      },
+    })
+
+    expect(suggestion).toMatchObject({
+      domain: "index.example.com",
+      pluginId: "example-drive-index",
+      requiredCredentialKind: "domain-password",
+      retryUrl: "https://index.example.com/fallback?id=folder",
+    })
+  })
+
+  it("keeps a Plugin Domain suggestion open when adding it fails", async () => {
     const listDomains = vi
       .spyOn(client.pluginDomains, "list")
       .mockResolvedValue([])
@@ -83,7 +117,10 @@ describe("useSaveActions", () => {
     })
 
     expect(createDomain).toHaveBeenCalledOnce()
-    expect(result.current.pluginDomainDialog.suggestion).toBeNull()
+    expect(result.current.pluginDomainDialog.suggestion).toMatchObject({
+      domain: "index.example.com",
+      pluginId: "example-drive-index",
+    })
 
     listDomains.mockRestore()
     createDomain.mockRestore()

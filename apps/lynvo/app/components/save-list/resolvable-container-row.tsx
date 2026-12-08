@@ -89,9 +89,9 @@ const resolvePlayableMirrorUrl = async (
   const links = await actions.expandMirror(itemUrl, mirrorTarget, {
     throwOnError: true,
   })
-  const playable = links?.find(isPlayableHttpLink)
+  const playable = links?.filter(isMirrorAvailable).find(isPlayableHttpLink)
   if (!playable?.url) {
-    throw new Error("The mirror didn’t return a playable URL.")
+    throw new Error("Couldn’t find a playable link.")
   }
   return playable.url
 }
@@ -471,7 +471,7 @@ export const ResolvableContainerRow = ({
         overlay={
           <ResolvableLinkMenu
             itemLabel={link.label}
-            onCopyLink={() => void navigator.clipboard.writeText(linkTarget)}
+            onCopyLink={() => navigator.clipboard.writeText(linkTarget)}
             onRefresh={refreshLink}
             onRemove={onRemove}
           />

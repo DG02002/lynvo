@@ -26,7 +26,7 @@ const quietLinkClassName =
 // padding repeat PAGE_GUTTER_CLASS, which cannot be split per side. Below md the
 // row scrolls and snaps; from md it is a static row that the screen edge cuts.
 const CHANGELOG_ROW_CLASS =
-  "home-changelog-row overflow-x-auto pl-6 scroll-pl-6 lg:pl-8 lg:scroll-pl-8 xl:pl-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
+  "home-changelog-row overflow-x-auto pl-6 pr-6 scroll-pl-6 lg:pl-8 lg:pr-8 lg:scroll-pl-8 xl:pl-10 xl:pr-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 
 export const HomeChangelogSection = () => {
   const viewTransition = useViewTransition()
@@ -59,7 +59,7 @@ export const HomeChangelogSection = () => {
             {latestEntries.map((entry, entryIndex) => (
               <li
                 key={entry.slug}
-                className="relative w-[72vw] shrink-0 snap-start pt-7 md:w-[38vw]"
+                className="relative w-[72vw] shrink-0 snap-start pt-7 md:w-[28vw] md:max-w-96"
               >
                 <span
                   aria-hidden="true"
@@ -140,7 +140,7 @@ export const HomePricingSection = () => {
           to={sitePaths.pricing}
           prefetch="intent"
           viewTransition={viewTransition}
-          className={quietLinkClassName}
+          className={cn(quietLinkClassName, "w-fit")}
         >
           Compare plans →
         </Link>

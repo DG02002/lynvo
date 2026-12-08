@@ -359,7 +359,7 @@ const toCanonicalTvCoordinates = async ({
         seasonNumber: episode.seasonNumber,
         episodeNumber: episode.episodeNumber,
       }
-    : releaseCoordinates
+    : undefined
 }
 
 const toShowPosterOutcome = (
@@ -410,6 +410,39 @@ const lookupEpisodeArtworkWithoutSelectedShow = async ({
 // the only match or find a duplicate that a skipped season would have made
 // ambiguous.
 const MAX_EPISODE_TITLE_SEASON_LOOKUPS = 20
+const EPISODE_TITLE_SEASON_LOOKUP_BATCH_SIZE = 4
+
+type TmdbSeasonEpisodesResult = Awaited<
+  ReturnType<TmdbAdapter["getTvSeasonEpisodes"]>
+>
+
+const getSeasonEpisodesInBatches = async (
+  adapter: TmdbAdapter,
+  providerId: number,
+  seasonNumbers: readonly number[]
+): Promise<TmdbSeasonEpisodesResult[]> => {
+  const results: TmdbSeasonEpisodesResult[] = []
+  for (
+    let index = 0;
+    index < seasonNumbers.length;
+    index += EPISODE_TITLE_SEASON_LOOKUP_BATCH_SIZE
+  ) {
+    const batch = seasonNumbers.slice(
+      index,
+      index + EPISODE_TITLE_SEASON_LOOKUP_BATCH_SIZE
+    )
+    // The awaited loop keeps the total number of concurrent TMDB requests
+    // within the configured fanout bound.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    const batchResults = await Promise.all(
+      batch.map((seasonNumber) =>
+        adapter.getTvSeasonEpisodes(providerId, seasonNumber)
+      )
+    )
+    results.push(...batchResults)
+  }
+  return results
+}
 
 interface TitledEpisode {
   readonly seasonNumber: number
@@ -423,6 +456,31 @@ type EpisodeTitleSearch =
   | { readonly kind: "matched"; readonly episode: TitledEpisode }
   | { readonly kind: "unmatched" }
   | { readonly kind: "failed" }
+
+const selectEpisodeFromSeasonResults = (
+  episodeTitle: string,
+  seasons: readonly TmdbSeasonEpisodesResult[]
+): EpisodeTitleSearch => {
+  const episodes: TitledEpisode[] = []
+  for (const season of seasons) {
+    if (season.kind === "failure" && season.failureKind !== "permanent") {
+      return { kind: "failed" }
+    }
+    if (season.kind === "success") {
+      episodes.push(
+        ...season.value.episodes.map((episode) => ({
+          seasonNumber: episode.seasonNumber,
+          episodeNumber: episode.episodeNumber,
+          title: episode.title,
+          stillPath: episode.stillPath,
+          seasonPosterPath: season.value.posterPath,
+        }))
+      )
+    }
+  }
+  const episode = selectEpisodeByTitle(episodeTitle, episodes)
+  return episode ? { kind: "matched", episode } : { kind: "unmatched" }
+}
 
 /**
  * The exact season and episode can be missing from TMDB (a season filed under
@@ -448,30 +506,12 @@ const searchEpisodesByTitle = async (
   if (seasonList.value.length > MAX_EPISODE_TITLE_SEASON_LOOKUPS) {
     return { kind: "unmatched" }
   }
-  const seasons = await Promise.all(
-    seasonList.value.map((season) =>
-      adapter.getTvSeasonEpisodes(providerId, season.seasonNumber)
-    )
+  const seasons = await getSeasonEpisodesInBatches(
+    adapter,
+    providerId,
+    seasonList.value.map((season) => season.seasonNumber)
   )
-  const episodes: TitledEpisode[] = []
-  for (const season of seasons) {
-    if (season.kind === "failure" && season.failureKind !== "permanent") {
-      return { kind: "failed" }
-    }
-    if (season.kind === "success") {
-      episodes.push(
-        ...season.value.episodes.map((episode) => ({
-          seasonNumber: episode.seasonNumber,
-          episodeNumber: episode.episodeNumber,
-          title: episode.title,
-          stillPath: episode.stillPath,
-          seasonPosterPath: season.value.posterPath,
-        }))
-      )
-    }
-  }
-  const episode = selectEpisodeByTitle(episodeTitle, episodes)
-  return episode ? { kind: "matched", episode } : { kind: "unmatched" }
+  return selectEpisodeFromSeasonResults(episodeTitle, seasons)
 }
 
 interface EpisodeArtworkForShowRequest {
@@ -482,6 +522,51 @@ interface EpisodeArtworkForShowRequest {
   readonly episodeTitle: string | undefined
   readonly releaseSeasonNumber: number
   readonly requestedSeasonNumber: number | undefined
+}
+
+const toResolvedEpisodeOutcome = (
+  show: TmdbSearchResult,
+  searchResults: readonly TmdbSearchResult[],
+  episode: TitledEpisode
+): MediaArtworkLookupOutcome => ({
+  status: "resolved",
+  result: {
+    posterPath: episode.seasonPosterPath ?? show.posterPath,
+    stillPath: episode.stillPath,
+    episodeTitle: episode.title,
+    seasonNumber: episode.seasonNumber,
+    episodeNumber: episode.episodeNumber,
+    identity: toIdentity(show),
+    candidates: toCandidates("tv", searchResults),
+  },
+})
+
+const lookupUnmappedEpisodeArtwork = async ({
+  adapter,
+  show,
+  searchResults,
+  episodeTitle,
+}: {
+  readonly adapter: TmdbAdapter
+  readonly show: TmdbSearchResult
+  readonly searchResults: readonly TmdbSearchResult[]
+  readonly episodeTitle: string | undefined
+}): Promise<MediaArtworkLookupOutcome> => {
+  if (episodeTitle === undefined) {
+    return toEmptyOutcome("tv", searchResults)
+  }
+  const titledSearch = await searchEpisodesByTitle(
+    adapter,
+    show.providerId,
+    episodeTitle
+  )
+  if (titledSearch.kind === "failed") {
+    return failedOutcome
+  }
+  if (titledSearch.kind === "unmatched") {
+    return toEmptyOutcome("tv", searchResults)
+  }
+  return toResolvedEpisodeOutcome(show, searchResults, titledSearch.episode)
 }
 
 /**
@@ -508,7 +593,15 @@ const lookupEpisodeArtworkForShow = async ({
       })
     : { seasonNumber: releaseSeasonNumber, episodeNumber }
   if (!canonical) {
-    return failedOutcome
+    if (episodeTitle === undefined) {
+      return failedOutcome
+    }
+    return lookupUnmappedEpisodeArtwork({
+      adapter,
+      show,
+      searchResults,
+      episodeTitle,
+    })
   }
   const [seasonDetails, episode] = await Promise.all([
     hasRequestedSeason
@@ -523,6 +616,12 @@ const lookupEpisodeArtworkForShow = async ({
   if (episode.kind === "failure" && episode.failureKind !== "permanent") {
     return failedOutcome
   }
+  if (
+    seasonDetails?.kind === "failure" &&
+    seasonDetails.failureKind !== "permanent"
+  ) {
+    return failedOutcome
+  }
   if (episode.kind === "failure" && episodeTitle !== undefined) {
     const titledSearch = await searchEpisodesByTitle(
       adapter,
@@ -533,19 +632,7 @@ const lookupEpisodeArtworkForShow = async ({
       return failedOutcome
     }
     if (titledSearch.kind === "matched") {
-      const { episode: matched } = titledSearch
-      return {
-        status: "resolved",
-        result: {
-          posterPath: matched.seasonPosterPath ?? show.posterPath,
-          stillPath: matched.stillPath,
-          episodeTitle: matched.title,
-          seasonNumber: matched.seasonNumber,
-          episodeNumber: matched.episodeNumber,
-          identity: toIdentity(show),
-          candidates: toCandidates("tv", searchResults),
-        },
-      }
+      return toResolvedEpisodeOutcome(show, searchResults, titledSearch.episode)
     }
   }
   const episodeMetadata = episode.kind === "success" ? episode.value : undefined
@@ -793,6 +880,9 @@ const selectDatedMovie = async (
   const matches: TmdbSearchResult[] = []
   for (const [index, response] of alternativeTitles.entries()) {
     if (response.kind !== "success") {
+      if (response.kind === "failure" && response.failureKind === "permanent") {
+        continue
+      }
       return response
     }
     const candidate = candidates[index]

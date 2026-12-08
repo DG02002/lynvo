@@ -9,7 +9,7 @@ const MEDIA_EXTENSION_PATTERN =
 const NON_MEDIA_EXTENSION_PATTERN =
   /\.(?:srt|ass|ssa|sub|vtt|idx|smi|nfo|txt|md|json|xml|yml|yaml|html?|pdf|jpg|jpeg|png|webp|gif|bmp|tiff?|avif|ico|torrent|nzb|sfv|md5|sha1|zip|rar|7z|tar|gz|exe|apk|dmg|lnk|url)$/i
 const YEAR_PATTERN = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/g
-const LEADING_YEAR_PATTERN = /^\s*((?:19|20)\d{2})(?!\d)/
+const LEADING_YEAR_PATTERN = /^\s*(?:\[|\()?((?:19|20)\d{2})(?:\]|\))?(?!\d)/
 const EPISODE_RANGE_PATTERN = new RegExp(
   `\\bS(\\d{1,3})\\s*[\\[\\(\\-]?\\s*E(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[-–]\\s*(?:E)?(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[\\]\\)]?`,
   "i"
@@ -47,9 +47,18 @@ const ROMAN_SEASON_NUMERALS = [
   "XX",
 ]
 const TRAILING_ROMAN_SEASON_PATTERN = new RegExp(
-  `\\s(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
+  `\\bSEASON\\s+(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
   "i"
 )
+const TRAILING_ROMAN_TITLE_NUMERAL_PATTERN = new RegExp(
+  `\\s+(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
+  "i"
+)
+const ORIGINAL_EPISODE_MARKER_PATTERN = new RegExp(
+  `\\bS\\d{1,3}[\\s._-]*E\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}}\\b|\\b(?:EPISODE|EP)\\s*\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}}\\b`,
+  "i"
+)
+const ORIGINAL_SEASON_MARKER_PATTERN = /\b(?:SEASON\s*|S)\d{1,3}\b/i
 const CHILD_EPISODE_PATTERN = new RegExp(
   `\\b(?:EPISODE|EP)\\s*(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\b`,
   "i"
@@ -115,6 +124,24 @@ const stripMediaExtension = (filename: string): string =>
 
 const normalizeSeparators = (value: string): string =>
   value.replaceAll(/[._]+/g, " ").replaceAll(/\s+/g, " ").trim()
+
+const getOriginalTitleBeforeMarker = (
+  filename: string,
+  marker: MarkerMatch | undefined
+): string | undefined => {
+  if (!marker) {
+    return undefined
+  }
+  const originalText = stripMediaExtension(filename)
+  const markerPattern =
+    marker.kind === "season"
+      ? ORIGINAL_SEASON_MARKER_PATTERN
+      : ORIGINAL_EPISODE_MARKER_PATTERN
+  const originalMarker = markerPattern.exec(originalText)
+  return originalMarker
+    ? originalText.slice(0, originalMarker.index)
+    : undefined
+}
 
 const stripAlternateTitle = (value: string): string => {
   const alternateTokenMatch = ALTERNATE_TITLE_TOKEN_PATTERN.exec(value)
@@ -354,7 +381,8 @@ const findMarkerMatch = (matchingText: string): MarkerMatch | undefined => {
 
 const getMarkerTitleText = (
   matchingText: string,
-  marker: MarkerMatch | undefined
+  marker: MarkerMatch | undefined,
+  originalFilename: string
 ): string => {
   if (!marker) {
     return matchingText
@@ -382,6 +410,28 @@ const getMarkerTitleText = (
   ) {
     return titlePrefix.slice(0, trailingRomanSeason.index)
   }
+  const trailingRomanTitleNumeral =
+    TRAILING_ROMAN_TITLE_NUMERAL_PATTERN.exec(titlePrefix)
+  const originalTitleBeforeMarker = getOriginalTitleBeforeMarker(
+    originalFilename,
+    marker
+  )
+  const originalSeasonNumeral = originalTitleBeforeMarker
+    ? new RegExp(
+        `(?:\\bSEASON\\s+|[._-])(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s._-]*$`,
+        "i"
+      ).exec(stripTechnicalAndEditionTokens(originalTitleBeforeMarker))
+    : undefined
+  if (
+    trailingRomanTitleNumeral?.[1] &&
+    originalSeasonNumeral?.[1]?.toUpperCase() ===
+      trailingRomanTitleNumeral[1].toUpperCase() &&
+    ROMAN_SEASON_NUMERALS.indexOf(trailingRomanTitleNumeral[1].toUpperCase()) +
+      1 ===
+      marker.seasonNumber
+  ) {
+    return titlePrefix.slice(0, trailingRomanTitleNumeral.index)
+  }
   return titlePrefix
 }
 
@@ -397,11 +447,28 @@ const createCandidate = ({
   readonly parentCandidate?: MediaClassificationCandidate
 }): MediaClassificationCandidate => {
   const yearMatch = getYearMatch(matchingText)
-  const markerTitleText = getMarkerTitleText(matchingText, marker)
+  const markerTitleText = getMarkerTitleText(
+    matchingText,
+    marker,
+    originalFilename
+  )
   const technicalStartIndex = findTechnicalTokenStart(markerTitleText)
   const titleEndIndex = technicalStartIndex ?? markerTitleText.length
   const titleBeforeYear = yearMatch
-    ? markerTitleText.slice(0, Math.min(yearMatch.index, titleEndIndex))
+    ? (() => {
+        const leadingYearTag = /^\s*\[((?:19|20)\d{2})\]\s*/.exec(
+          markerTitleText
+        )
+        const titlePrefix = markerTitleText.slice(
+          0,
+          Math.min(yearMatch.index, titleEndIndex)
+        )
+        return leadingYearTag &&
+          Number(leadingYearTag[1]) === yearMatch.year &&
+          titlePrefix.replace(/^\s*\[/, "").trim() === ""
+          ? markerTitleText.slice(leadingYearTag[0].length, titleEndIndex)
+          : titlePrefix
+      })()
     : markerTitleText.slice(0, titleEndIndex)
   const title = normalizeTitle(titleBeforeYear)
   const resolvedTitle = title ?? parentCandidate?.title

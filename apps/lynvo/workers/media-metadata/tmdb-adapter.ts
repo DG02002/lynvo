@@ -19,6 +19,7 @@ import {
 const TMDB_API_BASE_URL = "https://api.themoviedb.org/3"
 const TMDB_ATTRIBUTION = "TMDB"
 const TMDB_MAXIMUM_RESPONSE_BYTES = 1024 * 1024
+const TMDB_MAXIMUM_SEASON_RESPONSE_BYTES = 5 * 1024 * 1024
 const TMDB_SEASONS_GROUP_TYPE = 6
 // Release numbering follows TheTVDB, which TMDB publishes as a type 1 episode
 // group named after it when a show's TMDB seasons are arranged differently.
@@ -79,6 +80,11 @@ interface TmdbDetailsPayload {
   readonly release_dates?: {
     readonly results?: readonly TmdbReleaseDateRegionPayload[] | null
   }
+  readonly episodes?: readonly {
+    readonly name?: string | null
+    readonly episode_number?: number
+    readonly still_path?: string | null
+  }[]
 }
 
 interface TmdbEpisodeGroupListPayload {
@@ -93,15 +99,6 @@ interface TvSeasonListPayload {
   readonly seasons?: readonly {
     readonly season_number?: number
     readonly name?: string
-  }[]
-}
-
-interface TvSeasonEpisodesPayload {
-  readonly poster_path?: string | null
-  readonly episodes?: readonly {
-    readonly name?: string | null
-    readonly episode_number?: number
-    readonly still_path?: string | null
   }[]
 }
 
@@ -289,7 +286,13 @@ const searchPayloadSchema = Schema.Struct({
 })
 
 const movieAlternativeTitlesSchema = Schema.Struct({
-  titles: Schema.Array(Schema.Struct({ title: Schema.String })),
+  titles: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({ title: Schema.optional(Schema.NullOr(Schema.String)) })
+      )
+    )
+  ),
 })
 
 const detailsPayloadSchema = Schema.Struct({
@@ -304,6 +307,15 @@ const detailsPayloadSchema = Schema.Struct({
   still_path: Schema.optional(Schema.NullOr(Schema.String)),
   season_number: Schema.optional(Schema.Number),
   episode_number: Schema.optional(Schema.Number),
+  episodes: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.optional(Schema.NullOr(Schema.String)),
+        episode_number: Schema.optional(Schema.Number),
+        still_path: Schema.optional(Schema.NullOr(Schema.String)),
+      })
+    )
+  ),
   genres: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -370,19 +382,6 @@ const tvSeasonListPayloadSchema = Schema.Struct({
       Schema.Struct({
         season_number: Schema.optional(Schema.Number),
         name: Schema.optional(Schema.String),
-      })
-    )
-  ),
-})
-
-const tvSeasonEpisodesPayloadSchema = Schema.Struct({
-  poster_path: Schema.optional(Schema.NullOr(Schema.String)),
-  episodes: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        name: Schema.optional(Schema.NullOr(Schema.String)),
-        episode_number: Schema.optional(Schema.Number),
-        still_path: Schema.optional(Schema.NullOr(Schema.String)),
       })
     )
   ),
@@ -557,6 +556,24 @@ const toMediaMetadata = (
   }
 }
 
+const toDetailsResult = (
+  response: TmdbAdapterResult<TmdbDetailsPayload>,
+  kind: TmdbMediaMetadata["kind"],
+  providerId: number
+): TmdbAdapterResult<TmdbMediaMetadata> => {
+  if (response.kind !== "success") {
+    return response
+  }
+  const value = toMediaMetadata(response.value, kind, providerId)
+  return value
+    ? { kind: "success", value }
+    : {
+        kind: "failure",
+        failureKind: "permanent",
+        message: "TMDB returned incomplete metadata",
+      }
+}
+
 const createDisabledResult = <Value>(): TmdbAdapterResult<Value> => ({
   kind: "disabled",
   message: "TMDB metadata is disabled",
@@ -576,7 +593,10 @@ export const createTmdbAdapter = (
     fetch: dependencies.fetch,
   })
 
-  const fetchWithRetries = (path: string): Promise<Response> =>
+  const fetchWithRetries = (
+    path: string,
+    maximumResponseBytes = TMDB_MAXIMUM_RESPONSE_BYTES
+  ): Promise<Response> =>
     runWithRetries(
       () =>
         outboundHttp.fetch(`${TMDB_API_BASE_URL}${path}`, {
@@ -586,6 +606,7 @@ export const createTmdbAdapter = (
             "User-Agent": "Lynvo/1.0",
           },
           timeoutMs,
+          maximumResponseBytes,
         }),
       {
         maxRetries: MEDIA_METADATA_REQUEST_ATTEMPTS - 1,
@@ -607,14 +628,15 @@ export const createTmdbAdapter = (
 
   const requestJson = async <Value>(
     path: string,
-    schema: Schema.Codec<Value>
+    schema: Schema.Codec<Value>,
+    maximumResponseBytes = TMDB_MAXIMUM_RESPONSE_BYTES
   ): Promise<TmdbAdapterResult<Value>> => {
     if (!token) {
       return createDisabledResult()
     }
     let response: Response
     try {
-      response = await fetchWithRetries(path)
+      response = await fetchWithRetries(path, maximumResponseBytes)
     } catch (error) {
       return {
         kind: "failure",
@@ -648,7 +670,7 @@ export const createTmdbAdapter = (
       }
     }
     const payload = await readBoundedResponseJson(response, {
-      maximumResponseBytes: TMDB_MAXIMUM_RESPONSE_BYTES,
+      maximumResponseBytes,
     }).catch(() => null)
     const parsed = Schema.decodeUnknownResult(schema)(payload)
     if (Result.isFailure(parsed)) {
@@ -696,23 +718,12 @@ export const createTmdbAdapter = (
     path: string,
     kind: TmdbMediaMetadata["kind"],
     providerId: number
-  ): Promise<TmdbAdapterResult<TmdbMediaMetadata>> => {
-    const response = await requestJson<TmdbDetailsPayload>(
-      path,
-      detailsPayloadSchema
+  ): Promise<TmdbAdapterResult<TmdbMediaMetadata>> =>
+    toDetailsResult(
+      await requestJson<TmdbDetailsPayload>(path, detailsPayloadSchema),
+      kind,
+      providerId
     )
-    if (response.kind !== "success") {
-      return response
-    }
-    const value = toMediaMetadata(response.value, kind, providerId)
-    return value
-      ? { kind: "success", value }
-      : {
-          kind: "failure",
-          failureKind: "permanent",
-          message: "TMDB returned incomplete metadata",
-        }
-  }
 
   // One adapter serves an artwork batch, where several episodes can share an
   // order. Keep those responses local to the batch.
@@ -733,8 +744,12 @@ export const createTmdbAdapter = (
   const getTvSeasonListPayload = createBatchRequest((path) =>
     requestJson<TvSeasonListPayload>(path, tvSeasonListPayloadSchema)
   )
-  const getTvSeasonEpisodesPayload = createBatchRequest((path) =>
-    requestJson<TvSeasonEpisodesPayload>(path, tvSeasonEpisodesPayloadSchema)
+  const getTvSeasonPayload = createBatchRequest((path) =>
+    requestJson<TmdbDetailsPayload>(
+      path,
+      detailsPayloadSchema,
+      TMDB_MAXIMUM_SEASON_RESPONSE_BYTES
+    )
   )
 
   const alternativeEpisodeDetails = async (
@@ -907,7 +922,12 @@ export const createTmdbAdapter = (
         movieAlternativeTitlesSchema
       )
       return response.kind === "success"
-        ? { kind: "success", value: response.value.titles }
+        ? {
+            kind: "success",
+            value: (response.value.titles ?? []).flatMap(({ title }) =>
+              title === null || title === undefined ? [] : [{ title }]
+            ),
+          }
         : response
     },
     // Work-level details carry the genre list and content certification; TV
@@ -924,8 +944,12 @@ export const createTmdbAdapter = (
         "tv",
         providerId
       ),
-    getTvSeasonDetails: (providerId, seasonNumber) =>
-      details(`/tv/${providerId}/season/${seasonNumber}`, "season", providerId),
+    getTvSeasonDetails: async (providerId, seasonNumber) =>
+      toDetailsResult(
+        await getTvSeasonPayload(`/tv/${providerId}/season/${seasonNumber}`),
+        "season",
+        providerId
+      ),
     getTvSeasonList: async (providerId) => {
       const response = await getTvSeasonListPayload(`/tv/${providerId}`)
       if (response.kind !== "success") {
@@ -941,7 +965,7 @@ export const createTmdbAdapter = (
       return { kind: "success", value: seasons }
     },
     getTvSeasonEpisodes: async (providerId, seasonNumber) => {
-      const response = await getTvSeasonEpisodesPayload(
+      const response = await getTvSeasonPayload(
         `/tv/${providerId}/season/${seasonNumber}`
       )
       if (response.kind !== "success") {

@@ -235,4 +235,36 @@ describe("realtime socket reconnect backoff", () => {
     expect(onConnectFailed).toHaveBeenCalledOnce()
     refusedConnection.close()
   })
+
+  it("checks the session when a reconnect handshake fails", () => {
+    let reconnect: (() => void) | undefined
+    vi.spyOn(window, "setTimeout").mockImplementation(
+      (handler: TimerHandler, timeout?: number) => {
+        if ((timeout ?? 0) > 0) {
+          // SAFETY: openRealtimeSocket always schedules this reconnect with a function callback.
+          reconnect = handler as () => void
+        }
+        return 1
+      }
+    )
+    const onConnectFailed = vi.fn()
+    const connection = openRealtimeSocket({
+      dispatch: vi.fn(),
+      receiveMessage: vi.fn(),
+      onOpen: vi.fn(),
+      onSessionRevoked: vi.fn(),
+      onConnectFailed,
+    })
+
+    mockSockets[0]?.open()
+    mockSockets[0]?.emit("close", createCloseEvent(1006))
+    expect(onConnectFailed).not.toHaveBeenCalled()
+
+    reconnect?.()
+    expect(mockSockets).toHaveLength(2)
+    mockSockets[1]?.emit("close", createCloseEvent(1006))
+
+    expect(onConnectFailed).toHaveBeenCalledOnce()
+    connection.close()
+  })
 })

@@ -8,6 +8,7 @@ import { HOME_SECTION_PB_CLASS } from "./home-sections"
 // the postprocess backdrop and frame baked in (see frameScreenshot in
 // scripts/frame-screenshot.mjs). Re-check after capturing.
 const HERO_APP_IMAGE_HEIGHT = 1792
+const HERO_PHONE_IMAGE_HEIGHT = 1594
 const HERO_ALT = "Lynvo in a browser window showing the Library in Gallery view"
 
 export const HomeHero = () => (
@@ -35,6 +36,7 @@ export const HomeHero = () => (
       theme="light"
       alt={HERO_ALT}
       desktopHeight={HERO_APP_IMAGE_HEIGHT}
+      phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
       desktopSizes="100vw"
       phoneSizes="100vw"
       loading="eager"
@@ -45,9 +47,11 @@ export const HomeHero = () => (
       theme="dark"
       alt={HERO_ALT}
       desktopHeight={HERO_APP_IMAGE_HEIGHT}
+      phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
       desktopSizes="100vw"
       phoneSizes="100vw"
-      loading="lazy"
+      loading="eager"
+      fetchPriority="high"
     />
   </section>
 )

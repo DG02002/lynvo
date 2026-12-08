@@ -4,6 +4,7 @@ import { Link } from "react-router"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import { FREE_PLAN } from "../pricing/pricing-content"
 import { HOME_SECTION_PY_CLASS } from "./home-sections"
 
 const FOCUS_RING_CLASS =
@@ -68,13 +69,12 @@ const HOME_FAQ_ENTRIES: readonly HomeFaqEntry[] = [
   },
   {
     question: "Is Lynvo free?",
-    answer: "There is a Free plan at ₹0 a month. Its limits are listed above.",
+    answer: `The Free plan costs ₹${FREE_PLAN.priceRupeesPerMonth} a month. Its limits are listed above.`,
     link: { to: "/pricing", label: "See the pricing page →" },
   },
   {
     question: "What happens to my links and account?",
-    answer:
-      "Saved links are removed after the period you choose in Settings > Storage: 7, 15, or 30 days. The default is 30 days. You can also delete all Saved links at any time. Deleting your account permanently removes your Saved links, settings, and Plugin Server connections. Accounts with no recorded activity for 90 days are deleted automatically.",
+    answer: `Saved links are removed after the period you choose in Settings > Storage: ${FREE_PLAN.savedLinkRetentionOptionsDays.join(", ")} days. The default is ${FREE_PLAN.savedLinkRetentionDays} days. You can also delete all Saved links at any time. Deleting your account permanently removes your Saved links, settings, and Plugin Server connections. Accounts with no recorded activity for ${FREE_PLAN.inactiveAccountDeletionDays} days are deleted automatically.`,
     link: { to: "/docs/storage", label: "Read storage settings →" },
   },
 ]

@@ -414,6 +414,17 @@ describe("Direct Media source adapter", () => {
 
 describe("Bhadoo source adapter", () => {
   const [plugin] = LYNVO_PLUGIN_CATALOG
+  const extractCredentialedFolder = (
+    targetUrl = "https://index.example/fallback?id=folder"
+  ) =>
+    extractBhadooGoogleDriveIndex({
+      request: {
+        input: { kind: "source", sourceUrl: targetUrl },
+        basicAuth: { username: "viewer", password: "fixture-password" },
+      },
+      targetUrl,
+      plugin,
+    })
 
   it("extracts a Bhadoo download endpoint as direct media", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -750,6 +761,127 @@ describe("Bhadoo source adapter", () => {
       })
     ).rejects.toMatchObject({ code: "INVALID_PASSWORD" })
     expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it("maps a redirect from the Bhadoo login page to INVALID_PASSWORD", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { Location: "https://index.example/sign-in" },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).rejects.toMatchObject({
+      code: "INVALID_PASSWORD",
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it("maps a non-JSON successful login page to INVALID_PASSWORD", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response("<html>Sign-in failed</html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).rejects.toMatchObject({
+      code: "INVALID_PASSWORD",
+    })
+  })
+
+  it("recognizes a mixed-case HTML content type on the login page", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "Text/HTML; charset=utf-8" },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "Set-Cookie": "session=fixture-session; Path=/; HttpOnly",
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "folder",
+          name: "Fixture Folder",
+          mimeType: "application/vnd.google-apps.folder",
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: { files: [] },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).resolves.toBeDefined()
+    expect(
+      fetchSpy.mock.calls.filter(
+        (call) =>
+          calledUrl(call) === "https://index.example/login" &&
+          call[1]?.method === "POST"
+      )
+    ).toHaveLength(1)
+  })
+
+  it("does not send clearing Set-Cookie values as a session", async () => {
+    const headers = new Headers({ "Content-Type": "application/json" })
+    headers.append("Set-Cookie", "session=; Max-Age=0; Path=/")
+    headers.append("Set-Cookie", "session=fixture-session; Path=/; HttpOnly")
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { headers })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "folder",
+          name: "Fixture Folder",
+          mimeType: "application/vnd.google-apps.folder",
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: { files: [] },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).resolves.toBeDefined()
+    const [, , , retryRequest] = fetchSpy.mock.calls
+    expect(new Headers(retryRequest?.[1]?.headers).get("Cookie")).toBe(
+      "session=fixture-session"
+    )
   })
 
   it("reports Bhadoo sign-in rejected with an ok:false body without retrying the listing", async () => {

@@ -6,7 +6,7 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { RemoveLinkAlertDialog } from "~/components/links/remove-link-alert-dialog"
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
@@ -21,6 +21,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { notifyClipboardWrite } from "~/lib/clipboard-events"
 import { PLAYER_DEFINITIONS, type PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
@@ -41,6 +42,35 @@ interface LinkActionsDotMenuProps {
   removeLabel?: string
 }
 
+const copyResolvedLink = async (text: Promise<string>) => {
+  if (!globalThis.ClipboardItem || !navigator.clipboard?.write) {
+    await navigator.clipboard.writeText(await text)
+    return
+  }
+
+  let clipboardItem: ClipboardItem | undefined
+  try {
+    clipboardItem = new ClipboardItem({
+      "text/plain": text.then(
+        (value) => new Blob([value], { type: "text/plain" })
+      ),
+    })
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error
+    }
+  }
+
+  if (!clipboardItem) {
+    await navigator.clipboard.writeText(await text)
+    return
+  }
+
+  // Start the clipboard write during the click, before a network wait can
+  // expire the browser's activation for this clipboard command.
+  await Promise.all([text, navigator.clipboard.write([clipboardItem])])
+}
+
 export function LinkActionsDotMenu({
   itemLabel,
   onCopyLink,
@@ -52,35 +82,27 @@ export function LinkActionsDotMenu({
   removeLabel = "Remove saved link",
 }: LinkActionsDotMenuProps) {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
+  const copyInFlight = useRef(false)
   const handleCopy = async () => {
+    if (copyInFlight.current) {
+      return
+    }
+    copyInFlight.current = true
     try {
       if (resolveCopyLink) {
-        const text = resolveCopyLink()
-        if (globalThis.ClipboardItem && navigator.clipboard?.write) {
-          // Start the clipboard write during the click, before a network wait
-          // can expire the browser's activation for this clipboard command.
-          await Promise.all([
-            text,
-            navigator.clipboard.write([
-              new ClipboardItem({
-                "text/plain": text.then(
-                  (value) => new Blob([value], { type: "text/plain" })
-                ),
-              }),
-            ]),
-          ])
-        } else {
-          await navigator.clipboard.writeText(await text)
-        }
+        await copyResolvedLink(resolveCopyLink())
       } else {
         await onCopyLink()
       }
+      notifyClipboardWrite()
       showLinkCopiedToast()
     } catch (error) {
       showErrorToast({
         title: "Couldn’t copy the link",
         description: error instanceof Error ? error.message : undefined,
       })
+    } finally {
+      copyInFlight.current = false
     }
   }
 

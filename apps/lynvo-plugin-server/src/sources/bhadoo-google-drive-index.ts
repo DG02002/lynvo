@@ -214,24 +214,94 @@ const decodeBhadooReverseEnvelope = (
 
 const loginResponseSchema = Schema.Struct({ ok: Schema.Boolean })
 
-const readBhadooSession = async (login: Response): Promise<string> => {
-  const { ok } = Schema.decodeUnknownSync(loginResponseSchema)(
-    await readBoundedUpstreamJson(login)
+const invalidBhadooPassword = () =>
+  new ProtocolError(
+    "INVALID_PASSWORD",
+    "Bhadoo rejected the username or password."
   )
+
+const isClearingCookie = (attributes: readonly string[]): boolean =>
+  attributes.some((attribute) => {
+    const [name, attributeValue] = attribute.trim().split("=", 2)
+    const normalizedName = name?.toLowerCase()
+    if (normalizedName === "max-age") {
+      return Number(attributeValue) <= 0
+    }
+    if (normalizedName === "expires") {
+      const expiration = Date.parse(attributeValue ?? "")
+      return Number.isFinite(expiration) && expiration <= Date.now()
+    }
+    return false
+  })
+
+const getActiveBhadooSessionCookie = (header: string): string | undefined => {
+  const [cookiePair = "", ...attributes] = header.split(";")
+  const cookie = cookiePair.trim()
+  const separator = cookie.indexOf("=")
+  if (separator <= 0 || !/^[^=\s]+$/.test(cookie.slice(0, separator))) {
+    return undefined
+  }
+  const value = cookie.slice(separator + 1).trim()
+  return value && !isClearingCookie(attributes) ? cookie : undefined
+}
+
+const readBhadooSession = async (login: Response): Promise<string> => {
+  if (!login.headers.get("content-type")?.toLowerCase().includes("json")) {
+    await cancelUpstreamResponseBody(login)
+    throw invalidBhadooPassword()
+  }
+  let ok: boolean
+  try {
+    ;({ ok } = Schema.decodeUnknownSync(loginResponseSchema)(
+      await readBoundedUpstreamJson(login)
+    ))
+  } catch {
+    throw invalidBhadooPassword()
+  }
   if (!ok) {
-    throw new ProtocolError(
-      "INVALID_PASSWORD",
-      "Bhadoo rejected the username or password."
-    )
+    throw invalidBhadooPassword()
   }
   const cookies = login.headers
     .getSetCookie()
-    .map((header) => header.split(";", 1)[0]?.trim() ?? "")
-    .filter((cookie) => /^[^=\s]+=/.test(cookie))
+    .flatMap((header) => getActiveBhadooSessionCookie(header) ?? [])
   if (cookies.length === 0) {
     throw new Error("Bhadoo sign-in did not return a session cookie.")
   }
   return cookies.join("; ")
+}
+
+const readBhadooLoginPage = async (
+  url: URL,
+  context: SourceRequestContext
+): Promise<string | undefined> => {
+  let page: Response
+  try {
+    page = await fetchWithSourceRetries(
+      url,
+      {},
+      {
+        ...context,
+        maxRedirects: 0,
+      }
+    )
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "Upstream redirect limit exceeded."
+    ) {
+      return undefined
+    }
+    throw error
+  }
+  if (
+    !(page.ok || page.status === 401) ||
+    !page.headers.get("content-type")?.toLowerCase().includes("text/html")
+  ) {
+    await cancelUpstreamResponseBody(page)
+    return undefined
+  }
+  const html = await readBoundedUpstreamText(page)
+  return /<form\b[^>]*\bid=["']login-form["']/i.test(html) ? html : undefined
 }
 
 const loginToBhadoo = async (
@@ -240,23 +310,7 @@ const loginToBhadoo = async (
   context: SourceRequestContext
 ): Promise<string | undefined> => {
   const url = new URL("/login", origin)
-  const page = await fetchWithSourceRetries(
-    url,
-    {},
-    {
-      ...context,
-      maxRedirects: 0,
-    }
-  )
-  if (
-    !(page.ok || page.status === 401) ||
-    !page.headers.get("content-type")?.includes("text/html")
-  ) {
-    await cancelUpstreamResponseBody(page)
-    return undefined
-  }
-  const html = await readBoundedUpstreamText(page)
-  if (!/<form\b[^>]*\bid=["']login-form["']/i.test(html)) {
+  if ((await readBhadooLoginPage(url, context)) === undefined) {
     return undefined
   }
 
@@ -273,10 +327,7 @@ const loginToBhadoo = async (
   )
   if (login.status === 401 || login.status === 403) {
     await cancelUpstreamResponseBody(login)
-    throw new ProtocolError(
-      "INVALID_PASSWORD",
-      "Bhadoo rejected the username or password."
-    )
+    throw invalidBhadooPassword()
   }
   if (!login.ok) {
     await cancelUpstreamResponseBody(login)

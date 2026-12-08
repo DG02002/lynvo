@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Result, Schema } from "effect"
 import { HttpApiSchema } from "effect/http-api"
 
 export const getErrorMessage = (cause: unknown): string =>
@@ -62,6 +62,10 @@ export class ExtractionError extends Schema.TaggedError<ExtractionError>()(
     ),
   }
 ) {}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- The type guard accepts an untrusted value and validates the full ExtractionError schema before narrowing it.
+export const isExtractionError = (error: unknown): error is ExtractionError =>
+  Result.isSuccess(Schema.decodeUnknownResult(ExtractionError)(error))
 
 export class ValidationError extends Schema.TaggedError<ValidationError>()(
   "ValidationError",

@@ -107,14 +107,12 @@ export const DocsDocumentLayout = ({
 
   return (
     <DocsShell section={context.section} currentSlug={context.page.slug}>
-      <div className={cn(PAGE_GUTTER_CLASS, "lg:hidden")}>
-        <MobilePageOutline
-          headings={headings}
-          targetId="docs-content"
-          revealAfterSelector="#docs-page-introduction"
-          className="-mb-10"
-        />
-      </div>
+      <MobilePageOutline
+        headings={headings}
+        targetId="docs-content"
+        revealAfterSelector="#docs-page-introduction"
+        className="-mb-10 lg:hidden"
+      />
 
       {/* One grid holds the introduction, the article, and the outline; the
        outline cell spans both rows so "On this page" starts beside the page

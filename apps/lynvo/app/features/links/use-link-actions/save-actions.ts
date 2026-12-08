@@ -15,7 +15,6 @@ import {
 } from "~/features/links/save-intent"
 import {
   clearDismissedPluginDomainSuggestion,
-  dismissPluginDomainSuggestion,
   shouldOfferPluginDomainSuggestion,
   type SavedLinkInteractionError,
   type SavedLinkInteractionReporter,
@@ -404,8 +403,6 @@ export const useSaveActions = ({
         void retryLink(pluginDomainSuggestion.retryUrl)
       }
     } catch (error) {
-      dismissPluginDomainSuggestion(pluginDomainSuggestion)
-      setPluginDomainSuggestion(null)
       showErrorToast({
         title: "Couldn’t add the plugin domain",
         description: getLinkErrorMessage(

@@ -308,7 +308,9 @@ describe("GalleryGroupBrowser", () => {
     const view = renderBrowser([
       createEpisodeItem(
         "sample-episode-9",
-        episodeFilename.replace("S04E01", "S04E09")
+        episodeFilename
+          .replace("Sample.Series", "[SubsPlease] Sample.Series")
+          .replace("S04E01", "S04E09")
       ),
       createEpisodeItem("sample-episode-1", episodeFilename),
       createEpisodeItem(

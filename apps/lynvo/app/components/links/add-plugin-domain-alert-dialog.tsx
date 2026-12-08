@@ -20,12 +20,12 @@ interface AddPluginDomainAlertDialogProps {
 
 const EMPTY_CREDENTIALS = { username: "", password: "" }
 
-export function AddPluginDomainAlertDialog({
+const AddPluginDomainAlertDialogContent = ({
   suggestion,
   isAdding,
   onAdd,
   onDismiss,
-}: AddPluginDomainAlertDialogProps) {
+}: AddPluginDomainAlertDialogProps) => {
   const [credentials, setCredentials] = useState(EMPTY_CREDENTIALS)
   const credentialKind = suggestion?.requiredCredentialKind
   const needsUsername = credentialKind === "http-basic"
@@ -54,7 +54,6 @@ export function AddPluginDomainAlertDialog({
       username: needsUsername ? credentials.username.trim() : undefined,
       password: credentials.password,
     })
-    setCredentials(EMPTY_CREDENTIALS)
   }
 
   return (
@@ -93,6 +92,9 @@ export function AddPluginDomainAlertDialog({
         )
       }
       confirmLabel={credentialKind ? "Add and load" : "Add domain"}
+      confirmForm={
+        credentialKind ? "plugin-domain-credentials-form" : undefined
+      }
       cancelLabel="Not now"
       disabled={Boolean(credentialKind) && !hasCredentials}
       pending={isAdding}
@@ -100,6 +102,7 @@ export function AddPluginDomainAlertDialog({
     >
       {credentialKind && (
         <form
+          id="plugin-domain-credentials-form"
           onSubmit={(event) => {
             event.preventDefault()
             if (hasCredentials && !isAdding) {
@@ -148,4 +151,13 @@ export function AddPluginDomainAlertDialog({
       )}
     </ConfirmationAlertDialog>
   )
+}
+
+export function AddPluginDomainAlertDialog(
+  props: AddPluginDomainAlertDialogProps
+) {
+  const key = props.suggestion
+    ? `${props.suggestion.domain}:${props.suggestion.pluginId}`
+    : "closed"
+  return <AddPluginDomainAlertDialogContent key={key} {...props} />
 }

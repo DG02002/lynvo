@@ -3,6 +3,7 @@ import type {
   PluginMetadata,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Effect } from "effect"
+import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
 
 import { getPluginCredentialByDomainForService } from "../../../../workers/d1/plugin-domains"
 import { parseHttpBasicCredential } from "../../plugins/http-basic-credential"
@@ -124,7 +125,7 @@ export const attachCredentialSource = (
   metadata: MetadataResult | undefined
 ): ExtractionError => {
   if (
-    error.message !== "AUTH_REQUIRED" ||
+    !isCredentialRequiredErrorCode(error.message) ||
     !metadata?.pluginServerId ||
     !metadata.pluginId ||
     !metadata.sourceCredentialKind

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { createGalleryGroupArtworkSetter } from "~/components/save-list/gallery-group-menu"
 import { GallerySaveGrid as GallerySaveGridView } from "~/components/save-list/gallery-save-grid"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { GalleryGroup } from "~/features/links/media-artwork"
@@ -145,6 +146,37 @@ const renderGroupGrid = (
 }
 
 describe("GallerySaveGrid", () => {
+  it("applies a group artwork choice to every saved item", () => {
+    const firstItem = createQueuedItem()
+    const secondItem: LinkListItem = {
+      ...firstItem,
+      id: "second-queued-item",
+      url: "https://media.example/second-queued-item",
+    }
+    const group: GalleryGroup = {
+      key: "movie:sample",
+      displayTitle: "Sample movie",
+      artworkRequest: undefined,
+      lastAddedAt: Date.now(),
+      items: [firstItem, secondItem],
+    }
+    const setArtwork = vi.fn()
+    const identity = {
+      providerId: 42,
+      title: "Sample movie",
+      mediaKind: "movie" as const,
+    }
+
+    createGalleryGroupArtworkSetter(group, setArtwork)?.(
+      firstItem.url,
+      identity
+    )
+
+    expect(setArtwork).toHaveBeenNthCalledWith(1, firstItem.url, identity)
+    expect(setArtwork).toHaveBeenNthCalledWith(2, secondItem.url, identity)
+    expect(setArtwork).toHaveBeenCalledTimes(2)
+  })
+
   it("shows its groups in one Recent section", () => {
     renderQueuedGrid(createQueuedItem())
 

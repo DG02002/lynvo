@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { Component, lazy, Suspense, type ReactNode } from "react"
 import { useLocation } from "react-router"
 
 import { LogoLink } from "~/components/logo"
@@ -18,6 +18,29 @@ const DocsMobileNavigation = lazy(() =>
   )
 )
 
+const DocsMobileNavigationFallback = () => (
+  <span aria-hidden="true" className="size-11 lg:hidden" />
+)
+
+class DocsMobileNavigationBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { didFail: boolean }
+> {
+  override state = { didFail: false }
+
+  static getDerivedStateFromError() {
+    return { didFail: true }
+  }
+
+  override componentDidCatch(error: Error) {
+    console.error("Docs mobile navigation failed to load", error)
+  }
+
+  override render() {
+    return this.state.didFail ? this.props.fallback : this.props.children
+  }
+}
+
 export const Header = ({ showSaveAction }: { showSaveAction: boolean }) => {
   const { pathname } = useLocation()
   const isDocsRoute = isDocsRoutePathname(pathname)
@@ -33,9 +56,14 @@ export const Header = ({ showSaveAction }: { showSaveAction: boolean }) => {
         showUserMenu={!isDocsRoute}
       />
       {isDocsRoute && (
-        <Suspense fallback={null}>
-          <DocsMobileNavigation sectionKey={sectionKey} />
-        </Suspense>
+        <DocsMobileNavigationBoundary
+          key={pathname}
+          fallback={<DocsMobileNavigationFallback />}
+        >
+          <Suspense fallback={<DocsMobileNavigationFallback />}>
+            <DocsMobileNavigation sectionKey={sectionKey} />
+          </Suspense>
+        </DocsMobileNavigationBoundary>
       )}
     </div>
   )

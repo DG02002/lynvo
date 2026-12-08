@@ -5,6 +5,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
+import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { ChangeArtworkDialog } from "~/components/links/change-artwork-dialog"
@@ -34,6 +35,20 @@ interface GalleryGroupMenuProps {
   readonly onMenuOpenChange?: (open: boolean) => void
   /** "start" when the trigger sits at a pointer, so the menu opens beside it. */
   readonly menuAlign?: "start" | "end"
+}
+
+export const createGalleryGroupArtworkSetter = (
+  group: GalleryGroup,
+  setArtwork: LinkItemActions["setArtwork"]
+): LinkItemActions["setArtwork"] => {
+  if (!setArtwork) {
+    return undefined
+  }
+  return (_itemUrl: string, identity: MediaArtworkIdentity) => {
+    for (const item of group.items) {
+      setArtwork(item.url, identity)
+    }
+  }
 }
 
 export const GalleryGroupMenu = ({
@@ -102,14 +117,7 @@ export const GalleryGroupMenu = ({
         item={group.items[0]}
         open={isArtworkDialogOpen}
         onOpenChange={setIsArtworkDialogOpen}
-        setArtwork={
-          setArtwork &&
-          ((_itemUrl, identity) => {
-            for (const item of group.items) {
-              setArtwork(item.url, identity)
-            }
-          })
-        }
+        setArtwork={createGalleryGroupArtworkSetter(group, setArtwork)}
       />
       <ConfirmationAlertDialog
         open={isDeleteDialogOpen}

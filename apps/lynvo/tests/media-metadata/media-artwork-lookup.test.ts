@@ -303,6 +303,55 @@ describe("Media artwork lookup", () => {
     ])
   })
 
+  it.each([
+    { status: 503, isFailed: true },
+    { status: 404, isFailed: false },
+  ])(
+    "does not use a show poster after transient season details fail ($status)",
+    async ({ status, isFailed }) => {
+      const fetch = createUrlRoutingFetch([
+        {
+          urlIncludes: "/search/tv?",
+          payload: {
+            results: [
+              { id: 31, name: "Example Show", poster_path: "/show.jpg" },
+            ],
+          },
+        },
+        {
+          urlIncludes: "/tv/31/season/2/episode/5",
+          payload: {
+            id: 315,
+            name: "Episode Five",
+            still_path: "/episode.jpg",
+            season_number: 2,
+            episode_number: 5,
+          },
+        },
+        {
+          urlIncludes: "/tv/31/season/2",
+          payload: { status_message: "Season lookup failed" },
+          status,
+        },
+      ])
+
+      const [result] = await lookupMediaArtwork(
+        { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+        [{ title: "Example Show", seasonNumber: 2, episodeNumber: 5 }],
+        { fetch }
+      )
+
+      if (isFailed) {
+        expect(result).toEqual({ failed: true })
+      } else {
+        expect(result).toMatchObject({
+          posterPath: "/show.jpg",
+          stillPath: "/episode.jpg",
+        })
+      }
+    }
+  )
+
   it("resolves episode stills through the tv search and episode details", async () => {
     const fetch = createUrlRoutingFetch([
       {
@@ -1712,5 +1761,46 @@ describe("Episode title fallback", () => {
           new URL(requestUrl(call[0])).pathname === `/3/tv/${KAIJU_SHOW_ID}`
       )
     ).toBe(false)
+  })
+
+  it("keeps a dated candidate when its alternative-title endpoint returns 404", async () => {
+    const fetch = createUrlRoutingFetch([
+      {
+        urlIncludes: "/search/movie?",
+        payload: {
+          results: [
+            {
+              id: 3050,
+              title: "Doctor Dolittle",
+              release_date: "1998-06-26",
+              poster_path: "/doctor-dolittle.jpg",
+            },
+          ],
+        },
+      },
+      {
+        urlIncludes: "/movie/3050/alternative_titles",
+        payload: { status_message: "Not found" },
+        status: 404,
+      },
+    ])
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [{ mediaKind: "movie", title: "Dr Dolittle", year: 1998 }],
+      { fetch }
+    )
+
+    expect(result).toEqual({
+      candidates: [
+        {
+          providerId: 3050,
+          title: "Doctor Dolittle",
+          year: 1998,
+          mediaKind: "movie",
+          posterPath: "/doctor-dolittle.jpg",
+        },
+      ],
+    })
   })
 })

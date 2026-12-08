@@ -5,6 +5,7 @@ export const FREE_PLAN = {
   storageMegabytes: 3,
   savedLinks: 1000,
   largestSavedLinkKilobytes: 256,
+  savedLinkRetentionOptionsDays: [7, 15, 30],
   savedLinkRetentionDays: 30,
   inactiveAccountDeletionDays: 90,
   pluginServerMonthlyRequests: 200,

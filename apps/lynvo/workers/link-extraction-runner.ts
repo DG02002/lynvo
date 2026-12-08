@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 
 import { parseCanonicalLinkMetadataJson } from "~/features/links/storage-schemas"
 
-import { ExtractionError } from "../app/lib/effect/errors"
+import { ExtractionError, isExtractionError } from "../app/lib/effect/errors"
 import { getRuntime } from "../app/lib/effect/runtime"
 import { ExtractionService } from "../app/lib/effect/services/extraction-service"
 import type {
@@ -327,14 +327,13 @@ export const processSavedLinkExtraction = async (
     }
     await processClaimedSavedLinkExtraction(context)
   } catch (error) {
-    const extractionError =
-      error instanceof ExtractionError
-        ? error
-        : new ExtractionError({
-            message:
-              error instanceof Error ? error.message : "Unable to load links.",
-            url: claim.url,
-          })
+    const extractionError = isExtractionError(error)
+      ? error
+      : new ExtractionError({
+          message:
+            error instanceof Error ? error.message : "Unable to load links.",
+          url: claim.url,
+        })
     if (
       isRetryableExtractionError(extractionError) &&
       claim.extractionAttempts < LINK_EXTRACTION_MAX_ATTEMPTS

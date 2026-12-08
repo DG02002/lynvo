@@ -161,6 +161,7 @@ const changeArtworkDialogReducer = (
     case "search-failed":
       return {
         ...state,
+        candidates: [],
         isSearching: false,
         searchFailed: true,
       }
@@ -505,6 +506,8 @@ const ArtworkDialog = ({
     changeArtworkDialogReducer,
     initialChangeArtworkDialogState
   )
+  const itemKey = item?.id ?? item?.url
+  const itemRef = useRef(item)
   const searchAbortController = useRef<AbortController | undefined>(undefined)
   const scheduledSearch = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
@@ -517,6 +520,10 @@ const ArtworkDialog = ({
     cancelScheduledSearch()
     searchAbortController.current?.abort()
   })
+
+  useEffect(() => {
+    itemRef.current = item
+  }, [item])
 
   const search = useCallback(
     async (
@@ -556,20 +563,22 @@ const ArtworkDialog = ({
   )
 
   useEffect(() => {
-    if (!open || !item) {
+    const currentItem = itemRef.current
+    const currentItemKey = currentItem?.id ?? currentItem?.url
+    if (!open || !currentItem || currentItemKey !== itemKey) {
       abortActiveSearch()
       return undefined
     }
     dispatch({ type: "dialog-reset" })
-    const prefillQuery = getArtworkPrefillQuery(item)
+    const prefillQuery = getArtworkPrefillQuery(currentItem)
     if (prefillQuery) {
       // Prefill and run the search so the picker opens with candidates
       // for the title Lynvo already parsed.
       dispatch({ type: "query-changed", query: prefillQuery })
-      void search(prefillQuery, getPreferredMediaKind(item))
+      void search(prefillQuery, getPreferredMediaKind(currentItem))
     }
     return () => abortActiveSearch()
-  }, [open, item, search])
+  }, [open, itemKey, search])
 
   const handleQueryChange = (query: string) => {
     dispatch({ type: "query-changed", query })
@@ -579,9 +588,10 @@ const ArtworkDialog = ({
       dispatch({ type: "search-cleared" })
       return
     }
+    searchAbortController.current?.abort()
     scheduledSearch.current = setTimeout(() => {
       scheduledSearch.current = undefined
-      void search(query, getPreferredMediaKind(item))
+      void search(query, getPreferredMediaKind(itemRef.current))
     }, MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS)
   }
 
@@ -608,7 +618,7 @@ const ArtworkDialog = ({
             onSubmit={(event) => {
               event.preventDefault()
               cancelScheduledSearch()
-              void search(state.query, getPreferredMediaKind(item))
+              void search(state.query, getPreferredMediaKind(itemRef.current))
             }}
           >
             <InputGroup variant="url">

@@ -59,6 +59,7 @@ interface GalleryGroupItemRowProps {
   readonly itemLabel: string
   readonly displayTitle: string
   readonly titleDisplay: FolderTitleDisplay
+  readonly showYear: number | undefined
   readonly shouldShowRowArtwork: boolean
   readonly artworkSource: GalleryItemArtworkSource | undefined
 }
@@ -72,6 +73,7 @@ const GalleryGroupItemRow = ({
   itemLabel,
   displayTitle,
   titleDisplay,
+  showYear,
   shouldShowRowArtwork,
   artworkSource,
 }: GalleryGroupItemRowProps) => {
@@ -100,7 +102,10 @@ const GalleryGroupItemRow = ({
   const episodeStill = useFinderEpisodeStill(
     isEpisodeRow ? artworkSource.label : itemLabel,
     undefined,
-    { isEnabled: shouldShowRowArtwork && isEpisodeRow }
+    {
+      isEnabled: shouldShowRowArtwork && isEpisodeRow,
+      showYear,
+    }
   )
   const seasonPoster = useFinderArtwork(
     isSeasonFolder ? artworkSource.request : undefined,
@@ -264,6 +269,14 @@ export const GalleryGroupBrowser = ({
       label: entry.itemLabel,
       isFolder: false,
       sizeBytes: 0,
+      seasonNumber:
+        entry.artworkSource?.kind === "episode"
+          ? getMediaArtworkRequest(entry.itemLabel)?.seasonNumber
+          : undefined,
+      episodeNumber:
+        entry.artworkSource?.kind === "episode"
+          ? getMediaArtworkRequest(entry.itemLabel)?.episodeNumber
+          : undefined,
     }))
   }, [group.items, itemLabels, itemArtworkSources])
 
@@ -330,6 +343,7 @@ export const GalleryGroupBrowser = ({
                   itemLabel={itemLabel}
                   displayTitle={displayTitle}
                   titleDisplay={groupTitleDisplay}
+                  showYear={group.artworkRequest?.year}
                   shouldShowRowArtwork={
                     group.artworkRequest?.mediaKind === "tv" &&
                     artworkSource !== undefined

@@ -629,7 +629,7 @@ describe("Extraction interface routing", () => {
                     },
                   ],
                   credential: {
-                    kind: "http-basic",
+                    kind: "domain-password",
                     scope: "domain",
                     required: false,
                   },
@@ -642,7 +642,7 @@ describe("Extraction interface routing", () => {
             {
               ok: false,
               error: {
-                code: "AUTH_REQUIRED",
+                code: "PASSWORD_REQUIRED",
                 message: "This index requires sign-in.",
               },
               extensions: {},
@@ -666,12 +666,12 @@ describe("Extraction interface routing", () => {
       )
     ).rejects.toMatchObject({
       _tag: "ExtractionError",
-      message: "AUTH_REQUIRED",
+      message: "PASSWORD_REQUIRED",
       credentialSource: {
         pluginServerId: LYNVO_PLUGIN_SERVER_ID,
         pluginId: "example-drive-index",
         sourceName: "Example Drive Index",
-        sourceCredentialKind: "http-basic",
+        sourceCredentialKind: "domain-password",
       },
     })
   })

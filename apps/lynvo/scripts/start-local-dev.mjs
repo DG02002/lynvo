@@ -70,11 +70,16 @@ const reactRouterCommand = ["react-router dev", ...reactRouterArguments].join(
   " "
 )
 
-const environmentPrefix = [
-  "CLOUDFLARE_ENV=local",
-  ...(isNoUsageEnabled ? ["DISABLE_USAGE_LIMITS=true"] : []),
-  ...(isNoAuthEnabled ? ["LYNVO_NO_AUTH=true"] : []),
-].join(" ")
+const devEnvironment = {
+  ...process.env,
+  CLOUDFLARE_ENV: "local",
+}
+if (isNoUsageEnabled) {
+  devEnvironment.DISABLE_USAGE_LIMITS = "true"
+}
+if (isNoAuthEnabled) {
+  devEnvironment.LYNVO_NO_AUTH = "true"
+}
 
 const readBodyPrefix = async (body, maximumBytes) => {
   const reader = body.getReader()
@@ -197,7 +202,9 @@ export const waitForLocalServer = async ({
 // A Worker in a group of its own outlived both.
 const spawnSeedFixtureWorker = (fixtureWorker) =>
   spawn(
-    "node_modules/.bin/wrangler",
+    process.platform === "win32"
+      ? "node_modules/.bin/wrangler.cmd"
+      : "node_modules/.bin/wrangler",
     [
       "dev",
       "--config",
@@ -219,6 +226,7 @@ const spawnSeedFixtureWorker = (fixtureWorker) =>
       // terminal in raw mode, where Ctrl-C reaches one wrangler as a keypress
       // instead of signalling the app and every other Worker.
       stdio: ["ignore", "inherit", "inherit"],
+      shell: process.platform === "win32",
     }
   )
 
@@ -352,6 +360,11 @@ const startSeedFixtureWorker = async (
   devProcess,
   onSpawnedWorker
 ) => {
+  if (devProcess.exitCode !== null || devProcess.signalCode !== null) {
+    throw new ReadinessAbortError(
+      "The app dev server exited before fixture startup."
+    )
+  }
   const probe = createSeedFixtureWorkerProbe({
     manifestUrl: new URL("/manifest", fixtureWorker.url),
   })
@@ -477,17 +490,19 @@ export const seedLocalDevelopmentEnvironment = async (
 
 const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"]
 
-// The seeding Plugin Servers run in their own process groups, so Ctrl-C in the
-// terminal never reaches them, and Node's default signal handling would exit
-// this launcher before it could stop them. Handling the signal here stops the
-// app and every spawned Worker, then exits once they are all gone.
+// Handling the signal lets this launcher stop the app and every fixture
+// Worker it spawned before Node exits.
 const stopEverythingOnSignal = (devProcess, spawnedWorkers) => {
   let shutdown
   const handleSignal = (signal) => {
     if (shutdown) {
       return
     }
-    writeMessage("Stopping the app and the seeding Plugin Servers…")
+    writeMessage(
+      spawnedWorkers.length > 0
+        ? "Stopping the app and fixture Plugin Servers…"
+        : "Stopping the app…"
+    )
     if (devProcess.exitCode === null && devProcess.signalCode === null) {
       devProcess.kill(signal)
     }
@@ -535,10 +550,18 @@ const runLauncher = () => {
     if (migrationProcess.status !== 0) {
       process.exitCode = migrationProcess.status ?? 1
     } else {
-      const devProcess = spawn(`${environmentPrefix} ${reactRouterCommand}`, {
-        stdio: "inherit",
-        shell: true,
-      })
+      const devProcess =
+        process.platform === "win32"
+          ? spawn(
+              "pnpm",
+              ["exec", "react-router", "dev", ...filteredArguments],
+              { stdio: "inherit", env: devEnvironment }
+            )
+          : spawn(`exec ${reactRouterCommand}`, {
+              stdio: "inherit",
+              env: devEnvironment,
+              shell: true,
+            })
       const spawnedWorkers = []
       const isShuttingDown = stopEverythingOnSignal(devProcess, spawnedWorkers)
 

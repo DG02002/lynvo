@@ -265,9 +265,12 @@ describe("link extraction runner", () => {
     const user = await createUser()
     const queued = await enqueueLink(user.id)
     const recorder = createDataChangedRecorder()
-    const extractionError = new ExtractionError({
+    // SAFETY: a plain tagged object models an error from a duplicate module copy.
+    const extractionError = {
+      _tag: "ExtractionError",
       message: "AUTH_REQUIRED",
       url: queued.url,
+      detail: "The index needs sign-in.",
       status: 401,
       credentialSource: {
         pluginServerId: "lynvo-plugin-server",
@@ -275,7 +278,7 @@ describe("link extraction runner", () => {
         sourceName: "Example Drive Index",
         sourceCredentialKind: "http-basic",
       },
-    })
+    }
 
     await processWithExtraction(queued.id, recorder.realtime, () =>
       Effect.fail(extractionError)
@@ -298,6 +301,8 @@ describe("link extraction runner", () => {
     expect(metadata.debugLog.at(-1)).toMatchObject({
       outcome: "failed",
       errorCode: "AUTH_REQUIRED",
+      detail: "The index needs sign-in.",
+      httpStatus: 401,
       pluginId: "example-drive-index",
     })
   })

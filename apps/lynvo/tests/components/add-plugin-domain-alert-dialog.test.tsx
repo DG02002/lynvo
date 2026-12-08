@@ -114,31 +114,41 @@ describe("AddPluginDomainAlertDialog credential prompt", () => {
     })
   })
 
-  it("submits the sign-in when the password field is submitted", () => {
+  it("links the confirm action to the credential form submit", () => {
     const onAdd = vi.fn()
+    const onDismiss = vi.fn()
+    const props = {
+      suggestion: {
+        ...credentialSuggestion,
+        requiredCredentialKind: "domain-password" as const,
+      },
+      isAdding: false,
+      onAdd,
+      onDismiss,
+    }
 
-    render(
-      <AddPluginDomainAlertDialog
-        suggestion={{
-          ...credentialSuggestion,
-          requiredCredentialKind: "domain-password",
-        }}
-        isAdding={false}
-        onAdd={onAdd}
-        onDismiss={vi.fn()}
-      />
-    )
+    const { rerender } = render(<AddPluginDomainAlertDialog {...props} />)
 
     const passwordField = screen.getByLabelText("Password")
-    fireEvent.submit(passwordField)
+    const form = passwordField.closest("form")
+    const addButton = screen.getByRole("button", { name: "Add and load" })
+    expect(form).toHaveAttribute("id", "plugin-domain-credentials-form")
+    expect(addButton).toHaveAttribute("type", "submit")
+    expect(addButton).toHaveAttribute("form", "plugin-domain-credentials-form")
+
+    fireEvent.submit(form!)
     expect(onAdd).not.toHaveBeenCalled()
 
     fireEvent.change(passwordField, { target: { value: "source-secret" } })
-    fireEvent.submit(passwordField)
+    fireEvent.submit(form!)
     expect(onAdd).toHaveBeenCalledWith({
       username: undefined,
       password: "source-secret",
     })
+
+    rerender(<AddPluginDomainAlertDialog {...props} isAdding />)
+    expect(passwordField).toHaveValue("source-secret")
+    expect(addButton).toBeDisabled()
   })
 
   it("names the Custom Plugin Server that will get the domain", () => {

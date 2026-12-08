@@ -80,7 +80,7 @@ const changelogTypes = ["general", "plugin-server"] as const
 
 const changelogReleaseDetails = {
   "2026-12-08": {
-    coverEntrySlug: "2026-12-08-gallery-groups-and-library-navigation",
+    coverEntrySlug: "2026-12-08-gallery-view-generally-available",
     title: "Gallery, guides, and more reliable link management",
     description:
       "The Library now opens in Gallery, links stay available through Extraction failures, and Plugin setup, proxy access, and task guides are easier to manage.",
@@ -111,7 +111,7 @@ type ChangelogReleaseDetails = {
 const changelogTypeReleaseDetails = {
   general: {
     "2026-12-08": {
-      coverEntrySlug: "2026-12-08-gallery-groups-and-library-navigation",
+      coverEntrySlug: "2026-12-08-gallery-view-generally-available",
       title: "Gallery, guides, and more reliable link management",
       description:
         "The Library now opens in Gallery, Saved links stay available through Extraction failures, and Lynvo’s guides cover the current product flows.",
@@ -120,7 +120,7 @@ const changelogTypeReleaseDetails = {
       coverEntrySlug: "2026-08-31-library-list-and-hybrid-views",
       title: "Choose how to browse your Library",
       description:
-        "Choose List or Gallery for the Library, then browse saved movies and shows with artwork when the Source provides it.",
+        "Choose List or Gallery for the Library, then browse saved movies and shows with Artwork from TMDB when available.",
     },
     "2026-08-08": {
       coverEntrySlug: "2026-08-08-lynvo-saved-links-to-android-players",
@@ -227,6 +227,9 @@ const getChangelogDateGroup = (
   }
 
   const entry = changelogEntries.find((candidate) => candidate.slug === slug)
+  if (entry && type !== undefined && entry.type !== type) {
+    return undefined
+  }
   const dateTime =
     entry?.dateTime ?? (getChangelogReleaseDetails(slug) ? slug : undefined)
   if (dateTime === undefined) {
@@ -311,30 +314,46 @@ const ChangelogCopy = ({
   description,
 }: {
   description: readonly ChangelogParagraph[]
-}) => (
-  <div className="text-pretty">
-    {description.map((paragraph) => (
-      <p key={getChangelogParagraphKey(paragraph)}>
-        {isChangelogRichParagraph(paragraph)
-          ? paragraph.map((segment) =>
-              segment.type === "text" ? (
-                <Fragment key={`text:${segment.text}`}>{segment.text}</Fragment>
-              ) : (
-                <Link
-                  key={`link:${segment.to}`}
-                  prefetch="intent"
-                  to={segment.to}
-                  className="underline underline-offset-4"
-                >
-                  {segment.label}
-                </Link>
-              )
-            )
-          : paragraph}
-      </p>
-    ))}
-  </div>
-)
+}) => {
+  const duplicateKeys = new Map<string, number>()
+  const nextKey = (scope: string, content: string) => {
+    const base = `${scope}:${content}`
+    const occurrence = duplicateKeys.get(base) ?? 0
+    duplicateKeys.set(base, occurrence + 1)
+    return `${base}:${occurrence}`
+  }
+
+  return (
+    <div className="text-pretty">
+      {description.map((paragraph) => (
+        <p key={nextKey("paragraph", getChangelogParagraphKey(paragraph))}>
+          {isChangelogRichParagraph(paragraph)
+            ? paragraph.map((segment) => {
+                const keyContent =
+                  segment.type === "text" ? segment.text : segment.to
+                const segmentKey = nextKey(
+                  `segment-${segment.type}`,
+                  keyContent
+                )
+                return segment.type === "text" ? (
+                  <Fragment key={segmentKey}>{segment.text}</Fragment>
+                ) : (
+                  <Link
+                    key={segmentKey}
+                    prefetch="intent"
+                    to={segment.to}
+                    className="underline underline-offset-4"
+                  >
+                    {segment.label}
+                  </Link>
+                )
+              })
+            : paragraph}
+        </p>
+      ))}
+    </div>
+  )
+}
 
 const ChangelogDateGroupBody = ({
   group,
@@ -638,6 +657,13 @@ const ChangelogPost = ({ group }: { group: ChangelogDateGroup }) => (
       </aside>
 
       <article className="changelog-post">
+        <Link
+          prefetch="intent"
+          to={sitePaths.changelog}
+          className="mb-6 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Back to changelog
+        </Link>
         <header className="changelog-post__header flex flex-wrap items-start gap-4">
           <h1 className="changelog-post__title mt-0 min-w-0 flex-1">
             {group.title}
@@ -693,9 +719,12 @@ export function loader({ params, request }: Route.LoaderArgs) {
   const type = getChangelogType(new URL(request.url).searchParams.get("type"))
   const postExists = getChangelogDateGroup(params.slug, type) !== undefined
 
-  return data(null, {
-    status: params.slug !== undefined && !postExists ? 404 : 200,
-  })
+  return data(
+    { changelogPostExists: postExists },
+    {
+      status: params.slug !== undefined && !postExists ? 404 : 200,
+    }
+  )
 }
 
 export function meta({ location, params }: Route.MetaArgs) {

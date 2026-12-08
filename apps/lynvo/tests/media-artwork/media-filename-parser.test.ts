@@ -54,6 +54,14 @@ describe("parseMediaFilename", () => {
     }
   })
 
+  it("reads a year at the start of a filename after a bracketed release tag", () => {
+    expect(parseMediaFilename("[2024] Parasite.mkv")).toMatchObject({
+      kind: "movie",
+      title: "Parasite",
+      year: 2024,
+    })
+  })
+
   it("classifies representative episode and range filenames", () => {
     expect(
       parseMediaFilename("Sample.The.Series.S04E01.An.Episode.Name...mkv")
@@ -247,6 +255,16 @@ describe("parseMediaFilename", () => {
       kind: "episode",
       year: 2004,
       episodeTitle: "The Sample Premiere",
+    })
+    expect(
+      parseMediaFilename("Bleach S02E01 (2004) 1080p Bluray REMUX.mkv")
+    ).toMatchObject({
+      kind: "episode",
+      title: "Bleach",
+      year: 2004,
+      seasonNumber: 2,
+      episodeNumber: 1,
+      episodeTitle: undefined,
     })
   })
 
@@ -459,7 +477,7 @@ describe("parseMediaFilename", () => {
         seasonNumber: 2,
       },
       {
-        filename: "Overlord II S02E01 1080p.mkv",
+        filename: "Overlord Season II S02E01 1080p.mkv",
         title: "Overlord",
         seasonNumber: 2,
       },
@@ -496,6 +514,12 @@ describe("parseMediaFilename", () => {
       title: "Rocky II",
       normalizedTitle: "rocky ii",
       seasonNumber: 1,
+    })
+    expect(parseMediaFilename("Rocky II S02E01 1080p.mkv")).toMatchObject({
+      kind: "episode",
+      title: "Rocky II",
+      normalizedTitle: "rocky ii",
+      seasonNumber: 2,
     })
     expect(parseMediaFilename("Show.IV.S02E01.1080p.mkv")).toMatchObject({
       kind: "episode",

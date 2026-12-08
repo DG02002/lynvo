@@ -1,17 +1,20 @@
 import { render, waitFor } from "@testing-library/react"
-import { MemoryRouter } from "react-router"
+import { createMemoryRouter, RouterProvider } from "react-router"
 
 import {
+  getCanonicalUrl,
+  hasValidChangelogPostMatch,
+  isPublicPath,
   PRODUCTION_ORIGIN,
   RouteSeoMetadata,
 } from "../app/root/route-seo-metadata"
 
 const renderPath = (path: string) => {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <RouteSeoMetadata />
-    </MemoryRouter>
+  const router = createMemoryRouter(
+    [{ path: "*", element: <RouteSeoMetadata /> }],
+    { initialEntries: [path] }
   )
+  return render(<RouterProvider router={router} />)
 }
 
 describe("route SEO metadata", () => {
@@ -42,5 +45,25 @@ describe("route SEO metadata", () => {
       ).toHaveAttribute("content", "noindex, nofollow")
     })
     expect(document.head.querySelector('link[rel="canonical"]')).toBeNull()
+  })
+
+  it("uses route data to index only valid changelog posts", () => {
+    const validPostMatches = [
+      { loaderData: { changelogPostExists: true } },
+    ] satisfies { loaderData: unknown }[]
+    const invalidPostMatches = [
+      { loaderData: { changelogPostExists: false } },
+    ] satisfies { loaderData: unknown }[]
+
+    expect(hasValidChangelogPostMatch(validPostMatches)).toBe(true)
+    expect(hasValidChangelogPostMatch(invalidPostMatches)).toBe(false)
+    expect(isPublicPath("/changelog/known-post", true)).toBe(true)
+    expect(isPublicPath("/changelog/unknown-post", false)).toBe(false)
+  })
+
+  it("preserves the selected changelog category in its canonical URL", () => {
+    expect(
+      getCanonicalUrl("/changelog/known-post", "?type=plugin-server")
+    ).toBe(`${PRODUCTION_ORIGIN}/changelog/known-post?type=plugin-server`)
   })
 })

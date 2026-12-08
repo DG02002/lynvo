@@ -1,19 +1,22 @@
 import {
-  ArrowDown01Icon,
   ArrowRight02Icon,
-  Folder02Icon,
-  Folder03Icon,
   MoreHorizontalIcon,
   PlayIcon,
   Shield01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
 
-import { DialogActionButton } from "~/components/dialog-action-button"
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
 import { ExtractionStatusTitle } from "~/components/save-list/extraction-status"
+import {
+  FolderTree,
+  MobileFolderTreeToggle,
+} from "~/components/save-list/folder-tree"
+import {
+  GalleryCardArtworkFrame,
+  GalleryCardArtworkGloss,
+} from "~/components/save-list/gallery-card-artwork-frame"
 import {
   MediaListRow,
   MediaListRowMeta,
@@ -25,20 +28,17 @@ import {
   getFolderVisualState,
   type FolderLevel,
 } from "~/components/save-list/save-list-browser-model"
-import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "~/components/save-list/save-list-feedback-ring-classes"
 import {
   FINDER_FOLDER_CONTENT_GRID_CLASS,
-  GALLERY_CARD_RADIUS_CLASS,
   SAVE_LIST_BROWSER_LAYOUT_CLASS,
 } from "~/components/save-list/save-list-layout-constants"
 import { ImmersiveBrowserHeader } from "~/components/save-list/save-list-shared-layout"
 import { ClipboardAccessIcon } from "~/components/send-link/clipboard-access-icon"
+import { LinkSelectionFooter } from "~/components/send-link/link-selection-footer"
 import { LinkSelectionHeader } from "~/components/send-link/link-selection-header"
 import { LinkSelectionTree } from "~/components/send-link/link-selection-tree"
 import { Spinner } from "~/components/spinner"
-import { Button } from "~/components/ui/button"
-import { Checkbox } from "~/components/ui/checkbox"
-import { Dialog, DialogClose } from "~/components/ui/dialog"
+import { Dialog } from "~/components/ui/dialog"
 import {
   InputGroup,
   InputGroupAddon,
@@ -48,7 +48,6 @@ import {
 import {
   getMediaNodeInteractionState,
   getMediaNodeKey,
-  isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink } from "~/features/links/types"
@@ -62,7 +61,7 @@ import {
   useHomeDemoCursorPosition,
   useHomeDemoScript,
 } from "./home-demo-shared"
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS, LearnMoreLink } from "./home-sections"
 
 import "./home-library-demo.css"
 import { useAnimationActivity } from "./use-animation-activity"
@@ -113,7 +112,7 @@ const LIBRARY_DEMO_CURSOR_TARGETS: readonly (string | null)[] = [
 // The seed's Direct Media fixture for Band of Brothers, on the seed's own host.
 const LIBRARY_DEMO_SOURCE_URL =
   "https://drive.example.invalid/0:/Lynvo%20Demo/Media/"
-const LIBRARY_DEMO_SOURCE_NAME = "Direct Media"
+const LIBRARY_DEMO_SOURCE_NAME = "Bhadoo Google Drive Index"
 const LIBRARY_DEMO_SAVED_TITLE = "Band of Brothers"
 
 interface LibraryDemoPoster {
@@ -213,9 +212,6 @@ interface LibraryDemoCardProps {
   readonly targetName?: string
 }
 
-// Poster and title markup mirror GallerySaveItem in
-// app/components/save-list/gallery-save-grid.tsx, which is not exported and
-// needs session and artwork context. Keep the classes in sync with it.
 const LibraryDemoCard = ({
   poster,
   slot,
@@ -238,15 +234,7 @@ const LibraryDemoCard = ({
       style={cardStyle}
     >
       <div data-library-demo-card-body>
-        <div
-          className={cn(
-            GALLERY_CARD_RADIUS_CLASS,
-            "relative aspect-2/3 overflow-hidden border border-foreground/15 bg-muted shadow-depth-m transition-colors duration-150 motion-reduce:transition-none",
-            "group-has-[:focus-visible]:border-foreground/25",
-            SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.highlighted,
-            SAVE_LIST_FEEDBACK_RING_CLASSES.gallery.failed
-          )}
-        >
+        <GalleryCardArtworkFrame>
           <img
             src={poster.image}
             alt=""
@@ -257,8 +245,8 @@ const LibraryDemoCard = ({
             draggable={false}
             className="size-full object-cover"
           />
-          <div className="pointer-events-none absolute inset-0 shadow-depth-gloss" />
-        </div>
+          <GalleryCardArtworkGloss />
+        </GalleryCardArtworkFrame>
         <div className="px-1 pt-3 text-center">
           <ExtractionStatusTitle
             status="idle"
@@ -440,160 +428,6 @@ const getLibraryDemoSeasonLinks = (
   },
 ]
 
-// Mirrors MobileFolderTreeToggle in app/components/save-list/finder-browser.tsx.
-// That component is private to the finder, so its markup is copied here.
-const LibraryDemoMobileFolderToggle = ({
-  currentFolderLabel,
-}: {
-  readonly currentFolderLabel: string
-}) => (
-  <Button
-    type="button"
-    variant="finder-row"
-    size="finder-row"
-    className="md:hidden"
-    aria-expanded={false}
-    tabIndex={-1}
-  >
-    <SaveListRowIcon>
-      <HugeiconsIcon icon={Folder02Icon} className="size-6" />
-    </SaveListRowIcon>
-    <span className="min-w-0 flex-1 truncate">{currentFolderLabel}</span>
-    <span className="flex size-9 shrink-0 items-center justify-center">
-      <HugeiconsIcon icon={ArrowDown01Icon} className="size-4" />
-    </span>
-  </Button>
-)
-
-const isVisibleTreeFolder = (link: ExtractedLink) =>
-  getMediaNodeInteractionState(link).isFolder &&
-  !isMirrorResolvableMediaNode(link)
-
-// Mirrors FolderTree in app/components/save-list/finder-browser.tsx, including
-// the connector lines. The finder keeps FolderTree private and needs router and
-// session context, so the markup is copied and must stay in sync with it.
-const renderLibraryDemoFolders = (
-  folderLinks: readonly ExtractedLink[],
-  parentPath: FolderLevel[],
-  folderPath: readonly FolderLevel[]
-) => {
-  const visibleFolderLinks =
-    sortMediaNodes(folderLinks).filter(isVisibleTreeFolder)
-  const activeFolderIndex = visibleFolderLinks.findIndex((link) =>
-    folderPath.some((folder) => folder.id === getMediaNodeKey(link))
-  )
-
-  return visibleFolderLinks.map((link, index) => {
-    const linkKey = getMediaNodeKey(link)
-    const path = [...parentPath, { id: linkKey, label: link.label }]
-    const isCurrent = folderPath.at(-1)?.id === linkKey
-    const isInPath = folderPath.some((folder) => folder.id === linkKey)
-    const isLastFolder = index === visibleFolderLinks.length - 1
-    const doesActiveBranchContinue = activeFolderIndex > index
-
-    return (
-      <div key={linkKey} className="relative flex min-w-0 flex-col gap-1">
-        {!isLastFolder && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute inset-y-0 -left-3 w-px",
-              doesActiveBranchContinue ? "bg-link" : "bg-border/60"
-            )}
-          />
-        )}
-        <div
-          className={cn(
-            "group relative before:absolute before:top-0 before:bottom-1/2 before:-left-3 before:w-px after:absolute after:top-1/2 after:-left-3 after:h-px after:w-3",
-            isInPath || doesActiveBranchContinue
-              ? "before:bg-link"
-              : "before:bg-border/60",
-            isInPath ? "after:bg-link" : "after:bg-border/60"
-          )}
-        >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={link.label}
-            aria-current={isCurrent ? "page" : undefined}
-            data-folder-state={getFolderVisualState(link, isInPath)}
-            className={cn(
-              "absolute inset-0 cursor-pointer rounded-lg transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:bg-accent",
-              isCurrent && "bg-accent"
-            )}
-            onClick={noop}
-          />
-          <div
-            className={cn(
-              "pointer-events-none relative flex h-auto min-h-9 w-full gap-2 whitespace-normal px-2 py-1.5 text-left text-sm font-normal transition-none group-hover:text-accent-foreground",
-              isCurrent && "text-accent-foreground"
-            )}
-          >
-            <HugeiconsIcon
-              icon={getFolderIcon(link, isInPath)}
-              className="shrink-0"
-            />
-            <ExpandableFilename
-              value={link.label}
-              className="w-0 min-w-0 flex-1"
-              isInsideActivationOverlay
-            />
-          </div>
-        </div>
-        {link.children?.some(isVisibleTreeFolder) && (
-          <div className="ml-4 flex min-w-0 flex-col gap-1 pl-3">
-            {renderLibraryDemoFolders(link.children, path, folderPath)}
-          </div>
-        )}
-      </div>
-    )
-  })
-}
-
-interface LibraryDemoFolderTreeProps {
-  readonly rootLabel: string
-  readonly folderPath: readonly FolderLevel[]
-  readonly links: readonly ExtractedLink[]
-}
-
-const LibraryDemoFolderTree = ({
-  rootLabel,
-  folderPath,
-  links,
-}: LibraryDemoFolderTreeProps) => (
-  <div className="flex min-w-0 flex-col gap-1">
-    <div className="group relative">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={rootLabel}
-        aria-current={folderPath.length === 0 ? "page" : undefined}
-        className={cn(
-          "absolute inset-0 cursor-pointer rounded-lg transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:bg-accent",
-          folderPath.length === 0 && "bg-accent"
-        )}
-        onClick={noop}
-      />
-      <div
-        className={cn(
-          "pointer-events-none relative flex h-auto min-h-9 w-full gap-2 whitespace-normal px-2 py-1.5 text-left text-sm font-normal transition-none group-hover:text-accent-foreground",
-          folderPath.length === 0 && "text-accent-foreground"
-        )}
-      >
-        <HugeiconsIcon icon={Folder03Icon} className="shrink-0" />
-        <ExpandableFilename
-          value={rootLabel}
-          className="w-0 min-w-0 flex-1"
-          isInsideActivationOverlay
-        />
-      </div>
-    </div>
-    <div className="ml-4 flex min-w-0 flex-col gap-1 pl-3">
-      {renderLibraryDemoFolders(links, [], folderPath)}
-    </div>
-  </div>
-)
-
 // Mirrors the row rendering in FinderBrowserLinkRow (finder-browser.tsx) for a
 // listing without posters: icon cell, title, source meta, New badge, and the
 // "..." cell from LinkActionsDotMenu's trigger.
@@ -687,7 +521,7 @@ const LibraryDemoFolder = ({
         onNavigateBack={noop}
         title={
           <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
-            <h1
+            <p
               aria-label={LIBRARY_DEMO_SAVED_TITLE}
               className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"
             >
@@ -696,7 +530,7 @@ const LibraryDemoFolder = ({
                 clampClassName="line-clamp-1"
                 className="w-full"
               />
-            </h1>
+            </p>
           </div>
         }
         menu={
@@ -713,14 +547,18 @@ const LibraryDemoFolder = ({
 
       <div className={FINDER_FOLDER_CONTENT_GRID_CLASS}>
         <aside className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3">
-          <LibraryDemoMobileFolderToggle
+          <MobileFolderTreeToggle
             currentFolderLabel={currentFolderLabel}
+            isOpen={false}
+            onToggle={noop}
           />
           <div className="mt-2 hidden max-h-[40svh] overflow-y-auto pr-1 md:mt-0 md:block md:max-h-none md:overflow-visible md:pr-0">
-            <LibraryDemoFolderTree
+            <FolderTree
               rootLabel={LIBRARY_DEMO_SAVED_TITLE}
               folderPath={folderPath}
               links={seasonLinks}
+              onSelectRoot={noop}
+              onSelectFolder={noop}
             />
           </div>
         </aside>
@@ -771,9 +609,7 @@ const LIBRARY_DEMO_DIALOG_SELECTED_IDS = new Set<string>(
   LIBRARY_DEMO_EPISODES.map(({ id }) => `dialog-${id}`)
 )
 
-// The header and tree are the real LinkSelectionDialog parts. The footer is
-// copied from the same dialog (link-selection-dialog.tsx), minus its
-// numeric-spacing count, and its Cancel button uses the real DialogClose.
+// The dialog uses the same header, tree, and footer as link selection.
 const LibraryDemoDialog = ({ isOpen }: { readonly isOpen: boolean }) => (
   <div
     data-library-demo-dialog
@@ -799,37 +635,14 @@ const LibraryDemoDialog = ({ isOpen }: { readonly isOpen: boolean }) => (
           />
         </div>
 
-        <div className="z-10 flex flex-col gap-3 border-t bg-popover px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8 md:py-6">
-          <div className="flex min-h-11 w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
-            <span className="grid grid-cols-[1.25rem_auto] items-center gap-x-3 pl-2">
-              <span className="flex size-5 items-center justify-center">
-                <Checkbox checked />
-              </span>
-              <span className="text-sm font-medium">Select all</span>
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {LIBRARY_DEMO_DIALOG_SELECTED_IDS.size} selected
-            </span>
-          </div>
-          <div className="flex w-full flex-row gap-3 sm:ml-auto sm:w-auto">
-            <DialogClose
-              render={
-                <DialogActionButton
-                  variant="secondary"
-                  className="w-auto min-w-0 flex-1 shrink sm:flex-none"
-                />
-              }
-            >
-              Cancel
-            </DialogClose>
-            <DialogActionButton
-              data-demo-target="dialog-save"
-              className="w-auto min-w-0 flex-1 shrink sm:flex-none"
-            >
-              Save
-            </DialogActionButton>
-          </div>
-        </div>
+        <LinkSelectionFooter
+          selectableCount={LIBRARY_DEMO_DIALOG_SELECTED_IDS.size}
+          isAllSelected
+          selectedCount={LIBRARY_DEMO_DIALOG_SELECTED_IDS.size}
+          onToggleSelectAll={noop}
+          onConfirm={noop}
+          confirmButtonDataAttributes={{ "data-demo-target": "dialog-save" }}
+        />
       </div>
     </Dialog>
   </div>
@@ -934,12 +747,10 @@ export const HomeLibrarySection = () => (
           Paste a Source URL and choose the links you want. Saved links sync to
           every signed-in device without a manual refresh.
         </p>
-        <Link
+        <LearnMoreLink
           to="/docs/saving-links"
-          className="w-fit rounded-md text-base font-normal text-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          Learn more about saving links →
-        </Link>
+          label="Learn more about saving links →"
+        />
       </div>
 
       <LibraryDemo />

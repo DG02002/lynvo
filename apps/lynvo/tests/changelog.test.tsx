@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
-import { MemoryRouter, useLocation } from "react-router"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router"
 import { describe, expect, it } from "vitest"
 
-import Changelog from "~/features/site/routes/_site.changelog"
+import Changelog, {
+  loader as changelogLoader,
+} from "~/features/site/routes/_site.changelog"
 
 const CurrentLocation = () => {
   const location = useLocation()
@@ -17,13 +19,16 @@ const PLUGIN_SERVER_ENTRY_TITLE = "Add a recognized Plugin Domain while saving"
 const OLDEST_PLUGIN_SERVER_POST_TITLE = "Save from Bhadoo and OneDrive indexes"
 
 const renderChangelog = (path: string) => {
-  render(
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
-      <Changelog />
+      <Routes>
+        <Route path="/changelog" element={<Changelog />} />
+        <Route path="/changelog/:slug" element={<Changelog />} />
+      </Routes>
       <CurrentLocation />
     </MemoryRouter>
   )
-  return screen.getByRole("region", { name: "Changelog updates" })
+  return view.container
 }
 
 const getPostTitles = (updates: HTMLElement) =>
@@ -89,5 +94,62 @@ describe("Changelog", () => {
     expect(
       screen.queryByRole("button", { name: "Load more" })
     ).not.toBeInTheDocument()
+  })
+
+  it("shows a working return link on a changelog post", () => {
+    renderChangelog("/changelog/2026-12-08-gallery-view-generally-available")
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Gallery view is now generally available",
+      })
+    ).toBeVisible()
+    expect(
+      screen.getByRole("link", { name: "Back to changelog" })
+    ).toHaveAttribute("href", "/changelog")
+  })
+
+  it("shows the not-found state for an unknown changelog post", () => {
+    const unknown = renderChangelog("/changelog/not-a-real-entry")
+    expect(
+      within(unknown).getByRole("heading", {
+        name: "This changelog post couldn’t be found.",
+      })
+    ).toBeVisible()
+  })
+
+  it("rejects a changelog post outside the selected category", () => {
+    const mismatch = renderChangelog(
+      "/changelog/2026-12-08-gallery-view-generally-available?type=plugin-server"
+    )
+    expect(
+      within(mismatch).getByRole("heading", {
+        name: "This changelog post couldn’t be found.",
+      })
+    ).toBeVisible()
+  })
+
+  it("sets not-found loader data for unknown and category-mismatched posts", () => {
+    const loadPost = (slug: string, type?: string) =>
+      changelogLoader({
+        params: { slug },
+        request: new Request(
+          `https://lynvo.example/changelog/${slug}${type ? `?type=${type}` : ""}`
+        ),
+      })
+
+    expect(
+      loadPost("2026-12-08-gallery-view-generally-available").data
+    ).toEqual({ changelogPostExists: true })
+    expect(loadPost("not-a-real-entry")).toMatchObject({
+      data: { changelogPostExists: false },
+      init: { status: 404 },
+    })
+    expect(
+      loadPost("2026-12-08-gallery-view-generally-available", "plugin-server")
+    ).toMatchObject({
+      data: { changelogPostExists: false },
+      init: { status: 404 },
+    })
   })
 })

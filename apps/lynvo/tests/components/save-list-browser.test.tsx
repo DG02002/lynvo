@@ -1746,6 +1746,80 @@ describe("SaveListBrowser", () => {
       }
     })
 
+    it("falls back to writeText when ClipboardItem rejects a promise payload", async () => {
+      const clipboardDescriptor = Object.getOwnPropertyDescriptor(
+        navigator,
+        "clipboard"
+      )
+      const clipboardItemDescriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        "ClipboardItem"
+      )
+      const write = vi.fn().mockResolvedValue(undefined)
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(globalThis, "ClipboardItem", {
+        configurable: true,
+        value: function () {
+          throw new TypeError("Promise clipboard data is unsupported")
+        },
+      })
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write, writeText },
+      })
+      try {
+        const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
+          async () => [
+            {
+              url: playableUrl,
+              label: "Play from Buzz Server",
+              mediaNodeKind: "playable",
+              type: "file",
+            },
+          ]
+        )
+        renderNestedMirror(
+          createItemWithNestedMirror(unresolvedMirror),
+          createLinkItemActions({ expandMirror })
+        )
+
+        fireEvent.click(await openTopLevelRow())
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Open menu for Resolver mirror",
+          })
+        )
+        const expansionCountBeforeCopy = expandMirror.mock.calls.length
+        fireEvent.click(
+          await screen.findByRole("menuitem", { name: "Copy link" })
+        )
+
+        await waitFor(() =>
+          expect(writeText).toHaveBeenCalledExactlyOnceWith(playableUrl)
+        )
+        expect(write).not.toHaveBeenCalled()
+        expect(expandMirror).toHaveBeenCalledTimes(expansionCountBeforeCopy + 1)
+        expect(expandMirror).toHaveBeenLastCalledWith(itemUrl, resolverUrl, {
+          throwOnError: true,
+        })
+      } finally {
+        if (clipboardItemDescriptor) {
+          Object.defineProperty(
+            globalThis,
+            "ClipboardItem",
+            clipboardItemDescriptor
+          )
+        } else {
+          Reflect.deleteProperty(globalThis, "ClipboardItem")
+        }
+        if (clipboardDescriptor) {
+          Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard")
+        }
+      }
+    })
+
     it("plays a playable nested mirror directly without resolving it", async () => {
       const expandMirror = vi.fn<LinkItemActions["expandMirror"]>()
       const play = vi.fn().mockResolvedValue({ accepted: true })

@@ -4,7 +4,7 @@ import { Link } from "react-router"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
-import "./home-hero.css"
+import "./home-views.css"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
 import { HOME_SECTION_PY_CLASS } from "./home-sections"
 
@@ -138,6 +138,7 @@ export const HomeViewsSection = () => {
                   theme="light"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
+                  phoneHeight={1848}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
                   loading="lazy"
@@ -147,6 +148,7 @@ export const HomeViewsSection = () => {
                   theme="dark"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
+                  phoneHeight={1848}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
                   loading="lazy"

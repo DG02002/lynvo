@@ -142,6 +142,85 @@ describe("ChangeArtworkDialog", () => {
     expect(status).toHaveTextContent("Found 1 artwork result.")
   })
 
+  it("shows a follow-up search error instead of retaining stale candidates", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            results: [
+              {
+                candidates: [
+                  {
+                    providerId: 905,
+                    title: "First Candidate Film",
+                    year: 2024,
+                    mediaKind: "movie",
+                    posterPath: "/first-candidate.jpg",
+                  },
+                ],
+              },
+            ],
+          }),
+          { headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+
+    render(
+      <ChangeArtworkDialog
+        item={{ ...item, title: "First Candidate Film" }}
+        open
+        onOpenChange={vi.fn()}
+        setArtwork={vi.fn()}
+      />
+    )
+
+    expect(
+      await screen.findByRole("button", { name: "First Candidate Film (2024)" })
+    ).toBeVisible()
+    fireEvent.change(screen.getByRole("textbox", { name: "Search title" }), {
+      target: { value: "Follow up query" },
+    })
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Search failed")
+    )
+    expect(
+      screen.queryByRole("button", { name: "First Candidate Film (2024)" })
+    ).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps a typed query when a realtime update replaces the item object", () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ results: [] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+    const { rerender } = render(
+      <ChangeArtworkDialog
+        item={{ ...item, title: "Sample Movie" }}
+        open
+        onOpenChange={vi.fn()}
+        setArtwork={vi.fn()}
+      />
+    )
+    const searchInput = screen.getByRole("textbox", { name: "Search title" })
+    fireEvent.change(searchInput, { target: { value: "My edited query" } })
+
+    rerender(
+      <ChangeArtworkDialog
+        item={{ ...item, title: "Sample Movie" }}
+        open
+        onOpenChange={vi.fn()}
+        setArtwork={vi.fn()}
+      />
+    )
+
+    expect(searchInput).toHaveValue("My edited query")
+  })
+
   it("searches as the user types, including the other spelling of a title word", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")

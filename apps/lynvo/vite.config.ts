@@ -198,6 +198,7 @@ const localCron = (): Plugin => ({
           running = false
         }
       }, 60_000)
+      interval.unref?.()
       httpServer.once("close", () => {
         clearInterval(interval)
         shutdown.abort()
