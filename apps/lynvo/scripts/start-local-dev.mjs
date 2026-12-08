@@ -23,8 +23,8 @@ const READINESS_REQUEST_TIMEOUT_MS = 5_000
 const MAXIMUM_PROBE_BODY_BYTES = 256 * 1024
 const require = createRequire(import.meta.url)
 
-const resolvePackageBin = (packageName, binName) => {
-  const manifestPath = require.resolve(`${packageName}/package.json`)
+const resolvePackageBin = (packageName, binName, packageRequire = require) => {
+  const manifestPath = packageRequire.resolve(`${packageName}/package.json`)
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
   const executable = manifest.bin?.[binName]
   if (!executable) {
@@ -33,6 +33,14 @@ const resolvePackageBin = (packageName, binName) => {
     )
   }
   return join(dirname(manifestPath), executable)
+}
+
+export const resolvePluginServerWranglerCliPath = () => {
+  const pluginServerPackageJsonPath = fileURLToPath(
+    new URL("../../lynvo-plugin-server/package.json", import.meta.url)
+  )
+  const pluginServerRequire = createRequire(pluginServerPackageJsonPath)
+  return resolvePackageBin("wrangler", "wrangler", pluginServerRequire)
 }
 
 const resolveSingleCommandPackageBin = (packageName) => {
@@ -216,11 +224,12 @@ export const waitForLocalServer = async ({
 // launcher's process group: Ctrl-C in a terminal signals that group, and when
 // pnpm runs without a terminal its watchdog ends the group if pnpm is killed.
 // A Worker in a group of its own outlived both.
-const spawnSeedFixtureWorker = (fixtureWorker) =>
-  spawn(
+const spawnSeedFixtureWorker = (fixtureWorker) => {
+  const pluginServerWranglerCliPath = resolvePluginServerWranglerCliPath()
+  return spawn(
     process.execPath,
     [
-      wranglerCliPath,
+      pluginServerWranglerCliPath,
       "dev",
       "--config",
       "wrangler.jsonc",
@@ -243,6 +252,7 @@ const spawnSeedFixtureWorker = (fixtureWorker) =>
       stdio: ["ignore", "inherit", "inherit"],
     }
   )
+}
 
 const signalSeedFixtureWorker = (fixtureProcess, signal) => {
   try {

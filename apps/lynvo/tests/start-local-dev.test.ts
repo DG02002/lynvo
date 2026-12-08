@@ -48,6 +48,26 @@ describe("dev launcher seed flag", () => {
   })
 })
 
+describe("fixture Worker command resolution", () => {
+  it("resolves Wrangler from the Plugin Server package", () => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        'const { resolvePluginServerWranglerCliPath } = await import("./scripts/start-local-dev.mjs"); process.stdout.write(resolvePluginServerWranglerCliPath())',
+      ],
+      { encoding: "utf8" }
+    )
+
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toMatch(
+      /[\\/]wrangler[\\/]bin[\\/]wrangler\.js$/
+    )
+  })
+})
+
 describe("seed fixture Worker probe", () => {
   it("treats a manifest from the Lynvo Plugin Server as the fixture Worker", async () => {
     const probe = createSeedFixtureWorkerProbe({
