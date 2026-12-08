@@ -43,6 +43,7 @@ describe("useSaveActions", () => {
         setError: vi.fn(),
         setCurrentUrl: vi.fn(),
         setHighlightedId: vi.fn(),
+        retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
       ({ links }: { links: LinkViewItem[] }) => createActions(links),
@@ -114,6 +115,7 @@ describe("useSaveActions", () => {
         setError: vi.fn(),
         setCurrentUrl: vi.fn(),
         setHighlightedId: vi.fn(),
+        retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
       ({ links }: { links: LinkViewItem[] }) => createActions(links),
@@ -163,6 +165,96 @@ describe("useSaveActions", () => {
     createDomain.mockRestore()
   })
 
+  it("asks for credentials when a queued save fails sign-in, then retries it", async () => {
+    vi.spyOn(client.pluginDomains, "list").mockResolvedValue([])
+    const createDomain = vi
+      .spyOn(client.pluginDomains, "create")
+      .mockResolvedValue({ success: true, dataVersion: 1 })
+    const toastAdd = vi.spyOn(toast, "add")
+    const retryLink = vi.fn(async () => {})
+    const savedUrl = "https://index.example.com/fallback?id=folder"
+    const { result, rerender } = renderHook(
+      ({ links }: { links: LinkViewItem[] }) =>
+        useSaveActions({
+          url: savedUrl,
+          links,
+          addLink: vi.fn(async () => ({ kind: "saved", id: "link-auth" })),
+          enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-auth" })),
+          updateLinks: vi.fn(),
+          openSelectionDialog: vi.fn(),
+          setExtractionPreview: vi.fn(),
+          closeSelectionDialog: vi.fn(),
+          selectionDialogState: {
+            open: false,
+            links: [],
+            meta: {},
+            originalUrl: "",
+          },
+          setError: vi.fn(),
+          setCurrentUrl: vi.fn(),
+          setHighlightedId: vi.fn(),
+          retryLink,
+        }),
+      { initialProps: { links: [] } }
+    )
+
+    await act(async () => {
+      await result.current.handleSave()
+    })
+    rerender({
+      links: [
+        {
+          id: "link-auth",
+          url: savedUrl,
+          timestamp: 1,
+          metadata: {
+            schemaVersion: 3,
+            source: {
+              pluginId: "example-drive-index",
+              sourceName: "Example Drive Index",
+              pluginServerId: "lynvo:dev.lynvo.plugin-server",
+              sourceCredentialKind: "http-basic",
+            },
+            extraction: { extractedLinks: [] },
+            playback: { openedUrls: [] },
+            debugLog: [
+              { at: 1, outcome: "failed", errorCode: "AUTH_REQUIRED" },
+            ],
+          },
+          extractionStatus: {
+            state: "failed",
+            error: "Set up this source to load the link.",
+          },
+        },
+      ],
+    })
+    await waitFor(() =>
+      expect(result.current.pluginDomainDialog.suggestion).toMatchObject({
+        domain: "index.example.com",
+        pluginName: "Example Drive Index",
+        requiredCredentialKind: "http-basic",
+      })
+    )
+    expect(toastAdd).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.pluginDomainDialog.add({
+        username: "source-user",
+        password: "source-secret",
+      })
+    })
+
+    expect(createDomain).toHaveBeenCalledWith({
+      payload: expect.objectContaining({
+        domain: "index.example.com",
+        pluginId: "example-drive-index",
+        username: "source-user",
+        password: "source-secret",
+      }),
+    })
+    expect(retryLink).toHaveBeenCalledWith(savedUrl)
+  })
+
   it("does not celebrate at enqueue time and confirms a failed queued save with feedback", async () => {
     const toastAdd = vi.spyOn(toast, "add")
     const vibrate = vi.fn()
@@ -190,6 +282,7 @@ describe("useSaveActions", () => {
         setError: vi.fn(),
         setCurrentUrl: vi.fn(),
         setHighlightedId,
+        retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
       ({ links }: { links: LinkViewItem[] }) => createActions(links),
@@ -267,6 +360,7 @@ describe("useSaveActions", () => {
         setError,
         setCurrentUrl: vi.fn(),
         setHighlightedId: vi.fn(),
+        retryLink: vi.fn(async () => {}),
       })
     )
 
@@ -311,6 +405,7 @@ describe("useSaveActions", () => {
         setError,
         setCurrentUrl: vi.fn(),
         setHighlightedId: vi.fn(),
+        retryLink: vi.fn(async () => {}),
       })
     )
 

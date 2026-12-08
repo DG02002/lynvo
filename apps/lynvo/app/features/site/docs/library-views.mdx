@@ -24,10 +24,10 @@ Your Library contains the Saved links you chose. List view shows each Saved link
 
 Choose a view in [**Settings > General**](/settings/general), under **Saved links view**:
 
-| Option           | Description                            | Availability                                                  |
-| ---------------- | -------------------------------------- | ------------------------------------------------------------- |
-| **List view**    | “Browse every saved link in rows.”     | Available on supported browsers.                              |
-| **Gallery view** | “Group movies and shows with artwork.” | Available on supported browsers. Gallery view is the default. |
+| Option           | Description                            | Availability                                             |
+| ---------------- | -------------------------------------- | -------------------------------------------------------- |
+| **List view**    | “Browse every saved link in rows.”     | Available on supported browsers.                         |
+| **Gallery view** | “Group movies and shows with artwork.” | Available to every account. Gallery view is the default. |
 
 The radio cards show a preview of each layout. Your selection controls how the Library appears on signed-in sessions that use that preference.
 
@@ -61,6 +61,8 @@ Open the item menu for actions that depend on the selected Saved link:
 - **Remove saved link** removes the Saved link from your Library; you can save it again from the Source URL.
 - In Gallery view, a Gallery group's menu offers **Change artwork**, which opens the artwork chooser, already searching for the title Lynvo parsed from the Saved link. When several works share a name, such as remakes in different years, Lynvo asks you to pick instead of guessing.
 
+In Finder, a folder with a Source URL has its own **Refresh** action. It loads fresh contents for that folder and keeps you in the current view.
+
 ### Read expiry and opened states
 
 **New** means a link has not been opened. **Opened** marks a link that you already opened; it is not a playback position. If a Playable link reports expiry, its badge can show a value such as **Link valid for 3d 4h** or **Link may have expired**. Expiry is an estimate from the Source; a link past its estimate can still play, so the item stays openable. Open it as usual, and use **Refresh** if playback fails.
@@ -74,6 +76,11 @@ Open the item menu for actions that depend on the selected Saved link:
 <DocsFaq question="Does removing a Saved link delete the source media?">
   No. **Remove saved link** removes the URL and its Lynvo data from your
   Library. It does not delete anything from the Source.
+</DocsFaq>
+
+<DocsFaq question="Why does an episode say No episode image?">
+  TMDB lists the episode without a still. Lynvo shows that label instead of
+  repeating the show poster on every episode row.
 </DocsFaq>
 
 <DocsFaq question="Why does the link say it may have expired while it still plays?">

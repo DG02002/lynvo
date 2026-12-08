@@ -1,62 +1,77 @@
-import type { CSSVariableStyle } from "~/lib/style"
-
 import screenshotFrameSpec from "./screenshot-frame-spec.json"
 
-type HomeScreenshotFrameStyle = CSSVariableStyle<`--home-screenshot-${string}`>
+const DESKTOP_IMAGE_WIDTH = 2940
+const PHONE_MEDIA_QUERY = "(max-width: 639px)"
+const PHONE_VARIANT_WIDTHS = [480, 640]
 
-const { frame } = screenshotFrameSpec
-const homepageImagePath = "/images/homepage/library-overview"
-const homepageImageSourceSet = [
-  ...screenshotFrameSpec.responsiveImageWidths.map(
-    (width) => `${homepageImagePath}-${width}.webp ${width}w`
-  ),
-  `${homepageImagePath}.webp 2940w`,
-].join(", ")
-const imagePadding = frame.paddingCssPixels * 2
-const homepageImageSizes = [
-  `(max-width: ${frame.phoneViewportMaxWidthCssPixels}px) calc(${frame.phoneWidthViewportPercent}vw - ${imagePadding}px)`,
-  `min(calc(${frame.widthViewportPercent}vw - ${imagePadding}px), ${frame.maxWidthCssPixels - imagePadding}px)`,
-].join(", ")
+// Phone captures are 412 CSS px at DPR 2 (see the phone context in
+// scripts/screenshot-manifest.json).
+const PHONE_IMAGE_WIDTH = 824
 
-const shadowRgb = [1, 3, 5]
-  .map((offset) =>
-    Number.parseInt(frame.shadowColor.slice(offset, offset + 2), 16)
-  )
-  .join(", ")
-const frameStyle: HomeScreenshotFrameStyle = {
-  "--home-screenshot-desktop-frame-width": `${frame.widthViewportPercent}vw`,
-  "--home-screenshot-frame-max-width": `${frame.maxWidthCssPixels}px`,
-  "--home-screenshot-phone-frame-width": `${frame.phoneWidthViewportPercent}vw`,
-  "--home-screenshot-frame-padding": `${frame.paddingCssPixels}px`,
-  "--home-screenshot-frame-radius": `${frame.radiusCssPixels}px`,
-  "--home-screenshot-screen-radius": `${frame.screenRadiusCssPixels}px`,
-  "--home-screenshot-frame-color": frame.color,
-  "--home-screenshot-frame-shadow": frame.shadows
-    .map(
-      (shadow) =>
-        `${shadow.offsetXCssPixels}px ${shadow.offsetYCssPixels}px ${shadow.blurCssPixels}px rgba(${shadowRgb}, ${shadow.opacity})`
-    )
-    .join(", "),
+type HomeScreenshotPictureProps = {
+  // Desktop capture name without the theme suffix, e.g. "library-view-list".
+  // Phone captures are "<name>-phone" and the dark theme appends "-dark".
+  name: string
+  theme: "light" | "dark"
+  alt: string
+  desktopHeight: number
+  desktopSizes: string
+  phoneSizes: string
+  loading: "eager" | "lazy"
+  fetchPriority?: "high"
 }
 
-export const HomeScreenshotFrame = () => (
-  <section
-    aria-label="Lynvo Library preview"
-    className="home-screenshot-stage"
-    style={frameStyle}
-  >
-    <div className="home-screenshot-frame">
-      <img
-        alt="Lynvo Library in Gallery view"
-        className="home-screenshot-frame__image"
-        decoding="async"
-        height="1672"
-        loading="lazy"
-        sizes={homepageImageSizes}
-        src={`${homepageImagePath}.webp`}
-        srcSet={homepageImageSourceSet}
-        width="2940"
+const getDesktopSrcSet = (imagePath: string) =>
+  [
+    ...screenshotFrameSpec.responsiveImageWidths.map(
+      (width) => `${imagePath}-${width}.webp ${width}w`
+    ),
+    `${imagePath}.webp ${DESKTOP_IMAGE_WIDTH}w`,
+  ].join(", ")
+
+// One theme of a screenshot. The light and dark pictures are both rendered and
+// the inactive one is hidden with CSS, so switching theme never re-renders.
+export const HomeScreenshotPicture = ({
+  name,
+  theme,
+  alt,
+  desktopHeight,
+  desktopSizes,
+  phoneSizes,
+  loading,
+  fetchPriority,
+}: HomeScreenshotPictureProps) => {
+  const suffix = theme === "dark" ? "-dark" : ""
+  const desktopPath = `/images/homepage/${name}${suffix}`
+  const phonePath = `/images/homepage/${name}-phone${suffix}`
+
+  return (
+    <picture
+      className={theme === "dark" ? "hidden dark:block" : "block dark:hidden"}
+    >
+      <source
+        media={PHONE_MEDIA_QUERY}
+        sizes={phoneSizes}
+        srcSet={[
+          ...PHONE_VARIANT_WIDTHS.map(
+            (width) => `${phonePath}-${width}.webp ${width}w`
+          ),
+          `${phonePath}.webp ${PHONE_IMAGE_WIDTH}w`,
+        ].join(", ")}
       />
-    </div>
-  </section>
-)
+      <img
+        alt={alt}
+        className="block h-auto w-full"
+        decoding="async"
+        draggable={false}
+        fetchPriority={fetchPriority}
+        height={desktopHeight}
+        loading={loading}
+        sizes={desktopSizes}
+        src={`${desktopPath}.webp`}
+        srcSet={getDesktopSrcSet(desktopPath)}
+        width={DESKTOP_IMAGE_WIDTH}
+      />
+    </picture>
+  )
+}

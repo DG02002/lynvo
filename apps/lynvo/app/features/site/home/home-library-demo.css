@@ -1,0 +1,115 @@
+/* Scripted Library demo on the home page. Motion uses transform and opacity
+   only. Cards sit in one grid cell and move by a transform translation to the
+   column and row their slot takes in the Gallery grid, so a new card reflows
+   the Library the way the real grid does without animating layout. Cursor
+   targets are measured in the step they appear, so nothing they sit inside
+   may animate its own transform at that moment.
+
+   The column counts and gaps mirror GALLERY_GRID_CLASS in
+   app/components/save-list/save-list-layout-constants.ts. Keep them in sync.
+
+   Selectors use data attributes so the markup carries no class names that
+   the design system's class checks would have to know about. */
+
+[data-library-demo] {
+  --library-demo-columns: 2;
+  --library-demo-gap: 1.5rem;
+  --library-demo-row-gap: 2rem;
+}
+
+@media (min-width: 40rem) {
+  [data-library-demo] {
+    --library-demo-columns: 3;
+  }
+}
+
+@media (min-width: 48rem) {
+  [data-library-demo] {
+    --library-demo-columns: 5;
+  }
+}
+
+@media (min-width: 64rem) {
+  [data-library-demo] {
+    --library-demo-columns: 6;
+  }
+}
+
+[data-library-demo-track] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A card's width is one grid column, so the translate percentages below
+   resolve against the card itself: one column step is 100% plus one gap. */
+[data-library-demo-card] {
+  --library-demo-column: mod(
+    var(--library-demo-slot),
+    var(--library-demo-columns)
+  );
+  --library-demo-row: round(
+    down,
+    calc(var(--library-demo-slot) / var(--library-demo-columns)),
+    1
+  );
+  grid-area: 1 / 1;
+  justify-self: start;
+  width: calc(
+    (100% - (var(--library-demo-columns) - 1) * var(--library-demo-gap)) /
+      var(--library-demo-columns)
+  );
+  min-width: 0;
+  transform: translate3d(
+    calc(var(--library-demo-column) * (100% + var(--library-demo-gap))),
+    calc(var(--library-demo-row) * (100% + var(--library-demo-row-gap))),
+    0
+  );
+  transition: transform 600ms var(--ease-in-out-strong);
+}
+
+[data-library-demo-card-body] {
+  transition:
+    opacity 420ms var(--ease-out-strong),
+    transform 420ms var(--ease-out-strong);
+}
+
+[data-library-demo-card][data-inserted="false"] [data-library-demo-card-body] {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+[data-library-demo-layer] {
+  position: absolute;
+  inset: 0;
+  transition: opacity 240ms var(--ease-out-strong);
+}
+
+[data-library-demo-layer][data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-library-demo-dialog] {
+  transition: opacity 200ms var(--ease-out-strong);
+}
+
+[data-library-demo-dialog][data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-library-demo-press] {
+  transition: transform 140ms var(--ease-out-strong);
+}
+
+[data-library-demo-press][data-pressed="true"] {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-library-demo],
+  [data-library-demo] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

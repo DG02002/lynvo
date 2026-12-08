@@ -21,6 +21,15 @@ frontmatter, product terms — come from the repository being documented,
 not from this skill. This skill does not decide what shipped; it
 documents verified, shipped behavior.
 
+## Scope gate
+
+Only create, edit, revise, or publish changelog entries when the user
+explicitly asks for changelog or release content. A code task, product
+change, or changelog page redesign does not authorize adding an entry.
+When the user requests page or routing work, preserve existing entry copy
+unless they also ask to change it. Never add placeholder releases or
+unverified availability, rollout, or GA claims.
+
 ## Process
 
 1. Define the request.
@@ -42,8 +51,15 @@ documents verified, shipped behavior.
    partial rollout, or a date that was not verified. A changelog entry
    is a claim about behavior; an unverified claim is an error.
 
+   For a catch-up, start from the latest production changelog entry and
+   use merged history to find candidate changes. Verify public rollout
+   separately: a merge to `main` or a local build does not prove that
+   users received the change. If rollout is unverified, prepare the
+   requested copy as a draft and leave its release status unclaimed.
+
    Completion criterion: every behavioral claim, plan, date, and link
-   matches the shipped change or is marked for confirmation.
+   matches the shipped change or is marked for confirmation; a catch-up
+   also accounts for the relevant changes since its production baseline.
 
 3. Route to the reference and the project's changelog setup.
 

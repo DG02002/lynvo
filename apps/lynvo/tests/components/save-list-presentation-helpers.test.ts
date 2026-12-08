@@ -1,6 +1,6 @@
 import {
   AlertCircleIcon,
-  Folder01Icon,
+  Folder02Icon,
   PlayIcon,
 } from "@hugeicons/core-free-icons"
 import { describe, expect, it } from "vitest"
@@ -11,25 +11,7 @@ import {
 } from "~/components/save-list/item-aria-label"
 import { getSaveListItemFallbackIcon } from "~/components/save-list/media-list-row"
 import { getShouldCenterMobileNewBadge } from "~/components/save-list/new-badge"
-import { compareByEpisodeNumber } from "~/components/save-list/save-list-browser-model"
-
 describe("Save list display helpers", () => {
-  it("compares episode numbers and falls back to original order", () => {
-    expect(
-      compareByEpisodeNumber(
-        { label: "Show S01E12.mkv", originalIndex: 0 },
-        { label: "Show S01E03.mkv", originalIndex: 1 }
-      )
-    ).toBeGreaterThan(0)
-
-    expect(
-      compareByEpisodeNumber(
-        { label: "Pilot.mkv", originalIndex: 0 },
-        { label: "Finale.mkv", originalIndex: 1 }
-      )
-    ).toBeLessThan(0)
-  })
-
   it("selects the matching failed, loading, playable, or folder fallback", () => {
     expect(getSaveListItemFallbackIcon("failed", true)).toEqual({
       icon: AlertCircleIcon,
@@ -37,7 +19,7 @@ describe("Save list display helpers", () => {
       isExtractionVisual: true,
     })
     expect(getSaveListItemFallbackIcon("waiting", false)).toEqual({
-      icon: Folder01Icon,
+      icon: Folder02Icon,
       isLoading: true,
       isExtractionVisual: true,
     })
@@ -47,7 +29,7 @@ describe("Save list display helpers", () => {
       isExtractionVisual: false,
     })
     expect(getSaveListItemFallbackIcon("idle", false)).toEqual({
-      icon: Folder01Icon,
+      icon: Folder02Icon,
       isLoading: false,
       isExtractionVisual: false,
     })

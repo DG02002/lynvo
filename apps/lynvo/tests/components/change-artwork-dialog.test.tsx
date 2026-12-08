@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ChangeArtworkDialog } from "~/components/links/change-artwork-dialog"
 import type { LinkViewItem } from "~/features/links/types"
+
+import { readJsonInitBody } from "../support/request-inspection"
 
 const item: LinkViewItem = {
   url: "https://media.example/movie",
@@ -52,14 +54,10 @@ describe("ChangeArtworkDialog", () => {
       />
     )
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Search title" }), {
-      target: { value: "Sample Movie" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Search" }))
-
     const status = await screen.findByRole("status")
-    expect(status).toHaveTextContent("Found 1 artwork result.")
-    fireEvent.click(screen.getByRole("tab", { name: /Movies/ }))
+    await waitFor(() =>
+      expect(status).toHaveTextContent("Found 1 artwork result.")
+    )
     const candidate = await screen.findByRole("button", {
       name: "Sample Movie (2024)",
     })
@@ -142,5 +140,107 @@ describe("ChangeArtworkDialog", () => {
     )
     const status = await screen.findByRole("status")
     expect(status).toHaveTextContent("Found 1 artwork result.")
+  })
+
+  it("searches as the user types, including the other spelling of a title word", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_input, init) => {
+        // SAFETY: requests are serialized by the real artwork client.
+        const { requests } = readJsonInitBody(init) as {
+          requests: { title: string; mediaKind: string }[]
+        }
+        return new Response(
+          JSON.stringify({
+            results: requests.map(({ title, mediaKind }) => ({
+              candidates:
+                mediaKind === "movie"
+                  ? [
+                      {
+                        providerId: title === "doctor dolittle" ? 3 : 2,
+                        title:
+                          title === "doctor dolittle"
+                            ? "Doctor Dolittle"
+                            : "Dr. Dolittle 2",
+                        year: title === "doctor dolittle" ? 1998 : 2001,
+                        mediaKind: "movie",
+                      },
+                    ]
+                  : [],
+            })),
+          }),
+          { headers: { "Content-Type": "application/json" } }
+        )
+      })
+
+    render(
+      <ChangeArtworkDialog
+        item={{ ...item, title: "" }}
+        open
+        onOpenChange={vi.fn()}
+        setArtwork={vi.fn()}
+      />
+    )
+    fireEvent.change(screen.getByRole("textbox", { name: "Search title" }), {
+      target: { value: "dr dolittle" },
+    })
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Found 2 artwork results."
+      )
+    )
+    const candidateNames = screen
+      .getAllByRole("button", { name: /Dolittle/ })
+      .map((candidate) => candidate.getAttribute("aria-label"))
+    expect(candidateNames).toEqual([
+      "Doctor Dolittle (1998)",
+      "Dr. Dolittle 2 (2001)",
+    ])
+    // SAFETY: requests are serialized by the real artwork client.
+    const lastBody = readJsonInitBody(fetchMock.mock.lastCall?.[1]) as {
+      requests: { title: string }[]
+    }
+    expect(new Set(lastBody.requests.map(({ title }) => title))).toEqual(
+      new Set(["dr dolittle", "doctor dolittle"])
+    )
+  })
+
+  it("prefills the title the Library card shows when the saved title is a file id", () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ results: [] }), {
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    render(
+      <ChangeArtworkDialog
+        item={{
+          ...item,
+          title: "5473",
+          metadata: {
+            ...item.metadata,
+            extraction: {
+              extractedLinks: [
+                {
+                  nodeKey: "playable",
+                  url: "https://media.example/5473",
+                  label: "Dr Dolittle (1998) 2160p BluRay x265.mkv",
+                  type: "file",
+                  mediaNodeKind: "playable",
+                },
+              ],
+            },
+          },
+        }}
+        open
+        onOpenChange={vi.fn()}
+        setArtwork={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole("textbox", { name: "Search title" })).toHaveValue(
+      "Dr Dolittle"
+    )
   })
 })

@@ -1,7 +1,7 @@
 import {
   ArrowRight01Icon,
-  Folder01Icon,
   Folder02Icon,
+  Folder03Icon,
   FolderSymlinkIcon,
   Video02Icon,
 } from "@hugeicons/core-free-icons"
@@ -15,6 +15,7 @@ import {
   getMediaNodeTargetOrUndefined,
   getMediaNodeInteractionState,
 } from "~/features/links/media-node-interaction"
+import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink } from "~/features/links/types"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
 import { formatItemCount } from "~/lib/format-item-count"
@@ -61,14 +62,14 @@ const getLinkSelectionItemIcon = (
   }
 
   if (folderState === "open") {
-    return Folder02Icon
+    return Folder03Icon
   }
 
   if (folderState === "lazy-closed") {
     return FolderSymlinkIcon
   }
 
-  return Folder01Icon
+  return Folder02Icon
 }
 
 interface LinkSelectionVisualState {
@@ -283,7 +284,7 @@ export const LinkSelectionTreeItem = ({
           role="group"
           className="ml-3 mt-1 flex min-w-0 flex-col gap-1 border-l border-border/40 pl-1.5"
         >
-          {link.children.map((child, index) => (
+          {sortMediaNodes(link.children).map((child, index) => (
             <LinkSelectionTreeItem
               key={getMediaNodeKey(child)}
               link={child}

@@ -16,7 +16,10 @@ import type {
   MetadataResult,
   RegisteredPluginServer,
 } from "./extraction-types"
-import { resolvePluginCredential } from "./plugin-credential-resolution"
+import {
+  attachCredentialSource,
+  resolvePluginCredential,
+} from "./plugin-credential-resolution"
 import type { PluginCredentialVaultContract } from "./plugin-credential-vault"
 
 export interface CustomExtractionAdapterOptions {
@@ -181,6 +184,18 @@ export const extractWithCustomPluginServer = Effect.fn(
       route.pluginServer.id,
       outcome.failure
     )
+    if (outcome.failure._tag === "ExtractionError" && route.plugin) {
+      return yield* Effect.fail(
+        attachCredentialSource(
+          outcome.failure,
+          yield* getCustomPluginServerMetadata(
+            route.pluginServer,
+            options.targetUrl,
+            route.plugin.id
+          )
+        )
+      )
+    }
     return yield* Effect.fail(outcome.failure)
   }
   return outcome.success

@@ -3,6 +3,7 @@ import {
   type MediaNode,
   type PluginServerMatcher,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import { Schema } from "effect"
 
 import type { ExtractedLink } from "~/features/links/types"
 
@@ -113,11 +114,17 @@ const mapGroupNode = (
   ),
 })
 
+const hasCopyOnlyExtension = Schema.is(
+  Schema.Struct({ "lynvo.copyOnly": Schema.Literal(true) })
+)
+
 const mapResolvableNode = (
   node: Extract<MediaNode, { kind: "resolvable" }>,
   treePath: string
 ): ExtractedLink => ({
   ...getResolvableNodeFields(node),
+  ...(hasCopyOnlyExtension(node.extensions) &&
+    node.nodeUrl && { copyOnly: true }),
   nodeKey: getNodeIdentity(node, treePath),
   label: node.label,
   type: "folder",

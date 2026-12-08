@@ -14,6 +14,7 @@ import {
 } from "~/features/links/media-artwork"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
@@ -36,7 +37,6 @@ import {
 } from "./media-list-row"
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
-import { compareByEpisodeNumber } from "./save-list-browser-model"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   GALLERY_GROUP_CONTENT_CLASS,
@@ -100,7 +100,7 @@ const GalleryGroupItemRow = ({
   const episodeStill = useFinderEpisodeStill(
     isEpisodeRow ? artworkSource.label : itemLabel,
     undefined,
-    shouldShowRowArtwork && isEpisodeRow
+    { isEnabled: shouldShowRowArtwork && isEpisodeRow }
   )
   const seasonPoster = useFinderArtwork(
     isSeasonFolder ? artworkSource.request : undefined,
@@ -150,6 +150,7 @@ const GalleryGroupItemRow = ({
               imagePath={rowArtwork.imagePath}
               imageType={rowArtwork.imageType}
               isLookupPending={rowArtwork.isLookupPending}
+              hasNoEpisodeStill={isEpisodeRow && episodeStill.hasNoEpisodeStill}
             />
           </span>
         ) : (
@@ -258,24 +259,13 @@ export const GalleryGroupBrowser = ({
       item,
       itemLabel: itemLabels[itemIndex] ?? "",
       artworkSource: itemArtworkSources[itemIndex],
-      originalIndex: itemIndex,
     }))
-    if (!canShowEpisodeNames) {
-      return itemEntries
-    }
-    return itemEntries.toSorted((firstEntry, secondEntry) =>
-      compareByEpisodeNumber(
-        {
-          label: firstEntry.itemLabel,
-          originalIndex: firstEntry.originalIndex,
-        },
-        {
-          label: secondEntry.itemLabel,
-          originalIndex: secondEntry.originalIndex,
-        }
-      )
-    )
-  }, [group.items, itemLabels, itemArtworkSources, canShowEpisodeNames])
+    return sortMediaEntries(itemEntries, (entry) => ({
+      label: entry.itemLabel,
+      isFolder: false,
+      sizeBytes: 0,
+    }))
+  }, [group.items, itemLabels, itemArtworkSources])
 
   return (
     <section className="flex h-svh flex-col overflow-hidden bg-background">

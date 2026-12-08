@@ -716,6 +716,131 @@ describe("FinderBrowser episode rows", () => {
     })
   })
 
+  it("shows a text placeholder for episodes TMDB has no still for instead of the season poster", async () => {
+    // The show name is unique to this test: the artwork cache outlives each test.
+    const harborLightsItem: LinkViewItem = {
+      ...sampleShowSeasonItem,
+      id: "harbor-lights-season-two",
+      url: "https://media.example/harbor-lights-season-two",
+      title: "Harbor Lights (2019) Season 2 S02 (1080p BluRay x265 Silence)",
+      metadata: {
+        ...sampleShowSeasonItem.metadata,
+        extraction: {
+          ...sampleShowSeasonItem.metadata.extraction,
+          extractedLinks: [1, 2].map((episodeNumber): ExtractedLink => ({
+            id: `harbor-lights-s02e0${episodeNumber}`,
+            url: `https://media.example/harbor-lights-s02e0${episodeNumber}`,
+            label: `Harbor Lights (2019) - S02E0${episodeNumber} - Episode ${episodeNumber} (1080p BluRay x265 Silence).mkv`,
+            mediaNodeKind: "playable",
+            type: "file",
+          })),
+        },
+      },
+    }
+    const artworkFetch = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        // SAFETY: the test fetch receives the JSON body produced by the artwork client
+        const requestBody = readJsonInitBody(init) as MediaArtworkBatchRequest
+        const results = requestBody.requests.map((request) =>
+          request.episodeNumber === undefined
+            ? {}
+            : {
+                posterPath: "/season-poster.jpg",
+                episodeTitle: `Found ${request.episodeNumber}`,
+                identity: { providerId: 207468, title: "Harbor Lights" },
+              }
+        )
+        return new Response(JSON.stringify({ results }), {
+          headers: { "Content-Type": "application/json" },
+        })
+      }
+    )
+    vi.stubGlobal("fetch", artworkFetch)
+
+    const view = render(
+      <FinderBrowserHarness
+        items={[harborLightsItem]}
+        selectedItemUrl={harborLightsItem.url}
+        onSelectedItemUrlChange={vi.fn()}
+        actions={createLinkItemActions()}
+        extractingItems={new Set()}
+        highlightedId={null}
+        isHydrating={false}
+        shouldShowRowPosters
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getAllByText("No episode image")).toHaveLength(2)
+    })
+    expect(
+      view.container.querySelector('img[src*="season-poster.jpg"]')
+    ).toBeNull()
+  })
+
+  it("keeps the fallback icon, not the text or a poster, for episodes TMDB does not know", async () => {
+    // The show name is unique to this test: the artwork cache outlives each test.
+    const unknownShowItem: LinkViewItem = {
+      ...sampleShowSeasonItem,
+      id: "unknown-show-season-two",
+      url: "https://media.example/unknown-show-season-two",
+      title: "Lantern Coast (2021) Season 2 S02 (1080p BluRay x265 Silence)",
+      metadata: {
+        ...sampleShowSeasonItem.metadata,
+        extraction: {
+          ...sampleShowSeasonItem.metadata.extraction,
+          extractedLinks: [1].map((episodeNumber): ExtractedLink => ({
+            id: `lantern-coast-s02e0${episodeNumber}`,
+            url: `https://media.example/lantern-coast-s02e0${episodeNumber}`,
+            label: `Lantern Coast (2021) - S02E0${episodeNumber} - Episode ${episodeNumber} (1080p BluRay x265 Silence).mkv`,
+            mediaNodeKind: "playable",
+            type: "file",
+          })),
+        },
+      },
+    }
+    const artworkFetch = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        // SAFETY: the test fetch receives the JSON body produced by the artwork client
+        const requestBody = readJsonInitBody(init) as MediaArtworkBatchRequest
+        const results = requestBody.requests.map((request) =>
+          request.episodeNumber === undefined
+            ? {}
+            : {
+                posterPath: "/season-poster.jpg",
+                identity: { providerId: 318001, title: "Lantern Coast" },
+              }
+        )
+        return new Response(JSON.stringify({ results }), {
+          headers: { "Content-Type": "application/json" },
+        })
+      }
+    )
+    vi.stubGlobal("fetch", artworkFetch)
+
+    const view = render(
+      <FinderBrowserHarness
+        items={[unknownShowItem]}
+        selectedItemUrl={unknownShowItem.url}
+        onSelectedItemUrlChange={vi.fn()}
+        actions={createLinkItemActions()}
+        extractingItems={new Set()}
+        highlightedId={null}
+        isHydrating={false}
+        shouldShowRowPosters
+      />
+    )
+
+    await waitFor(() => {
+      expect(artworkFetch).toHaveBeenCalled()
+      expect(view.container.querySelector(".loading-skeleton-pulse")).toBeNull()
+    })
+    expect(screen.queryByText("No episode image")).not.toBeInTheDocument()
+    expect(
+      view.container.querySelector('img[src*="season-poster.jpg"]')
+    ).toBeNull()
+  })
+
   it("descends once an unresolved item resolves after the page opens", async () => {
     const unresolvedItem: LinkViewItem = {
       ...wrappedSeasonItem,

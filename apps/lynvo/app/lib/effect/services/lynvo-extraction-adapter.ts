@@ -33,7 +33,10 @@ import {
   getLynvoPluginServerManifest,
   getLynvoPluginServerMetadata,
 } from "./lynvo-plugin-server-adapter"
-import { resolvePluginCredential } from "./plugin-credential-resolution"
+import {
+  attachCredentialSource,
+  resolvePluginCredential,
+} from "./plugin-credential-resolution"
 import type { PluginCredentialVaultContract } from "./plugin-credential-vault"
 
 export interface LynvoExtractionAdapterOptions {
@@ -188,7 +191,22 @@ export const extractWithLynvoPluginServer = Effect.fn(
     requestId: options.requestId,
     operationId,
     source: route.plugin,
-  })
+  }).pipe(
+    // Matched by tag: the dev server can load two copies of the errors
+    // module, so an instanceof check would miss this failure there.
+    Effect.catchTag("ExtractionError", (error) =>
+      Effect.fail(
+        attachCredentialSource(
+          error,
+          getLynvoPluginServerMetadata(
+            route.manifest,
+            options.targetUrl,
+            route.plugin.id
+          )
+        )
+      )
+    )
+  )
   if (!meteredPluginId) {
     return yield* extraction
   }

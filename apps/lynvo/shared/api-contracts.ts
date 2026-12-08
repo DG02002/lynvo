@@ -47,6 +47,8 @@ export const MediaArtworkRequestSchema = Schema.Struct({
   year: Schema.optional(Schema.Number),
   seasonNumber: Schema.optional(Schema.Number),
   episodeNumber: Schema.optional(Schema.Number),
+  // The filename's episode title. TMDB may file the episode under other numbers.
+  episodeTitle: Schema.optional(Schema.NonEmptyString),
   // Container titles should resolve only when TMDB returns the same title.
   requireExactTitleMatch: Schema.optional(Schema.Boolean),
   // When set, artwork resolves by immutable id; title matching is skipped.
@@ -57,6 +59,9 @@ const MediaArtworkResultSchema = Schema.Struct({
   posterPath: Schema.optional(Schema.String),
   stillPath: Schema.optional(Schema.String),
   episodeTitle: Schema.optional(Schema.String),
+  // Canonical TMDB numbering, reported when an episode was found by its title.
+  seasonNumber: Schema.optional(Schema.Number),
+  episodeNumber: Schema.optional(Schema.Number),
   identity: Schema.optional(MediaArtworkIdentitySchema),
   candidates: Schema.optional(Schema.Array(MediaArtworkCandidateSchema)),
   // Work-level genre names and content certification for detail surfaces.

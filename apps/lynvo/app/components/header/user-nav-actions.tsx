@@ -1,4 +1,4 @@
-import { FolderLibraryIcon } from "@hugeicons/core-free-icons"
+import { Bookmark01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Link } from "react-router"
 
@@ -39,7 +39,11 @@ export const UserNavActions = ({
             "gap-2 px-2 sm:px-4 text-foreground rounded-full"
           )}
         >
-          <HugeiconsIcon icon={FolderLibraryIcon} className="size-4" />
+          <HugeiconsIcon
+            icon={Bookmark01Icon}
+            className="size-4"
+            strokeWidth={2}
+          />
           <span className="hidden text-base font-normal sm:inline">Save</span>
         </Link>
       )}

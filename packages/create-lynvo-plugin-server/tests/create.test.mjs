@@ -55,8 +55,8 @@ const assertMyPluginServerProject = async (destination, result) => {
     packageJson.dependencies["@dg02002/lynvo-plugin-server-protocol"],
     "^0.1.5"
   )
-  assert.equal(packageJson.dependencies.hono, "^4.13.1")
-  assert.equal(packageJson.devDependencies.sharp, "^0.35.3")
+  assert.equal(packageJson.dependencies.hono, "^4.13.23")
+  assert.equal(packageJson.devDependencies.sharp, "^0.35.5")
   assert.equal(
     packageJson.scripts["images:optimize"],
     "node scripts/optimize-images.mjs public/icons/sources"
@@ -86,7 +86,7 @@ const assertMyPluginServerProject = async (destination, result) => {
   assert.match(result.stdout, /pnpm deploy/)
 }
 
-test("generates a standalone project with a semver protocol dependency", async () => {
+void test("generates a standalone project with a semver protocol dependency", async () => {
   const root = await makeTemporaryDirectory()
   const result = await run(["my-plugin-server", "--skip-install"], root)
   assert.equal(result.code, 0, result.stderr)
@@ -95,7 +95,7 @@ test("generates a standalone project with a semver protocol dependency", async (
   await assertMyPluginServerProject(destination, result)
 })
 
-test("refuses an invalid name and a non-empty destination", async () => {
+void test("refuses an invalid name and a non-empty destination", async () => {
   const root = await makeTemporaryDirectory()
   const invalid = await run(["Invalid Name", "--skip-install"], root)
   assert.notEqual(invalid.code, 0)
@@ -122,7 +122,7 @@ test("refuses an invalid name and a non-empty destination", async () => {
   )
 })
 
-test("rejects a second generation without force", async () => {
+void test("rejects a second generation without force", async () => {
   const root = await makeTemporaryDirectory()
   const first = await run(["repeat-project", "--skip-install"], root)
   assert.equal(first.code, 0, first.stderr)

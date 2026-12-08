@@ -36,12 +36,11 @@ export const usePlaybackActions = ({
       }
     },
     [
-      // exhaustive-deps requires these inputs, while memo-dependencies
-      // incorrectly treats the context values as removable.
-      // oxlint-disable-next-line react/memo-dependencies
       activeSessionId,
       isOpeningRef,
       playerPreferenceUserId,
+      // The callback invokes the current reset handler after each handoff.
+      // oxlint-disable-next-line react/memo-dependencies
       resetOpeningWhenReady,
       sendRemotePlayback,
       setIsOpening,

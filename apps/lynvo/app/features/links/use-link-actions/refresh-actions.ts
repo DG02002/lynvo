@@ -97,7 +97,20 @@ export const useRefreshActions = ({
   )
 
   const handleHardRefresh = useCallback(
-    (itemUrl: string) => runRefresh(hardRefreshLink, itemUrl),
+    (itemUrl: string) =>
+      runRefresh(
+        (options) => hardRefreshLink({ ...options, askForSelection: true }),
+        itemUrl
+      ),
+    [runRefresh]
+  )
+
+  const handleRetry = useCallback(
+    (itemUrl: string) =>
+      runRefresh(
+        (options) => hardRefreshLink({ ...options, askForSelection: false }),
+        itemUrl
+      ),
     [runRefresh]
   )
 
@@ -112,7 +125,7 @@ export const useRefreshActions = ({
     async (
       itemUrl: string,
       lazyItemUrl: string,
-      bypassCache = false
+      options?: { bypassCache?: boolean; throwOnError?: boolean }
     ): Promise<ExtractedLink[] | null> => {
       if (extractingItems.has(lazyItemUrl)) {
         return null
@@ -125,7 +138,7 @@ export const useRefreshActions = ({
               lazyItemUrl
             ]
           : undefined
-      if (cachedMirrors && !bypassCache) {
+      if (cachedMirrors && !options?.bypassCache) {
         const freshCachedMirrors = cachedMirrors.filter((mirror) =>
           isPlayableLinkFresh(mirror)
         )
@@ -141,6 +154,7 @@ export const useRefreshActions = ({
             lazyItemUrl,
             links,
             reporter,
+            throwOnError: options?.throwOnError,
           })
           if (mirrors) {
             cacheResolvedMirrors(itemUrl, lazyItemUrl, mirrors)
@@ -191,6 +205,7 @@ export const useRefreshActions = ({
     handleExpandFolder,
     handleSoftRefresh,
     handleHardRefresh,
+    handleRetry,
     handleMirrorExpand,
   }
 }

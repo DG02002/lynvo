@@ -1,6 +1,8 @@
 import {
   ArrowDown01Icon,
+  Copy01Icon,
   Folder02Icon,
+  Folder03Icon,
   PlayIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -32,7 +34,9 @@ import {
   isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
+import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { copyLinkWithFeedback } from "~/lib/clipboard-events"
 import {
   openInSpecificPlayerForHandoff,
   type PlayerDefinition,
@@ -53,7 +57,6 @@ import {
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
 import {
-  compareByEpisodeNumber,
   getFolderIcon,
   getFolderVisualState,
   getItemTitle,
@@ -243,7 +246,10 @@ const MobileFolderTreeToggle = ({
     onClick={onToggle}
   >
     <SaveListRowIcon>
-      <HugeiconsIcon icon={Folder02Icon} className="size-6" />
+      <HugeiconsIcon
+        icon={isOpen ? Folder03Icon : Folder02Icon}
+        className="size-6"
+      />
     </SaveListRowIcon>
     <span className="min-w-0 flex-1 truncate">{currentFolderLabel}</span>
     <span className="flex size-9 shrink-0 items-center justify-center">
@@ -266,7 +272,8 @@ const FolderTree = ({
     folderLinks: ExtractedLink[],
     parentPath: FolderLevel[]
   ) => {
-    const visibleFolderLinks = folderLinks.filter(isVisibleTreeFolder)
+    const visibleFolderLinks =
+      sortMediaNodes(folderLinks).filter(isVisibleTreeFolder)
     const activeFolderIndex = visibleFolderLinks.findIndex((link) =>
       folderPath.some((folder) => folder.id === getMediaNodeKey(link))
     )
@@ -356,7 +363,7 @@ const FolderTree = ({
             folderPath.length === 0 && "text-accent-foreground"
           )}
         >
-          <HugeiconsIcon icon={Folder02Icon} className="shrink-0" />
+          <HugeiconsIcon icon={Folder03Icon} className="shrink-0" />
           <ExpandableFilename
             value={rootLabel}
             className="w-0 min-w-0 flex-1"
@@ -435,11 +442,13 @@ interface FinderBrowserLinkRowProps {
   readonly actions: LinkItemActions
   readonly extractingItems: Set<string>
   readonly parentFolderName?: string
+  readonly showYear?: number
   readonly isEpisodeListing: boolean
   readonly shouldStackEpisodeStill: boolean
   readonly titleDisplay: FolderTitleDisplay
   readonly displayTitle: string
   readonly onActivate: () => void
+  readonly onRefreshFolder: (linkKey: string, folderUrl: string) => void
 }
 
 const FinderBrowserLinkRow = ({
@@ -449,26 +458,29 @@ const FinderBrowserLinkRow = ({
   actions,
   extractingItems,
   parentFolderName,
+  showYear,
   isEpisodeListing,
   shouldStackEpisodeStill,
   titleDisplay,
   displayTitle,
   onActivate,
+  onRefreshFolder,
 }: FinderBrowserLinkRowProps) => {
   const currentTimeMs = useMinuteTimeBucket()
   const linkTarget = getMediaNodeTargetOrUndefined(link)
   const { isFolder } = getMediaNodeInteractionState(link)
+  const folderUrl =
+    isFolder && !link.copyOnly ? (link.url ?? link.nodeUrl) : undefined
   const isEpisodeRow =
     isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
   const shouldShowEpisodeStillForLink = isEpisodeRow
   const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
   const isResolving =
     linkTarget !== undefined && extractingItems.has(linkTarget)
-  const episodeStill = useFinderEpisodeStill(
-    link.label,
-    parentFolderName,
-    shouldShowEpisodeStillForLink
-  )
+  const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
+    isEnabled: shouldShowEpisodeStillForLink,
+    showYear,
+  })
   const rowDisplayTitle =
     isEpisodeRow && titleDisplay === "episode"
       ? episodeStill.episodeDisplayTitle
@@ -506,9 +518,17 @@ const FinderBrowserLinkRow = ({
       imagePath={episodeStill.imagePath}
       imageType={episodeStill.imageType}
       isLookupPending={episodeStill.isLookupPending}
+      hasNoEpisodeStill={episodeStill.hasNoEpisodeStill}
     />
   )
   const renderRowIcon = (): ReactNode => {
+    if (link.copyOnly) {
+      return (
+        <SaveListRowIcon>
+          <HugeiconsIcon icon={Copy01Icon} className="size-6" />
+        </SaveListRowIcon>
+      )
+    }
     if (!shouldShowEpisodeStillForLink) {
       if (isEpisodeRow) {
         return (
@@ -548,11 +568,11 @@ const FinderBrowserLinkRow = ({
     )
   }
   const rowIcon = renderRowIcon()
-  const copyLink = () => {
+  const copyLink = async () => {
     if (linkTarget === undefined) {
       return
     }
-    void navigator.clipboard.writeText(linkTarget)
+    await navigator.clipboard.writeText(linkTarget)
   }
   const openLinkInPlayer = (player: PlayerDefinition) => {
     if (linkTarget === undefined) {
@@ -599,6 +619,9 @@ const FinderBrowserLinkRow = ({
             itemLabel={link.label}
             onCopyLink={copyLink}
             onOpenInPlayer={openLinkInPlayer}
+            onRefresh={
+              folderUrl ? () => onRefreshFolder(linkKey, folderUrl) : undefined
+            }
             isPlayable={!isFolder}
             removeRequest={
               isFolder
@@ -613,7 +636,11 @@ const FinderBrowserLinkRow = ({
           />
         ) : undefined
       }
-      onActivate={onActivate}
+      onActivate={
+        link.copyOnly && linkTarget
+          ? () => void copyLinkWithFeedback(linkTarget)
+          : onActivate
+      }
       isOpened={link.opened === true}
       shouldStackIconOnMobile={shouldStackIconOnMobile}
       buttonClassName={isExpired ? "text-muted-foreground" : undefined}
@@ -637,6 +664,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     contentRef,
     openFolder,
     openLink,
+    refreshFolder,
     navigateToParentFolder,
     selectRoot,
   } = useFinderBrowserState({ item, actions, onExit })
@@ -705,27 +733,10 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       seasonNumber: sharedSeasonIdentity.seasonNumber,
     }
   }, [item, sharedSeasonIdentity])
-  const sortedCurrentLinks = useMemo(() => {
-    if (!sharedSeasonIdentity) {
-      return currentLinks
-    }
-    const linkEntries = currentLinks.map((link, linkIndex) => ({
-      link,
-      linkIndex,
-    }))
-    return linkEntries
-      .toSorted((firstEntry, secondEntry) =>
-        compareByEpisodeNumber(
-          { label: firstEntry.link.label, originalIndex: firstEntry.linkIndex },
-          {
-            label: secondEntry.link.label,
-            originalIndex: secondEntry.linkIndex,
-          },
-          parentFolderName
-        )
-      )
-      .map((entry) => entry.link)
-  }, [currentLinks, parentFolderName, sharedSeasonIdentity])
+  const sortedCurrentLinks = useMemo(
+    () => sortMediaNodes(currentLinks),
+    [currentLinks]
+  )
   const [titleDisplay, toggleTitleDisplay] = useFolderTitleDisplay(
     shouldShowRowPosters ? "episode" : "filename"
   )
@@ -873,6 +884,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     hasEpisodeMarker(link.label, parentFolderName)
                       ? {
                           parentFolderName,
+                          showYear: seasonArtworkRequest?.year,
                           titleDisplay: currentTitleDisplay,
                           stackOnMobile: Boolean(sharedSeasonIdentity),
                         }
@@ -895,6 +907,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 actions={actions}
                 extractingItems={extractingItems}
                 parentFolderName={parentFolderName}
+                showYear={seasonArtworkRequest?.year}
                 isEpisodeListing={isEpisodeListing}
                 shouldStackEpisodeStill={
                   isEpisodeListing && sharedSeasonIdentity !== undefined
@@ -902,6 +915,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 titleDisplay={currentTitleDisplay}
                 displayTitle={getRowDisplayTitle(link)}
                 onActivate={() => void openLink(link)}
+                onRefreshFolder={refreshFolder}
               />
             )
           })}

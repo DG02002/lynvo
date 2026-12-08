@@ -15,7 +15,7 @@ const PLAYER_PREVIEWS = {
   vlc: "/images/player-previews/vlc-player.webp",
   mpv: "/images/player-previews/mpv-player.webp",
   mx: "/images/player-previews/mx-player.webp",
-} satisfies Partial<Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>>
+} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
 
 const STORAGE_KEY = "lynvo-player-carousel-track-start"
 const LOOP_DURATION = 36_000
@@ -146,18 +146,12 @@ export const PlayerEdgeCarousel = () => {
                 >
                   <div className="player-edge-carousel__card">
                     <span className="player-edge-carousel__preview">
-                      {preview ? (
-                        <img
-                          src={preview}
-                          alt={`${player.name} interface preview`}
-                          className="size-full bg-black object-contain"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="player-edge-carousel__placeholder">
-                          Preview coming soon
-                        </span>
-                      )}
+                      <img
+                        src={preview}
+                        alt={`${player.name} interface preview`}
+                        className="size-full bg-black object-contain"
+                        draggable={false}
+                      />
                     </span>
 
                     <span className="player-edge-carousel__footer">

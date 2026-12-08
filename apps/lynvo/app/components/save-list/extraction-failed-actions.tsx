@@ -1,7 +1,7 @@
 import {
   Bug01Icon,
   Delete02Icon,
-  RefreshDotIcon,
+  Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
@@ -44,7 +44,7 @@ export const ExtractionFailedActions = ({
             onClick={onRetry}
           >
             <HugeiconsIcon
-              icon={RefreshDotIcon}
+              icon={Refresh01Icon}
               className={
                 isRetrying
                   ? "animate-spin motion-reduce:animate-none"

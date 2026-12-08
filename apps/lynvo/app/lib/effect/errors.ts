@@ -42,6 +42,24 @@ export class ExtractionError extends Schema.TaggedError<ExtractionError>()(
     detail: Schema.optional(Schema.String),
     /** HTTP status the Plugin Server responded with, when any. */
     status: Schema.optional(Schema.Number),
+    /**
+     * The Plugin that recognized the URL but needs domain credentials, so the
+     * Saved link can ask for them instead of only reporting the failure.
+     */
+    credentialSource: Schema.optional(
+      Schema.Struct({
+        pluginServerId: Schema.String,
+        pluginId: Schema.String,
+        /** The Plugin Server's display name. */
+        pluginName: Schema.optional(Schema.String),
+        sourceName: Schema.optional(Schema.String),
+        sourceIconUrl: Schema.optional(Schema.String),
+        sourceCredentialKind: Schema.Literals([
+          "domain-password",
+          "http-basic",
+        ]),
+      })
+    ),
   }
 ) {}
 

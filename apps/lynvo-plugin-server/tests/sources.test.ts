@@ -158,6 +158,7 @@ describe("Validated upstream requests", () => {
         method: "GET",
         headers: {
           Authorization: "Basic secret",
+          Cookie: "session=fixture-session",
           "od-protected-token": "hashed-password",
           "X-Request-Id": "request-2",
         },
@@ -173,6 +174,7 @@ describe("Validated upstream requests", () => {
     const finalHeaders = new Headers(fetchSpy.mock.calls[1]?.[1]?.headers)
     expect(finalHeaders.get("X-Request-Id")).toBe("request-2")
     expect(finalHeaders.has("Authorization")).toBe(false)
+    expect(finalHeaders.has("Cookie")).toBe(false)
     expect(finalHeaders.has("od-protected-token")).toBe(false)
   })
 })
@@ -646,6 +648,320 @@ describe("Bhadoo source adapter", () => {
     expect(calledRequest[1]?.headers).toMatchObject({
       Authorization: `Basic ${btoa("viewer:secret")}`,
     })
+  })
+
+  it("uses a Bhadoo form session for fallback metadata and listing requests", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "Set-Cookie": "session=fixture-session; Path=/; HttpOnly",
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "folder",
+          name: "Fixture Folder",
+          mimeType: "application/vnd.google-apps.folder",
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: {
+            files: [
+              {
+                id: "file",
+                name: "episode.mkv",
+                mimeType: "video/x-matroska",
+                link: "/download.aspx?file=fixture",
+              },
+            ],
+          },
+        })
+      )
+    const targetUrl = "https://index.example/fallback?id=folder"
+    const result = await extractBhadooGoogleDriveIndex({
+      request: {
+        input: { kind: "source", sourceUrl: targetUrl },
+        basicAuth: { username: "viewer", password: "fixture-password" },
+      },
+      targetUrl,
+      plugin,
+    })
+
+    expect(fetchSpy.mock.calls.map(calledUrl)).toEqual([
+      "https://index.example/0:fallback",
+      "https://index.example/login",
+      "https://index.example/login",
+      "https://index.example/0:fallback",
+      "https://index.example/0:fallback",
+    ])
+    const loginBody = fetchSpy.mock.calls[2]?.[1]?.body
+    expect(loginBody).toEqual(
+      new URLSearchParams({ username: "viewer", password: "fixture-password" })
+    )
+    for (const [, init] of fetchSpy.mock.calls.slice(3)) {
+      const headers = new Headers(init?.headers)
+      expect(headers.get("Cookie")).toBe("session=fixture-session")
+      expect(headers.has("Authorization")).toBe(false)
+    }
+    expect(result.plugin.pageTitle).toBe("Fixture Folder")
+    expect(result.nodes).toMatchObject([
+      { kind: "playable", label: "episode.mkv" },
+    ])
+    expect(JSON.stringify(result)).not.toContain("fixture-session")
+  })
+
+  it("reports rejected Bhadoo sign-in credentials without retrying the listing", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+    const targetUrl = "https://index.example/fallback?id=folder"
+
+    await expect(
+      extractBhadooGoogleDriveIndex({
+        request: {
+          input: { kind: "source", sourceUrl: targetUrl },
+          basicAuth: { username: "viewer", password: "fixture-password" },
+        },
+        targetUrl,
+        plugin,
+      })
+    ).rejects.toMatchObject({ code: "INVALID_PASSWORD" })
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it("reports Bhadoo sign-in rejected with an ok:false body without retrying the listing", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: false }))
+    const targetUrl = "https://index.example/fallback?id=folder"
+
+    await expect(
+      extractBhadooGoogleDriveIndex({
+        request: {
+          input: { kind: "source", sourceUrl: targetUrl },
+          basicAuth: { username: "viewer", password: "fixture-password" },
+        },
+        targetUrl,
+        plugin,
+      })
+    ).rejects.toMatchObject({ code: "INVALID_PASSWORD" })
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it("reports a Bhadoo sign-in that returns no session cookie without retrying the listing", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+    const targetUrl = "https://index.example/fallback?id=folder"
+
+    await expect(
+      extractBhadooGoogleDriveIndex({
+        request: {
+          input: { kind: "source", sourceUrl: targetUrl },
+          basicAuth: { username: "viewer", password: "fixture-password" },
+        },
+        targetUrl,
+        plugin,
+      })
+    ).rejects.toThrow("did not return a session cookie")
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it("signs in again once when a Bhadoo form session expires", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "Set-Cookie": "session=expired-session; Path=/; HttpOnly",
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "folder",
+          name: "Fixture Folder",
+          mimeType: "application/vnd.google-apps.folder",
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "Set-Cookie": "session=renewed-session; Path=/; HttpOnly",
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: {
+            files: [
+              {
+                id: "file",
+                name: "episode.mkv",
+                mimeType: "video/x-matroska",
+                link: "/download.aspx?file=fixture",
+              },
+            ],
+          },
+        })
+      )
+    const targetUrl = "https://index.example/fallback?id=folder"
+    const result = await extractBhadooGoogleDriveIndex({
+      request: {
+        input: { kind: "source", sourceUrl: targetUrl },
+        basicAuth: { username: "viewer", password: "fixture-password" },
+      },
+      targetUrl,
+      plugin,
+    })
+
+    expect(fetchSpy.mock.calls.map(calledUrl)).toEqual([
+      "https://index.example/0:fallback",
+      "https://index.example/login",
+      "https://index.example/login",
+      "https://index.example/0:fallback",
+      "https://index.example/0:fallback",
+      "https://index.example/login",
+      "https://index.example/login",
+      "https://index.example/0:fallback",
+    ])
+    const loginPosts = fetchSpy.mock.calls.filter(
+      (call) => calledUrl(call).endsWith("/login") && call[1]?.method === "POST"
+    )
+    expect(loginPosts).toHaveLength(2)
+    const cookieOf = (index: number) =>
+      new Headers(fetchSpy.mock.calls[index]?.[1]?.headers).get("Cookie")
+    expect(cookieOf(3)).toBe("session=expired-session")
+    expect(cookieOf(4)).toBe("session=expired-session")
+    expect(cookieOf(7)).toBe("session=renewed-session")
+    expect(result.nodes).toMatchObject([
+      { kind: "playable", label: "episode.mkv" },
+    ])
+    expect(JSON.stringify(result)).not.toContain("expired-session")
+    expect(JSON.stringify(result)).not.toContain("renewed-session")
+  })
+
+  it("sends a Bhadoo sign-in cookie under its own name", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "Set-Cookie": "bhadoo_sid=fixture-sid; Path=/; HttpOnly",
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "folder",
+          name: "Fixture Folder",
+          mimeType: "application/vnd.google-apps.folder",
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: {
+            files: [
+              {
+                id: "file",
+                name: "episode.mkv",
+                mimeType: "video/x-matroska",
+                link: "/download.aspx?file=fixture",
+              },
+            ],
+          },
+        })
+      )
+    const targetUrl = "https://index.example/fallback?id=folder"
+    const result = await extractBhadooGoogleDriveIndex({
+      request: {
+        input: { kind: "source", sourceUrl: targetUrl },
+        basicAuth: { username: "viewer", password: "fixture-password" },
+      },
+      targetUrl,
+      plugin,
+    })
+
+    for (const [, init] of fetchSpy.mock.calls.slice(3)) {
+      expect(new Headers(init?.headers).get("Cookie")).toBe(
+        "bhadoo_sid=fixture-sid"
+      )
+    }
+    expect(result.nodes).toMatchObject([
+      { kind: "playable", label: "episode.mkv" },
+    ])
+    expect(JSON.stringify(result)).not.toContain("fixture-sid")
   })
 
   it("supports the Bhadoo reverse-envelope response protocol", async () => {

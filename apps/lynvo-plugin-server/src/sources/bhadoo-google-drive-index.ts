@@ -52,10 +52,16 @@ export interface BhadooGoogleDriveListResponse {
   error?: { code?: number; message?: string }
 }
 
-interface BhadooPageRequestOptions extends SourceRequestContext {
+type BhadooRequester = (
+  endpoint: URL,
+  contentType: string,
+  body: string
+) => Promise<Response>
+
+interface BhadooPageRequestOptions {
   readonly endpointUrl: URL
   readonly fallbackId?: string
-  readonly basicAuth?: HttpBasicAuth
+  readonly requestPage: BhadooRequester
   readonly pageToken: string
   readonly pageIndex: number
 }
@@ -68,10 +74,10 @@ interface BhadooPageRequestBody {
   readonly page_index: number
 }
 
-interface BhadooFallbackItemRequestOptions extends SourceRequestContext {
+interface BhadooFallbackItemRequestOptions {
   readonly endpointUrl: URL
   readonly fallbackId: string
-  readonly basicAuth?: HttpBasicAuth
+  readonly requestPage: BhadooRequester
 }
 
 interface BhadooFolderTarget {
@@ -82,7 +88,7 @@ interface BhadooFolderTarget {
 interface BhadooPaginationOptions extends SourceRequestContext {
   readonly endpointUrl: URL
   readonly fallbackId?: string
-  readonly basicAuth?: HttpBasicAuth
+  readonly requestPage: BhadooRequester
   readonly folderUrl: URL
 }
 
@@ -92,13 +98,6 @@ interface BhadooFileResponseOptions {
   readonly plugin: PluginAdapterOptions["plugin"]
   readonly publicAssetOrigin?: string
 }
-
-const createReplaySafeBhadooRequestOptions = (
-  sourceRequestContext: SourceRequestContext
-) => ({
-  ...sourceRequestContext,
-  requestReplaySafe: true,
-})
 
 const bhadooGoogleDriveItemSchema = Schema.Struct({
   id: Schema.String,
@@ -213,17 +212,136 @@ const decodeBhadooReverseEnvelope = (
   )
 }
 
-const createAuthorizationHeaders = (
-  basicAuth?: HttpBasicAuth
-): Record<string, string> =>
-  basicAuth
+const loginResponseSchema = Schema.Struct({ ok: Schema.Boolean })
+
+const readBhadooSession = async (login: Response): Promise<string> => {
+  const { ok } = Schema.decodeUnknownSync(loginResponseSchema)(
+    await readBoundedUpstreamJson(login)
+  )
+  if (!ok) {
+    throw new ProtocolError(
+      "INVALID_PASSWORD",
+      "Bhadoo rejected the username or password."
+    )
+  }
+  const cookies = login.headers
+    .getSetCookie()
+    .map((header) => header.split(";", 1)[0]?.trim() ?? "")
+    .filter((cookie) => /^[^=\s]+=/.test(cookie))
+  if (cookies.length === 0) {
+    throw new Error("Bhadoo sign-in did not return a session cookie.")
+  }
+  return cookies.join("; ")
+}
+
+const loginToBhadoo = async (
+  origin: string,
+  credentials: HttpBasicAuth,
+  context: SourceRequestContext
+): Promise<string | undefined> => {
+  const url = new URL("/login", origin)
+  const page = await fetchWithSourceRetries(
+    url,
+    {},
+    {
+      ...context,
+      maxRedirects: 0,
+    }
+  )
+  if (
+    !(page.ok || page.status === 401) ||
+    !page.headers.get("content-type")?.includes("text/html")
+  ) {
+    await cancelUpstreamResponseBody(page)
+    return undefined
+  }
+  const html = await readBoundedUpstreamText(page)
+  if (!/<form\b[^>]*\bid=["']login-form["']/i.test(html)) {
+    return undefined
+  }
+
+  const login = await fetchWithSourceRetries(
+    url,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        username: credentials.username,
+        password: credentials.password,
+      }),
+    },
+    { ...context, maxRedirects: 0 }
+  )
+  if (login.status === 401 || login.status === 403) {
+    await cancelUpstreamResponseBody(login)
+    throw new ProtocolError(
+      "INVALID_PASSWORD",
+      "Bhadoo rejected the username or password."
+    )
+  }
+  if (!login.ok) {
+    await cancelUpstreamResponseBody(login)
+    throw new Error(`Bhadoo sign-in failed (${login.status}).`)
+  }
+  return readBhadooSession(login)
+}
+
+const createBhadooRequester = (
+  origin: string,
+  credentials: HttpBasicAuth | undefined,
+  context: SourceRequestContext
+): BhadooRequester => {
+  const basicHeaders: Record<string, string> = credentials
     ? {
         Authorization: createBasicAuthorization(
-          basicAuth.username,
-          basicAuth.password
+          credentials.username,
+          credentials.password
         ),
       }
     : {}
+  let session: string | undefined
+  return async (endpoint, contentType, body) => {
+    const send = () =>
+      fetchWithSourceRetries(
+        endpoint,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": contentType,
+            ...(session ? { Cookie: session } : basicHeaders),
+          },
+          body,
+        },
+        { ...context, requestReplaySafe: true }
+      )
+    const response = await send()
+    if (response.status !== 401) {
+      return response
+    }
+    await cancelUpstreamResponseBody(response)
+    if (!credentials) {
+      throw new ProtocolError(
+        "AUTH_REQUIRED",
+        "This Bhadoo Index requires sign-in."
+      )
+    }
+    // A 401 without a challenge means the form session is missing or expired.
+    if (!response.headers.has("www-authenticate")) {
+      const signedInSession = await loginToBhadoo(origin, credentials, context)
+      if (signedInSession) {
+        session = signedInSession
+        const authenticated = await send()
+        if (authenticated.status !== 401) {
+          return authenticated
+        }
+        await cancelUpstreamResponseBody(authenticated)
+      }
+    }
+    throw new ProtocolError(
+      "INVALID_PASSWORD",
+      "Bhadoo rejected the username or password."
+    )
+  }
+}
 
 const createBhadooPageRequestBody = (
   fallbackId: string | undefined,
@@ -284,27 +402,16 @@ const createBhadooFolderTarget = (folderUrl: URL): BhadooFolderTarget => {
 const requestBhadooPage = async ({
   endpointUrl,
   fallbackId,
-  basicAuth,
+  requestPage,
   pageToken,
   pageIndex,
-  retry,
-  startedAtMs,
 }: BhadooPageRequestOptions): Promise<BhadooGoogleDriveListResponse> => {
-  const requestRetryOptions = createReplaySafeBhadooRequestOptions({
-    retry,
-    startedAtMs,
-  })
-  const authorizationHeaders = createAuthorizationHeaders(basicAuth)
-  const jsonResponse = await fetchWithSourceRetries(
+  const jsonResponse = await requestPage(
     endpointUrl,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...authorizationHeaders },
-      body: JSON.stringify(
-        createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
-      ),
-    },
-    requestRetryOptions
+    "application/json",
+    JSON.stringify(
+      createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
+    )
   )
   if (jsonResponse.ok) {
     return Schema.decodeUnknownSync(bhadooGoogleDriveListResponseSchema)(
@@ -315,17 +422,10 @@ const requestBhadooPage = async ({
 
   // HACK: Deployed Bhadoo indexes can require this reverse-envelope POST.
   // Keep this active protocol until those deployments are retired.
-  const reverseEnvelopeResponse = await fetchWithSourceRetries(
+  const reverseEnvelopeResponse = await requestPage(
     endpointUrl,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        ...authorizationHeaders,
-      },
-      body: createBhadooPageFormBody(fallbackId, pageToken, pageIndex),
-    },
-    requestRetryOptions
+    "application/x-www-form-urlencoded; charset=UTF-8",
+    createBhadooPageFormBody(fallbackId, pageToken, pageIndex)
   )
   if (!reverseEnvelopeResponse.ok) {
     await cancelUpstreamResponseBody(reverseEnvelopeResponse)
@@ -342,25 +442,12 @@ const requestBhadooPage = async ({
 const requestBhadooFallbackItem = async ({
   endpointUrl,
   fallbackId,
-  basicAuth,
-  retry,
-  startedAtMs,
+  requestPage,
 }: BhadooFallbackItemRequestOptions): Promise<BhadooGoogleDriveItem> => {
-  const requestRetryOptions = createReplaySafeBhadooRequestOptions({
-    retry,
-    startedAtMs,
-  })
-  const response = await fetchWithSourceRetries(
+  const response = await requestPage(
     endpointUrl,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...createAuthorizationHeaders(basicAuth),
-      },
-      body: JSON.stringify({ id: fallbackId }),
-    },
-    requestRetryOptions
+    "application/json",
+    JSON.stringify({ id: fallbackId })
   )
   if (!response.ok) {
     await cancelUpstreamResponseBody(response)
@@ -393,12 +480,10 @@ const createBhadooFileResponse = ({
 const fetchBhadooNodes = async ({
   endpointUrl,
   fallbackId,
-  basicAuth,
+  requestPage,
   folderUrl,
-  retry,
   startedAtMs,
 }: BhadooPaginationOptions): Promise<MediaNode[]> => {
-  const sourceRequestContext = { retry, startedAtMs }
   let nextPageIndex = 0
   const fetchPage = async (
     pageToken: string
@@ -406,10 +491,9 @@ const fetchBhadooNodes = async ({
     const result = await requestBhadooPage({
       endpointUrl,
       fallbackId,
-      basicAuth,
+      requestPage,
       pageToken,
       pageIndex: nextPageIndex,
-      ...sourceRequestContext,
     })
     if (result.error) {
       throw new Error(
@@ -431,7 +515,7 @@ const fetchBhadooNodes = async ({
     (result) => createBhadooNodes(result.data?.files ?? [], folderUrl),
     {
       sourceName: "Bhadoo Index",
-      startedAtMs: sourceRequestContext.startedAtMs,
+      startedAtMs,
     }
   )
 }
@@ -460,12 +544,16 @@ export const extractBhadooGoogleDriveIndex = async ({
       sourceRequestContext,
     })
   }
+  const requestPage = createBhadooRequester(
+    folderUrl.origin,
+    request.basicAuth,
+    sourceRequestContext
+  )
   const fallbackItem = folderTarget.fallbackId
     ? await requestBhadooFallbackItem({
         endpointUrl: folderTarget.endpointUrl,
         fallbackId: folderTarget.fallbackId,
-        basicAuth: request.basicAuth,
-        ...sourceRequestContext,
+        requestPage,
       })
     : undefined
   if (fallbackItem && folderUrl.searchParams.has("a")) {
@@ -493,9 +581,9 @@ export const extractBhadooGoogleDriveIndex = async ({
   const nodes = await fetchBhadooNodes({
     endpointUrl: folderTarget.endpointUrl,
     fallbackId: folderTarget.fallbackId,
-    basicAuth: request.basicAuth,
+    requestPage,
     folderUrl,
-    ...sourceRequestContext,
+    startedAtMs: sourceRequestContext.startedAtMs,
   })
 
   return {

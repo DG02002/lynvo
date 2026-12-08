@@ -14,6 +14,7 @@ import {
   type RealtimeContextValue,
 } from "~/context/realtime-context"
 import type { LinkViewItem, SavedLinkListItem } from "~/features/links/types"
+import { useHasHydrated } from "~/hooks/use-has-hydrated"
 import {
   LINKS_OFFLINE_POLL_INTERVAL_MS,
   LINKS_REFETCH_DEBOUNCE_MS,
@@ -30,9 +31,6 @@ import {
 import { createLinksMutations } from "./mutations"
 
 const EMPTY_LINKS: LinkViewItem[] = []
-const subscribeToHydration = () => () => undefined
-const getHydratedSnapshot = () => true
-const getServerHydratedSnapshot = () => false
 
 export interface InitialSnapshotMeta {
   readonly hasRouteSnapshot?: boolean
@@ -463,11 +461,7 @@ export const useLinksWithRuntime = (
   options: UseLinksOptions,
   runtime: UseLinksRuntime
 ) => {
-  const hasHydrated = useSyncExternalStore(
-    subscribeToHydration,
-    getHydratedSnapshot,
-    getServerHydratedSnapshot
-  )
+  const hasHydrated = useHasHydrated()
   const { user, realtime } = runtime
   const userId = user?.sub
   // The snapshot store is created once per signed-in identity; the initial

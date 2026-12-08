@@ -34,6 +34,7 @@ import {
   SettingsList,
   SettingsRow,
 } from "./settings-layout"
+import { settingsRowIconClass } from "./settings-layout-classes"
 
 interface CustomPluginServerRowProps {
   pluginServer: CustomPluginServer
@@ -97,6 +98,7 @@ const CustomPluginServerRow = ({
 
             <div className="flex shrink-0 items-center gap-1">
               <Switch
+                className="me-2"
                 checked={isUsable}
                 disabled={isDown}
                 onCheckedChange={() =>
@@ -120,9 +122,12 @@ const CustomPluginServerRow = ({
                     />
                   }
                 >
-                  <HugeiconsIcon icon={MoreHorizontalIcon} />
+                  <HugeiconsIcon
+                    icon={MoreHorizontalIcon}
+                    className={settingsRowIconClass}
+                  />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuContent align="end" className="w-max min-w-max">
                   <DropdownMenuGroup>
                     <DropdownMenuItem
                       onClick={() => onRefreshPluginServer(pluginServer.id)}

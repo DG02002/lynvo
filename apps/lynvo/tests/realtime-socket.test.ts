@@ -57,6 +57,7 @@ const openSocket = () =>
     receiveMessage: vi.fn(),
     onOpen: vi.fn(),
     onSessionRevoked: vi.fn(),
+    onConnectFailed: vi.fn(),
   })
 
 const stubReconnectTiming = () => {
@@ -187,6 +188,7 @@ describe("realtime socket reconnect backoff", () => {
       receiveMessage,
       onOpen: vi.fn(),
       onSessionRevoked,
+      onConnectFailed: vi.fn(),
     })
 
     mockSockets[0]?.emit(
@@ -204,5 +206,33 @@ describe("realtime socket reconnect backoff", () => {
     expect(onSessionRevoked).toHaveBeenCalledOnce()
     expect(receiveMessage).not.toHaveBeenCalled()
     connection.close()
+  })
+
+  it("asks for a session check only when the handshake is refused", () => {
+    stubReconnectTiming()
+    const onConnectFailed = vi.fn()
+    const connection = openRealtimeSocket({
+      dispatch: vi.fn(),
+      receiveMessage: vi.fn(),
+      onOpen: vi.fn(),
+      onSessionRevoked: vi.fn(),
+      onConnectFailed,
+    })
+
+    mockSockets[0]?.open()
+    mockSockets[0]?.emit("close", createCloseEvent(1006))
+    expect(onConnectFailed).not.toHaveBeenCalled()
+
+    connection.close()
+    const refusedConnection = openRealtimeSocket({
+      dispatch: vi.fn(),
+      receiveMessage: vi.fn(),
+      onOpen: vi.fn(),
+      onSessionRevoked: vi.fn(),
+      onConnectFailed,
+    })
+    mockSockets.at(-1)?.emit("close", createCloseEvent(1006))
+    expect(onConnectFailed).toHaveBeenCalledOnce()
+    refusedConnection.close()
   })
 })

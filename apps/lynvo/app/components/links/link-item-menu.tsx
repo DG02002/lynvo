@@ -1,11 +1,11 @@
 import {
+  AiImageEditIcon,
   ArrowUpRight01Icon,
   Bug01Icon,
-  CopyIcon,
+  Copy01Icon,
   Delete02Icon,
-  EllipsisIcon,
-  RefreshDotIcon,
-  Image01Icon,
+  MoreHorizontalIcon,
+  Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import * as React from "react"
@@ -70,6 +70,8 @@ interface LinkItemMenuProps {
   triggerLook: MenuTriggerLook
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
+  /** "start" when the trigger sits at a pointer, so the menu opens beside it. */
+  menuAlign?: "start" | "end"
   /** Group member rows share the group's artwork; only the library card owns the pick. */
   showChangeArtwork?: boolean
 }
@@ -84,6 +86,7 @@ export const LinkItemMenu = ({
   triggerLook,
   menuOpen,
   onMenuOpenChange,
+  menuAlign = "end",
   showChangeArtwork = true,
 }: LinkItemMenuProps) => {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = React.useState(false)
@@ -145,7 +148,7 @@ export const LinkItemMenu = ({
               {isRefreshing ? (
                 <Spinner aria-hidden="true" />
               ) : (
-                <HugeiconsIcon icon={EllipsisIcon} />
+                <HugeiconsIcon icon={MoreHorizontalIcon} />
               )}
               <span className="sr-only">
                 {isRefreshing ? refreshingLabel : `Open menu for ${itemLabel}`}
@@ -153,11 +156,11 @@ export const LinkItemMenu = ({
             </MenuTriggerButton>
           }
         />
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align={menuAlign} className="w-48">
           <>
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={handleCopyLink}>
-                <HugeiconsIcon icon={CopyIcon} />
+                <HugeiconsIcon icon={Copy01Icon} />
                 Copy Source link
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setIsReportDialogOpen(true)}>
@@ -166,13 +169,13 @@ export const LinkItemMenu = ({
               </DropdownMenuItem>
               {actions.setArtwork && showChangeArtwork && (
                 <DropdownMenuItem onClick={() => setIsArtworkDialogOpen(true)}>
-                  <HugeiconsIcon icon={Image01Icon} />
+                  <HugeiconsIcon icon={AiImageEditIcon} />
                   {linkCopy.actions.changeArtwork}
                 </DropdownMenuItem>
               )}
               {showRefreshAction && (
                 <DropdownMenuItem onClick={() => refreshLink(item.url)}>
-                  <HugeiconsIcon icon={RefreshDotIcon} />
+                  <HugeiconsIcon icon={Refresh01Icon} />
                   {refreshActionLabel}
                 </DropdownMenuItem>
               )}

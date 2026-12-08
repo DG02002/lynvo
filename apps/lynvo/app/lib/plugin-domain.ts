@@ -18,6 +18,12 @@ export interface PluginDomainSuggestion extends PluginDomainCandidate {
   pluginId: string
   pluginName: string
   pluginServerId: string
+  /** Named only for a Custom Plugin Server, so the user knows where it goes. */
+  pluginServerName?: string
+  /** Set when the Plugin needs these credentials before it can load the link. */
+  requiredCredentialKind?: "domain-password" | "http-basic"
+  /** The Saved link to load again once the domain is added. */
+  retryUrl?: string
 }
 
 const normalizePluginDomainHostname = (hostname: string): string =>

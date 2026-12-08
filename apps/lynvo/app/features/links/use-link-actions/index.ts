@@ -62,6 +62,7 @@ export function useLinkActions({
     handleExpandFolder,
     handleSoftRefresh,
     handleHardRefresh,
+    handleRetry,
     handleMirrorExpand,
   } = useRefreshActions({
     links: savedLinks,
@@ -98,6 +99,7 @@ export function useLinkActions({
     expandFolder: handleExpandFolder,
     softRefresh: handleSoftRefresh,
     hardRefresh: handleHardRefresh,
+    retry: handleRetry,
     expandMirror: handleMirrorExpand,
     chooseLinks: handleChooseLinks,
     setArtwork: linkActions.setArtwork,
@@ -116,6 +118,7 @@ export function useLinkActions({
       setError,
       setCurrentUrl: setUrl,
       setHighlightedId,
+      retryLink: handleRetry,
     })
 
   const expandSelectionFolder = useCallback(

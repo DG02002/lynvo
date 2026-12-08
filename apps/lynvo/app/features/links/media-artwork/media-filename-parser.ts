@@ -9,6 +9,7 @@ const MEDIA_EXTENSION_PATTERN =
 const NON_MEDIA_EXTENSION_PATTERN =
   /\.(?:srt|ass|ssa|sub|vtt|idx|smi|nfo|txt|md|json|xml|yml|yaml|html?|pdf|jpg|jpeg|png|webp|gif|bmp|tiff?|avif|ico|torrent|nzb|sfv|md5|sha1|zip|rar|7z|tar|gz|exe|apk|dmg|lnk|url)$/i
 const YEAR_PATTERN = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/g
+const LEADING_YEAR_PATTERN = /^\s*((?:19|20)\d{2})(?!\d)/
 const EPISODE_RANGE_PATTERN = new RegExp(
   `\\bS(\\d{1,3})\\s*[\\[\\(\\-]?\\s*E(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[-–]\\s*(?:E)?(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[\\]\\)]?`,
   "i"
@@ -18,6 +19,37 @@ const EPISODE_PATTERN = new RegExp(
   "gi"
 )
 const SEASON_PATTERN = /\b(?:SEASON\s*|S)(\d{1,3})\b/i
+const TRAILING_SEASON_PATTERN = /\b(?:SEASON\s*|S)(\d{1,3})\b[\s)\]-]*$/i
+const TRAILING_ORDINAL_SEASON_PATTERN =
+  /\s(\d{1,3})(?:st|nd|rd|th)\s+season[\s)\]-]*$/i
+// Sequel titles name their season with a numeral ("Overlord II S02E01"). I is
+// left out: a season one marker never carries a numeral.
+const ROMAN_SEASON_NUMERALS = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+  "XIII",
+  "XIV",
+  "XV",
+  "XVI",
+  "XVII",
+  "XVIII",
+  "XIX",
+  "XX",
+]
+const TRAILING_ROMAN_SEASON_PATTERN = new RegExp(
+  `\\s(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
+  "i"
+)
 const CHILD_EPISODE_PATTERN = new RegExp(
   `\\b(?:EPISODE|EP)\\s*(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\b`,
   "i"
@@ -138,9 +170,9 @@ const isEnclosedYear = (value: string, index: number): boolean => {
 }
 
 /**
- * Some titles are themselves years ("2012 (2009)", "1917 (2019)"): a year
- * leading the title is part of the title when any later year exists, and a
- * lone leading year is never treated as the release year.
+ * Prefer an explicit release year so year-shaped words stay in the title
+ * ("Blade Runner 2049 (2017)"). Without one, a leading year is a title word
+ * ("1917 2019"), and a lone leading year is never a release year.
  */
 const getYearMatch = (value: string): YearMatch | undefined => {
   const matches = getAllYearMatches(value)
@@ -148,19 +180,19 @@ const getYearMatch = (value: string): YearMatch | undefined => {
     return undefined
   }
   const [leadingMatch, ...laterMatches] = matches
+  const explicitYear = matches.find((match) =>
+    isEnclosedYear(value, match.index)
+  )
+  if (explicitYear) {
+    return explicitYear
+  }
   const titleIsYearLeading =
     leadingMatch !== undefined &&
     value.slice(0, leadingMatch.index).trim() === ""
   if (!titleIsYearLeading) {
     return leadingMatch
   }
-  if (laterMatches.length === 0) {
-    return undefined
-  }
-  return (
-    laterMatches.find((match) => isEnclosedYear(value, match.index)) ??
-    laterMatches[0]
-  )
+  return laterMatches[0]
 }
 
 const stripTechnicalAndEditionTokens = (value: string): string =>
@@ -206,14 +238,21 @@ const getNormalizedTitleIdentity = (title: string): string =>
     .trim()
     .replaceAll(/\s+/g, " ")
 
-const getFilenameEpisodeTitle = (suffix: string): string | undefined => {
+const getFilenameEpisodeTitle = (
+  suffix: string,
+  releaseYear: number | undefined
+): string | undefined => {
   const technicalStart = findTechnicalTokenStart(suffix)
   const episodeTitleSuffix =
     technicalStart === undefined ? suffix : suffix.slice(0, technicalStart)
+  // A release year right after the episode marker is not an episode title.
+  const leadingYear = LEADING_YEAR_PATTERN.exec(episodeTitleSuffix)
+  const titleSuffix =
+    leadingYear && Number(leadingYear[1]) === releaseYear
+      ? episodeTitleSuffix.slice(leadingYear[0].length)
+      : episodeTitleSuffix
   // Some releases append an eight-character hex id after the episode marker.
-  return normalizeTitle(
-    episodeTitleSuffix.replace(/\s+\([A-F\d]{8}\)\s*$/i, "")
-  )
+  return normalizeTitle(titleSuffix.replace(/\s+\([A-F\d]{8}\)\s*$/i, ""))
 }
 
 const toAmbiguousCandidate = (
@@ -313,6 +352,39 @@ const findMarkerMatch = (matchingText: string): MarkerMatch | undefined => {
   }
 }
 
+const getMarkerTitleText = (
+  matchingText: string,
+  marker: MarkerMatch | undefined
+): string => {
+  if (!marker) {
+    return matchingText
+  }
+  const titlePrefix = matchingText.slice(0, marker.index)
+  const trailingSeason = TRAILING_SEASON_PATTERN.exec(titlePrefix)
+  if (trailingSeason && Number(trailingSeason[1]) === marker.seasonNumber) {
+    return titlePrefix.slice(0, trailingSeason.index)
+  }
+  // A season ordinal or numeral is only a season marker when it agrees with
+  // the release's own marker; otherwise it is part of the title ("Rocky II").
+  const trailingOrdinalSeason =
+    TRAILING_ORDINAL_SEASON_PATTERN.exec(titlePrefix)
+  if (
+    trailingOrdinalSeason &&
+    Number(trailingOrdinalSeason[1]) === marker.seasonNumber
+  ) {
+    return titlePrefix.slice(0, trailingOrdinalSeason.index)
+  }
+  const trailingRomanSeason = TRAILING_ROMAN_SEASON_PATTERN.exec(titlePrefix)
+  if (
+    trailingRomanSeason?.[1] &&
+    ROMAN_SEASON_NUMERALS.indexOf(trailingRomanSeason[1].toUpperCase()) + 1 ===
+      marker.seasonNumber
+  ) {
+    return titlePrefix.slice(0, trailingRomanSeason.index)
+  }
+  return titlePrefix
+}
+
 const createCandidate = ({
   originalFilename,
   matchingText,
@@ -325,13 +397,11 @@ const createCandidate = ({
   readonly parentCandidate?: MediaClassificationCandidate
 }): MediaClassificationCandidate => {
   const yearMatch = getYearMatch(matchingText)
-  const markerTitleText = marker
-    ? matchingText.slice(0, marker.index)
-    : matchingText
+  const markerTitleText = getMarkerTitleText(matchingText, marker)
   const technicalStartIndex = findTechnicalTokenStart(markerTitleText)
   const titleEndIndex = technicalStartIndex ?? markerTitleText.length
   const titleBeforeYear = yearMatch
-    ? matchingText.slice(0, Math.min(yearMatch.index, titleEndIndex))
+    ? markerTitleText.slice(0, Math.min(yearMatch.index, titleEndIndex))
     : markerTitleText.slice(0, titleEndIndex)
   const title = normalizeTitle(titleBeforeYear)
   const resolvedTitle = title ?? parentCandidate?.title
@@ -371,7 +441,8 @@ const createCandidate = ({
       seasonNumber: resolvedSeason,
       episodeNumber: marker.episodeNumber,
       episodeTitle: getFilenameEpisodeTitle(
-        matchingText.slice(marker.endIndex)
+        matchingText.slice(marker.endIndex),
+        yearMatch?.year
       ),
       confidence: "high",
     }

@@ -154,6 +154,58 @@ function wranglerTypesWatcher() {
   }
 }
 
+const localCron = (): Plugin => ({
+  name: "lynvo-local-cron",
+  apply: "serve",
+  configureServer(server) {
+    const { httpServer } = server
+    httpServer?.once("listening", () => {
+      const localUrl = server.resolvedUrls?.local[0]
+      if (!localUrl) {
+        server.config.logger.warn(
+          "Local cron not started: no local URL resolved"
+        )
+        return
+      }
+      const scheduledUrl = new URL("/cdn-cgi/local/scheduled", localUrl)
+      scheduledUrl.searchParams.set("cron", "* * * * *")
+      const shutdown = new AbortController()
+      let running = false
+      // Miniflare exposes scheduled handlers but does not run them on a clock.
+      const interval = setInterval(async () => {
+        if (running) {
+          return
+        }
+        running = true
+        try {
+          const response = await fetch(scheduledUrl, {
+            signal: AbortSignal.any([
+              shutdown.signal,
+              AbortSignal.timeout(30_000),
+            ]),
+          })
+          await response.body?.cancel()
+          if (!response.ok) {
+            server.config.logger.warn(
+              `Local cron returned HTTP ${response.status}`
+            )
+          }
+        } catch (error) {
+          if (!shutdown.signal.aborted) {
+            server.config.logger.error(`Local cron failed: ${String(error)}`)
+          }
+        } finally {
+          running = false
+        }
+      }, 60_000)
+      httpServer.once("close", () => {
+        clearInterval(interval)
+        shutdown.abort()
+      })
+    })
+  },
+})
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -199,6 +251,7 @@ export default defineConfig({
       }),
     },
     wranglerTypesWatcher(),
+    localCron(),
     cloudflare({
       config: (config) => ({
         vars: {

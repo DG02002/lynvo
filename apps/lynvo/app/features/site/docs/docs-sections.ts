@@ -101,3 +101,15 @@ export const getDocumentationPageUrl = (
   key: DocumentationSectionKey,
   slug: string
 ) => `${getDocumentationSection(key).root}/${slug}`
+
+export const getDocumentationPageSlugFromPathname = (
+  key: DocumentationSectionKey,
+  pathname: string
+): string | undefined => {
+  const { root } = getDocumentationSection(key)
+  const prefix = `${root}/`
+  if (!pathname.startsWith(prefix)) {
+    return undefined
+  }
+  return pathname.slice(prefix.length).replace(/\/+$/, "") || undefined
+}

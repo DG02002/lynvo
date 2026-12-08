@@ -9,106 +9,85 @@ const CurrentLocation = () => {
   return <output aria-label="Current location">{location.search}</output>
 }
 
-const GALLERY_ENTRY_TITLE = "Hybrid view is now called Gallery view"
-const CURRENT_ENTRY_TITLE =
-  "Gallery view is the default, with clearer group pages"
-const LIBRARY_VIEWS_ENTRY_TITLE =
-  "The Library now has List view and Gallery view"
-const PLUGIN_SERVER_ENTRY_TITLE =
-  "Bhadoo’s Google Drive Index and OneDrive Vercel Index are now Lynvo Plugins"
-const PLUGIN_SERVER_ENTRY_QUERY = {
-  level: 2,
-  name: PLUGIN_SERVER_ENTRY_TITLE,
-} as const
+const PRODUCT_POST_TITLE = "Gallery, guides, and more reliable link management"
+const PRODUCT_ENTRY_TITLE = "Gallery now shows the full Library at a glance"
+const PLUGIN_SERVER_POST_TITLE =
+  "Manage Plugin Domains, proxy access, and usage"
+const PLUGIN_SERVER_ENTRY_TITLE = "Add a recognized Plugin Domain while saving"
+const OLDEST_PLUGIN_SERVER_POST_TITLE = "Save from Bhadoo and OneDrive indexes"
 
-const getPluginServerEntryHeading = (updates: HTMLElement) =>
-  within(updates).getByRole("heading", PLUGIN_SERVER_ENTRY_QUERY)
+const renderChangelog = (path: string) => {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Changelog />
+      <CurrentLocation />
+    </MemoryRouter>
+  )
+  return screen.getByRole("region", { name: "Changelog updates" })
+}
 
-const queryPluginServerEntryHeading = (updates: HTMLElement) =>
-  within(updates).queryByRole("heading", PLUGIN_SERVER_ENTRY_QUERY)
+const getPostTitles = (updates: HTMLElement) =>
+  within(updates)
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent)
 
 describe("Changelog", () => {
   it("reads the selected category from the URL", () => {
-    render(
-      <MemoryRouter initialEntries={["/changelog?type=plugin-server"]}>
-        <Changelog />
-      </MemoryRouter>
-    )
+    const updates = renderChangelog("/changelog?type=plugin-server")
 
-    const updates = screen.getByRole("region", { name: "Changelog updates" })
-
-    expect(getPluginServerEntryHeading(updates)).toBeVisible()
-    expect(
-      within(updates).queryByText(GALLERY_ENTRY_TITLE)
-    ).not.toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Plugin Server" })).toHaveAttribute(
       "aria-selected",
       "true"
     )
+    expect(getPostTitles(updates)).toContain(PLUGIN_SERVER_POST_TITLE)
+    expect(getPostTitles(updates)).not.toContain(PRODUCT_POST_TITLE)
+    expect(
+      within(updates).getByRole("heading", { name: PLUGIN_SERVER_ENTRY_TITLE })
+    ).toBeVisible()
   })
 
-  it("updates the URL and visible entries when a tab is selected", () => {
-    render(
-      <MemoryRouter initialEntries={["/changelog"]}>
-        <Changelog />
-        <CurrentLocation />
-      </MemoryRouter>
-    )
+  it("updates the URL and visible posts when a tab is selected", () => {
+    const updates = renderChangelog("/changelog")
 
-    const updates = screen.getByRole("region", { name: "Changelog updates" })
-
-    expect(
-      screen.queryByRole("tab", { name: "Platform" })
-    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("tab", { name: "Product" }))
     expect(screen.getByLabelText("Current location")).toHaveTextContent(
       "?type=general"
     )
-    expect(within(updates).getByText(GALLERY_ENTRY_TITLE)).toBeVisible()
-    expect(within(updates).getByText(LIBRARY_VIEWS_ENTRY_TITLE)).toBeVisible()
-    expect(queryPluginServerEntryHeading(updates)).not.toBeInTheDocument()
+    expect(getPostTitles(updates)).toContain(PRODUCT_POST_TITLE)
+    expect(getPostTitles(updates)).not.toContain(PLUGIN_SERVER_POST_TITLE)
 
     fireEvent.click(screen.getByRole("tab", { name: "Plugin Server" }))
     expect(screen.getByLabelText("Current location")).toHaveTextContent(
       "?type=plugin-server"
     )
-    expect(getPluginServerEntryHeading(updates)).toBeVisible()
-    expect(
-      within(updates).queryByText(GALLERY_ENTRY_TITLE)
-    ).not.toBeInTheDocument()
+    expect(getPostTitles(updates)).toContain(PLUGIN_SERVER_POST_TITLE)
+    expect(getPostTitles(updates)).not.toContain(PRODUCT_POST_TITLE)
 
     fireEvent.click(screen.getByRole("tab", { name: "All" }))
     expect(screen.getByLabelText("Current location")).toBeEmptyDOMElement()
-    expect(within(updates).getByText(GALLERY_ENTRY_TITLE)).toBeVisible()
-    expect(within(updates).getByText(LIBRARY_VIEWS_ENTRY_TITLE)).toBeVisible()
-    // The plugin-server entry sits past the first batch on the All tab.
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }))
-    expect(getPluginServerEntryHeading(updates)).toBeVisible()
   })
 
-  it("shows the current release before older history", () => {
-    render(
-      <MemoryRouter initialEntries={["/changelog"]}>
-        <Changelog />
-      </MemoryRouter>
-    )
+  it("lists every post from the category tabs as a summary on All", () => {
+    const updates = renderChangelog("/changelog")
 
-    const updates = screen.getByRole("region", { name: "Changelog updates" })
-
+    expect(getPostTitles(updates)).toEqual([
+      PRODUCT_POST_TITLE,
+      PLUGIN_SERVER_POST_TITLE,
+      "Choose how to browse your Library",
+      "See usage for Lynvo and Custom Plugin Servers",
+      "Save a link and open it on an Android player",
+    ])
     expect(
-      within(updates).getAllByRole("heading", { level: 2 })[0]
-    ).toHaveTextContent(CURRENT_ENTRY_TITLE)
+      within(updates).getByRole("link", { name: PLUGIN_SERVER_POST_TITLE })
+    ).toHaveAttribute("href", "/changelog/2026-12-08?type=plugin-server")
+    expect(
+      within(updates).queryByRole("heading", { name: PRODUCT_ENTRY_TITLE })
+    ).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "Sort" }))
-    fireEvent.click(
-      screen.getByRole("menuitemradio", { name: "Oldest to newest" })
-    )
-
-    const sortedHeadings = within(updates).getAllByRole("heading", { level: 2 })
-    expect(sortedHeadings[0]).toHaveTextContent(
-      "Link saving, deletion, and synchronization are now more reliable"
-    )
-    expect(sortedHeadings[1]).toHaveTextContent(PLUGIN_SERVER_ENTRY_TITLE)
-    expect(sortedHeadings[2]).toHaveTextContent("Lynvo is now available")
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }))
+    expect(getPostTitles(updates).at(-1)).toBe(OLDEST_PLUGIN_SERVER_POST_TITLE)
+    expect(
+      screen.queryByRole("button", { name: "Load more" })
+    ).not.toBeInTheDocument()
   })
 })

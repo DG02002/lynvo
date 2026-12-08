@@ -2,11 +2,13 @@
 
 ## First checkout
 
-Use the Node.js version in [`.node-version`](../../.node-version), currently
-26.12.0, and pnpm 12. Update pnpm with:
+Use the Node.js version in [`.node-version`](../../.node-version) and the pnpm
+version in [`package.json`](../../package.json). Set up the pinned versions
+with pnpm:
 
 ```sh
-pnpm self-update
+pnpm self-update "$(node -p "require('./package.json').packageManager.split('@').pop()")"
+pnpm runtime set node "$(cat .node-version)" --global
 ```
 
 Create a Google Cloud OAuth client for local sign-in.
@@ -109,6 +111,9 @@ production.
 Use `pnpm dev` from the repository root. It runs
 `apps/lynvo/scripts/start-local-dev.mjs`, which applies local D1 migrations
 with Wrangler and then starts the React Router/Vite dev server.
+
+The dev server invokes the local minute Cron Trigger so queued Saved link
+extractions can resume after a retry delay.
 
 Local D1 records migrations by filename, so a migration edited after a local
 run applied it never re-runs and the local schema silently drifts. The

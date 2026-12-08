@@ -26,12 +26,14 @@ export function RealtimeProvider({
   user,
   onSessionRevoked,
   onConnectionOpen,
+  onConnectionFailed,
   openSocket = openRealtimeSocket,
 }: {
   children: React.ReactNode
   user: { id: string; sessionId?: string } | null
   onSessionRevoked?: (userId: string) => void
   onConnectionOpen?: () => void
+  onConnectionFailed?: () => void
   openSocket?: typeof openRealtimeSocket
 }) {
   const userId = user?.id
@@ -71,11 +73,15 @@ export function RealtimeProvider({
       onSessionRevoked: () => {
         onSessionRevoked?.(userId)
       },
+      onConnectFailed: () => {
+        onConnectionFailed?.()
+      },
     })
     return () => {
       realtimeSocket.close()
     }
   }, [
+    onConnectionFailed,
     onConnectionOpen,
     onSessionRevoked,
     openSocket,

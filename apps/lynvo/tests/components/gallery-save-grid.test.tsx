@@ -277,8 +277,8 @@ describe("GallerySaveGrid", () => {
 
     const movieElement = screen.getByTestId("gallery-save-item")
     expect(movieElement.querySelector(".aspect-2\\/3")).toHaveClass(
-      "rounded-2xl",
-      "sm:rounded-3xl"
+      "rounded-xl",
+      "sm:rounded-2xl"
     )
     expect(movieElement.closest(".grid")).toHaveClass(
       "grid-cols-2",
@@ -312,6 +312,21 @@ describe("GallerySaveGrid", () => {
     })
     void act(() => vi.advanceTimersByTime(CARD_MENU_LONG_PRESS_DURATION_MS))
 
+    expect(screen.getByText("Copy Source link")).toBeInTheDocument()
+  })
+
+  it("opens the item menu on right click instead of the browser menu", () => {
+    const movieItem: LinkListItem = {
+      ...createQueuedItem(undefined),
+      title: "Right click item",
+    }
+    renderQueuedGrid(movieItem)
+
+    const wasNotPrevented = fireEvent.contextMenu(
+      screen.getByRole("button", { name: "View Right click item" })
+    )
+
+    expect(wasNotPrevented).toBe(false)
     expect(screen.getByText("Copy Source link")).toBeInTheDocument()
   })
 
@@ -362,6 +377,19 @@ describe("GallerySaveGrid", () => {
     ).toBeInTheDocument()
   })
 
+  it("offers Change artwork on a Gallery group card", () => {
+    renderGroupGrid(createLinkItemActions({ setArtwork: vi.fn() }))
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open menu for Moonlight" })
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change artwork" }))
+
+    expect(
+      screen.getByRole("dialog", { name: "Change artwork" })
+    ).toBeInTheDocument()
+  })
+
   it("deletes every Saved link from a Gallery group menu", () => {
     const actions = createLinkItemActions()
     const [firstItem, secondItem] = renderGroupGrid(actions)
@@ -385,7 +413,7 @@ describe("GallerySaveGrid", () => {
   it("shows a poster skeleton while artwork is being looked up", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(
       // SAFETY: never-settling promise mimics an in-flight lookup; the assertion-free mock needs no Response body
-      () => new Promise(() => {}) as Promise<Response>
+      () => new Promise(() => {})
     )
 
     render(

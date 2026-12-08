@@ -99,7 +99,7 @@ export function MobilePageOutline({
         tabIndex={visible ? undefined : -1}
         onClick={() => visible && setOpen((current) => !current)}
         className={cn(
-          "flex min-h-10 w-full items-center justify-between gap-4 border-b bg-background/95 px-6 text-left text-xs font-normal backdrop-blur-xl transition-colors-opacity duration-300 ease-out-smooth hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-muted/60 md:min-h-12 md:px-8",
+          "flex min-h-10 w-full items-center justify-between gap-4 border-b bg-background/95 px-6 text-left text-xs font-normal backdrop-blur-xl transition-colors-opacity duration-300 ease-out-smooth hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:bg-muted/60 md:min-h-12",
           visible ? "opacity-100" : "pointer-events-none opacity-0"
         )}
       >
@@ -124,7 +124,7 @@ export function MobilePageOutline({
         )}
       >
         <div className="overflow-y-auto overscroll-contain">
-          <ul className="flex max-h-[min(65svh,32rem)] flex-col px-6 py-3 md:px-8 md:py-4">
+          <ul className="flex max-h-[min(65svh,32rem)] flex-col px-6 py-3 md:py-4">
             {headings.map((heading) => {
               const active = heading.id === activeHeading.id
 

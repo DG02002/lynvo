@@ -211,7 +211,7 @@ export function LinkSelectionDialog({
           {selectableIds.length > 0 && (
             <div className="flex min-h-11 w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
               <label
-                className="grid cursor-pointer grid-cols-[1.25rem_auto] items-center gap-x-3 rounded-lg pl-2 focus-within:ring-2 focus-within:ring-ring"
+                className="grid cursor-pointer grid-cols-[1.25rem_auto] items-center gap-x-3 pl-2"
                 onClick={(event) => {
                   if (
                     event.target instanceof Element &&

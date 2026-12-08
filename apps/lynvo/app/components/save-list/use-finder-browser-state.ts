@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -115,12 +116,12 @@ export const useFinderBrowserState = ({
   const location = useLocation()
   const navigate = useNavigate()
   const navigationType = useNavigationType()
-  const currentLocationKeyRef = useRef(location.key)
-  currentLocationKeyRef.current = location.key
   // Folder navigation can run after awaits (unresolved item expansion), when the
-  // creating render's location is stale; always read the latest one.
+  // creating render's location is stale. Read the latest committed location.
   const locationRef = useRef(location)
-  locationRef.current = location
+  useLayoutEffect(() => {
+    locationRef.current = location
+  }, [location])
   const isMountedRef = useRef(true)
   const folderOpenRequestRef = useRef(0)
   const parsedFolderPath = useMemo(
@@ -222,6 +223,8 @@ export const useFinderBrowserState = ({
       ) {
         return
       }
+      // The router can change the folder independently of local navigation.
+      // oxlint-disable-next-line react/set-state-in-effect
       setFolderPath((currentFolderPath) =>
         areFolderPathsEqual(currentFolderPath, urlFolderPath)
           ? currentFolderPath
@@ -237,13 +240,15 @@ export const useFinderBrowserState = ({
     setFolderPath((currentFolderPath) =>
       currentFolderPath.length === 0 ? currentFolderPath : []
     )
-  }, [item, itemRootLinks, parsedFolderPath, rootLinks, urlFolderPath])
+  }, [item, itemRootLinks, parsedFolderPath, urlFolderPath])
 
   useEffect(() => {
     if (!parsedFolderPath.hasSearchParam && !shouldAutoDescendRef.current) {
       const descendedPath = getSingleFolderDescendPath(itemRootLinks)
       if (descendedPath.length > 0) {
         shouldAutoDescendRef.current = true
+        // Keep the incoming Saved link and its initial folder in sync.
+        // oxlint-disable-next-line react/set-state-in-effect
         setFolderPath((currentFolderPath) => {
           if (currentFolderPath.length > 0) {
             return currentFolderPath
@@ -256,7 +261,7 @@ export const useFinderBrowserState = ({
     // Deliberately tracks only itemRootLinks: re-running when the URL folder
     // param appears or disappears would reset rootLinks to the initial items
     // and discard links resolved by unresolved item expansion.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [itemRootLinks])
 
   useEffect(() => {
@@ -267,6 +272,8 @@ export const useFinderBrowserState = ({
         return
       }
 
+      // Canonicalizing a deep link updates local navigation and the router.
+      // oxlint-disable-next-line react/set-state-in-effect
       navigateToFolderPath(urlFolderPath, true)
       return
     }
@@ -373,6 +380,8 @@ export const useFinderBrowserState = ({
 
   useEffect(() => {
     if (folderExitBlocker.state === "blocked") {
+      // The router reports a blocked POP after the user initiates it.
+      // oxlint-disable-next-line react/set-state-in-effect
       handleBlockedFolderExit()
     }
   }, [folderExitBlocker.state])
@@ -420,7 +429,7 @@ export const useFinderBrowserState = ({
 
   const openFolder = async (link: ExtractedLink, targetPath: FolderLevel[]) => {
     const folderOpenRequest = ++folderOpenRequestRef.current
-    const openedFromLocationKey = currentLocationKeyRef.current
+    const openedFromLocationKey = locationRef.current.key
     resetHorizontalGesture()
     const linkKey = getMediaNodeKey(link)
     const linkTarget = getMediaNodeTargetOrUndefined(link)
@@ -440,7 +449,7 @@ export const useFinderBrowserState = ({
         !resolvedLinks ||
         !isMountedRef.current ||
         folderOpenRequest !== folderOpenRequestRef.current ||
-        openedFromLocationKey !== currentLocationKeyRef.current
+        openedFromLocationKey !== locationRef.current.key
       ) {
         return
       }
@@ -448,6 +457,17 @@ export const useFinderBrowserState = ({
     }
     resetFolderNavigation()
     applyFolderNavigation(targetPath, false)
+  }
+
+  const refreshFolder = async (linkKey: string, folderUrl: string) => {
+    const resolvedLinks = await actions.expandFolder(
+      item.url,
+      linkKey,
+      folderUrl
+    )
+    if (resolvedLinks && isMountedRef.current) {
+      setRootLinks(resolvedLinks)
+    }
   }
 
   const openLink = async (link: ExtractedLink) => {
@@ -489,6 +509,7 @@ export const useFinderBrowserState = ({
     contentRef,
     openFolder,
     openLink,
+    refreshFolder,
     navigateToParentFolder,
     selectRoot: () => {
       resetHorizontalGesture()

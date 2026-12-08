@@ -105,22 +105,15 @@ const normalizeLynvoSection = (
 export const clampPercentage = (value: number): number =>
   Math.min(Math.max(value, 0), 100)
 
-const remainingPercentOf = (metrics: readonly UsageMetric[]): number => {
-  let minimumRemainingRatio: number | undefined
+// The most-used limit decides the bar: it is the one that runs out first.
+const usedPercentOf = (metrics: readonly UsageMetric[]): number => {
+  let maximumUsedRatio = 0
   for (const metric of metrics) {
-    if (metric.limit <= 0) {
-      continue
+    if (metric.limit > 0) {
+      maximumUsedRatio = Math.max(maximumUsedRatio, metric.used / metric.limit)
     }
-    const remainingRatio = 1 - metric.used / metric.limit
-    minimumRemainingRatio =
-      minimumRemainingRatio === undefined
-        ? remainingRatio
-        : Math.min(minimumRemainingRatio, remainingRatio)
   }
-  if (minimumRemainingRatio === undefined) {
-    return 100
-  }
-  return clampPercentage(Math.round(minimumRemainingRatio * 100))
+  return clampPercentage(Math.round(maximumUsedRatio * 100))
 }
 
 // Monthly budgets are what people manage; daily rate limits sort below them.
@@ -162,7 +155,7 @@ const normalizeCustomSection = (
       return {
         key: pluginServer.pluginServerId,
         serverName: pluginServer.name,
-        remainingPercent: remainingPercentOf(barMetrics),
+        usedPercent: usedPercentOf(barMetrics),
         resetsAt: earliestValidReset(barMetrics),
         entries: pluginServer.metrics
           .toSorted(

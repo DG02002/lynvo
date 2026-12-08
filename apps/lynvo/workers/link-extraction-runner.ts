@@ -101,7 +101,7 @@ const settlePendingExtraction = async ({
   startedAt,
 }: PendingExtractionInput): Promise<void> => {
   await requeuePendingSavedLinkExtraction(database, claim.userId, {
-    operationId: `link-extraction:pending:${claim.id}:${claim.extractionAttempts}`,
+    operationId: `link-extraction:pending:${claim.claimId}`,
     id: claim.id,
     leaseExpiresAt: claim.leaseExpiresAt,
     retryAfterSeconds: pending.retryAfterSeconds,
@@ -129,7 +129,7 @@ const settleEmptyExtraction = async ({
   startedAt,
 }: CompletedExtractionInput): Promise<void> => {
   await settleSavedLinkExtraction(database, claim.userId, {
-    operationId: `link-extraction:settle:${claim.id}:${claim.extractionAttempts}:failed`,
+    operationId: `link-extraction:settle:${claim.claimId}:failed`,
     id: claim.id,
     leaseExpiresAt: claim.leaseExpiresAt,
     state: "failed",
@@ -160,7 +160,7 @@ const settleCompletedExtraction = async ({
   startedAt,
 }: CompletedExtractionInput): Promise<void> => {
   await settleSavedLinkExtraction(database, claim.userId, {
-    operationId: `link-extraction:settle:${claim.id}:${claim.extractionAttempts}:complete`,
+    operationId: `link-extraction:settle:${claim.claimId}:complete`,
     id: claim.id,
     leaseExpiresAt: claim.leaseExpiresAt,
     state: "complete",
@@ -196,15 +196,18 @@ const settleFailedExtraction = async ({
     userId: claim.userId,
   })
   await settleSavedLinkExtraction(database, claim.userId, {
-    operationId: `link-extraction:settle:${claim.id}:${claim.extractionAttempts}:failed`,
+    operationId: `link-extraction:settle:${claim.claimId}:failed`,
     id: claim.id,
     leaseExpiresAt: claim.leaseExpiresAt,
     state: "failed",
     error: getSavedLinkQueueError(extractionError),
+    meta: extractionError.credentialSource,
     debugLogEntry: {
       at: Date.now(),
-      pluginServerId: identity.pluginServerId,
-      pluginId: identity.pluginId,
+      pluginServerId:
+        extractionError.credentialSource?.pluginServerId ??
+        identity.pluginServerId,
+      pluginId: extractionError.credentialSource?.pluginId ?? identity.pluginId,
       outcome: "failed",
       requestId,
       errorCode: extractionError.message.split(".")[0],
@@ -236,7 +239,7 @@ const requeueRetryableExtraction = async ({
 }: FailedExtractionInput): Promise<void> => {
   const now = Date.now()
   await requeuePendingSavedLinkExtraction(database, claim.userId, {
-    operationId: `link-extraction:pending:${claim.id}:${claim.extractionAttempts}`,
+    operationId: `link-extraction:pending:${claim.claimId}`,
     id: claim.id,
     leaseExpiresAt: claim.leaseExpiresAt,
     retryAfterSeconds: LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS,
@@ -294,7 +297,7 @@ export const processSavedLinkExtraction = async (
     return false
   }
 
-  const requestId = `background-link-extraction:${claim.id}:${claim.extractionAttempts}`
+  const requestId = `background-link-extraction:${claim.id}:${claim.extractionAttempts}:${claim.claimId}`
   const identity = getSavedExtractionIdentity(claim.metaJson)
   const context: SavedLinkExtractionExecutionContext = {
     env,

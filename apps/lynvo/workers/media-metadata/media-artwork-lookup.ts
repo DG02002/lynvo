@@ -5,9 +5,11 @@ import type {
   MediaArtworkResult,
 } from "../../shared/api-contracts"
 import {
+  canSearchEpisodesByTitle,
   doesSeasonNameCoverRemainder,
   scoreSearchResultTitle,
   selectBestSearchResult,
+  selectEpisodeByTitle,
   selectLeadingTitleMatch,
 } from "./search-result-selection"
 import {
@@ -199,11 +201,6 @@ const searchTvSelectingByTitle = (
   searchRequest: TitleSearchRequest
 ) => searchSelectingByTitle(adapter.searchTv, searchRequest)
 
-const searchMovieSelectingByTitle = (
-  adapter: TmdbAdapter,
-  searchRequest: TitleSearchRequest
-) => searchSelectingByTitle(adapter.searchMovie, searchRequest)
-
 interface SubtitleSeasonArtwork {
   readonly posterPath: string | undefined
   readonly stillPath?: string
@@ -306,6 +303,65 @@ const resolveEpisodeSeason = async (
     : { kind: "show-only" }
 }
 
+interface CanonicalTvCoordinates {
+  readonly seasonNumber: number
+  readonly episodeNumber?: number
+}
+
+/**
+ * Release files number episodes in TheTVDB order. When TMDB publishes that
+ * order as an episode group, the release coordinates map onto the canonical
+ * TMDB season and episode. A missing group or entry keeps the coordinates
+ * the release gave; a transient failure returns undefined so the lookup
+ * fails instead of caching artwork from the wrong season.
+ */
+const toCanonicalTvCoordinates = async ({
+  adapter,
+  providerId,
+  seasonNumber,
+  episodeNumber,
+}: {
+  readonly adapter: TmdbAdapter
+  readonly providerId: number
+  readonly seasonNumber: number
+  readonly episodeNumber?: number
+}): Promise<CanonicalTvCoordinates | undefined> => {
+  const releaseCoordinates = { seasonNumber, episodeNumber }
+  const episodeOrder = await adapter.getTvdbEpisodeOrder(providerId)
+  if (
+    episodeOrder.kind === "failure" &&
+    episodeOrder.failureKind !== "permanent"
+  ) {
+    return undefined
+  }
+  if (episodeOrder.kind !== "success" || !episodeOrder.value) {
+    return releaseCoordinates
+  }
+  const group = episodeOrder.value.find(
+    (candidate) => candidate.order === seasonNumber
+  )
+  if (!group) {
+    return releaseCoordinates
+  }
+  if (episodeNumber === undefined) {
+    const [firstEpisode] = group.episodes.toSorted(
+      (left, right) => left.order - right.order
+    )
+    return firstEpisode
+      ? { seasonNumber: firstEpisode.seasonNumber }
+      : releaseCoordinates
+  }
+  const episode = group.episodes.find(
+    (candidate) => candidate.order === episodeNumber - 1
+  )
+  return episode
+    ? {
+        seasonNumber: episode.seasonNumber,
+        episodeNumber: episode.episodeNumber,
+      }
+    : releaseCoordinates
+}
+
 const toShowPosterOutcome = (
   show: TmdbSearchResult,
   searchResults: readonly TmdbSearchResult[]
@@ -349,6 +405,166 @@ const lookupEpisodeArtworkWithoutSelectedShow = async ({
     : toEmptyOutcome("tv", searchResults)
 }
 
+// Every season is searched by title, so a show with more seasons than this is
+// left unsearched rather than searched partially: a partial search could miss
+// the only match or find a duplicate that a skipped season would have made
+// ambiguous.
+const MAX_EPISODE_TITLE_SEASON_LOOKUPS = 20
+
+interface TitledEpisode {
+  readonly seasonNumber: number
+  readonly episodeNumber: number
+  readonly title: string
+  readonly stillPath?: string
+  readonly seasonPosterPath: string | undefined
+}
+
+type EpisodeTitleSearch =
+  | { readonly kind: "matched"; readonly episode: TitledEpisode }
+  | { readonly kind: "unmatched" }
+  | { readonly kind: "failed" }
+
+/**
+ * The exact season and episode can be missing from TMDB (a season filed under
+ * Specials, or numbering TMDB never used) while the filename still names the
+ * episode. Only a transient failure is "failed"; a permanent failure of one
+ * season leaves that season's episodes out of the search.
+ */
+const searchEpisodesByTitle = async (
+  adapter: TmdbAdapter,
+  providerId: number,
+  episodeTitle: string
+): Promise<EpisodeTitleSearch> => {
+  if (!canSearchEpisodesByTitle(episodeTitle)) {
+    return { kind: "unmatched" }
+  }
+  const seasonList = await adapter.getTvSeasonList(providerId)
+  if (seasonList.kind !== "success") {
+    return seasonList.kind === "failure" &&
+      seasonList.failureKind !== "permanent"
+      ? { kind: "failed" }
+      : { kind: "unmatched" }
+  }
+  if (seasonList.value.length > MAX_EPISODE_TITLE_SEASON_LOOKUPS) {
+    return { kind: "unmatched" }
+  }
+  const seasons = await Promise.all(
+    seasonList.value.map((season) =>
+      adapter.getTvSeasonEpisodes(providerId, season.seasonNumber)
+    )
+  )
+  const episodes: TitledEpisode[] = []
+  for (const season of seasons) {
+    if (season.kind === "failure" && season.failureKind !== "permanent") {
+      return { kind: "failed" }
+    }
+    if (season.kind === "success") {
+      episodes.push(
+        ...season.value.episodes.map((episode) => ({
+          seasonNumber: episode.seasonNumber,
+          episodeNumber: episode.episodeNumber,
+          title: episode.title,
+          stillPath: episode.stillPath,
+          seasonPosterPath: season.value.posterPath,
+        }))
+      )
+    }
+  }
+  const episode = selectEpisodeByTitle(episodeTitle, episodes)
+  return episode ? { kind: "matched", episode } : { kind: "unmatched" }
+}
+
+interface EpisodeArtworkForShowRequest {
+  readonly adapter: TmdbAdapter
+  readonly show: TmdbSearchResult
+  readonly searchResults: readonly TmdbSearchResult[]
+  readonly episodeNumber: number
+  readonly episodeTitle: string | undefined
+  readonly releaseSeasonNumber: number
+  readonly requestedSeasonNumber: number | undefined
+}
+
+/**
+ * A release season's episode takes the canonical season's poster. Without a
+ * release season, the episode keeps the show poster. When TMDB has no such
+ * episode and the filename names one, a unique title match takes its place.
+ */
+const lookupEpisodeArtworkForShow = async ({
+  adapter,
+  show,
+  searchResults,
+  episodeNumber,
+  episodeTitle,
+  releaseSeasonNumber,
+  requestedSeasonNumber,
+}: EpisodeArtworkForShowRequest): Promise<MediaArtworkLookupOutcome> => {
+  const hasRequestedSeason = requestedSeasonNumber !== undefined
+  const canonical = hasRequestedSeason
+    ? await toCanonicalTvCoordinates({
+        adapter,
+        providerId: show.providerId,
+        seasonNumber: releaseSeasonNumber,
+        episodeNumber,
+      })
+    : { seasonNumber: releaseSeasonNumber, episodeNumber }
+  if (!canonical) {
+    return failedOutcome
+  }
+  const [seasonDetails, episode] = await Promise.all([
+    hasRequestedSeason
+      ? adapter.getTvSeasonDetails(show.providerId, canonical.seasonNumber)
+      : undefined,
+    adapter.getTvEpisodeDetails({
+      providerId: show.providerId,
+      seasonNumber: canonical.seasonNumber,
+      episodeNumber: canonical.episodeNumber ?? episodeNumber,
+    }),
+  ])
+  if (episode.kind === "failure" && episode.failureKind !== "permanent") {
+    return failedOutcome
+  }
+  if (episode.kind === "failure" && episodeTitle !== undefined) {
+    const titledSearch = await searchEpisodesByTitle(
+      adapter,
+      show.providerId,
+      episodeTitle
+    )
+    if (titledSearch.kind === "failed") {
+      return failedOutcome
+    }
+    if (titledSearch.kind === "matched") {
+      const { episode: matched } = titledSearch
+      return {
+        status: "resolved",
+        result: {
+          posterPath: matched.seasonPosterPath ?? show.posterPath,
+          stillPath: matched.stillPath,
+          episodeTitle: matched.title,
+          seasonNumber: matched.seasonNumber,
+          episodeNumber: matched.episodeNumber,
+          identity: toIdentity(show),
+          candidates: toCandidates("tv", searchResults),
+        },
+      }
+    }
+  }
+  const episodeMetadata = episode.kind === "success" ? episode.value : undefined
+  const seasonPosterPath =
+    seasonDetails?.kind === "success"
+      ? seasonDetails.value?.posterPath
+      : undefined
+  return {
+    status: "resolved",
+    result: {
+      posterPath: seasonPosterPath ?? show.posterPath,
+      stillPath: episodeMetadata?.stillPath,
+      episodeTitle: episodeMetadata?.title,
+      identity: toIdentity(show),
+      candidates: toCandidates("tv", searchResults),
+    },
+  }
+}
+
 const lookupEpisodeArtwork = async (
   adapter: TmdbAdapter,
   request: MediaArtworkRequest
@@ -385,25 +601,15 @@ const lookupEpisodeArtwork = async (
   if (seasonResolution.kind === "show-only") {
     return toShowPosterOutcome(show, searchResults)
   }
-  const episode = await adapter.getTvEpisodeDetails({
-    providerId: show.providerId,
-    seasonNumber: seasonResolution.seasonNumber,
+  return lookupEpisodeArtworkForShow({
+    adapter,
+    show,
+    searchResults,
     episodeNumber,
+    episodeTitle: request.episodeTitle,
+    releaseSeasonNumber: seasonResolution.seasonNumber,
+    requestedSeasonNumber: request.seasonNumber,
   })
-  if (episode.kind === "failure" && episode.failureKind !== "permanent") {
-    return failedOutcome
-  }
-  const episodeMetadata = episode.kind === "success" ? episode.value : undefined
-  return {
-    status: "resolved",
-    result: {
-      posterPath: show.posterPath,
-      stillPath: episodeMetadata?.stillPath,
-      episodeTitle: episodeMetadata?.title,
-      identity: toIdentity(show),
-      candidates: toCandidates("tv", searchResults),
-    },
-  }
 }
 
 interface WorkLevelDetailsRequest {
@@ -467,9 +673,17 @@ const lookupSeasonArtwork = async (
         }
       : toEmptyOutcome("tv", searchResults)
   }
+  const canonical = await toCanonicalTvCoordinates({
+    adapter,
+    providerId: show.providerId,
+    seasonNumber: request.seasonNumber,
+  })
+  if (!canonical) {
+    return failedOutcome
+  }
   const season = await adapter.getTvSeasonDetails(
     show.providerId,
-    request.seasonNumber
+    canonical.seasonNumber
   )
   const seasonPosterPath =
     season.kind === "success" ? season.value?.posterPath : undefined
@@ -534,19 +748,106 @@ const lookupTvArtwork = async (
     : toEmptyOutcome("tv", searchResults)
 }
 
+const MAX_MOVIE_ALTERNATIVE_TITLE_LOOKUPS = 3
+
+const selectDatedMovie = async (
+  adapter: TmdbAdapter,
+  title: string,
+  candidates: readonly TmdbSearchResult[]
+): Promise<TmdbAdapterResult<TmdbSearchResult | undefined>> => {
+  const exactMatches = candidates.filter(
+    (candidate) => scoreSearchResultTitle(title, candidate) === 1
+  )
+  if (exactMatches.length > 1) {
+    // Localized display titles can collide in the same year. Only resolve the
+    // tie when the query uniquely matches a film's original title.
+    const originalTitleMatches = exactMatches.filter(
+      ({ originalTitle, providerId }) =>
+        originalTitle &&
+        scoreSearchResultTitle(title, { title: originalTitle, providerId }) ===
+          1
+    )
+    return {
+      kind: "success",
+      value:
+        originalTitleMatches.length === 1 ? originalTitleMatches[0] : undefined,
+    }
+  }
+  if (
+    exactMatches.length > 0 ||
+    candidates.length > MAX_MOVIE_ALTERNATIVE_TITLE_LOOKUPS
+  ) {
+    return {
+      kind: "success",
+      value: exactMatches.length === 1 ? exactMatches[0] : undefined,
+    }
+  }
+
+  // TMDB search can find a regional alias but only returns the canonical and
+  // original titles. Check the provider's aliases before assigning artwork.
+  const alternativeTitles = await Promise.all(
+    candidates.map((candidate) =>
+      adapter.getMovieAlternativeTitles(candidate.providerId)
+    )
+  )
+  const matches: TmdbSearchResult[] = []
+  for (const [index, response] of alternativeTitles.entries()) {
+    if (response.kind !== "success") {
+      return response
+    }
+    const candidate = candidates[index]
+    if (
+      candidate &&
+      response.value.some(
+        ({ title: alias }) =>
+          scoreSearchResultTitle(title, {
+            ...candidate,
+            originalTitle: alias,
+          }) === 1
+      )
+    ) {
+      matches.push(candidate)
+    }
+  }
+  return {
+    kind: "success",
+    value: matches.length === 1 ? matches[0] : undefined,
+  }
+}
+
 const lookupMovieArtwork = async (
   adapter: TmdbAdapter,
   request: MediaArtworkRequest
 ): Promise<MediaArtworkLookupOutcome> => {
-  const search = await searchMovieSelectingByTitle(adapter, {
-    title: request.title,
-    year: request.year,
-    requireExactTitleMatch: request.requireExactTitleMatch,
-  })
+  const { title, year, requireExactTitleMatch } = request
+  const search = await adapter.searchMovie(title, year)
   if (search.kind !== "success") {
     return failedOutcome
   }
-  const movie = selectBestSearchResult(request.title, search.value ?? [])
+  const candidates = search.value
+  const datedCandidates = candidates.filter(
+    (candidate) => candidate.year === year
+  )
+  if (year !== undefined && datedCandidates.length === 0) {
+    // An unfiltered retry can populate the picker, but it cannot override the
+    // movie year supplied by the filename.
+    const unfilteredSearch = await adapter.searchMovie(title)
+    return unfilteredSearch.kind === "success"
+      ? toEmptyOutcome("movie", unfilteredSearch.value)
+      : failedOutcome
+  }
+  const datedMovie =
+    year === undefined
+      ? undefined
+      : await selectDatedMovie(adapter, title, datedCandidates)
+  if (datedMovie && datedMovie.kind !== "success") {
+    return failedOutcome
+  }
+  const movie =
+    year === undefined
+      ? selectBestSearchResult(title, candidates, { requireExactTitleMatch })
+      : datedMovie?.value
+  const artworkCandidates = year === undefined ? candidates : datedCandidates
   return movie
     ? {
         status: "resolved",
@@ -555,11 +856,11 @@ const lookupMovieArtwork = async (
           {
             posterPath: movie.posterPath,
             identity: toIdentity(movie),
-            candidates: toCandidates("movie", search.value),
+            candidates: toCandidates("movie", artworkCandidates),
           }
         ),
       }
-    : toEmptyOutcome("movie", search.value)
+    : toEmptyOutcome("movie", artworkCandidates)
 }
 
 const lookupOutcome = (

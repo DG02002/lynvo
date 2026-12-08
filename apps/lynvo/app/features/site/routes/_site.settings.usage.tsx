@@ -13,7 +13,7 @@ export default function UsageSettingsRoute() {
   const { lynvoPlugins } = useLoaderData<typeof loader>()
   const user = useSettingsUser()
   return (
-    <section className="flex flex-col">
+    <section className="flex flex-col" data-screenshot-target="usage-settings">
       <header className="pb-4">
         <h1 className="text-2xl font-normal">Usage</h1>
         <p className="mt-1 text-sm text-muted-foreground">

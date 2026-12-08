@@ -1,0 +1,17 @@
+/* Both library views share one grid cell, so the crossfade never shifts layout. */
+[data-library-view] {
+  transition:
+    opacity 300ms var(--ease-out-strong),
+    scale 300ms var(--ease-out-strong);
+}
+
+[data-library-view][data-state="inactive"] {
+  opacity: 0;
+  scale: 0.98;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-library-view] {
+    transition: none;
+  }
+}

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
 import { getLinkViewItemFlatMeta } from "~/features/links/link-metadata-accessors"
-import { createPluginDomainSuggestion } from "~/features/links/plugin-domain-suggestion"
+import {
+  createCredentialRequiredSuggestion,
+  createPluginDomainSuggestion,
+} from "~/features/links/plugin-domain-suggestion"
 import {
   confirmSaveIntent,
   resolveSaveIntent,
@@ -54,6 +58,7 @@ export const useSaveActions = ({
   setError,
   setCurrentUrl,
   setHighlightedId,
+  retryLink,
 }: {
   url: string
   links: LinkViewItem[]
@@ -78,6 +83,7 @@ export const useSaveActions = ({
   setError: (error: SavedLinkInteractionError | null) => void
   setCurrentUrl: (url: string) => void
   setHighlightedId: (id: string | null) => void
+  retryLink: (url: string) => Promise<void | null>
 }) => {
   const [isSaving, setIsSaving] = useState(false)
   const [isAddingPluginDomain, setIsAddingPluginDomain] = useState(false)
@@ -137,7 +143,9 @@ export const useSaveActions = ({
   )
 
   const offerPluginDomainSuggestion = useCallback(
-    async (suggestion: PluginDomainSuggestion | undefined) => {
+    async (
+      suggestion: PluginDomainSuggestion | undefined
+    ): Promise<boolean> => {
       try {
         const offeredSuggestion = await shouldOfferPluginDomainSuggestion(
           suggestion,
@@ -145,10 +153,12 @@ export const useSaveActions = ({
         )
         if (offeredSuggestion) {
           setPluginDomainSuggestion(offeredSuggestion)
+          return true
         }
       } catch (error) {
         console.error(error)
       }
+      return false
     },
     []
   )
@@ -189,35 +199,38 @@ export const useSaveActions = ({
         kind: "link-focused",
         linkId: completedQueuedLinkId,
       })
-      if (extractionState === "failed") {
+      const failed = extractionState === "failed"
+      if (failed) {
         vibrateSaveFailure()
-        showErrorToast({
-          title: "Couldn’t load the saved link",
-          description:
-            completedQueuedItem.extractionStatus?.error ??
-            "Extraction failed. Open the link menu to refresh or remove it.",
-        })
-        continue
+      } else {
+        vibrateSaveSuccess()
       }
-      vibrateSaveSuccess()
-
       // Manual mode saves through the queue too; the card surfaces a
       // persistent Choose links action instead of interrupting with a
-      // dialog the moment extraction completes.
-
-      if (pluginDomainSuggestion) {
-        continue
-      }
+      // dialog the moment extraction completes. A failure only offers a
+      // suggestion when its Plugin needs credentials to load the link.
+      const suggestion = failed
+        ? createCredentialRequiredSuggestion(completedQueuedItem)
+        : createPluginDomainSuggestion(
+            parsePluginDomainCandidate(completedQueuedItem.url),
+            getLinkViewItemFlatMeta(completedQueuedItem)
+          )
+      const failureDescription =
+        completedQueuedItem.extractionStatus?.error ??
+        "Extraction failed. Open the link menu to refresh or remove it."
 
       // The suggestion state is only set after the awaited availability
       // check inside offerPluginDomainSuggestion, never synchronously.
-      // oxlint-disable-next-line react/set-state-in-effect
       void offerPluginDomainSuggestion(
-        createPluginDomainSuggestion(
-          parsePluginDomainCandidate(completedQueuedItem.url),
-          getLinkViewItemFlatMeta(completedQueuedItem)
-        )
-      )
+        pluginDomainSuggestion ? undefined : suggestion
+      ).then((offered) => {
+        if (failed && !offered) {
+          showErrorToast({
+            title: "Couldn’t load the saved link",
+            description: failureDescription,
+          })
+        }
+      })
     }
   }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion, reporter])
 
@@ -364,7 +377,9 @@ export const useSaveActions = ({
     setPluginDomainSuggestion(null)
   }
 
-  const addSuggestedPluginDomain = async () => {
+  const addSuggestedPluginDomain = async (
+    credentials?: PluginDomainCredentials
+  ) => {
     if (!pluginDomainSuggestion || isAddingPluginDomain) {
       return
     }
@@ -376,8 +391,8 @@ export const useSaveActions = ({
           domain: pluginDomainSuggestion.domain,
           pluginServerId: pluginDomainSuggestion.pluginServerId,
           pluginId: pluginDomainSuggestion.pluginId,
-          username: pluginDomainSuggestion.username,
-          password: pluginDomainSuggestion.password,
+          username: credentials?.username ?? pluginDomainSuggestion.username,
+          password: credentials?.password ?? pluginDomainSuggestion.password,
         },
       })
       showSuccessToast({
@@ -385,6 +400,9 @@ export const useSaveActions = ({
       })
       clearDismissedPluginDomainSuggestion(pluginDomainSuggestion)
       setPluginDomainSuggestion(null)
+      if (pluginDomainSuggestion.retryUrl) {
+        void retryLink(pluginDomainSuggestion.retryUrl)
+      }
     } catch (error) {
       dismissPluginDomainSuggestion(pluginDomainSuggestion)
       setPluginDomainSuggestion(null)

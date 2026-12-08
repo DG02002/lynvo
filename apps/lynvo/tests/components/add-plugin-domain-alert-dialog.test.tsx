@@ -43,3 +43,121 @@ describe("AddPluginDomainAlertDialog", () => {
     expect(onDismiss).toHaveBeenCalledOnce()
   })
 })
+
+describe("AddPluginDomainAlertDialog credential prompt", () => {
+  const credentialSuggestion = {
+    domain: "index.example.com",
+    pluginId: "example-drive-index",
+    pluginName: "Example Drive Index",
+    sanitizedUrl: "https://index.example.com/fallback?id=folder",
+    pluginServerId: "lynvo-plugin-server",
+    requiredCredentialKind: "http-basic" as const,
+    retryUrl: "https://index.example.com/fallback?id=folder",
+  }
+
+  it("asks for a username and password before adding the domain", () => {
+    const onAdd = vi.fn()
+
+    render(
+      <AddPluginDomainAlertDialog
+        suggestion={credentialSuggestion}
+        isAdding={false}
+        onAdd={onAdd}
+        onDismiss={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole("heading", { name: "Sign in to load this link?" })
+    ).toBeInTheDocument()
+    const addButton = screen.getByRole("button", { name: "Add and load" })
+    expect(addButton).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: " source-user " },
+    })
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "source-secret" },
+    })
+    fireEvent.click(addButton)
+
+    expect(onAdd).toHaveBeenCalledWith({
+      username: "source-user",
+      password: "source-secret",
+    })
+  })
+
+  it("asks only for a password when the Plugin uses a domain password", () => {
+    const onAdd = vi.fn()
+
+    render(
+      <AddPluginDomainAlertDialog
+        suggestion={{
+          ...credentialSuggestion,
+          requiredCredentialKind: "domain-password",
+        }}
+        isAdding={false}
+        onAdd={onAdd}
+        onDismiss={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "source-secret" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Add and load" }))
+
+    expect(onAdd).toHaveBeenCalledWith({
+      username: undefined,
+      password: "source-secret",
+    })
+  })
+
+  it("submits the sign-in when the password field is submitted", () => {
+    const onAdd = vi.fn()
+
+    render(
+      <AddPluginDomainAlertDialog
+        suggestion={{
+          ...credentialSuggestion,
+          requiredCredentialKind: "domain-password",
+        }}
+        isAdding={false}
+        onAdd={onAdd}
+        onDismiss={vi.fn()}
+      />
+    )
+
+    const passwordField = screen.getByLabelText("Password")
+    fireEvent.submit(passwordField)
+    expect(onAdd).not.toHaveBeenCalled()
+
+    fireEvent.change(passwordField, { target: { value: "source-secret" } })
+    fireEvent.submit(passwordField)
+    expect(onAdd).toHaveBeenCalledWith({
+      username: undefined,
+      password: "source-secret",
+    })
+  })
+
+  it("names the Custom Plugin Server that will get the domain", () => {
+    render(
+      <AddPluginDomainAlertDialog
+        suggestion={{
+          ...credentialSuggestion,
+          pluginServerName: "Media Index",
+        }}
+        isAdding={false}
+        onAdd={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    )
+
+    expect(
+      screen
+        .getByText(/Example Drive Index on/)
+        .querySelector("strong:last-of-type")
+    ).toHaveTextContent("Media Index")
+  })
+})

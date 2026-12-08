@@ -60,6 +60,39 @@ describe("Media artwork identity", () => {
     })
   })
 
+  it("gives an episode the show year when its filename has none", () => {
+    expect(
+      getMediaArtworkRequest("Overlord.S02E01.1080p.WEB.mkv", "Overlord S02", {
+        showYear: 2015,
+      })
+    ).toEqual({
+      mediaKind: "tv",
+      title: "Overlord",
+      year: 2015,
+      seasonNumber: 2,
+      episodeNumber: 1,
+    })
+  })
+
+  it("keeps an episode without a show year unscoped", () => {
+    expect(
+      getMediaArtworkRequest("Overlord.S02E01.1080p.WEB.mkv", "Overlord S02")
+    ).toEqual({
+      mediaKind: "tv",
+      title: "Overlord",
+      seasonNumber: 2,
+      episodeNumber: 1,
+    })
+  })
+
+  it("prefers a year in the episode filename over the show year", () => {
+    expect(
+      getMediaArtworkRequest("Overlord.2020.S02E01.1080p.mkv", undefined, {
+        showYear: 2015,
+      })
+    ).toMatchObject({ year: 2020 })
+  })
+
   it("maps show folder names to exact TV artwork requests", () => {
     expect(getShowFolderArtworkRequest("Breaking Bad (2008)")).toEqual({
       mediaKind: "tv",
@@ -180,5 +213,21 @@ describe("episode title availability", () => {
         "Legend.of.Vox.Machina.S04E01.One.Year.Later.1080p.AMZN.WEB-DL.mkv"
       )
     ).toBe("1. One Year Later")
+  })
+})
+
+describe("Episode title in artwork requests", () => {
+  it("carries the filename episode title into episode artwork requests", () => {
+    expect(
+      getMediaArtworkRequest(
+        "Kaiju.No.8.S04E01.The.Platoon.Leaders.Real.Feelings.1080p.WEB-DL.mkv"
+      )
+    ).toEqual({
+      mediaKind: "tv",
+      title: "Kaiju No 8",
+      seasonNumber: 4,
+      episodeNumber: 1,
+      episodeTitle: "The Platoon Leaders Real Feelings",
+    })
   })
 })

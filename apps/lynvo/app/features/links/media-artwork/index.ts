@@ -17,6 +17,6 @@ export {
   hasEpisodeMarker,
   isEpisodeOnlyListing,
 } from "./media-artwork-identity"
-export { isNonMediaFilename, parseMediaFilename } from "./media-filename-parser"
+export { isNonMediaFilename } from "./media-filename-parser"
 export { fetchMediaArtwork } from "./media-artwork-client"
-export { useMediaArtwork } from "./use-media-artwork"
+export { useMediaArtwork, useMediaArtworkLookup } from "./use-media-artwork"

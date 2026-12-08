@@ -29,6 +29,7 @@ const normalizePathname = (pathname: string) => {
 
 const isPublicPath = (pathname: string) =>
   PUBLIC_EXACT_PATHS.has(pathname) ||
+  pathname.startsWith("/changelog/") ||
   pathname.startsWith("/docs/") ||
   pathname.startsWith("/developer/")
 

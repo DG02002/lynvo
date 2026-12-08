@@ -38,17 +38,10 @@ import {
   SettingsRow,
   SettingsUsageMeter,
 } from "./settings-layout"
+import { settingsRowIconClass } from "./settings-layout-classes"
 import { useProxySettings } from "./use-proxy-settings"
 
 const BALANCE_FORMATTER = new Intl.NumberFormat()
-const CHECKED_AT_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
-
-const formatCheckedAt = (timestamp: number) =>
-  CHECKED_AT_FORMATTER.format(new Date(timestamp))
-
 interface ProxySettingsProps {
   readonly requestOrigin: string
 }
@@ -223,7 +216,7 @@ interface ProxyProviderRowProps {
 }
 
 const ProxyProviderRow = ({
-  state: { hasKey, balanceRemaining, balanceLimit, balanceCheckedAt },
+  state: { hasKey, balanceRemaining, balanceLimit },
   isLoading,
   isKeyBusy,
   isRefreshingCredits,
@@ -248,7 +241,7 @@ const ProxyProviderRow = ({
       label="Scrape.do usage"
       canExpand={hasKey}
       contentId={detailsId}
-      contentClassName="flex flex-col gap-2 pb-4"
+      contentClassName="flex flex-col gap-2 py-4"
       renderHeader={(disclosureButton) => (
         <SettingsRow className="flex-col items-stretch gap-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -280,9 +273,12 @@ const ProxyProviderRow = ({
                       />
                     }
                   >
-                    <HugeiconsIcon icon={MoreHorizontalIcon} />
+                    <HugeiconsIcon
+                      icon={MoreHorizontalIcon}
+                      className={settingsRowIconClass}
+                    />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuContent align="end" className="w-max min-w-max">
                     <DropdownMenuGroup>
                       <DropdownMenuItem
                         onClick={() => setIsKeyDialogOpen(true)}
@@ -307,14 +303,17 @@ const ProxyProviderRow = ({
               {!hasKey && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="icon-sm"
                   disabled={isKeyBusy}
                   aria-busy={isKeyBusy}
                   aria-label="Add Scrape.do key"
                   onClick={() => setIsKeyDialogOpen(true)}
                 >
-                  <HugeiconsIcon icon={Add01Icon} />
+                  <HugeiconsIcon
+                    icon={Add01Icon}
+                    className={settingsRowIconClass}
+                  />
                 </Button>
               )}
               <ProxyKeyDialog
@@ -347,20 +346,10 @@ const ProxyProviderRow = ({
                   {BALANCE_FORMATTER.format(usedCredits)} of{" "}
                   {BALANCE_FORMATTER.format(balanceLimit)} credits used
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
-                  {balanceCheckedAt !== null && (
-                    <span>
-                      Checked{" "}
-                      <time dateTime={new Date(balanceCheckedAt).toISOString()}>
-                        {formatCheckedAt(balanceCheckedAt)}
-                      </time>
-                    </span>
-                  )}
-                  <RefreshCreditsButton
-                    isRefreshing={isRefreshingCredits}
-                    onRefresh={onRefreshCredits}
-                  />
-                </div>
+                <RefreshCreditsButton
+                  isRefreshing={isRefreshingCredits}
+                  onRefresh={onRefreshCredits}
+                />
               </div>
             }
           />
@@ -394,9 +383,11 @@ const RefreshCreditsButton = ({
 }: RefreshCreditsButtonProps) => (
   <Button
     type="button"
-    variant="ghost"
+    variant="quiet"
     size="icon"
-    className="size-8"
+    // The negative margin keeps the 32px tap target from making the text row
+    // taller than its neighbours.
+    className="-my-1.5 size-8"
     disabled={isRefreshing}
     onClick={onRefresh}
     aria-busy={isRefreshing}

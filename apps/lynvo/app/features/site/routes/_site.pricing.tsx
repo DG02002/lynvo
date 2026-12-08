@@ -22,9 +22,16 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
+import {
+  FREE_PLAN,
+  formatPlanCount,
+} from "~/features/site/pricing/pricing-content"
 import { PricingFaq } from "~/features/site/pricing/pricing-faq"
 import { useViewTransition } from "~/lib/client-profile"
-import { MOBILE_PRICING_CONTROLS_HEIGHT_PX } from "~/lib/constants"
+import {
+  MOBILE_PRICING_CONTROLS_HEIGHT_PX,
+  PAGE_GUTTER_CLASS,
+} from "~/lib/constants"
 import { authPaths, policyPaths, sitePaths } from "~/lib/paths"
 import { DIRECT_MEDIA_ICON } from "~/lib/plugin-icons"
 import type { CSSVariableStyle } from "~/lib/style"
@@ -39,9 +46,9 @@ type MobilePricingSpacerStyle =
   CSSVariableStyle<"--mobile-pricing-controls-height">
 
 const freePlanFeatures = [
-  "200 Lynvo Plugin Server requests per month",
-  "30 Lynvo Plugin Server requests per day",
-  "3 MB of storage for up to 1,000 saved links",
+  `${FREE_PLAN.pluginServerMonthlyRequests} Lynvo Plugin Server requests per month`,
+  `${FREE_PLAN.pluginServerDailyRequests} Lynvo Plugin Server requests per day`,
+  `${FREE_PLAN.storageMegabytes} MB of storage for up to ${formatPlanCount(FREE_PLAN.savedLinks)} saved links`,
   "Access to supported Lynvo Plugins",
   "Custom Plugin Server support",
   "Real-time sync",
@@ -60,12 +67,30 @@ const planDetailSections = [
   {
     title: "Account",
     details: [
-      { feature: "Price", allowance: "₹0 per month" },
-      { feature: "Account storage", allowance: "3 MB" },
-      { feature: "Saved links", allowance: "Up to 1,000" },
-      { feature: "Largest saved link", allowance: "256 KB" },
-      { feature: "How long saved links are kept", allowance: "30 days" },
-      { feature: "Inactive account deletion", allowance: "After 90 days" },
+      {
+        feature: "Price",
+        allowance: `₹${FREE_PLAN.priceRupeesPerMonth} per month`,
+      },
+      {
+        feature: "Account storage",
+        allowance: `${FREE_PLAN.storageMegabytes} MB`,
+      },
+      {
+        feature: "Saved links",
+        allowance: `Up to ${formatPlanCount(FREE_PLAN.savedLinks)}`,
+      },
+      {
+        feature: "Largest saved link",
+        allowance: `${FREE_PLAN.largestSavedLinkKilobytes} KB`,
+      },
+      {
+        feature: "How long saved links are kept",
+        allowance: `${FREE_PLAN.savedLinkRetentionDays} days`,
+      },
+      {
+        feature: "Inactive account deletion",
+        allowance: `After ${FREE_PLAN.inactiveAccountDeletionDays} days`,
+      },
     ],
   },
   {
@@ -73,9 +98,12 @@ const planDetailSections = [
     details: [
       {
         feature: "Monthly requests",
-        allowance: "200, shared across all Lynvo Plugins",
+        allowance: `${FREE_PLAN.pluginServerMonthlyRequests}, shared across all Lynvo Plugins`,
       },
-      { feature: "Daily requests", allowance: "30" },
+      {
+        feature: "Daily requests",
+        allowance: `${FREE_PLAN.pluginServerDailyRequests}`,
+      },
       {
         feature: "Direct Media links",
         allowance: "Included",
@@ -225,7 +253,7 @@ export default function Pricing() {
   }
 
   return (
-    <div className="w-full px-6 py-16 md:px-8 md:py-24 lg:px-10 xl:px-14">
+    <div className={cn(PAGE_GUTTER_CLASS, "w-full py-16 md:py-24")}>
       <header className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
         <p className="text-sm">Lynvo</p>
         <h1 className="my-4 text-4xl font-normal text-balance md:text-6xl">
@@ -251,7 +279,9 @@ export default function Pricing() {
           <CardContent className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-8">
               <div className="flex items-baseline gap-2">
-                <span className="text-6xl font-normal">₹0</span>
+                <span className="text-6xl font-normal">
+                  ₹{FREE_PLAN.priceRupeesPerMonth}
+                </span>
                 <span className="text-lg text-muted-foreground">/ month</span>
               </div>
               <Link

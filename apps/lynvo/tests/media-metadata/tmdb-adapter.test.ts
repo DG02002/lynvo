@@ -42,9 +42,14 @@ describe("TMDB adapter", () => {
       now: () => 1_750_000_000_000,
     })
 
-    const result = await adapter.searchMovie("Example Movie", 2026)
+    const [result, duplicate] = await Promise.all([
+      adapter.searchMovie("Example Movie", 2026),
+      adapter.searchMovie("Example Movie", 2026),
+    ])
 
     expect(result.kind).toBe("success")
+    expect(duplicate).toEqual(result)
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(result.value).toEqual([
       {
         providerId: 42,
@@ -389,21 +394,193 @@ describe("TMDB adapter", () => {
     })
   })
 
-  it("does not use the canonical episode when a requested episode group is unavailable", async () => {
+  it("reads the type 1 TVDB order group into release-to-canonical entries", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            id: 29,
-            name: "Wrong Canonical Episode",
-            still_path: "/wrong-episode.jpg",
-            season_number: 2,
-            episode_number: 1,
-          }),
-          { status: 200 }
-        )
+        Response.json({
+          results: [
+            { id: "air-date", name: "Original Air Date", type: 1 },
+            { id: "tvdb-order", name: "TVDB Order", type: 1 },
+          ],
+        })
       )
+      .mockResolvedValueOnce(
+        Response.json({
+          groups: [
+            {
+              name: "Substitute Shinigami",
+              order: 1,
+              episodes: [
+                {
+                  id: 1000,
+                  name: "Substitute Shinigami",
+                  order: 0,
+                  season_number: 1,
+                  episode_number: 1,
+                },
+              ],
+            },
+            {
+              name: "The Entry",
+              order: 2,
+              episodes: [
+                {
+                  id: 1001,
+                  name: "The Entry",
+                  order: 0,
+                  season_number: 1,
+                  episode_number: 21,
+                },
+                { id: 1002, name: "Unnumbered", order: 1, season_number: 1 },
+              ],
+            },
+          ],
+        })
+      )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    const result = await adapter.getTvdbEpisodeOrder(30984)
+
+    expect(result).toEqual({
+      kind: "success",
+      value: [
+        {
+          order: 1,
+          episodes: [{ order: 0, seasonNumber: 1, episodeNumber: 1 }],
+        },
+        {
+          order: 2,
+          episodes: [{ order: 0, seasonNumber: 1, episodeNumber: 21 }],
+        },
+      ],
+    })
+    expect(fetch.mock.calls[1]?.[0]?.url).toContain(
+      "/tv/episode_group/tvdb-order"
+    )
+  })
+
+  it("returns no TVDB order when the show has no type 1 TVDB group", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        results: [{ id: "air-date", name: "TVDB Order", type: 6 }],
+      })
+    )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    const result = await adapter.getTvdbEpisodeOrder(30984)
+
+    expect(result).toEqual({ kind: "success", value: undefined })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("shares the Seasons mapping across episodes when TMDB uses continuous numbering", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          results: [
+            { id: "cours", name: "Cours", type: 7 },
+            { id: "unrelated", name: "Seasons", type: 1 },
+            { id: "seasons", name: "Seasons", type: 6 },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          groups: [
+            { name: "Season 3", order: 2, episodes: [] },
+            {
+              name: "Season 2",
+              order: 1,
+              episodes: [
+                {
+                  name: "The Hunt",
+                  order: 10,
+                  season_number: 1,
+                  episode_number: 35,
+                  still_path: "/the-hunt.jpg",
+                },
+                {
+                  name: "The Next Episode",
+                  order: 11,
+                  season_number: 1,
+                  episode_number: 36,
+                  still_path: "/next.jpg",
+                },
+              ],
+            },
+          ],
+        })
+      )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    const [result, nextEpisode] = await Promise.all(
+      [11, 12].map((episodeNumber) =>
+        adapter.getTvEpisodeDetails({
+          providerId: 220542,
+          seasonNumber: 2,
+          episodeNumber,
+        })
+      )
+    )
+
+    expect(result).toMatchObject({
+      kind: "success",
+      value: {
+        title: "The Hunt",
+        stillPath: "/the-hunt.jpg",
+        seasonNumber: 2,
+        episodeNumber: 11,
+      },
+    })
+    expect(nextEpisode).toMatchObject({
+      kind: "success",
+      value: { stillPath: "/next.jpg", seasonNumber: 2, episodeNumber: 12 },
+    })
+    expect(fetch).toHaveBeenCalledTimes(4)
+    expect(fetch.mock.calls[3]?.[0]?.url).toContain("/tv/episode_group/seasons")
+  })
+
+  it.each([
+    { episodes: [{ name: "Missing coordinates", order: 10 }] },
+    {
+      episodes: [
+        { name: "Episode A", order: 10, season_number: 1, episode_number: 35 },
+        { name: "Episode B", order: 10, season_number: 1, episode_number: 36 },
+      ],
+    },
+  ])(
+    "rejects an incomplete or ambiguous season mapping %#",
+    async ({ episodes }) => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+        .mockResolvedValueOnce(
+          Response.json({
+            results: [{ id: "seasons", name: "Seasons", type: 6 }],
+          })
+        )
+        .mockResolvedValueOnce(
+          Response.json({ groups: [{ name: "Season 2", episodes }] })
+        )
+      const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+      expect(
+        await adapter.getTvEpisodeDetails({
+          providerId: 220542,
+          seasonNumber: 2,
+          episodeNumber: 11,
+        })
+      ).toMatchObject({ kind: "failure", failureKind: "permanent" })
+    }
+  )
+
+  it("only requests the specified order when it differs from the canonical season", async () => {
+    const fetch = vi
+      .fn()
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ results: [] }), { status: 200 })
       )
@@ -421,5 +598,48 @@ describe("TMDB adapter", () => {
       kind: "failure",
       failureKind: "permanent",
     })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0]?.[0]?.url).toContain("/tv/79001/episode_groups")
+  })
+})
+
+describe("TMDB season episodes", () => {
+  it("lists a season's titled episodes with their stills and poster", async () => {
+    const fetch = createFetch(
+      new Response(
+        JSON.stringify({
+          poster_path: "/specials.jpg",
+          episodes: [
+            {
+              name: "Day 1: The Platoon Leaders' Real Feelings",
+              episode_number: 33,
+              still_path: "/s0e33.jpg",
+            },
+            { name: null, episode_number: 34, still_path: "/untitled.jpg" },
+            { name: "Zero", episode_number: 0 },
+          ],
+        }),
+        { status: 200 }
+      )
+    )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    const result = await adapter.getTvSeasonEpisodes(207468, 0)
+
+    expect(result).toEqual({
+      kind: "success",
+      value: {
+        posterPath: "/specials.jpg",
+        episodes: [
+          {
+            seasonNumber: 0,
+            episodeNumber: 33,
+            title: "Day 1: The Platoon Leaders' Real Feelings",
+            stillPath: "/s0e33.jpg",
+          },
+        ],
+      },
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })

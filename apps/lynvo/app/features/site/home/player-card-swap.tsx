@@ -10,12 +10,15 @@ const PLAYER_PREVIEWS = {
   vlc: "/images/player-previews/vlc-player.webp",
   mpv: "/images/player-previews/mpv-player.webp",
   mx: "/images/player-previews/mx-player.webp",
-} satisfies Partial<Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>>
+} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
 
 // The initial slot placement travels through custom properties so the
 // .player-card-swap__card class owns the real declarations.
 type PlayerCardSlotStyle = CSSVariableStyle<
-  "--card-transform" | "--card-opacity" | "--card-z-index"
+  | "--card-transform"
+  | "--card-opacity"
+  | "--card-z-index"
+  | "--card-depth-opacity"
 >
 
 const INITIAL_PLAYER_ORDER = PLAYER_DEFINITIONS.map((_, index) => index)
@@ -87,8 +90,20 @@ const DEPTH_OPACITY = [1, 0.9, 0.78, 0.66]
 const opacityForSlot = (slot: Slot) =>
   DEPTH_OPACITY[slot.depth] ?? DEPTH_OPACITY.at(-1)!
 
+// Back cards fade in a blurred copy of their preview (.player-card-swap__depth).
+// The blur is static CSS rendered once; animating CSS filter repaints every
+// frame and stutters on mid-range Android TVs, so only this layer's opacity
+// animates.
+const DEPTH_BLUR_LAYER_OPACITY = [0, 0.35, 0.7, 1]
+
+const depthOpacityForSlot = (slot: Slot) =>
+  DEPTH_BLUR_LAYER_OPACITY[slot.depth] ?? DEPTH_BLUR_LAYER_OPACITY.at(-1)!
+
+const depthLayerOf = (card: HTMLElement) =>
+  card.querySelector<HTMLElement>(".player-card-swap__depth")
+
 interface FrontCardDropAnimation {
-  animation: Animation
+  animations: Animation[]
   backSlot: Slot
 }
 
@@ -98,29 +113,55 @@ const createFrontCardDropAnimation = (
 ): FrontCardDropAnimation => {
   const frontSlot = makeSlot(0, layout)
   const backSlot = makeSlot(PLAYER_DEFINITIONS.length - 1, layout)
-  const animation = frontCard.animate(
-    [
-      {
-        transform: transformForSlot(frontSlot, layout),
-        opacity: opacityForSlot(frontSlot),
-        offset: 0,
-      },
-      {
-        transform: transformForDrop(frontSlot, layout),
-        opacity: opacityForSlot(frontSlot),
-        offset: 0.3,
-        easing: "cubic-bezier(0.4, 0, 0.6, 1)",
-      },
-      {
-        transform: transformForSlot(backSlot, layout),
-        opacity: opacityForSlot(backSlot),
-        offset: 1,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-      },
-    ],
-    { duration: 1900, fill: "forwards" }
-  )
-  return { animation, backSlot }
+  const timing: KeyframeAnimationOptions = { duration: 1900, fill: "forwards" }
+  const animations = [
+    frontCard.animate(
+      [
+        {
+          transform: transformForSlot(frontSlot, layout),
+          opacity: opacityForSlot(frontSlot),
+          offset: 0,
+        },
+        {
+          transform: transformForDrop(frontSlot, layout),
+          opacity: opacityForSlot(frontSlot),
+          offset: 0.3,
+          easing: "cubic-bezier(0.4, 0, 0.6, 1)",
+        },
+        {
+          transform: transformForSlot(backSlot, layout),
+          opacity: opacityForSlot(backSlot),
+          offset: 1,
+          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        },
+      ],
+      timing
+    ),
+  ]
+
+  const depthLayer = depthLayerOf(frontCard)
+  if (depthLayer) {
+    animations.push(
+      depthLayer.animate(
+        [
+          { opacity: depthOpacityForSlot(frontSlot), offset: 0 },
+          {
+            opacity: depthOpacityForSlot(frontSlot),
+            offset: 0.3,
+            easing: "cubic-bezier(0.4, 0, 0.6, 1)",
+          },
+          {
+            opacity: depthOpacityForSlot(backSlot),
+            offset: 1,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+          },
+        ],
+        timing
+      )
+    )
+  }
+
+  return { animations, backSlot }
 }
 
 const createCardPromotionAnimations = (
@@ -128,17 +169,23 @@ const createCardPromotionAnimations = (
   cardOrder: readonly number[],
   layout: CardLayout
 ): Animation[] =>
-  cardOrder
-    .map((cardIndex, index) => {
-      const card = cards[cardIndex]
-      if (!card) {
-        return undefined
-      }
+  cardOrder.flatMap((cardIndex, index) => {
+    const card = cards[cardIndex]
+    if (!card) {
+      return []
+    }
 
-      const fromSlot = makeSlot(index + 1, layout)
-      const toSlot = makeSlot(index, layout)
-      card.style.zIndex = String(toSlot.zIndex)
-      return card.animate(
+    const fromSlot = makeSlot(index + 1, layout)
+    const toSlot = makeSlot(index, layout)
+    card.style.zIndex = String(toSlot.zIndex)
+    const timing: KeyframeAnimationOptions = {
+      delay: 160 + index * 100,
+      duration: 1420,
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      fill: "forwards",
+    }
+    const animations = [
+      card.animate(
         [
           {
             transform: transformForSlot(fromSlot, layout),
@@ -149,15 +196,25 @@ const createCardPromotionAnimations = (
             opacity: opacityForSlot(toSlot),
           },
         ],
-        {
-          delay: 160 + index * 100,
-          duration: 1420,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-          fill: "forwards",
-        }
+        timing
+      ),
+    ]
+
+    const depthLayer = depthLayerOf(card)
+    if (depthLayer) {
+      animations.push(
+        depthLayer.animate(
+          [
+            { opacity: depthOpacityForSlot(fromSlot) },
+            { opacity: depthOpacityForSlot(toSlot) },
+          ],
+          timing
+        )
       )
-    })
-    .filter((animation): animation is Animation => Boolean(animation))
+    }
+
+    return animations
+  })
 
 export const PlayerCardSwap = () => {
   const { animationContainerRef, isAnimationActive } =
@@ -194,6 +251,10 @@ export const PlayerCardSwap = () => {
         card.style.transform = transformForSlot(slot, layoutRef.current)
         card.style.opacity = String(opacityForSlot(slot))
         card.style.zIndex = String(slot.zIndex)
+        card.style.setProperty(
+          "--card-depth-opacity",
+          String(depthOpacityForSlot(slot))
+        )
       })
     }
 
@@ -231,14 +292,14 @@ export const PlayerCardSwap = () => {
         return
       }
 
-      const { animation: frontAnimation, backSlot } =
+      const { animations: frontAnimations, backSlot } =
         createFrontCardDropAnimation(frontCard, layout)
       const promotionAnimations = createCardPromotionAnimations(
         cardRefs.current,
         remaining,
         layout
       )
-      animationsRef.current = [frontAnimation, ...promotionAnimations]
+      animationsRef.current = [...frontAnimations, ...promotionAnimations]
 
       zIndexTimerRef.current = window.setTimeout(() => {
         frontCard.style.zIndex = String(backSlot.zIndex)
@@ -303,7 +364,7 @@ export const PlayerCardSwap = () => {
     <ul
       ref={animationContainerRef}
       className="player-card-swap"
-      aria-label="Four Android player previews"
+      aria-label="Android player previews"
       onMouseEnter={pause}
       onMouseLeave={resume}
       onFocus={pause}
@@ -316,6 +377,7 @@ export const PlayerCardSwap = () => {
           "--card-transform": transformForSlot(initialSlot, DEFAULT_LAYOUT),
           "--card-opacity": String(opacityForSlot(initialSlot)),
           "--card-z-index": String(initialSlot.zIndex),
+          "--card-depth-opacity": String(depthOpacityForSlot(initialSlot)),
         }
 
         return (
@@ -328,22 +390,18 @@ export const PlayerCardSwap = () => {
             style={slotStyle}
           >
             <div className="player-card-swap__preview">
-              {preview ? (
-                <img
-                  src={preview}
-                  alt={`${player.name} interface preview`}
-                  className="size-full bg-black object-contain"
-                />
-              ) : (
-                <div className="player-card-swap__placeholder">
-                  <img
-                    src={player.iconUrl}
-                    alt=""
-                    className="size-20 rounded-2xl object-cover shadow-player-icon"
-                  />
-                  <span>Preview coming soon</span>
-                </div>
-              )}
+              <img
+                src={preview}
+                alt={`${player.name} interface preview`}
+                className="size-full bg-black object-contain"
+              />
+              <img
+                src={preview}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                className="player-card-swap__depth"
+              />
             </div>
 
             <div className="player-card-swap__footer">

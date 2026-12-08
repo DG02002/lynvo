@@ -6,9 +6,7 @@ import { toFlatMeta } from "./link-metadata-normalization"
 import { getMetadataPluginServerId } from "./link-source-fields"
 import type { LinkMetadata, MetaData, LinkViewItem } from "./types"
 
-export const getLinkViewItemPluginServerId = (
-  item: LinkViewItem | undefined
-) =>
+export const getLinkViewItemPluginServerId = (item: LinkViewItem | undefined) =>
   item ? getMetadataPluginServerId(getLinkViewItemMetadata(item)) : undefined
 
 export const getLinkViewItemSourceId = (item: LinkViewItem | undefined) => {

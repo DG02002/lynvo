@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react"
@@ -11,12 +12,17 @@ import {
   CARD_MENU_LONG_PRESS_MOVEMENT_TOLERANCE_PX,
 } from "~/lib/constants"
 
-interface LongPressOptions {
-  readonly enabled: boolean
-  readonly onLongPress: () => void
+interface MenuGesturePoint {
+  readonly x: number
+  readonly y: number
 }
 
-interface LongPressHandlers {
+interface CardMenuGestureOptions {
+  readonly enabled: boolean
+  readonly onOpenMenu: (point: MenuGesturePoint) => void
+}
+
+interface CardMenuGestureHandlers {
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void
   readonly onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
   readonly onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void
@@ -24,24 +30,24 @@ interface LongPressHandlers {
   readonly onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void
 }
 
-interface LongPressControls {
-  readonly longPressHandlers: LongPressHandlers
+interface CardMenuGestureControls {
+  readonly menuGestureHandlers: CardMenuGestureHandlers
   readonly consumeLongPress: () => boolean
 }
 
-export const useLongPress = ({
+const useCardMenuGesture = ({
   enabled,
-  onLongPress,
-}: LongPressOptions): LongPressControls => {
+  onOpenMenu,
+}: CardMenuGestureOptions): CardMenuGestureControls => {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pointerId = useRef<number | undefined>(undefined)
   const startPosition = useRef<{ x: number; y: number } | undefined>(undefined)
   const didLongPress = useRef(false)
-  const onLongPressRef = useRef(onLongPress)
+  const onOpenMenuRef = useRef(onOpenMenu)
 
   useEffect(() => {
-    onLongPressRef.current = onLongPress
-  }, [onLongPress])
+    onOpenMenuRef.current = onOpenMenu
+  }, [onOpenMenu])
 
   const cancel = useCallback((event?: ReactPointerEvent<HTMLElement>) => {
     if (timer.current !== undefined) {
@@ -72,10 +78,11 @@ export const useLongPress = ({
       pointerId.current = event.pointerId
       startPosition.current = { x: event.clientX, y: event.clientY }
       event.currentTarget.setPointerCapture(event.pointerId)
+      const pressPoint = { x: event.clientX, y: event.clientY }
       timer.current = setTimeout(() => {
         timer.current = undefined
         didLongPress.current = true
-        onLongPressRef.current()
+        onOpenMenuRef.current(pressPoint)
       }, CARD_MENU_LONG_PRESS_DURATION_MS)
     },
     [cancel, enabled]
@@ -102,11 +109,22 @@ export const useLongPress = ({
     [cancel]
   )
 
-  const onContextMenu = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-    if (pointerId.current !== undefined || didLongPress.current) {
+  const onContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      // A touch long press also fires contextmenu; the press timer owns that
+      // gesture, so only the native menu is suppressed.
+      if (pointerId.current !== undefined || didLongPress.current) {
+        event.preventDefault()
+        return
+      }
+      if (!enabled) {
+        return
+      }
       event.preventDefault()
-    }
-  }, [])
+      onOpenMenuRef.current({ x: event.clientX, y: event.clientY })
+    },
+    [enabled]
+  )
 
   const consumeLongPress = useCallback((): boolean => {
     const shouldConsume = didLongPress.current
@@ -115,7 +133,7 @@ export const useLongPress = ({
   }, [])
 
   return {
-    longPressHandlers: {
+    menuGestureHandlers: {
       onPointerDown,
       onPointerMove,
       onPointerUp: onPointerEnd,
@@ -123,5 +141,59 @@ export const useLongPress = ({
       onContextMenu,
     },
     consumeLongPress,
+  }
+}
+
+interface MenuPointerAnchor {
+  readonly left: number
+  readonly top: number
+}
+
+interface CardMenuControls extends CardMenuGestureControls {
+  readonly isMenuOpen: boolean
+  readonly setMenuOpen: (open: boolean) => void
+  readonly anchorBoxRef: React.RefObject<HTMLDivElement | null>
+  /** Set while the menu was opened at a pointer; undefined keeps the corner. */
+  readonly pointerAnchor: MenuPointerAnchor | undefined
+}
+
+/**
+ * Owns a card menu opened by a touch long press or a right click. The menu
+ * stays anchored to its hidden trigger, so a pointer open moves that trigger
+ * to the pointer inside the anchor box; keyboard and click opens leave it in
+ * the corner.
+ */
+export const useCardMenu = (enabled: boolean): CardMenuControls => {
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [pointerAnchor, setPointerAnchor] = useState<
+    MenuPointerAnchor | undefined
+  >(undefined)
+  const anchorBoxRef = useRef<HTMLDivElement>(null)
+  const gesture = useCardMenuGesture({
+    enabled,
+    onOpenMenu: (point) => {
+      const box = anchorBoxRef.current?.getBoundingClientRect()
+      setPointerAnchor(
+        box && {
+          left: Math.min(Math.max(point.x - box.left, 0), box.width),
+          top: Math.min(Math.max(point.y - box.top, 0), box.height),
+        }
+      )
+      setIsMenuOpen(true)
+    },
+  })
+  const setMenuOpen = useCallback((open: boolean) => {
+    if (open) {
+      setPointerAnchor(undefined)
+    }
+    setIsMenuOpen(open)
+  }, [])
+
+  return {
+    ...gesture,
+    isMenuOpen,
+    setMenuOpen,
+    anchorBoxRef,
+    pointerAnchor,
   }
 }

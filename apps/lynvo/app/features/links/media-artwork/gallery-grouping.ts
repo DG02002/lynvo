@@ -52,6 +52,12 @@ export const getGalleryItemLabel = (item: LinkListItem): string => {
 const getTwoDigitSeasonLabel = (seasonNumber: number): string =>
   String(seasonNumber).padStart(2, "0")
 
+const ARTICLE_AFTER_AS = /\bas (?:a|an)\b/i
+
+// Some TV releases elide the article in phrases such as "as a Slime".
+const normalizeEpisodeShowTitle = (title: string): string =>
+  title.replace(ARTICLE_AFTER_AS, "as")
+
 const getTvDisplayTitle = (
   title: string,
   year: number | undefined,
@@ -97,7 +103,7 @@ const getGalleryIdentity = (
   ) {
     return {
       mediaKind: "tv",
-      normalizedTitle: candidate.normalizedTitle,
+      normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
       requestTitle: candidate.title,
       displayTitle: getTvDisplayTitle(
         candidate.title,
@@ -259,7 +265,7 @@ const getMultiSeasonShowContainerIdentity = (
     seasons.size < 2 ||
     years.size > 1 ||
     !savedIdentity ||
-    withoutArticle(savedIdentity.normalizedTitle) !==
+    withoutArticle(normalizeEpisodeShowTitle(savedIdentity.normalizedTitle)) !==
       withoutArticle(firstIdentity.normalizedTitle) ||
     (savedIdentity.year !== undefined &&
       [...years].some((year) => year !== savedIdentity.year))
@@ -303,7 +309,7 @@ const reconcileSavedTitle = (
   }
 
   if (
-    withoutArticle(saved.normalizedTitle) !==
+    withoutArticle(normalizeEpisodeShowTitle(saved.normalizedTitle)) !==
       withoutArticle(identity.normalizedTitle) ||
     (saved.year !== undefined &&
       identity.year !== undefined &&
@@ -469,7 +475,7 @@ export const getSharedSeasonIdentity = (
     if (sharedIdentity === undefined) {
       sharedIdentity = {
         requestTitle: candidate.title,
-        normalizedTitle: candidate.normalizedTitle,
+        normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
         year: candidate.year,
         seasonNumber: candidate.seasonNumber,
         displayTitle: getTvDisplayTitle(
@@ -481,7 +487,8 @@ export const getSharedSeasonIdentity = (
       continue
     }
     if (
-      candidate.normalizedTitle !== sharedIdentity.normalizedTitle ||
+      normalizeEpisodeShowTitle(candidate.normalizedTitle) !==
+        sharedIdentity.normalizedTitle ||
       candidate.seasonNumber !== sharedIdentity.seasonNumber
     ) {
       return undefined
@@ -523,6 +530,18 @@ export const getGalleryGroups = (
     const bucketKey = `${identity.mediaKind}:${identity.normalizedTitle}:${identity.seasonNumber ?? ""}`
     const bucket = titleBuckets.get(bucketKey) ?? []
     const targetGroup = findOrAdoptYearGroup(bucket, identity)
+    if (
+      identity.mediaKind === "tv" &&
+      ARTICLE_AFTER_AS.test(identity.requestTitle) &&
+      !ARTICLE_AFTER_AS.test(targetGroup.requestTitle ?? "")
+    ) {
+      targetGroup.requestTitle = identity.requestTitle
+      targetGroup.displayTitle = getTvDisplayTitle(
+        identity.requestTitle,
+        targetGroup.anchorYear,
+        targetGroup.anchorSeason
+      )
+    }
     targetGroup.items.push(item)
     targetGroup.lastAddedAt = Math.max(targetGroup.lastAddedAt, item.timestamp)
     titleBuckets.set(bucketKey, bucket)

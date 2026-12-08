@@ -6,6 +6,7 @@ import { requestUrl } from "../support/request-inspection"
 interface TmdbStubResultItem {
   readonly id?: number
   readonly title?: string
+  readonly original_title?: string
   readonly name?: string
   readonly first_air_date?: string
   readonly release_date?: string
@@ -15,12 +16,19 @@ interface TmdbStubResultItem {
 interface TmdbStubPayload {
   readonly id?: number
   readonly name?: string
+  readonly poster_path?: string | null
   readonly still_path?: string | null
   readonly season_number?: number
   readonly episode_number?: number
   readonly status_message?: string
+  readonly titles?: readonly { readonly title: string }[]
   readonly results?: readonly TmdbStubResultItem[]
   readonly groups?: readonly TmdbStubEpisodeGroup[]
+  readonly seasons?: readonly {
+    readonly season_number: number
+    readonly name: string
+  }[]
+  readonly episodes?: readonly TmdbStubEpisode[]
 }
 
 interface TmdbStubEpisodeGroup {
@@ -41,10 +49,11 @@ interface TmdbStubEpisode {
 interface TmdbStubRoute {
   readonly urlIncludes: string
   readonly payload: TmdbStubPayload
+  readonly status?: number
 }
 
-const jsonResponse = (payload: TmdbStubPayload): Response =>
-  new Response(JSON.stringify(payload), { status: 200 })
+const jsonResponse = (payload: TmdbStubPayload, status = 200): Response =>
+  new Response(JSON.stringify(payload), { status })
 
 const createUrlRoutingFetch = (routes: readonly TmdbStubRoute[]) =>
   vi.fn(async (input: RequestInfo | URL) => {
@@ -55,8 +64,124 @@ const createUrlRoutingFetch = (routes: readonly TmdbStubRoute[]) =>
     if (!route) {
       return jsonResponse({ status_message: `No route for ${url}` })
     }
-    return jsonResponse(route.payload)
+    return jsonResponse(route.payload, route.status)
   })
+
+const BLEACH_TVDB_ORDER_GROUP_ID = "663fb548c10d4be3e80b2f6d"
+
+const bleachTvdbOrderGroupsRoute: TmdbStubRoute = {
+  urlIncludes: "/tv/30984/episode_groups",
+  payload: {
+    results: [
+      {
+        id: BLEACH_TVDB_ORDER_GROUP_ID,
+        name: "TVDB Order",
+        type: 1,
+      },
+    ],
+  },
+}
+
+/**
+ * Release S2E1 is TVDB numbering for canonical TMDB S1E21, the first episode
+ * of TVDB order group 2, while TMDB season 2 holds the later arc.
+ */
+const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
+  createUrlRoutingFetch([
+    {
+      urlIncludes: "/search/tv?",
+      payload: {
+        results: [
+          {
+            id: 30984,
+            name: "Bleach",
+            first_air_date: "2004-10-05",
+            poster_path: "/bleach-tybw-show.jpg",
+          },
+        ],
+      },
+    },
+    {
+      urlIncludes: "/tv/30984/season/1/episode/21",
+      payload: {
+        id: 1001,
+        name: "The Entry",
+        still_path: "/bleach-s1e21.jpg",
+        season_number: 1,
+        episode_number: 21,
+      },
+    },
+    {
+      urlIncludes: "/tv/30984/season/2/episode/1",
+      payload: {
+        id: 2001,
+        name: "The Sample Premiere",
+        still_path: "/bleach-s2e1.jpg",
+        season_number: 2,
+        episode_number: 1,
+      },
+    },
+    {
+      urlIncludes: "/tv/30984/season/1",
+      payload: {
+        id: 3001,
+        name: "Bleach",
+        poster_path: "/bleach-original-season.jpg",
+        season_number: 1,
+      },
+    },
+    {
+      urlIncludes: "/tv/30984/season/2",
+      payload: {
+        id: 3002,
+        name: "Thousand-Year Blood War",
+        poster_path: "/bleach-tybw-season.jpg",
+        season_number: 2,
+      },
+    },
+    episodeGroupsRoute,
+    {
+      urlIncludes: `/tv/episode_group/${BLEACH_TVDB_ORDER_GROUP_ID}`,
+      payload: {
+        groups: [
+          {
+            name: "Substitute Shinigami",
+            order: 1,
+            episodes: [
+              {
+                id: 1000,
+                name: "Substitute Shinigami",
+                order: 0,
+                season_number: 1,
+                episode_number: 1,
+              },
+            ],
+          },
+          {
+            name: "The Entry",
+            order: 2,
+            episodes: [
+              {
+                id: 1001,
+                name: "The Entry",
+                order: 0,
+                season_number: 1,
+                episode_number: 21,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ])
+
+const bleachShowCandidate = {
+  providerId: 30984,
+  title: "Bleach",
+  year: 2004,
+  mediaKind: "tv",
+  posterPath: "/bleach-tybw-show.jpg",
+}
 
 describe("Media artwork lookup", () => {
   it("returns empty results when the provider credential is absent", async () => {
@@ -77,7 +202,14 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/search/movie?",
         payload: {
-          results: [{ id: 42, title: "Example Movie", poster_path: "/m.jpg" }],
+          results: [
+            {
+              id: 42,
+              title: "Example Movie",
+              release_date: "2026-01-01",
+              poster_path: "/m.jpg",
+            },
+          ],
         },
       },
       {
@@ -101,11 +233,12 @@ describe("Media artwork lookup", () => {
       {
         posterPath: "/m.jpg",
         genres: ["Thriller"],
-        identity: { providerId: 42, title: "Example Movie" },
+        identity: { providerId: 42, title: "Example Movie", year: 2026 },
         candidates: [
           {
             providerId: 42,
             title: "Example Movie",
+            year: 2026,
             mediaKind: "movie",
             posterPath: "/m.jpg",
           },
@@ -212,6 +345,147 @@ describe("Media artwork lookup", () => {
         ],
       },
     ])
+  })
+
+  it("maps a release season through the TVDB order group", async () => {
+    const fetch = createBleachArtworkFetch(bleachTvdbOrderGroupsRoute)
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 2,
+          episodeNumber: 1,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/bleach-original-season.jpg",
+        stillPath: "/bleach-s1e21.jpg",
+        episodeTitle: "The Entry",
+        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        candidates: [bleachShowCandidate],
+      },
+    ])
+    const requestedUrls = fetch.mock.calls.map(([input]) => requestUrl(input))
+    expect(
+      requestedUrls.filter((url) =>
+        url.includes("/tv/30984/season/2/episode/1")
+      )
+    ).toEqual([])
+  })
+
+  it("maps a release season poster through the TVDB order group", async () => {
+    const fetch = createBleachArtworkFetch(bleachTvdbOrderGroupsRoute)
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [{ mediaKind: "tv", title: "Bleach", year: 2004, seasonNumber: 2 }],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/bleach-original-season.jpg",
+        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        candidates: [bleachShowCandidate],
+      },
+    ])
+  })
+
+  it("keeps canonical coordinates when no TVDB order group exists", async () => {
+    const fetch = createBleachArtworkFetch({
+      urlIncludes: "/tv/30984/episode_groups",
+      payload: {
+        results: [{ id: "air-date-group", name: "Original Air Date", type: 1 }],
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 2,
+          episodeNumber: 1,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/bleach-tybw-season.jpg",
+        stillPath: "/bleach-s2e1.jpg",
+        episodeTitle: "The Sample Premiere",
+        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        candidates: [bleachShowCandidate],
+      },
+    ])
+  })
+
+  it("keeps canonical coordinates when the TVDB order group list fails", async () => {
+    const fetch = createBleachArtworkFetch({
+      urlIncludes: "/tv/30984/episode_groups",
+      payload: { status_message: "The resource was not found." },
+      status: 404,
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 2,
+          episodeNumber: 1,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/bleach-tybw-season.jpg",
+        stillPath: "/bleach-s2e1.jpg",
+        episodeTitle: "The Sample Premiere",
+        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        candidates: [bleachShowCandidate],
+      },
+    ])
+  })
+
+  it("fails instead of using canonical coordinates when the TVDB order group is rate limited", async () => {
+    const fetch = createBleachArtworkFetch({
+      urlIncludes: "/tv/30984/episode_groups",
+      payload: { status_message: "Too many requests." },
+      status: 429,
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 2,
+          episodeNumber: 1,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(results).toEqual([{ failed: true }])
   })
 
   it("resolves show posters through the tv search for tv title requests", async () => {
@@ -709,40 +983,734 @@ describe("Media artwork lookup", () => {
     ])
   })
 
-  it("retries without the year when the filename year hides the work", async () => {
+  it.each([
+    {
+      title: "Dr Dolittle",
+      canonicalTitle: "Doctor Dolittle",
+      alias: "Dr. Dolittle",
+      year: 1998,
+      providerId: 3050,
+      wrongId: 1624324,
+    },
+    {
+      title: "Harry Potter and the Sorcerer's Stone",
+      canonicalTitle: "Harry Potter and the Philosopher's Stone",
+      alias: "Harry Potter and the Sorcerer's Stone",
+      year: 2001,
+      providerId: 671,
+      wrongId: 99999,
+    },
+  ])(
+    "resolves the dated movie through the alternate title $title",
+    async ({ title, canonicalTitle, alias, year, providerId, wrongId }) => {
+      const fetch = createUrlRoutingFetch([
+        {
+          urlIncludes: `year=${year}`,
+          payload: {
+            results: [
+              {
+                id: providerId,
+                title: canonicalTitle,
+                release_date: `${year}-06-26`,
+                poster_path: "/correct.jpg",
+              },
+            ],
+          },
+        },
+        {
+          urlIncludes: `/movie/${providerId}/alternative_titles`,
+          payload: { titles: [{ title: alias }] },
+        },
+        {
+          urlIncludes: "/search/movie?",
+          payload: {
+            results: [{ id: wrongId, title, poster_path: "/wrong.jpg" }],
+          },
+        },
+      ])
+
+      const results = await lookupMediaArtwork(
+        { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+        [{ mediaKind: "movie", title, year }],
+        { fetch }
+      )
+
+      expect(results[0]).toMatchObject({
+        identity: { providerId, title: canonicalTitle, year },
+        posterPath: "/correct.jpg",
+      })
+    }
+  )
+
+  it.each([
+    { originalTitle: "Taksi Şoförü", expectedId: 103 },
+    { originalTitle: "Taxi Driver", expectedId: undefined },
+  ])(
+    "uses a unique original title to break a dated display-title tie %#",
+    async ({ originalTitle, expectedId }) => {
+      const fetch = createUrlRoutingFetch([
+        {
+          urlIncludes: "/search/movie?",
+          payload: {
+            results: [
+              {
+                id: 612176,
+                title: "Taxi Driver",
+                original_title: originalTitle,
+                release_date: "1976-09-01",
+                poster_path: "/turkish-film.jpg",
+              },
+              {
+                id: 103,
+                title: "Taxi Driver",
+                original_title: "Taxi Driver",
+                release_date: "1976-02-09",
+                poster_path: "/taxi-driver.jpg",
+              },
+            ],
+          },
+        },
+      ])
+      const [result] = await lookupMediaArtwork(
+        { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+        [{ mediaKind: "movie", title: "Taxi Driver", year: 1976 }],
+        { fetch }
+      )
+
+      expect(result?.identity?.providerId).toBe(expectedId)
+      expect(result?.candidates).toHaveLength(2)
+    }
+  )
+
+  it("offers undated and wrong-year movies as candidates without selecting a poster", async () => {
     const fetch = createUrlRoutingFetch([
       {
-        urlIncludes: "year=2099",
+        urlIncludes: "year=1998",
         payload: { results: [] },
       },
       {
         urlIncludes: "/search/movie?",
         payload: {
-          results: [{ id: 42, title: "Feature", poster_path: "/t.jpg" }],
+          results: [
+            { id: 42, title: "Feature", poster_path: "/undated.jpg" },
+            {
+              id: 43,
+              title: "Feature",
+              release_date: "2001-01-01",
+              poster_path: "/wrong-year.jpg",
+            },
+          ],
         },
       },
     ])
 
     const results = await lookupMediaArtwork(
       { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
-      [{ mediaKind: "movie", title: "Feature", year: 2099 }],
+      [{ mediaKind: "movie", title: "Feature", year: 1998 }],
       { fetch }
     )
 
     expect(results).toEqual([
       {
-        posterPath: "/t.jpg",
-        identity: { providerId: 42, title: "Feature" },
         candidates: [
           {
             providerId: 42,
             title: "Feature",
             mediaKind: "movie",
-            posterPath: "/t.jpg",
+            posterPath: "/undated.jpg",
+          },
+          {
+            providerId: 43,
+            title: "Feature",
+            year: 2001,
+            mediaKind: "movie",
+            posterPath: "/wrong-year.jpg",
           },
         ],
       },
     ])
-    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+interface TmdbPathRoute {
+  readonly payload: TmdbStubPayload
+  readonly status?: number
+}
+
+/**
+ * Routes by exact TMDB path. An unrouted path answers 404, which the adapter
+ * reads as a permanent miss, the same as TMDB does for a missing season.
+ */
+const createTmdbPathFetch = (routes: Record<string, TmdbPathRoute>) =>
+  vi.fn(async (input: RequestInfo | URL) => {
+    const { pathname } = new URL(requestUrl(input))
+    const route = routes[pathname.replace(/^\/3/, "")]
+    if (!route) {
+      return jsonResponse({ status_message: "Not found" }, 404)
+    }
+    return jsonResponse(route.payload, route.status)
+  })
+
+const KAIJU_SHOW_ID = 207468
+
+const kaijuSearchRoute: TmdbPathRoute = {
+  payload: {
+    results: [
+      {
+        id: KAIJU_SHOW_ID,
+        name: "Kaiju No. 8",
+        first_air_date: "2024-04-13",
+        poster_path: "/kaiju-show.jpg",
+      },
+    ],
+  },
+}
+
+const kaijuSeasonListRoute: TmdbPathRoute = {
+  payload: {
+    id: KAIJU_SHOW_ID,
+    seasons: [
+      { season_number: 0, name: "Specials" },
+      { season_number: 1, name: "Season 1" },
+    ],
+  },
+}
+
+const kaijuSpecialsRoute: TmdbPathRoute = {
+  payload: {
+    poster_path: "/kaiju-specials.jpg",
+    episodes: [
+      {
+        name: "Narumi's Week at Work - Day 1: The Platoon Leaders' Real Feelings",
+        episode_number: 33,
+        still_path: "/kaiju-s0e33.jpg",
+      },
+      {
+        name: "Narumi's Week at Work - Day 2: The Vice-Captain's Troubles",
+        episode_number: 34,
+        still_path: "/kaiju-s0e34.jpg",
+      },
+      {
+        name: "Recap - Episode 1",
+        episode_number: 1,
+        still_path: "/kaiju-s0e1.jpg",
+      },
+    ],
+  },
+}
+
+const kaijuSeason1Episodes = [
+  { name: "The Ambush", episode_number: 1, still_path: "/kaiju-s1e1.jpg" },
+  { name: "Rough Patch", episode_number: 14, still_path: "/kaiju-s1e14.jpg" },
+]
+
+const createKaijuFetch = ({
+  season1Episodes = kaijuSeason1Episodes,
+  extraRoutes = {},
+}: {
+  readonly season1Episodes?: readonly TmdbStubEpisode[]
+  readonly extraRoutes?: Record<string, TmdbPathRoute>
+} = {}) =>
+  createTmdbPathFetch({
+    "/search/tv": kaijuSearchRoute,
+    [`/tv/${KAIJU_SHOW_ID}`]: kaijuSeasonListRoute,
+    [`/tv/${KAIJU_SHOW_ID}/season/0`]: kaijuSpecialsRoute,
+    [`/tv/${KAIJU_SHOW_ID}/season/1`]: {
+      payload: {
+        id: 2071,
+        name: "Season 1",
+        season_number: 1,
+        poster_path: "/kaiju-season-1.jpg",
+        episodes: season1Episodes,
+      },
+    },
+    ...extraRoutes,
+  })
+
+const kaijuShowIdentity = {
+  providerId: KAIJU_SHOW_ID,
+  title: "Kaiju No. 8",
+  year: 2024,
+}
+
+const kaijuShowCandidate = {
+  ...kaijuShowIdentity,
+  mediaKind: "tv",
+  posterPath: "/kaiju-show.jpg",
+}
+
+const seasonEpisodeRequest = (
+  seasonNumber: number,
+  episodeNumber: number,
+  episodeTitle: string
+) => ({
+  title: "Kaiju No 8",
+  seasonNumber,
+  episodeNumber,
+  episodeTitle,
+})
+
+describe("Episode title fallback", () => {
+  it("matches a filename title to the episode TMDB files under Specials by suffix", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 1, "The Platoon Leaders Real Feelings")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-specials.jpg",
+        stillPath: "/kaiju-s0e33.jpg",
+        episodeTitle:
+          "Narumi's Week at Work - Day 1: The Platoon Leaders' Real Feelings",
+        seasonNumber: 0,
+        episodeNumber: 33,
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("prefers an exact title in another season over a suffix match", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        {
+          name: "The Platoon Leaders Real Feelings",
+          episode_number: 9,
+          still_path: "/kaiju-s1e9.jpg",
+        },
+      ],
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 3, "The Platoon Leaders Real Feelings")],
+      { fetch }
+    )
+
+    expect(results[0]).toMatchObject({
+      posterPath: "/kaiju-season-1.jpg",
+      stillPath: "/kaiju-s1e9.jpg",
+      episodeTitle: "The Platoon Leaders Real Feelings",
+      seasonNumber: 1,
+      episodeNumber: 9,
+    })
+  })
+
+  it("selects nothing when the title matches episodes in more than one place", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        {
+          name: "Hoshina's Week at Work - Day 2: The Vice-Captain's Troubles",
+          episode_number: 2,
+          still_path: "/kaiju-s1e2.jpg",
+        },
+      ],
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 2, "The Vice-Captains Troubles")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("does not search TMDB for a generic episode label", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 1, "Episode 1")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+    expect(
+      fetch.mock.calls.some(
+        (call) => new URL(requestUrl(call[0])).pathname === "/3/tv/207468"
+      )
+    ).toBe(false)
+  })
+
+  it("keeps the exact episode without any title search", async () => {
+    const fetch = createKaijuFetch({
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}/season/1/episode/14`]: {
+          payload: {
+            id: 9014,
+            name: "Rough Patch",
+            still_path: "/kaiju-exact-s1e14.jpg",
+            season_number: 1,
+            episode_number: 14,
+          },
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(1, 14, "Rough Patch")],
+      { fetch }
+    )
+
+    expect(results[0]).toMatchObject({
+      posterPath: "/kaiju-season-1.jpg",
+      stillPath: "/kaiju-exact-s1e14.jpg",
+      episodeTitle: "Rough Patch",
+    })
+    expect(results[0]).not.toHaveProperty("seasonNumber")
+    expect(
+      fetch.mock.calls.some((call) =>
+        new URL(requestUrl(call[0])).pathname.startsWith(
+          `/3/tv/${KAIJU_SHOW_ID}/season/0`
+        )
+      )
+    ).toBe(false)
+    expect(
+      fetch.mock.calls.some(
+        (call) =>
+          new URL(requestUrl(call[0])).pathname === `/3/tv/${KAIJU_SHOW_ID}`
+      )
+    ).toBe(false)
+  })
+
+  it("keeps the show poster when no episode title matches", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 3, "A Title Nobody Used")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("searches the show's seasons once for several titled episodes in a batch", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        seasonEpisodeRequest(4, 1, "The Platoon Leaders Real Feelings"),
+        seasonEpisodeRequest(4, 2, "The Vice-Captains Troubles"),
+      ],
+      { fetch }
+    )
+
+    expect(results.map((result) => result.stillPath)).toEqual([
+      "/kaiju-s0e33.jpg",
+      "/kaiju-s0e34.jpg",
+    ])
+    const pathnames = fetch.mock.calls.map(
+      (call) => new URL(requestUrl(call[0])).pathname
+    )
+    expect(
+      pathnames.filter((path) => path === `/3/tv/${KAIJU_SHOW_ID}`)
+    ).toHaveLength(1)
+    expect(
+      pathnames.filter((path) => path === `/3/tv/${KAIJU_SHOW_ID}/season/0`)
+    ).toHaveLength(1)
+  })
+
+  it("does not cache a poster-only result when the title search fails transiently", async () => {
+    const fetch = createKaijuFetch({
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}`]: {
+          payload: { status_message: "Try again" },
+          status: 503,
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 1, "The Platoon Leaders Real Feelings")],
+      { fetch }
+    )
+
+    expect(results).toEqual([{ failed: true }])
+  })
+
+  it("matches a single-word exact title to the Specials episode with the same name", async () => {
+    const fetch = createKaijuFetch({
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}/season/0`]: {
+          payload: {
+            poster_path: "/kaiju-specials.jpg",
+            episodes: [
+              {
+                name: "Special: Part 1",
+                episode_number: 2,
+                still_path: "/kaiju-s0e2.jpg",
+              },
+              {
+                name: "Special: Part 2",
+                episode_number: 3,
+                still_path: "/kaiju-s0e3.jpg",
+              },
+            ],
+          },
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 14, "Special Part 1")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-specials.jpg",
+        stillPath: "/kaiju-s0e2.jpg",
+        episodeTitle: "Special: Part 1",
+        seasonNumber: 0,
+        episodeNumber: 2,
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("does not match a single-word title that only ends an episode title", async () => {
+    const fetch = createKaijuFetch({
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}/season/0`]: {
+          payload: {
+            poster_path: "/kaiju-specials.jpg",
+            episodes: [
+              {
+                name: "Bonus Special Part 1",
+                episode_number: 2,
+                still_path: "/kaiju-s0e2.jpg",
+              },
+            ],
+          },
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 14, "Special Part 1")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("selects nothing when a single-word exact title appears in two seasons", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        {
+          name: "Special: Part 1",
+          episode_number: 2,
+          still_path: "/kaiju-s1e2.jpg",
+        },
+      ],
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}/season/0`]: {
+          payload: {
+            poster_path: "/kaiju-specials.jpg",
+            episodes: [
+              {
+                name: "Special: Part 1",
+                episode_number: 2,
+                still_path: "/kaiju-s0e2.jpg",
+              },
+            ],
+          },
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 14, "Special Part 1")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("resolves a short exact title to its unique episode in another season", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        { name: "Wall", episode_number: 19, still_path: "/kaiju-s1e19.jpg" },
+      ],
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 19, "Wall")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-season-1.jpg",
+        stillPath: "/kaiju-s1e19.jpg",
+        episodeTitle: "Wall",
+        seasonNumber: 1,
+        episodeNumber: 19,
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("keeps the show poster when a short exact title appears in two seasons", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        { name: "Wall", episode_number: 19, still_path: "/kaiju-s1e19.jpg" },
+      ],
+      extraRoutes: {
+        [`/tv/${KAIJU_SHOW_ID}/season/0`]: {
+          payload: {
+            poster_path: "/kaiju-specials.jpg",
+            episodes: [
+              {
+                name: "Wall",
+                episode_number: 3,
+                still_path: "/kaiju-s0e3.jpg",
+              },
+            ],
+          },
+        },
+      },
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 19, "Wall")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("does not match a short title that only ends a longer episode title", async () => {
+    const fetch = createKaijuFetch({
+      season1Episodes: [
+        {
+          name: "The Great Wall",
+          episode_number: 19,
+          still_path: "/kaiju-s1e19.jpg",
+        },
+      ],
+    })
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(2, 19, "Wall")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+  })
+
+  it("does not search TMDB for an episode label with a number", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 3, "Ep 3")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+    expect(
+      fetch.mock.calls.some(
+        (call) =>
+          new URL(requestUrl(call[0])).pathname === `/3/tv/${KAIJU_SHOW_ID}`
+      )
+    ).toBe(false)
+  })
+
+  it("does not search TMDB for a bare part label", async () => {
+    const fetch = createKaijuFetch()
+
+    const results = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(4, 2, "Part 2")],
+      { fetch }
+    )
+
+    expect(results).toEqual([
+      {
+        posterPath: "/kaiju-show.jpg",
+        identity: kaijuShowIdentity,
+        candidates: [kaijuShowCandidate],
+      },
+    ])
+    expect(
+      fetch.mock.calls.some((call) =>
+        new URL(requestUrl(call[0])).pathname.startsWith(
+          `/3/tv/${KAIJU_SHOW_ID}/season/0`
+        )
+      )
+    ).toBe(false)
+    expect(
+      fetch.mock.calls.some(
+        (call) =>
+          new URL(requestUrl(call[0])).pathname === `/3/tv/${KAIJU_SHOW_ID}`
+      )
+    ).toBe(false)
   })
 })

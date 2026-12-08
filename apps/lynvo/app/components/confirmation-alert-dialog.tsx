@@ -16,6 +16,8 @@ interface ConfirmationAlertDialogProps {
   title: ReactNode
   description: ReactNode
   media?: ReactNode
+  /** Extra content, such as form fields, between the text and the actions. */
+  children?: ReactNode
   confirmLabel: ReactNode
   onConfirm: () => void
   cancelLabel?: ReactNode | null
@@ -30,6 +32,7 @@ export function ConfirmationAlertDialog({
   title,
   description,
   media,
+  children,
   confirmLabel,
   onConfirm,
   cancelLabel = "Cancel",
@@ -44,6 +47,7 @@ export function ConfirmationAlertDialog({
       <AlertDialogContent initialFocus={cancelRef} size="hero">
         {media}
         <AlertDialogHeroHeader title={title} description={description} />
+        {children}
         <div className="mt-4 flex w-full flex-col gap-3">
           <AlertDialogAction
             size="lg"

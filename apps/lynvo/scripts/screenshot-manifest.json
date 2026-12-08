@@ -1189,13 +1189,689 @@
       "framing": false
     },
     {
+      "name": "library-view-list",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-site-content] section[aria-labelledby^='save-section-']:nth-child(-n+2){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "section[aria-labelledby^='save-section-'] h2:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["list-view"],
+      "theme": "light",
+      "output": "public/images/homepage/library-view-list.webp",
+      "framing": false
+    },
+    {
+      "name": "library-view-list-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-site-content] section[aria-labelledby^='save-section-']:nth-child(-n+2){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "section[aria-labelledby^='save-section-'] h2:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["list-view"],
+      "theme": "dark",
+      "output": "public/images/homepage/library-view-list-dark.webp",
+      "framing": false
+    },
+    {
+      "name": "library-view-gallery",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "[data-testid='gallery-save-item']:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "light",
+      "output": "public/images/homepage/library-view-gallery.webp",
+      "framing": false,
+      "requiredImages": [
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Hunter x Hunter (2011) S01",
+        "Artwork for Oppenheimer (2023)",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for The Green Mile (1999)"
+      ]
+    },
+    {
+      "name": "library-view-gallery-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "[data-testid='gallery-save-item']:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "dark",
+      "output": "public/images/homepage/library-view-gallery-dark.webp",
+      "framing": false,
+      "requiredImages": [
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Hunter x Hunter (2011) S01",
+        "Artwork for Oppenheimer (2023)",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for The Green Mile (1999)"
+      ]
+    },
+    {
+      "name": "library-view-list-phone",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-site-content] section[aria-labelledby^='save-section-']:nth-child(-n+2){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "section[aria-labelledby^='save-section-'] h2:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["list-view"],
+      "theme": "light",
+      "output": "public/images/homepage/library-view-list-phone.webp",
+      "framing": false
+    },
+    {
+      "name": "library-view-list-phone-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-site-content] section[aria-labelledby^='save-section-']:nth-child(-n+2){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "section[aria-labelledby^='save-section-'] h2:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["list-view"],
+      "theme": "dark",
+      "output": "public/images/homepage/library-view-list-phone-dark.webp",
+      "framing": false
+    },
+    {
+      "name": "library-view-gallery-phone",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "[data-testid='gallery-save-item']:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "light",
+      "output": "public/images/homepage/library-view-gallery-phone.webp",
+      "framing": false,
+      "requiredImages": [
+        "Artwork for Hunter x Hunter (2011) S01",
+        "Artwork for Oppenheimer (2023)",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Dark Knight (2008)"
+      ]
+    },
+    {
+      "name": "library-view-gallery-phone-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureTarget": {
+        "selector": "[data-site-content]"
+      },
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "selector": "[data-testid='gallery-save-item']:visible",
+            "index": 0
+          }
+        }
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "dark",
+      "output": "public/images/homepage/library-view-gallery-phone-dark.webp",
+      "framing": false,
+      "requiredImages": [
+        "Artwork for Hunter x Hunter (2011) S01",
+        "Artwork for Oppenheimer (2023)",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Dark Knight (2008)"
+      ]
+    },
+    {
+      "name": "home-hero-app",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for 12 Angry Men"
+          }
+        }
+      ],
+      "requiredImages": [
+        "Artwork for 12 Angry Men (1957)",
+        "Artwork for Taxi Driver (1976)",
+        "Artwork for Mindhunter (2017) S01",
+        "Artwork for When Life Gives You Tangerines (2025) S01",
+        "Artwork for Breaking Bad (2008) S01"
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "light",
+      "output": "public/images/homepage/home-hero-app.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-064"
+      }
+    },
+    {
+      "name": "home-hero-app-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for 12 Angry Men"
+          }
+        }
+      ],
+      "requiredImages": [
+        "Artwork for 12 Angry Men (1957)",
+        "Artwork for Taxi Driver (1976)",
+        "Artwork for Mindhunter (2017) S01",
+        "Artwork for When Life Gives You Tangerines (2025) S01",
+        "Artwork for Breaking Bad (2008) S01"
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "dark",
+      "output": "public/images/homepage/home-hero-app-dark.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-064"
+      }
+    },
+    {
+      "name": "home-hero-app-phone",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for 12 Angry Men"
+          }
+        }
+      ],
+      "requiredImages": [
+        "Artwork for 12 Angry Men (1957)",
+        "Artwork for Taxi Driver (1976)",
+        "Artwork for Mindhunter (2017) S01",
+        "Artwork for When Life Gives You Tangerines (2025) S01",
+        "Artwork for Breaking Bad (2008) S01"
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "light",
+      "output": "public/images/homepage/home-hero-app-phone.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-065"
+      }
+    },
+    {
+      "name": "home-hero-app-phone-dark",
+      "seedScenario": "docs",
+      "route": "/save",
+      "context": "phone",
+      "viewport": {
+        "width": 412,
+        "height": 924,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for 12 Angry Men"
+          }
+        }
+      ],
+      "requiredImages": [
+        "Artwork for 12 Angry Men (1957)",
+        "Artwork for Taxi Driver (1976)",
+        "Artwork for Mindhunter (2017) S01",
+        "Artwork for When Life Gives You Tangerines (2025) S01",
+        "Artwork for Breaking Bad (2008) S01"
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "theme": "dark",
+      "output": "public/images/homepage/home-hero-app-phone-dark.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-065"
+      }
+    },
+    {
+      "name": "sources-proxy-key",
+      "seedScenario": "docs",
+      "route": "/settings/proxy",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-slot=\"dialog-content\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/proxy",
+          "expectVisible": {
+            "role": "button",
+            "name": "Scrape.do key actions"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Scrape.do key actions"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Change key"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Change key"
+          },
+          "expectVisible": {
+            "text": "Scrape.do API token",
+            "exact": true
+          }
+        }
+      ],
+      "theme": "light",
+      "output": "public/images/homepage/sources-proxy-key.webp",
+      "framing": false,
+      "captureStyles": "[data-slot=\"dialog-content\"]{border-radius:0!important;border:0!important;outline:0!important;box-shadow:none!important;--tw-ring-shadow:0 0 #0000!important;--tw-ring-offset-shadow:0 0 #0000!important;translate:none!important;top:0!important;left:0!important}"
+    },
+    {
+      "name": "sources-proxy-key-dark",
+      "seedScenario": "docs",
+      "route": "/settings/proxy",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-slot=\"dialog-content\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/proxy",
+          "expectVisible": {
+            "role": "button",
+            "name": "Scrape.do key actions"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Scrape.do key actions"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Change key"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Change key"
+          },
+          "expectVisible": {
+            "text": "Scrape.do API token",
+            "exact": true
+          }
+        }
+      ],
+      "theme": "dark",
+      "output": "public/images/homepage/sources-proxy-key-dark.webp",
+      "framing": false,
+      "captureStyles": "[data-slot=\"dialog-content\"]{border-radius:0!important;border:0!important;outline:0!important;box-shadow:none!important;--tw-ring-shadow:0 0 #0000!important;--tw-ring-offset-shadow:0 0 #0000!important;translate:none!important;top:0!important;left:0!important}"
+    },
+    {
+      "name": "sources-usage",
+      "seedScenario": "docs",
+      "route": "/settings/usage",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-screenshot-target=\"usage-settings\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/usage",
+          "expectVisible": {
+            "role": "button",
+            "name": "Expand Lynvo Plugin Server usage",
+            "index": 0
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Expand Lynvo Plugin Server usage",
+            "index": 0
+          },
+          "expectVisible": {
+            "role": "heading",
+            "name": "Monthly usage limit",
+            "index": 0
+          }
+        }
+      ],
+      "theme": "light",
+      "output": "public/images/homepage/sources-usage.webp",
+      "framing": false
+    },
+    {
+      "name": "sources-usage-dark",
+      "seedScenario": "docs",
+      "route": "/settings/usage",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-screenshot-target=\"usage-settings\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/usage",
+          "expectVisible": {
+            "role": "button",
+            "name": "Expand Lynvo Plugin Server usage",
+            "index": 0
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Expand Lynvo Plugin Server usage",
+            "index": 0
+          },
+          "expectVisible": {
+            "role": "heading",
+            "name": "Monthly usage limit",
+            "index": 0
+          }
+        }
+      ],
+      "theme": "dark",
+      "output": "public/images/homepage/sources-usage-dark.webp",
+      "framing": false
+    },
+    {
+      "name": "sources-plugins",
+      "seedScenario": "docs",
+      "route": "/settings/plugins",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-screenshot-target=\"plugins-settings\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/plugins",
+          "expectVisible": {
+            "role": "heading",
+            "name": "Plugins"
+          }
+        },
+        {
+          "action": "scrollIntoView",
+          "target": {
+            "text": "Custom Plugin Servers",
+            "exact": true
+          },
+          "expectVisible": {
+            "text": "Custom Plugin Servers",
+            "exact": true
+          }
+        }
+      ],
+      "theme": "light",
+      "output": "public/images/homepage/sources-plugins.webp",
+      "framing": false
+    },
+    {
+      "name": "sources-plugins-dark",
+      "seedScenario": "docs",
+      "route": "/settings/plugins",
+      "context": "desktop",
+      "captureTarget": {
+        "selector": "[data-screenshot-target=\"plugins-settings\"]"
+      },
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/plugins",
+          "expectVisible": {
+            "role": "heading",
+            "name": "Plugins"
+          }
+        },
+        {
+          "action": "scrollIntoView",
+          "target": {
+            "text": "Custom Plugin Servers",
+            "exact": true
+          },
+          "expectVisible": {
+            "text": "Custom Plugin Servers",
+            "exact": true
+          }
+        }
+      ],
+      "theme": "dark",
+      "output": "public/images/homepage/sources-plugins-dark.webp",
+      "framing": false
+    },
+    {
       "name": "marketing-homepage-desktop",
       "seedScenario": "none",
       "route": "/",
       "context": "desktop",
       "captureStyles": "[data-site-header]{display:none!important}",
       "captureTarget": {
-        "selector": ".home-screenshot-stage"
+        "selector": "[data-capture-target=\"library-views\"]"
       },
       "viewport": {
         "width": 1470,
@@ -1225,7 +1901,7 @@
       "context": "phone",
       "captureStyles": "[data-site-header]{display:none!important}",
       "captureTarget": {
-        "selector": ".home-screenshot-stage"
+        "selector": "[data-capture-target=\"library-views\"]"
       },
       "viewport": {
         "width": 412,
@@ -1301,6 +1977,218 @@
         "mode": "postprocess",
         "theme": "aurora-061"
       }
+    },
+    {
+      "name": "changelog-2026-10-22-gallery-overview",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for 12 Angry Men"
+          }
+        }
+      ],
+      "requiredImages": [
+        "Artwork for 12 Angry Men (1957)",
+        "Artwork for Taxi Driver (1976)",
+        "Artwork for Mindhunter (2017) S01",
+        "Artwork for When Life Gives You Tangerines (2025) S01",
+        "Artwork for Breaking Bad (2008) S01"
+      ],
+      "setup": ["general-settings", "list-to-gallery"],
+      "output": "app/features/site/changelog/images/2026-10-22-gallery-overview.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-10-22-gallery-seasons",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "View TV Shows"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "View TV Shows"
+          },
+          "expectVisible": {
+            "role": "heading",
+            "name": "TV Shows"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Mindhunter"
+          },
+          "expectVisible": {
+            "role": "button",
+            "name": "Season 01, new"
+          }
+        }
+      ],
+      "requiredImages": ["Artwork for Mindhunter"],
+      "setup": ["general-settings", "list-to-gallery"],
+      "output": "app/features/site/changelog/images/2026-10-22-gallery-seasons.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-10-18-expired-playable-link",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "label": "Link"
+          }
+        },
+        {
+          "action": "scrollIntoView",
+          "target": {
+            "text": "The Godfather Part II (1974)",
+            "exact": false
+          },
+          "expectVisible": {
+            "selector": "[aria-label=\"Estimated: Playable link may have expired\"]",
+            "index": 1
+          }
+        }
+      ],
+      "preserveScrollPosition": true,
+      "setup": ["list-view"],
+      "output": "app/features/site/changelog/images/2026-10-18-expired-playable-link.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-10-18-proxy-settings",
+      "seedScenario": "none",
+      "route": "/settings/proxy",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/proxy",
+          "expectVisible": {
+            "role": "button",
+            "name": "Scrape.do key actions"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-10-18-proxy-settings.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-08-31-library-view-setting",
+      "seedScenario": "none",
+      "route": "/settings/general",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/general",
+          "expectVisible": {
+            "role": "radio",
+            "name": "Gallery view"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-08-31-library-view-setting.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-08-31-plugin-usage-details",
+      "seedScenario": "none",
+      "route": "/settings/usage",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/usage",
+          "expectVisible": {
+            "role": "heading",
+            "name": "Custom Plugin Server usage"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-08-31-plugin-usage-details.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-08-08-player-selection",
+      "seedScenario": "none",
+      "route": "/settings/player",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/player",
+          "expectVisible": {
+            "role": "heading",
+            "name": "Player"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-08-08-player-selection.webp",
+      "framing": false
     }
   ],
   "setups": {

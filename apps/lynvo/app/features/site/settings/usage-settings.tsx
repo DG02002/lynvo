@@ -51,12 +51,12 @@ const formatResetDate = (resetsAt?: string): string | undefined =>
 const UsageSummary = ({
   label,
   limitLabel = "Monthly usage limit",
-  remainingPercent,
+  usedPercent,
   resetsAt,
 }: {
   label: string
   limitLabel?: string
-  remainingPercent: number
+  usedPercent: number
   resetsAt?: string
 }) => {
   const resetDate = formatResetDate(resetsAt)
@@ -64,10 +64,10 @@ const UsageSummary = ({
   return (
     <SettingsUsageMeter
       title={<SettingsHeadingText as="h4">{limitLabel}</SettingsHeadingText>}
-      trailing={`${remainingPercent}% remaining`}
+      trailing={`${usedPercent}% used`}
       progress={{
-        value: remainingPercent,
-        label: `${label} monthly usage remaining`,
+        value: usedPercent,
+        label: `${label} monthly usage`,
       }}
       footer={
         resetDate && (
@@ -80,9 +80,9 @@ const UsageSummary = ({
   )
 }
 
-const remainingPercentOfTotal = (total: UsageReadTotal): number =>
+const usedPercentOfTotal = (total: UsageReadTotal): number =>
   total.limit > 0
-    ? clampPercentage(Math.round(100 - (total.used / total.limit) * 100))
+    ? clampPercentage(Math.round((total.used / total.limit) * 100))
     : 0
 
 const UsageItem = ({
@@ -136,7 +136,7 @@ const UsageServerGroup = ({
 }) => (
   <SettingsDisclosure
     label={`${name} usage`}
-    contentClassName="flex flex-col gap-2 pb-4"
+    contentClassName="flex flex-col gap-2 py-4"
     renderHeader={(disclosureButton) => (
       <SettingsRow className="gap-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -269,7 +269,7 @@ export const UsageSettings = ({
             )}
             <UsageSummary
               label="Lynvo Plugin Server"
-              remainingPercent={remainingPercentOfTotal(snapshot.lynvo.total)}
+              usedPercent={usedPercentOfTotal(snapshot.lynvo.total)}
               resetsAt={snapshot.lynvo.resetsAt}
             />
             {lynvoSystemEntries.length > 0 && (
@@ -327,7 +327,7 @@ export const UsageSettings = ({
                     <UsageSummary
                       label={group.serverName}
                       limitLabel="Usage limit"
-                      remainingPercent={group.remainingPercent}
+                      usedPercent={group.usedPercent}
                       resetsAt={group.resetsAt}
                     />
                     {systemEntries.length > 0 && (

@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
+import { constants as osConstants } from "node:os"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -189,15 +190,15 @@ export const waitForLocalServer = async ({
 }
 
 // `pnpm dev` builds the workspace protocol package before invoking this
-// launcher; keep the fixture Workers on that entry path for module resolution.
+// launcher. The fixture Workers run the Plugin Server's own wrangler from its
+// package directory, as `pnpm --filter ... exec` would, but stay in the
+// launcher's process group: Ctrl-C in a terminal signals that group, and when
+// pnpm runs without a terminal its watchdog ends the group if pnpm is killed.
+// A Worker in a group of its own outlived both.
 const spawnSeedFixtureWorker = (fixtureWorker) =>
   spawn(
-    "pnpm",
+    "node_modules/.bin/wrangler",
     [
-      "--filter",
-      "@lynvo/lynvo-plugin-server",
-      "exec",
-      "wrangler",
       "dev",
       "--config",
       "wrangler.jsonc",
@@ -211,20 +212,22 @@ const spawnSeedFixtureWorker = (fixtureWorker) =>
       `PLUGIN_SERVER_DISPLAY_NAME:${fixtureWorker.displayName}`,
     ],
     {
-      stdio: "inherit",
-      // A detached process group lets the stop path signal the whole pnpm,
-      // wrangler, and workerd chain; pnpm alone does not forward signals.
-      detached: true,
+      cwd: fileURLToPath(
+        new URL("../../lynvo-plugin-server/", import.meta.url)
+      ),
+      // Without terminal input, wrangler skips its hotkeys. They put the
+      // terminal in raw mode, where Ctrl-C reaches one wrangler as a keypress
+      // instead of signalling the app and every other Worker.
+      stdio: ["ignore", "inherit", "inherit"],
     }
   )
 
 const signalSeedFixtureWorker = (fixtureProcess, signal) => {
   try {
-    // SIGINT to the group matches Ctrl-C, which wrangler dev handles by
-    // shutting down cleanly.
-    process.kill(-fixtureProcess.pid, signal)
+    // wrangler dev handles SIGINT like Ctrl-C and stops its workerd children.
+    process.kill(fixtureProcess.pid, signal)
   } catch {
-    // The fixture Worker process group already exited.
+    // The fixture Worker already exited.
   }
 }
 
@@ -234,10 +237,9 @@ const stopSeedFixtureWorker = (fixtureProcess) => {
 
 const FIXTURE_STOP_TIMEOUT_MS = 15_000
 
-// The fixture runs under two pnpm layers that print their own shutdown noise
-// (ELIFECYCLE 130 and ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL), so a pending failure
-// message must wait for the teardown to finish. Otherwise the noise lands
-// after the failure and reads like the dev session crashed on its own.
+// wrangler prints its own shutdown output, so a pending failure message must
+// wait for the teardown to finish. Otherwise that output lands after the
+// failure and reads like the dev session crashed on its own.
 const stopSeedFixtureWorkerAndWait = async (fixtureProcess) => {
   if (fixtureProcess.exitCode !== null || fixtureProcess.signalCode !== null) {
     return
@@ -423,9 +425,9 @@ export const seedLocalDevelopmentEnvironment = async (
     runSeed = runSeedProcess,
     stopWorkers = stopSeedFixtureWorkers,
     write = writeMessage,
+    spawnedWorkers = [],
   } = {}
 ) => {
-  const spawnedWorkers = []
   const stopSpawnedWorkers = () => {
     for (const worker of spawnedWorkers) {
       stopSeedFixtureWorker(worker.process)
@@ -473,6 +475,37 @@ export const seedLocalDevelopmentEnvironment = async (
   }
 }
 
+const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"]
+
+// The seeding Plugin Servers run in their own process groups, so Ctrl-C in the
+// terminal never reaches them, and Node's default signal handling would exit
+// this launcher before it could stop them. Handling the signal here stops the
+// app and every spawned Worker, then exits once they are all gone.
+const stopEverythingOnSignal = (devProcess, spawnedWorkers) => {
+  let shutdown
+  const handleSignal = (signal) => {
+    if (shutdown) {
+      return
+    }
+    writeMessage("Stopping the app and the seeding Plugin Servers…")
+    if (devProcess.exitCode === null && devProcess.signalCode === null) {
+      devProcess.kill(signal)
+    }
+    shutdown = Promise.all([
+      stopSeedFixtureWorkers(spawnedWorkers),
+      devProcess.exitCode === null && devProcess.signalCode === null
+        ? waitForProcessExit(devProcess, FIXTURE_STOP_TIMEOUT_MS)
+        : undefined,
+    ]).then(() => {
+      process.exit(128 + osConstants.signals[signal])
+    })
+  }
+  for (const signal of SHUTDOWN_SIGNALS) {
+    process.on(signal, handleSignal)
+  }
+  return () => shutdown !== undefined
+}
+
 const runLauncher = () => {
   const seedStartup = readSeedStartup()
 
@@ -506,12 +539,13 @@ const runLauncher = () => {
         stdio: "inherit",
         shell: true,
       })
+      const spawnedWorkers = []
+      const isShuttingDown = stopEverythingOnSignal(devProcess, spawnedWorkers)
 
       if (isSeedEnabled) {
-        seedLocalDevelopmentEnvironment(
-          seedStartup.appOrigin,
-          devProcess
-        ).catch((cause) => {
+        seedLocalDevelopmentEnvironment(seedStartup.appOrigin, devProcess, {
+          spawnedWorkers,
+        }).catch((cause) => {
           writeFailure(
             `Seeding failed: ${cause instanceof Error ? cause.message : String(cause)}`
           )
@@ -522,6 +556,9 @@ const runLauncher = () => {
       }
 
       devProcess.on("exit", (exitCode, signal) => {
+        if (isShuttingDown()) {
+          return
+        }
         if (signal) {
           process.kill(process.pid, signal)
           return

@@ -250,12 +250,14 @@ describe("d1 links", () => {
 
       const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
       const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
-      const requestId = `background-link-extraction:${queued.id}:1`
+      const requestId = expect.stringContaining(
+        `background-link-extraction:${queued.id}:1:`
+      )
 
       expect(extract).toHaveBeenCalledWith(
         expect.objectContaining({ requestId })
       )
-      expect(metadata.debugLog.at(-1)?.requestId).toBe(requestId)
+      expect(metadata.debugLog.at(-1)?.requestId).toEqual(requestId)
     } finally {
       getRuntimeSpy.mockRestore()
       await runtime.dispose()

@@ -1,5 +1,5 @@
 import { useTheme } from "next-themes"
-import { useId } from "react"
+import { useId, useSyncExternalStore } from "react"
 
 import {
   Select,
@@ -34,8 +34,18 @@ const appearanceOptions = [
   { value: "light", label: "Light" },
 ] as const
 
+const subscribeToNothing = () => () => {}
+
 export const GeneralSettings = () => {
-  const { theme = "system", setTheme } = useTheme()
+  const { theme: storedTheme, setTheme } = useTheme()
+  // next-themes reads the stored choice from localStorage, which the server
+  // cannot see, so show "System" until hydration to keep both renders equal.
+  const isHydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  )
+  const theme = (isHydrated ? storedTheme : undefined) ?? "system"
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const shouldAskBeforeMarkingAsWatched = useShouldAskBeforeMarkingAsWatched()
   const mediaView = useMediaView()

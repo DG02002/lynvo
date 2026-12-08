@@ -1,6 +1,6 @@
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
-import { useMediaArtwork } from "~/features/links/media-artwork"
+import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 
@@ -56,10 +56,14 @@ export const SeasonArtworkPanel = ({
   displayTitle,
   artworkRequest,
 }: SeasonArtworkPanelProps) => {
-  const artwork = useMediaArtwork(artworkRequest)
+  const lookup = useMediaArtworkLookup(artworkRequest)
+  const artwork = lookup.artwork ?? undefined
   const imagePath = artwork?.stillPath ?? artwork?.posterPath
   const imageType = artwork?.stillPath ? "still" : "poster"
-  const isArtworkPending = artworkRequest !== undefined && artwork === undefined
+  const isArtworkPending =
+    artworkRequest !== undefined &&
+    lookup.artwork === undefined &&
+    !lookup.isFailed
   const genres = artwork?.genres
   const contentRating = artwork?.contentRating
   const displayContentRating =

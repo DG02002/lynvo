@@ -2,7 +2,9 @@ import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import { GitHubMark, TelegramMark } from "~/components/brand-marks"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { GITHUB_ISSUES_URL, TELEGRAM_SUPPORT_URL } from "~/lib/support-links"
+import { cn } from "~/lib/utils"
 
 import type { Route } from "./+types/_site.help-center"
 
@@ -37,7 +39,7 @@ export const meta = (_: Route.MetaArgs) => [
 ]
 
 const HelpCenter = () => (
-  <div className="w-full px-6 py-12 md:px-8 lg:px-10 xl:px-14">
+  <div className={cn(PAGE_GUTTER_CLASS, "w-full py-12")}>
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-10 sm:gap-12">
       <header className="flex flex-col items-center gap-4 text-center">
         <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">

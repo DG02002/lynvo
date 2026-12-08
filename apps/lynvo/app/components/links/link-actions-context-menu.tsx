@@ -1,8 +1,9 @@
 import {
   ArrowUpRight01Icon,
-  CopyIcon,
+  Copy01Icon,
   Delete02Icon,
-  EllipsisIcon,
+  MoreHorizontalIcon,
+  Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
@@ -21,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { PLAYER_DEFINITIONS, type PlayerDefinition } from "~/lib/player-utils"
-import { showLinkCopiedToast } from "~/lib/toast-notifications"
+import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 interface LinkActionsRemoveRequest {
   readonly url: string
@@ -31,8 +32,10 @@ interface LinkActionsRemoveRequest {
 
 interface LinkActionsDotMenuProps {
   itemLabel: string
-  onCopyLink: () => void
+  onCopyLink: () => void | Promise<void>
+  resolveCopyLink?: () => Promise<string>
   onOpenInPlayer: (player: PlayerDefinition) => void
+  onRefresh?: () => void
   isPlayable?: boolean
   removeRequest?: LinkActionsRemoveRequest
   removeLabel?: string
@@ -41,15 +44,44 @@ interface LinkActionsDotMenuProps {
 export function LinkActionsDotMenu({
   itemLabel,
   onCopyLink,
+  resolveCopyLink,
   onOpenInPlayer,
+  onRefresh,
   isPlayable = true,
   removeRequest,
   removeLabel = "Remove saved link",
 }: LinkActionsDotMenuProps) {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
-  const handleCopy = () => {
-    onCopyLink()
-    showLinkCopiedToast()
+  const handleCopy = async () => {
+    try {
+      if (resolveCopyLink) {
+        const text = resolveCopyLink()
+        if (globalThis.ClipboardItem && navigator.clipboard?.write) {
+          // Start the clipboard write during the click, before a network wait
+          // can expire the browser's activation for this clipboard command.
+          await Promise.all([
+            text,
+            navigator.clipboard.write([
+              new ClipboardItem({
+                "text/plain": text.then(
+                  (value) => new Blob([value], { type: "text/plain" })
+                ),
+              }),
+            ]),
+          ])
+        } else {
+          await navigator.clipboard.writeText(await text)
+        }
+      } else {
+        await onCopyLink()
+      }
+      showLinkCopiedToast()
+    } catch (error) {
+      showErrorToast({
+        title: "Couldn’t copy the link",
+        description: error instanceof Error ? error.message : undefined,
+      })
+    }
   }
 
   return (
@@ -61,16 +93,22 @@ export function LinkActionsDotMenu({
             look="media-row"
             onClick={(event) => event.stopPropagation()}
           >
-            <HugeiconsIcon icon={EllipsisIcon} />
+            <HugeiconsIcon icon={MoreHorizontalIcon} />
             <span className="sr-only">Open menu for {itemLabel}</span>
           </MenuTriggerButton>
         }
       />
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onClick={handleCopy}>
-          <HugeiconsIcon icon={CopyIcon} />
+        <DropdownMenuItem onClick={() => void handleCopy()}>
+          <HugeiconsIcon icon={Copy01Icon} />
           Copy link
         </DropdownMenuItem>
+        {onRefresh && (
+          <DropdownMenuItem onClick={onRefresh}>
+            <HugeiconsIcon icon={Refresh01Icon} />
+            Refresh
+          </DropdownMenuItem>
+        )}
         {isPlayable && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>

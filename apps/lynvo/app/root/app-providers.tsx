@@ -65,7 +65,8 @@ export const AppProviders = ({
           {(ensureIdentityIsSafe) => (
             <RealtimeProvider
               user={providerUser}
-              onConnectionOpen={() => void ensureIdentityIsSafe()}
+              onConnectionOpen={ensureIdentityIsSafe}
+              onConnectionFailed={ensureIdentityIsSafe}
               onSessionRevoked={handleSessionRevoked}
             >
               <SettingsDataCacheSynchronization userId={userId} />

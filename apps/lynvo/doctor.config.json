@@ -27,10 +27,7 @@
         "rules": ["react-doctor/only-export-components"]
       },
       {
-        "files": [
-          "app/features/site/content/privacy-policy-content.tsx",
-          "app/features/site/home/home-save-demo.tsx"
-        ],
+        "files": ["app/features/site/content/privacy-policy-content.tsx"],
         "rules": ["react-doctor/no-giant-component"]
       }
     ]

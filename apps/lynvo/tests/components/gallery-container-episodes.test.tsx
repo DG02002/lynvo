@@ -108,7 +108,9 @@ describe("Gallery episode containers", () => {
         />
       </SaveListSessionTestProvider>
     )
-    expect(screen.getByText("1. One Year Later")).toBeInTheDocument()
+    expect(
+      await screen.findByText("1. Provider Episode Title")
+    ).toBeInTheDocument()
     const image = await waitFor(() => {
       const still = document.querySelector('img[src*="episode.jpg"]')
       expect(still).toBeTruthy()

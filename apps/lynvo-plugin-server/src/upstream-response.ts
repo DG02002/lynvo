@@ -16,6 +16,7 @@ import { assertSafeUpstreamUrl } from "./url-policy"
 
 const REDIRECT_CREDENTIAL_HEADERS = [
   "Authorization",
+  "Cookie",
   "od-protected-token",
 ] as const
 
@@ -23,6 +24,7 @@ export class UpstreamPolicyError extends Error {}
 
 export interface FetchValidatedUpstreamOptions {
   readonly timeoutMs?: number
+  readonly maxRedirects?: number | undefined
 }
 
 const validateUpstreamUrl = (targetUrl: string): URL => {
@@ -64,7 +66,7 @@ export const fetchValidatedUpstream = (
   withUpstreamErrors(() =>
     fetchValidatedRedirects(targetUrl, options, {
       validateUrl: (value) => validateUpstreamUrl(value.toString()),
-      maxRedirects: UPSTREAM_REDIRECT_LIMIT,
+      maxRedirects: fetchOptions.maxRedirects ?? UPSTREAM_REDIRECT_LIMIT,
       timeoutMs: fetchOptions.timeoutMs ?? UPSTREAM_TIMEOUT_MS,
       maximumResponseBytes: UPSTREAM_RESPONSE_BYTE_LIMIT,
       responseBodyMode: "stream",

@@ -15,10 +15,11 @@ export interface LinkItemActions {
   ) => Promise<ExtractedLink[] | null>
   softRefresh: (url: string) => void
   hardRefresh: (url: string) => void
+  retry: (url: string) => void
   expandMirror: (
     itemUrl: string,
     lazyItemUrl: string,
-    bypassCache?: boolean
+    options?: { bypassCache?: boolean; throwOnError?: boolean }
   ) => Promise<ExtractedLink[] | null>
   /** Opens the link selection dialog to re-choose which links to keep. */
   chooseLinks?: (item: LinkViewItem) => void

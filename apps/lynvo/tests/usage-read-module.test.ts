@@ -181,7 +181,7 @@ describe("Usage Read module", () => {
           {
             key: "custom-1",
             serverName: "Custom One",
-            remainingPercent: 90,
+            usedPercent: 10,
             resetsAt: undefined,
             entries: [
               { name: "Transferred bytes", used: 4, limit: 40 },
@@ -239,7 +239,7 @@ describe("Usage Read module", () => {
         groups: [
           {
             serverName: "First10 Plugin Server",
-            remainingPercent: 10,
+            usedPercent: 90,
             resetsAt: "2030-03-01T00:00:00.000Z",
             entries: [
               { name: "Monthly proxy credits", used: 90, limit: 100 },

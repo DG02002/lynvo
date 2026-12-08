@@ -1,7 +1,7 @@
 import {
-  CopyIcon,
+  Copy01Icon,
   Delete02Icon,
-  EllipsisIcon,
+  MoreHorizontalIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -40,7 +40,7 @@ export const ResolvableLinkMenu = ({
         <DropdownMenuTrigger
           render={
             <MenuTriggerButton look="media-row">
-              <HugeiconsIcon icon={EllipsisIcon} />
+              <HugeiconsIcon icon={MoreHorizontalIcon} />
               <span className="sr-only">Open menu for {itemLabel}</span>
             </MenuTriggerButton>
           }
@@ -53,7 +53,7 @@ export const ResolvableLinkMenu = ({
                 showLinkCopiedToast()
               }}
             >
-              <HugeiconsIcon icon={CopyIcon} />
+              <HugeiconsIcon icon={Copy01Icon} />
               Copy link
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onRefresh}>

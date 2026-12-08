@@ -47,6 +47,7 @@ interface SavedLinkExtractionJob {
 }
 
 export interface SavedLinkExtractionClaim extends SavedLinkExtractionJob {
+  claimId: string
   dataVersion: number
 }
 
@@ -143,8 +144,10 @@ const findNextExtractionCandidate = async (
 
 const toExtractionJob = (
   row: LinkRow,
-  leaseExpiresAt: number,
-  dataVersion: number
+  claim: Pick<
+    SavedLinkExtractionClaim,
+    "leaseExpiresAt" | "dataVersion" | "claimId"
+  >
 ): SavedLinkExtractionClaim => ({
   id: row.id,
   userId: row.user_id,
@@ -152,8 +155,7 @@ const toExtractionJob = (
   metaJson: row.meta_json,
   title: row.title,
   extractionAttempts: row.extraction_attempts,
-  leaseExpiresAt,
-  dataVersion,
+  ...claim,
 })
 
 const createConditionalLinkStorageStatement = (
@@ -241,7 +243,9 @@ export const claimNextSavedLinkExtraction = async (
     },
     now: input.now,
   })
-  const operationId = `link-extraction:claim:${candidate.id}:${nextAttempts}`
+  // Manual retries reset the attempt counter while old ledger entries remain.
+  const claimId = crypto.randomUUID()
+  const operationId = `link-extraction:claim:${claimId}`
   const { dataVersion, statementResults } = await executeOwnedWrite({
     database,
     userId: candidate.user_id,
@@ -302,7 +306,7 @@ export const claimNextSavedLinkExtraction = async (
   if ((updateResult?.meta.changes ?? 0) === 0) {
     return undefined
   }
-  return toExtractionJob(nextRow, leaseExpiresAt, dataVersion)
+  return toExtractionJob(nextRow, { leaseExpiresAt, dataVersion, claimId })
 }
 
 interface CreateSettledLinkRowInput {
@@ -346,9 +350,17 @@ const createSettledLinkRow = ({
       extraction_lease_expires_at: null,
     }
   }
-  const failedMetadata: LinkMetadata = {
-    ...previousMetadata,
-  }
+  // A failure can still identify the Plugin that recognized the URL, such as
+  // one that needs credentials; keeping it lets the Saved link offer setup.
+  const failedMetadata: LinkMetadata = input.meta
+    ? {
+        ...previousMetadata,
+        source: createLinkMetadata({
+          meta: input.meta,
+          previous: previousMetadata,
+        }).source,
+      }
+    : { ...previousMetadata }
   if (input.debugLogEntry) {
     failedMetadata.debugLog = appendLinkDebugLog(
       previousMetadata.debugLog,

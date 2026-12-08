@@ -19,6 +19,7 @@ import type { LinkViewItem, SavedLinkListItem } from "~/features/links/types"
 import { useLinkActions } from "~/features/links/use-link-actions"
 import { useLinks, type InitialSnapshotMeta } from "~/features/links/use-links"
 import { useIsTvBroAndroidTv } from "~/lib/client-profile"
+import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { SaveListSessionProvider } from "./save-list/save-list-session"
@@ -167,7 +168,7 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
         "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
         isImmersiveRoute
           ? "fixed inset-0 min-h-svh max-w-none gap-0 overflow-hidden bg-background"
-          : "gap-6 px-6 py-8 md:px-8 md:py-12 lg:px-10 xl:px-14"
+          : cn(PAGE_GUTTER_CLASS, "gap-6 py-8 md:py-12")
       )}
     >
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (

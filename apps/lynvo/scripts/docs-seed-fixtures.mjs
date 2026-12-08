@@ -10,7 +10,7 @@
 /** @type {DocsSeedPluginServerFixture} */
 export const DOCS_SEED_PRIMARY_PLUGIN_SERVER_FIXTURE = {
   url: "http://localhost:8788",
-  displayName: "Lynvo Plugin Server",
+  displayName: "Media Index",
   enabled: true,
   proxyEnabled: true,
 }

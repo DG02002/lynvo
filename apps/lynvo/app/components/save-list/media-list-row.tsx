@@ -1,6 +1,6 @@
 import {
   AlertCircleIcon,
-  Folder01Icon,
+  Folder02Icon,
   PlayIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
@@ -94,11 +94,11 @@ export const getSaveListItemFallbackIcon = (
   }
 
   if (extractionStatus !== "idle") {
-    return { icon: Folder01Icon, isLoading: true, isExtractionVisual: true }
+    return { icon: Folder02Icon, isLoading: true, isExtractionVisual: true }
   }
 
   return {
-    icon: hasDirectLink ? PlayIcon : Folder01Icon,
+    icon: hasDirectLink ? PlayIcon : Folder02Icon,
     isLoading: false,
     isExtractionVisual: false,
   }

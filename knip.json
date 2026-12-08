@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignoreDependencies": ["@cloudflare/workers-types", "cloudflare", "sharp"],
+  "ignoreDependencies": ["@cloudflare/workers-types", "sharp"],
   "workspaces": {
     ".": {
       "entry": ["scripts/**/*.{ts,mjs}"],
