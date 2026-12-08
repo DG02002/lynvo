@@ -1,5 +1,8 @@
 import { spawn, spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { constants as osConstants } from "node:os"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -18,15 +21,34 @@ const READINESS_TIMEOUT_MS = 120_000
 const READINESS_INTERVAL_MS = 500
 const READINESS_REQUEST_TIMEOUT_MS = 5_000
 const MAXIMUM_PROBE_BODY_BYTES = 256 * 1024
+const require = createRequire(import.meta.url)
+
+const resolvePackageBin = (packageName, binName) => {
+  const manifestPath = require.resolve(`${packageName}/package.json`)
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+  const executable = manifest.bin?.[binName]
+  if (!executable) {
+    throw new Error(
+      `Could not resolve the ${binName} command from ${packageName}.`
+    )
+  }
+  return join(dirname(manifestPath), executable)
+}
+
+const resolveSingleCommandPackageBin = (packageName) => {
+  const manifestPath = require.resolve(`${packageName}/package.json`)
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+  return join(dirname(manifestPath), manifest.bin)
+}
+
+const getAppPackageDirectory = () =>
+  fileURLToPath(new URL("../", import.meta.url))
 
 const fixturePort = (fixture) => new URL(fixture.url).port
 
 // A readiness failure that retrying cannot fix, such as the dev server exiting
 // or a foreign service holding the fixture Worker port.
 class ReadinessAbortError extends Error {}
-
-const quoteShellArgument = (argument) =>
-  `'${argument.replaceAll("'", "'\\''")}'`
 
 const writeMessage = (text) => {
   process.stdout.write(`${text}\n`)
@@ -63,12 +85,6 @@ if (isSeedEnabled) {
   // fail loudly instead of pointing the seed at the wrong server.
   filteredArguments.push("--strictPort")
 }
-
-const reactRouterArguments = filteredArguments.map(quoteShellArgument)
-
-const reactRouterCommand = ["react-router dev", ...reactRouterArguments].join(
-  " "
-)
 
 const devEnvironment = {
   ...process.env,
@@ -202,10 +218,9 @@ export const waitForLocalServer = async ({
 // A Worker in a group of its own outlived both.
 const spawnSeedFixtureWorker = (fixtureWorker) =>
   spawn(
-    process.platform === "win32"
-      ? "node_modules/.bin/wrangler.cmd"
-      : "node_modules/.bin/wrangler",
+    process.execPath,
     [
+      wranglerCliPath,
       "dev",
       "--config",
       "wrangler.jsonc",
@@ -226,7 +241,6 @@ const spawnSeedFixtureWorker = (fixtureWorker) =>
       // terminal in raw mode, where Ctrl-C reaches one wrangler as a keypress
       // instead of signalling the app and every other Worker.
       stdio: ["ignore", "inherit", "inherit"],
-      shell: process.platform === "win32",
     }
   )
 
@@ -278,11 +292,18 @@ const waitForProcessExit = (childProcess, timeoutMs) =>
   })
 
 const runSeedProcess = async () => {
-  const seedProcess = spawn("pnpm", ["run", "seed", SEED_SCENARIO_NAME], {
-    stdio: "inherit",
-  })
+  const appPackageDirectory = getAppPackageDirectory()
+  const tsxCliPath = resolveSingleCommandPackageBin("tsx")
+  const seedProcess = spawn(
+    process.execPath,
+    [tsxCliPath, "scripts/seed.ts", SEED_SCENARIO_NAME],
+    { cwd: appPackageDirectory, stdio: "inherit" }
+  )
   return await new Promise((resolve) => {
-    seedProcess.on("exit", (exitCode, signal) => resolve({ exitCode, signal }))
+    seedProcess.once("error", (error) => resolve({ error }))
+    seedProcess.once("exit", (exitCode, signal) =>
+      resolve({ exitCode, signal })
+    )
   })
 }
 
@@ -328,22 +349,28 @@ const readSeedStartup = () => {
   return { appOrigin }
 }
 
-const createDevProcessGuardedProbe = (devProcess, probe) => async () => {
-  if (devProcess.exitCode !== null || devProcess.signalCode !== null) {
-    throw new ReadinessAbortError(
-      "The app dev server exited before seeding could begin."
-    )
+const createDevProcessGuardedProbe =
+  (devProcess, probe, isShuttingDown = () => false) =>
+  async () => {
+    if (isShuttingDown()) {
+      throw new ReadinessAbortError("The dev session is shutting down.")
+    }
+    if (devProcess.exitCode !== null || devProcess.signalCode !== null) {
+      throw new ReadinessAbortError(
+        "The app dev server exited before seeding could begin."
+      )
+    }
+    return await probe()
   }
-  return await probe()
-}
 
-const waitForAppReadiness = async (appOrigin, devProcess) => {
+const waitForAppReadiness = async (appOrigin, devProcess, isShuttingDown) => {
   await waitForLocalServer({
     label: "The app dev server",
     origin: appOrigin.origin,
     probe: createDevProcessGuardedProbe(
       devProcess,
-      appReadinessProbe(appOrigin)
+      appReadinessProbe(appOrigin),
+      isShuttingDown
     ),
     timeoutHint:
       appOrigin.hostname === "localhost"
@@ -355,27 +382,39 @@ const waitForAppReadiness = async (appOrigin, devProcess) => {
 // Concurrent wrangler startups of the same Worker race inside workerd and die
 // with a bind error, so each fixture Worker must be ready before the next one
 // starts.
-const startSeedFixtureWorker = async (
+export const startSeedFixtureWorker = async ({
   fixtureWorker,
   devProcess,
-  onSpawnedWorker
-) => {
-  if (devProcess.exitCode !== null || devProcess.signalCode !== null) {
-    throw new ReadinessAbortError(
-      "The app dev server exited before fixture startup."
-    )
+  onSpawnedWorker,
+  isShuttingDown = () => false,
+  probeFactory = createSeedFixtureWorkerProbe,
+  spawnWorker = spawnSeedFixtureWorker,
+}) => {
+  const assertSessionCanStartWorker = () => {
+    if (isShuttingDown()) {
+      throw new ReadinessAbortError("The dev session is shutting down.")
+    }
+    if (devProcess.exitCode !== null || devProcess.signalCode !== null) {
+      throw new ReadinessAbortError(
+        "The app dev server exited before fixture startup."
+      )
+    }
   }
-  const probe = createSeedFixtureWorkerProbe({
+  assertSessionCanStartWorker()
+  const probe = probeFactory({
     manifestUrl: new URL("/manifest", fixtureWorker.url),
   })
   const isAlreadyRunning = await probe()
+  // The readiness probe can settle after Ctrl-C. Check synchronously before
+  // spawning so shutdown cannot leave a fixture Worker behind.
+  assertSessionCanStartWorker()
   if (isAlreadyRunning) {
     writeMessage(
       `Reusing the seeding Plugin Server already running at ${fixtureWorker.url}.`
     )
     return undefined
   }
-  const workerProcess = spawnSeedFixtureWorker(fixtureWorker)
+  const workerProcess = spawnWorker(fixtureWorker)
   const spawnedWorker = {
     process: workerProcess,
     probe,
@@ -385,7 +424,7 @@ const startSeedFixtureWorker = async (
   await waitForLocalServer({
     label: "The seeding Plugin Server",
     origin: fixtureWorker.url,
-    probe: createDevProcessGuardedProbe(devProcess, probe),
+    probe: createDevProcessGuardedProbe(devProcess, probe, isShuttingDown),
   })
   return spawnedWorker
 }
@@ -429,6 +468,27 @@ const stopSeedFixtureWorkers = async (spawnedWorkers) => {
   }
 }
 
+const startSeedFixtureWorkers = async ({
+  devProcess,
+  startFixtureWorker,
+  spawnedWorkers,
+  isShuttingDown,
+}) => {
+  for (const fixtureWorker of DOCS_SEED_PLUGIN_SERVER_FIXTURES) {
+    if (isShuttingDown()) {
+      throw new ReadinessAbortError("The dev session is shutting down.")
+    }
+    // SAFETY: Fixture Workers start one at a time so a slow wrangler startup cannot collide with the next one.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    await startFixtureWorker({
+      fixtureWorker,
+      devProcess,
+      onSpawnedWorker: (worker) => spawnedWorkers.push(worker),
+      isShuttingDown,
+    })
+  }
+}
+
 export const seedLocalDevelopmentEnvironment = async (
   appOrigin,
   devProcess,
@@ -439,6 +499,7 @@ export const seedLocalDevelopmentEnvironment = async (
     stopWorkers = stopSeedFixtureWorkers,
     write = writeMessage,
     spawnedWorkers = [],
+    isShuttingDown = () => false,
   } = {}
 ) => {
   const stopSpawnedWorkers = () => {
@@ -449,15 +510,17 @@ export const seedLocalDevelopmentEnvironment = async (
   devProcess.on("exit", stopSpawnedWorkers)
 
   try {
-    await waitForApp(appOrigin, devProcess)
-    for (const fixtureWorker of DOCS_SEED_PLUGIN_SERVER_FIXTURES) {
-      // SAFETY: Fixture Workers start one at a time so a slow wrangler startup cannot collide with the next one.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      await startFixtureWorker(fixtureWorker, devProcess, (worker) =>
-        spawnedWorkers.push(worker)
-      )
-    }
+    await waitForApp(appOrigin, devProcess, isShuttingDown)
+    await startSeedFixtureWorkers({
+      devProcess,
+      startFixtureWorker,
+      spawnedWorkers,
+      isShuttingDown,
+    })
     const seedResult = await runSeed()
+    if (seedResult.error) {
+      throw seedResult.error
+    }
     if (seedResult.signal) {
       throw new Error(`The seed CLI was terminated by ${seedResult.signal}.`)
     }
@@ -483,7 +546,9 @@ export const seedLocalDevelopmentEnvironment = async (
   } catch (cause) {
     // A failed seed stops only Workers this launcher spawned, so a retry after
     // fixing the failure starts from a clean port state.
-    await stopWorkers(spawnedWorkers)
+    if (!isShuttingDown()) {
+      await stopWorkers(spawnedWorkers)
+    }
     throw cause
   }
 }
@@ -528,11 +593,16 @@ const runLauncher = () => {
     writeFailure(`Error: ${seedStartup.error}`)
     process.exitCode = 1
   } else {
+    const appPackageDirectory = getAppPackageDirectory()
+    const wranglerCliPath = resolvePackageBin("wrangler", "wrangler")
+    const reactRouterCliPath = resolvePackageBin(
+      "@react-router/dev",
+      "react-router"
+    )
     const migrationProcess = spawnSync(
-      "pnpm",
+      process.execPath,
       [
-        "exec",
-        "wrangler",
+        wranglerCliPath,
         "d1",
         "migrations",
         "apply",
@@ -544,31 +614,29 @@ const runLauncher = () => {
       {
         stdio: "inherit",
         env: { ...process.env, CI: "1" },
+        cwd: appPackageDirectory,
       }
     )
 
     if (migrationProcess.status !== 0) {
       process.exitCode = migrationProcess.status ?? 1
     } else {
-      const devProcess =
-        process.platform === "win32"
-          ? spawn(
-              "pnpm",
-              ["exec", "react-router", "dev", ...filteredArguments],
-              { stdio: "inherit", env: devEnvironment }
-            )
-          : spawn(`exec ${reactRouterCommand}`, {
-              stdio: "inherit",
-              env: devEnvironment,
-              shell: true,
-            })
+      const devProcess = spawn(
+        process.execPath,
+        [reactRouterCliPath, "dev", ...filteredArguments],
+        { stdio: "inherit", env: devEnvironment, cwd: appPackageDirectory }
+      )
       const spawnedWorkers = []
       const isShuttingDown = stopEverythingOnSignal(devProcess, spawnedWorkers)
 
       if (isSeedEnabled) {
         seedLocalDevelopmentEnvironment(seedStartup.appOrigin, devProcess, {
           spawnedWorkers,
+          isShuttingDown,
         }).catch((cause) => {
+          if (isShuttingDown()) {
+            return
+          }
           writeFailure(
             `Seeding failed: ${cause instanceof Error ? cause.message : String(cause)}`
           )
@@ -594,6 +662,10 @@ const runLauncher = () => {
 }
 
 const [invokedFile] = process.argv.slice(1)
-if (invokedFile && fileURLToPath(import.meta.url) === invokedFile) {
+if (
+  invokedFile &&
+  import.meta.url.startsWith("file:") &&
+  fileURLToPath(import.meta.url) === invokedFile
+) {
   runLauncher()
 }

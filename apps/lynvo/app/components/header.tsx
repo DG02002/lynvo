@@ -19,7 +19,13 @@ const DocsMobileNavigation = lazy(() =>
 )
 
 const DocsMobileNavigationFallback = () => (
-  <span aria-hidden="true" className="size-11 lg:hidden" />
+  <a
+    href="/docs"
+    aria-label="Open documentation"
+    className="flex h-11 items-center rounded-md px-3 text-sm text-muted-foreground lg:hidden"
+  >
+    Docs
+  </a>
 )
 
 class DocsMobileNavigationBoundary extends Component<

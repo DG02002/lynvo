@@ -1480,7 +1480,7 @@ describe("SaveListBrowser", () => {
             nodeUrl: copyOnly ? pageUrl : resolverUrl,
             label: mirrorLabel,
             resolutionKind: "mirrors",
-            extensions: copyOnly ? { "lynvo.copyOnly": true } : undefined,
+            extensions: copyOnly ? { lynvo: { copyOnly: true } } : undefined,
           }),
         ],
       }
@@ -1802,6 +1802,77 @@ describe("SaveListBrowser", () => {
         expect(expandMirror).toHaveBeenLastCalledWith(itemUrl, resolverUrl, {
           throwOnError: true,
         })
+      } finally {
+        if (clipboardItemDescriptor) {
+          Object.defineProperty(
+            globalThis,
+            "ClipboardItem",
+            clipboardItemDescriptor
+          )
+        } else {
+          Reflect.deleteProperty(globalThis, "ClipboardItem")
+        }
+        if (clipboardDescriptor) {
+          Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+        } else {
+          Reflect.deleteProperty(navigator, "clipboard")
+        }
+      }
+    })
+
+    it("falls back to writeText when clipboard.write rejects with TypeError", async () => {
+      const clipboardDescriptor = Object.getOwnPropertyDescriptor(
+        navigator,
+        "clipboard"
+      )
+      const clipboardItemDescriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        "ClipboardItem"
+      )
+      const write = vi
+        .fn()
+        .mockRejectedValue(
+          new TypeError("Promise clipboard data is unsupported")
+        )
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(globalThis, "ClipboardItem", {
+        configurable: true,
+        value: function () {},
+      })
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write, writeText },
+      })
+      try {
+        const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
+          async () => [
+            {
+              url: playableUrl,
+              label: "Play from Buzz Server",
+              mediaNodeKind: "playable",
+              type: "file",
+            },
+          ]
+        )
+        renderNestedMirror(
+          createItemWithNestedMirror(unresolvedMirror),
+          createLinkItemActions({ expandMirror })
+        )
+
+        fireEvent.click(await openTopLevelRow())
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Open menu for Resolver mirror",
+          })
+        )
+        fireEvent.click(
+          await screen.findByRole("menuitem", { name: "Copy link" })
+        )
+
+        await waitFor(() =>
+          expect(writeText).toHaveBeenCalledExactlyOnceWith(playableUrl)
+        )
+        expect(write).toHaveBeenCalledOnce()
       } finally {
         if (clipboardItemDescriptor) {
           Object.defineProperty(

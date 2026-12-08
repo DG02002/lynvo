@@ -699,7 +699,9 @@ const ArtworkDialog = ({
                 if (!state.selectedCandidate) {
                   return
                 }
-                onSelect(state.selectedCandidate)
+                const { posterPath: _posterPath, ...identity } =
+                  state.selectedCandidate
+                onSelect(identity)
                 dispatch({ type: "candidate-cleared" })
                 onOpenChange(false)
               }}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { getMediaArtworkRequest } from "~/features/links/media-artwork"
 import {
   sortMediaEntries,
   sortMediaNodes,
@@ -217,5 +218,41 @@ describe("sortMediaEntries", () => {
         sizeBytes: 0,
       })).map((row) => row.rowId)
     ).toEqual(["two", "ten"])
+  })
+
+  it("keeps mixed episode and extra ordering transitive for every input order", () => {
+    const labels = [
+      "[SubsPlease] Show S01E09.mkv",
+      "Show S01 Extras",
+      "Show S01E01.mkv",
+    ]
+    const permutations = [
+      [labels[0], labels[1], labels[2]],
+      [labels[0], labels[2], labels[1]],
+      [labels[1], labels[0], labels[2]],
+      [labels[1], labels[2], labels[0]],
+      [labels[2], labels[0], labels[1]],
+      [labels[2], labels[1], labels[0]],
+    ]
+    const expected = [
+      "Show S01E01.mkv",
+      "[SubsPlease] Show S01E09.mkv",
+      "Show S01 Extras",
+    ]
+
+    for (const titles of permutations) {
+      expect(
+        sortMediaEntries(titles, (title) => {
+          const request = getMediaArtworkRequest(title)
+          return {
+            label: title,
+            isFolder: false,
+            sizeBytes: 0,
+            seasonNumber: request?.seasonNumber,
+            episodeNumber: request?.episodeNumber,
+          }
+        })
+      ).toEqual(expected)
+    }
   })
 })

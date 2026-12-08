@@ -265,7 +265,6 @@ describe("link extraction runner", () => {
     const user = await createUser()
     const queued = await enqueueLink(user.id)
     const recorder = createDataChangedRecorder()
-    // SAFETY: a plain tagged object models an error from a duplicate module copy.
     const extractionError = {
       _tag: "ExtractionError",
       message: "AUTH_REQUIRED",

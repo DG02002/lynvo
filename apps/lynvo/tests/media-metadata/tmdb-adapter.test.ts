@@ -256,6 +256,32 @@ describe("TMDB adapter", () => {
     expect(request.url).toContain("/movie/42")
   })
 
+  it("accepts nullable TMDB detail strings", async () => {
+    const fetch = createFetch(
+      Response.json({
+        id: 45,
+        title: "Example Movie",
+        name: null,
+        overview: null,
+        release_date: null,
+        first_air_date: null,
+        poster_path: null,
+        backdrop_path: null,
+      })
+    )
+    const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
+
+    await expect(adapter.getMovieDetails(45)).resolves.toEqual({
+      kind: "success",
+      value: {
+        kind: "movie",
+        providerId: 45,
+        title: "Example Movie",
+        attribution: "TMDB",
+      },
+    })
+  })
+
   it("normalizes the genre list and picks the origin-country content rating", async () => {
     const fetch = createFetch(
       new Response(
@@ -424,8 +450,21 @@ describe("TMDB adapter", () => {
         Response.json({
           groups: [
             {
-              name: "Substitute Shinigami",
+              name: "Specials",
               order: 1,
+              episodes: [
+                {
+                  id: 999,
+                  name: "Sample Special",
+                  order: 0,
+                  season_number: 0,
+                  episode_number: 1,
+                },
+              ],
+            },
+            {
+              name: "Substitute Shinigami",
+              order: 2,
               episodes: [
                 {
                   id: 1000,
@@ -438,7 +477,7 @@ describe("TMDB adapter", () => {
             },
             {
               name: "The Entry",
-              order: 2,
+              order: 3,
               episodes: [
                 {
                   id: 1001,
@@ -462,10 +501,17 @@ describe("TMDB adapter", () => {
       value: [
         {
           order: 1,
-          episodes: [{ order: 0, seasonNumber: 1, episodeNumber: 1 }],
+          name: "Specials",
+          episodes: [{ order: 0, seasonNumber: 0, episodeNumber: 1 }],
         },
         {
           order: 2,
+          name: "Substitute Shinigami",
+          episodes: [{ order: 0, seasonNumber: 1, episodeNumber: 1 }],
+        },
+        {
+          order: 3,
+          name: "The Entry",
           episodes: [{ order: 0, seasonNumber: 1, episodeNumber: 21 }],
         },
       ],
@@ -676,6 +722,8 @@ describe("TMDB season episodes", () => {
       new Response(
         JSON.stringify({
           poster_path: "/specials.jpg",
+          overview: null,
+          first_air_date: null,
           episodes: [
             {
               name: "Day 1: The Platoon Leaders' Real Feelings",

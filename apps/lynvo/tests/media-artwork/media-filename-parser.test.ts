@@ -54,8 +54,13 @@ describe("parseMediaFilename", () => {
     }
   })
 
-  it("reads a year at the start of a filename after a bracketed release tag", () => {
+  it("reads a leading year in brackets or parentheses", () => {
     expect(parseMediaFilename("[2024] Parasite.mkv")).toMatchObject({
+      kind: "movie",
+      title: "Parasite",
+      year: 2024,
+    })
+    expect(parseMediaFilename("(2024) Parasite.mkv")).toMatchObject({
       kind: "movie",
       title: "Parasite",
       year: 2024,
@@ -464,7 +469,7 @@ describe("parseMediaFilename", () => {
     })
   })
 
-  it("strips a season numeral from the title when it matches the release season", () => {
+  it("strips an explicit matching season name while preserving title numerals", () => {
     const cases = [
       {
         filename: "Overlord.S01E01.1080p.mkv",
@@ -472,8 +477,13 @@ describe("parseMediaFilename", () => {
         seasonNumber: 1,
       },
       {
-        filename: "Overlord.II.S02E01.1080p.mkv",
+        filename: "Overlord II S02E01 1080p.mkv",
         title: "Overlord",
+        seasonNumber: 2,
+      },
+      {
+        filename: "Rocky II S02E01 1080p.mkv",
+        title: "Rocky",
         seasonNumber: 2,
       },
       {
@@ -483,12 +493,12 @@ describe("parseMediaFilename", () => {
       },
       {
         filename: "Overlord.III.S03E01.1080p.mkv",
-        title: "Overlord",
+        title: "Overlord III",
         seasonNumber: 3,
       },
       {
         filename: "OVERLORD.IV.S04E01.1080p.mkv",
-        title: "OVERLORD",
+        title: "OVERLORD IV",
         seasonNumber: 4,
       },
       {
@@ -501,21 +511,21 @@ describe("parseMediaFilename", () => {
       expect(parseMediaFilename(filename)).toMatchObject({
         kind: "episode",
         title,
-        normalizedTitle: "overlord",
+        normalizedTitle: title.toLocaleLowerCase(),
         seasonNumber,
         confidence: "high",
       })
     }
   })
 
-  it("keeps a season numeral in the title when it does not match the release season", () => {
+  it("keeps dot-separated numerals and numerals that do not match the release season", () => {
     expect(parseMediaFilename("Rocky.II.S01E01.1080p.mkv")).toMatchObject({
       kind: "episode",
       title: "Rocky II",
       normalizedTitle: "rocky ii",
       seasonNumber: 1,
     })
-    expect(parseMediaFilename("Rocky II S02E01 1080p.mkv")).toMatchObject({
+    expect(parseMediaFilename("Rocky.II.S02E01.1080p.mkv")).toMatchObject({
       kind: "episode",
       title: "Rocky II",
       normalizedTitle: "rocky ii",
@@ -526,6 +536,13 @@ describe("parseMediaFilename", () => {
       title: "Show IV",
       normalizedTitle: "show iv",
       seasonNumber: 2,
+    })
+    expect(parseMediaFilename("Lupin.III.S03E01.1080p.mkv")).toMatchObject({
+      kind: "episode",
+      title: "Lupin III",
+      normalizedTitle: "lupin iii",
+      seasonNumber: 3,
+      episodeNumber: 1,
     })
   })
 

@@ -48,27 +48,26 @@ const copyResolvedLink = async (text: Promise<string>) => {
     return
   }
 
-  let clipboardItem: ClipboardItem | undefined
+  const clipboardData = text.then(
+    (value) => new Blob([value], { type: "text/plain" })
+  )
+  // The browser may reject the ClipboardItem payload before it consumes it.
+  // Keep a handler attached while text resolution continues for the fallback.
+  void clipboardData.catch(() => undefined)
+
   try {
-    clipboardItem = new ClipboardItem({
-      "text/plain": text.then(
-        (value) => new Blob([value], { type: "text/plain" })
-      ),
-    })
+    const clipboardItem = new ClipboardItem({ "text/plain": clipboardData })
+    // Start the clipboard write during the click, before a network wait can
+    // expire the browser's activation for this clipboard command.
+    await Promise.all([text, navigator.clipboard.write([clipboardItem])])
+    return
   } catch (error) {
     if (!(error instanceof TypeError)) {
       throw error
     }
   }
 
-  if (!clipboardItem) {
-    await navigator.clipboard.writeText(await text)
-    return
-  }
-
-  // Start the clipboard write during the click, before a network wait can
-  // expire the browser's activation for this clipboard command.
-  await Promise.all([text, navigator.clipboard.write([clipboardItem])])
+  await navigator.clipboard.writeText(await text)
 }
 
 export function LinkActionsDotMenu({

@@ -70,6 +70,7 @@ interface LinkItemMenuProps {
   triggerLook: MenuTriggerLook
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
+  onMenuOpenChangeComplete?: (open: boolean) => void
   /** "start" when the trigger sits at a pointer, so the menu opens beside it. */
   menuAlign?: "start" | "end"
   /** Group member rows share the group's artwork; only the library card owns the pick. */
@@ -86,6 +87,7 @@ export const LinkItemMenu = ({
   triggerLook,
   menuOpen,
   onMenuOpenChange,
+  onMenuOpenChangeComplete,
   menuAlign = "end",
   showChangeArtwork = true,
 }: LinkItemMenuProps) => {
@@ -134,7 +136,11 @@ export const LinkItemMenu = ({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={onMenuOpenChange}
+        onOpenChangeComplete={onMenuOpenChangeComplete}
+      >
         <DropdownMenuTrigger
           render={
             <MenuTriggerButton

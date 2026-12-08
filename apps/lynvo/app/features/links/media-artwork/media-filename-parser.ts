@@ -9,7 +9,8 @@ const MEDIA_EXTENSION_PATTERN =
 const NON_MEDIA_EXTENSION_PATTERN =
   /\.(?:srt|ass|ssa|sub|vtt|idx|smi|nfo|txt|md|json|xml|yml|yaml|html?|pdf|jpg|jpeg|png|webp|gif|bmp|tiff?|avif|ico|torrent|nzb|sfv|md5|sha1|zip|rar|7z|tar|gz|exe|apk|dmg|lnk|url)$/i
 const YEAR_PATTERN = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/g
-const LEADING_YEAR_PATTERN = /^\s*(?:\[|\()?((?:19|20)\d{2})(?:\]|\))?(?!\d)/
+const EPISODE_RELEASE_YEAR_PATTERN =
+  /^\s*(?:\[((?:19|20)\d{2})\]|\(((?:19|20)\d{2})\)|((?:19|20)\d{2})(?!\d))\s*/
 const EPISODE_RANGE_PATTERN = new RegExp(
   `\\bS(\\d{1,3})\\s*[\\[\\(\\-]?\\s*E(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[-–]\\s*(?:E)?(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\s*[\\]\\)]?`,
   "i"
@@ -22,8 +23,6 @@ const SEASON_PATTERN = /\b(?:SEASON\s*|S)(\d{1,3})\b/i
 const TRAILING_SEASON_PATTERN = /\b(?:SEASON\s*|S)(\d{1,3})\b[\s)\]-]*$/i
 const TRAILING_ORDINAL_SEASON_PATTERN =
   /\s(\d{1,3})(?:st|nd|rd|th)\s+season[\s)\]-]*$/i
-// Sequel titles name their season with a numeral ("Overlord II S02E01"). I is
-// left out: a season one marker never carries a numeral.
 const ROMAN_SEASON_NUMERALS = [
   "I",
   "II",
@@ -46,12 +45,12 @@ const ROMAN_SEASON_NUMERALS = [
   "XIX",
   "XX",
 ]
-const TRAILING_ROMAN_SEASON_PATTERN = new RegExp(
-  `\\bSEASON\\s+(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
-  "i"
-)
 const TRAILING_ROMAN_TITLE_NUMERAL_PATTERN = new RegExp(
   `\\s+(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
+  "i"
+)
+const TRAILING_ROMAN_SEASON_PATTERN = new RegExp(
+  `\\bSEASON\\s+(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s)\\]-]*$`,
   "i"
 )
 const ORIGINAL_EPISODE_MARKER_PATTERN = new RegExp(
@@ -273,9 +272,10 @@ const getFilenameEpisodeTitle = (
   const episodeTitleSuffix =
     technicalStart === undefined ? suffix : suffix.slice(0, technicalStart)
   // A release year right after the episode marker is not an episode title.
-  const leadingYear = LEADING_YEAR_PATTERN.exec(episodeTitleSuffix)
+  const leadingYear = EPISODE_RELEASE_YEAR_PATTERN.exec(episodeTitleSuffix)
   const titleSuffix =
-    leadingYear && Number(leadingYear[1]) === releaseYear
+    leadingYear &&
+    Number(leadingYear[1] ?? leadingYear[2] ?? leadingYear[3]) === releaseYear
       ? episodeTitleSuffix.slice(leadingYear[0].length)
       : episodeTitleSuffix
   // Some releases append an eight-character hex id after the episode marker.
@@ -416,16 +416,12 @@ const getMarkerTitleText = (
     originalFilename,
     marker
   )
-  const originalSeasonNumeral = originalTitleBeforeMarker
-    ? new RegExp(
-        `(?:\\bSEASON\\s+|[._-])(${ROMAN_SEASON_NUMERALS.slice(1).join("|")})[\\s._-]*$`,
-        "i"
-      ).exec(stripTechnicalAndEditionTokens(originalTitleBeforeMarker))
-    : undefined
+  const sourceHasSpaceSeparatedRomanNumeral =
+    originalTitleBeforeMarker !== undefined &&
+    TRAILING_ROMAN_TITLE_NUMERAL_PATTERN.test(originalTitleBeforeMarker)
   if (
     trailingRomanTitleNumeral?.[1] &&
-    originalSeasonNumeral?.[1]?.toUpperCase() ===
-      trailingRomanTitleNumeral[1].toUpperCase() &&
+    sourceHasSpaceSeparatedRomanNumeral &&
     ROMAN_SEASON_NUMERALS.indexOf(trailingRomanTitleNumeral[1].toUpperCase()) +
       1 ===
       marker.seasonNumber
@@ -456,16 +452,17 @@ const createCandidate = ({
   const titleEndIndex = technicalStartIndex ?? markerTitleText.length
   const titleBeforeYear = yearMatch
     ? (() => {
-        const leadingYearTag = /^\s*\[((?:19|20)\d{2})\]\s*/.exec(
-          markerTitleText
-        )
+        const leadingYearTag =
+          /^\s*(?:\[((?:19|20)\d{2})\]|\(((?:19|20)\d{2})\))\s*/.exec(
+            markerTitleText
+          )
         const titlePrefix = markerTitleText.slice(
           0,
           Math.min(yearMatch.index, titleEndIndex)
         )
         return leadingYearTag &&
-          Number(leadingYearTag[1]) === yearMatch.year &&
-          titlePrefix.replace(/^\s*\[/, "").trim() === ""
+          Number(leadingYearTag[1] ?? leadingYearTag[2]) === yearMatch.year &&
+          titlePrefix.replace(/^\s*(?:\[|\()/, "").trim() === ""
           ? markerTitleText.slice(leadingYearTag[0].length, titleEndIndex)
           : titlePrefix
       })()

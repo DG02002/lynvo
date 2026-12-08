@@ -22,6 +22,8 @@ const REDIRECT_CREDENTIAL_HEADERS = [
 
 export class UpstreamPolicyError extends Error {}
 
+export class UpstreamRedirectLimitError extends Error {}
+
 export interface FetchValidatedUpstreamOptions {
   readonly timeoutMs?: number
   readonly maxRedirects?: number | undefined
@@ -42,7 +44,11 @@ const UPSTREAM_ERROR_MESSAGES = {
 } satisfies Readonly<Record<ValidatedFetchErrorCode, string>>
 
 const throwUpstreamError = (error: ValidatedFetchError): never => {
-  throw new Error(UPSTREAM_ERROR_MESSAGES[error.code])
+  const message = UPSTREAM_ERROR_MESSAGES[error.code]
+  if (error.code === "TOO_MANY_REDIRECTS") {
+    throw new UpstreamRedirectLimitError(message)
+  }
+  throw new Error(message)
 }
 
 const withUpstreamErrors = async <Value>(

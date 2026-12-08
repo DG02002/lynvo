@@ -56,6 +56,7 @@ export function PolicyLayout({
         headings={outlineHeadings}
         targetId="policy-content"
         revealAfterSelector="#policy-content > p:first-child"
+        bleedToGutter
         className="-mt-12 xl:hidden"
       />
 

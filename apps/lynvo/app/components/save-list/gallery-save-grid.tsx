@@ -320,6 +320,7 @@ const GallerySaveItem = ({
     consumeLongPress,
     isMenuOpen,
     setMenuOpen,
+    onMenuOpenChangeComplete,
     anchorBoxRef,
     pointerAnchor,
   } = useCardMenu(canOpenMenu)
@@ -446,6 +447,7 @@ const GallerySaveItem = ({
                 triggerLook="gallery-overlay"
                 menuOpen={isMenuOpen}
                 onMenuOpenChange={setMenuOpen}
+                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
                 menuAlign={pointerAnchor ? "start" : "end"}
               />
             ) : (
@@ -455,6 +457,7 @@ const GallerySaveItem = ({
                 triggerLook="gallery-overlay"
                 menuOpen={isMenuOpen}
                 onMenuOpenChange={setMenuOpen}
+                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
                 menuAlign={pointerAnchor ? "start" : "end"}
               />
             )}

@@ -1139,11 +1139,15 @@
   mask-image: linear-gradient(to bottom, #000 78%, transparent);
 }
 
-/* Fades the right edge of the changelog row, where the last entry runs off the
-   screen. The scrollbar is hidden; the row is scrolled by touch below md. */
+/* The row scrolls by touch below md; the mask hints that more entries follow. */
 .home-changelog-row {
-  mask-image: linear-gradient(to right, #000 calc(100% - 6rem), transparent);
   scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .home-changelog-row {
+    mask-image: linear-gradient(to right, #000 calc(100% - 6rem), transparent);
+  }
 }
 
 .home-changelog-row::-webkit-scrollbar {

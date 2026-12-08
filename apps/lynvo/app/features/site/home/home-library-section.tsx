@@ -109,7 +109,7 @@ const LIBRARY_DEMO_CURSOR_TARGETS: readonly (string | null)[] = [
   null,
 ]
 
-// The seed's Direct Media fixture for Band of Brothers, on the seed's own host.
+// The seed's Bhadoo Google Drive Index fixture for Band of Brothers.
 const LIBRARY_DEMO_SOURCE_URL =
   "https://drive.example.invalid/0:/Lynvo%20Demo/Media/"
 const LIBRARY_DEMO_SOURCE_NAME = "Bhadoo Google Drive Index"
@@ -731,10 +731,7 @@ export const HomeLibrarySection = () => (
     className={cn("bg-background", HOME_SECTION_PY_CLASS)}
   >
     <div
-      className={cn(
-        PAGE_GUTTER_CLASS,
-        "mx-auto flex w-full max-w-6xl flex-col gap-12"
-      )}
+      className={cn(PAGE_GUTTER_CLASS, "mx-auto flex w-full flex-col gap-12")}
     >
       <div className="flex max-w-2xl flex-col gap-5">
         <h2

@@ -19,6 +19,12 @@ interface AddPluginDomainAlertDialogProps {
 }
 
 const EMPTY_CREDENTIALS = { username: "", password: "" }
+const CLOSED_SUGGESTION_KEY = "closed"
+
+interface CredentialState {
+  readonly suggestionKey: string
+  readonly credentials: typeof EMPTY_CREDENTIALS
+}
 
 const AddPluginDomainAlertDialogContent = ({
   suggestion,
@@ -26,7 +32,29 @@ const AddPluginDomainAlertDialogContent = ({
   onAdd,
   onDismiss,
 }: AddPluginDomainAlertDialogProps) => {
-  const [credentials, setCredentials] = useState(EMPTY_CREDENTIALS)
+  const suggestionKey = suggestion
+    ? `${suggestion.pluginServerId}:${suggestion.pluginId}:${suggestion.domain}:${suggestion.requiredCredentialKind ?? ""}`
+    : CLOSED_SUGGESTION_KEY
+  const [credentialState, setCredentialState] = useState<CredentialState>({
+    suggestionKey: CLOSED_SUGGESTION_KEY,
+    credentials: EMPTY_CREDENTIALS,
+  })
+  const credentials =
+    credentialState.suggestionKey === suggestionKey
+      ? credentialState.credentials
+      : EMPTY_CREDENTIALS
+  const updateCredentials = (
+    update: (current: typeof EMPTY_CREDENTIALS) => typeof EMPTY_CREDENTIALS
+  ) => {
+    setCredentialState((currentState) => ({
+      suggestionKey,
+      credentials: update(
+        currentState.suggestionKey === suggestionKey
+          ? currentState.credentials
+          : EMPTY_CREDENTIALS
+      ),
+    }))
+  }
   const credentialKind = suggestion?.requiredCredentialKind
   const needsUsername = credentialKind === "http-basic"
   const pluginServerName = suggestion?.pluginServerName
@@ -61,7 +89,10 @@ const AddPluginDomainAlertDialogContent = ({
       open={Boolean(suggestion)}
       onOpenChange={(open) => {
         if (!open && !isAdding) {
-          setCredentials(EMPTY_CREDENTIALS)
+          setCredentialState({
+            suggestionKey: CLOSED_SUGGESTION_KEY,
+            credentials: EMPTY_CREDENTIALS,
+          })
           onDismiss()
         }
       }}
@@ -102,6 +133,7 @@ const AddPluginDomainAlertDialogContent = ({
     >
       {credentialKind && (
         <form
+          key={suggestionKey}
           id="plugin-domain-credentials-form"
           onSubmit={(event) => {
             event.preventDefault()
@@ -118,7 +150,7 @@ const AddPluginDomainAlertDialogContent = ({
                   label="Username"
                   value={credentials.username}
                   onChange={(event) =>
-                    setCredentials((current) => ({
+                    updateCredentials((current) => ({
                       ...current,
                       username: event.target.value,
                     }))
@@ -137,7 +169,7 @@ const AddPluginDomainAlertDialogContent = ({
                 type="password"
                 value={credentials.password}
                 onChange={(event) =>
-                  setCredentials((current) => ({
+                  updateCredentials((current) => ({
                     ...current,
                     password: event.target.value,
                   }))
@@ -156,8 +188,5 @@ const AddPluginDomainAlertDialogContent = ({
 export function AddPluginDomainAlertDialog(
   props: AddPluginDomainAlertDialogProps
 ) {
-  const key = props.suggestion
-    ? `${props.suggestion.domain}:${props.suggestion.pluginId}`
-    : "closed"
-  return <AddPluginDomainAlertDialogContent key={key} {...props} />
+  return <AddPluginDomainAlertDialogContent {...props} />
 }

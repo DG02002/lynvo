@@ -83,8 +83,8 @@ const bleachTvdbOrderGroupsRoute: TmdbStubRoute = {
 }
 
 /**
- * Release S2E1 is TVDB numbering for canonical TMDB S1E21, the first episode
- * of TVDB order group 2, while TMDB season 2 holds the later arc.
+ * Release S2E1 is TVDB numbering for canonical TMDB S1E21. The Specials group
+ * sorts first, so regular release season 2 maps to the second regular group.
  */
 const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
   createUrlRoutingFetch([
@@ -122,6 +122,16 @@ const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
       },
     },
     {
+      urlIncludes: "/tv/30984/season/1/episode/1",
+      payload: {
+        id: 1000,
+        name: "Substitute Shinigami",
+        still_path: "/bleach-s1e1.jpg",
+        season_number: 1,
+        episode_number: 1,
+      },
+    },
+    {
       urlIncludes: "/tv/30984/season/1",
       payload: {
         id: 3001,
@@ -145,8 +155,21 @@ const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
       payload: {
         groups: [
           {
-            name: "Substitute Shinigami",
+            name: "Specials",
             order: 1,
+            episodes: [
+              {
+                id: 900,
+                name: "Sample Special",
+                order: 0,
+                season_number: 0,
+                episode_number: 1,
+              },
+            ],
+          },
+          {
+            name: "Substitute Shinigami",
+            order: 2,
             episodes: [
               {
                 id: 1000,
@@ -159,7 +182,7 @@ const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
           },
           {
             name: "The Entry",
-            order: 2,
+            order: 3,
             episodes: [
               {
                 id: 1001,
@@ -430,6 +453,81 @@ describe("Media artwork lookup", () => {
     ).toEqual([])
   })
 
+  it("maps S01E01 past a Specials-first TVDB group", async () => {
+    const fetch = createBleachArtworkFetch(bleachTvdbOrderGroupsRoute)
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 1,
+          episodeNumber: 1,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(result).toMatchObject({
+      posterPath: "/bleach-original-season.jpg",
+      stillPath: "/bleach-s1e1.jpg",
+      episodeTitle: "Substitute Shinigami",
+    })
+  })
+
+  it("does not search seasons by title after a transient TVDB failure", async () => {
+    const fetch = createBleachArtworkFetch({
+      urlIncludes: "/tv/30984/episode_groups",
+      payload: { status_message: "Too many requests." },
+      status: 429,
+    })
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 2,
+          episodeNumber: 1,
+          episodeTitle: "The Entry",
+        },
+      ],
+      { fetch }
+    )
+
+    expect(result).toEqual({ failed: true })
+    expect(
+      fetch.mock.calls.some(([input]) =>
+        requestUrl(input).includes("/tv/30984/season/")
+      )
+    ).toBe(false)
+  })
+
+  it("treats a missing TVDB episode as unmapped rather than failed", async () => {
+    const fetch = createBleachArtworkFetch(bleachTvdbOrderGroupsRoute)
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [
+        {
+          mediaKind: "tv",
+          title: "Bleach",
+          year: 2004,
+          seasonNumber: 1,
+          episodeNumber: 2,
+        },
+      ],
+      { fetch }
+    )
+
+    expect(result).not.toEqual({ failed: true })
+    expect(result).toHaveProperty("candidates")
+  })
+
   it("maps a release season poster through the TVDB order group", async () => {
     const fetch = createBleachArtworkFetch(bleachTvdbOrderGroupsRoute)
 
@@ -446,6 +544,41 @@ describe("Media artwork lookup", () => {
         candidates: [bleachShowCandidate],
       },
     ])
+  })
+
+  it("fails a regular season lookup when TMDB season details are transiently unavailable", async () => {
+    const fetch = createUrlRoutingFetch([
+      {
+        urlIncludes: "/search/tv?",
+        payload: {
+          results: [{ id: 31, name: "Example Show", poster_path: "/show.jpg" }],
+        },
+      },
+      {
+        urlIncludes: "/tv/31/episode_groups",
+        payload: {
+          results: [{ id: "air-date", name: "Original Air Date", type: 6 }],
+        },
+      },
+      {
+        urlIncludes: "/tv/31/season/2",
+        payload: { status_message: "Season lookup failed" },
+        status: 503,
+      },
+    ])
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [{ mediaKind: "tv", title: "Example Show", seasonNumber: 2 }],
+      { fetch }
+    )
+
+    expect(result).toEqual({ failed: true })
+    expect(
+      fetch.mock.calls.some(([input]) =>
+        requestUrl(input).includes("append_to_response=content_ratings")
+      )
+    ).toBe(false)
   })
 
   it("keeps canonical coordinates when no TVDB order group exists", async () => {
@@ -780,6 +913,42 @@ describe("Media artwork lookup", () => {
         ],
       },
     ])
+  })
+
+  it("fails a subtitle-season lookup when the matched season is transiently unavailable", async () => {
+    const fetch = createUrlRoutingFetch([
+      {
+        urlIncludes: "/search/tv?",
+        payload: {
+          results: [
+            { id: 30000, name: "Sample Show", poster_path: "/sample-show.jpg" },
+          ],
+        },
+      },
+      {
+        urlIncludes: "/tv/30000/season/2",
+        payload: { status_message: "Season lookup failed" },
+        status: 503,
+      },
+      {
+        urlIncludes: "/tv/30000",
+        payload: {
+          seasons: [
+            { season_number: 0, name: "Specials" },
+            { season_number: 1, name: "Sample Show" },
+            { season_number: 2, name: "Sample Arc" },
+          ],
+        },
+      },
+    ])
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [{ mediaKind: "tv", title: "Sample Show Sample Arc", seasonNumber: 4 }],
+      { fetch }
+    )
+
+    expect(result).toEqual({ failed: true })
   })
 
   it("resolves named-season episode titles and stills through episode groups", async () => {
@@ -1503,6 +1672,44 @@ describe("Episode title fallback", () => {
     )
 
     expect(results).toEqual([{ failed: true }])
+  })
+
+  it("stops later episode-title season batches after a transient season failure", async () => {
+    const seasons = [0, 1, 2, 3, 4, 5].map((seasonNumber) => ({
+      season_number: seasonNumber,
+      name: seasonNumber === 0 ? "Specials" : `Season ${seasonNumber}`,
+    }))
+    const fetch = createTmdbPathFetch({
+      "/search/tv": kaijuSearchRoute,
+      [`/tv/${KAIJU_SHOW_ID}`]: {
+        payload: { id: KAIJU_SHOW_ID, seasons },
+      },
+      [`/tv/${KAIJU_SHOW_ID}/episode_groups`]: { payload: { results: [] } },
+      [`/tv/${KAIJU_SHOW_ID}/season/0`]: {
+        payload: { status_message: "Too many requests" },
+        status: 429,
+      },
+      [`/tv/${KAIJU_SHOW_ID}/season/1`]: { payload: { episodes: [] } },
+      [`/tv/${KAIJU_SHOW_ID}/season/2`]: { payload: { episodes: [] } },
+      [`/tv/${KAIJU_SHOW_ID}/season/3`]: { payload: { episodes: [] } },
+      [`/tv/${KAIJU_SHOW_ID}/season/4`]: { payload: { episodes: [] } },
+      [`/tv/${KAIJU_SHOW_ID}/season/5`]: { payload: { episodes: [] } },
+    })
+
+    const [result] = await lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      [seasonEpisodeRequest(99, 1, "A Title Nobody Used")],
+      { fetch }
+    )
+
+    expect(result).toEqual({ failed: true })
+    expect(
+      fetch.mock.calls.some(
+        ([input]) =>
+          new URL(requestUrl(input)).pathname ===
+          `/3/tv/${KAIJU_SHOW_ID}/season/4`
+      )
+    ).toBe(false)
   })
 
   it("matches a single-word exact title to the Specials episode with the same name", async () => {

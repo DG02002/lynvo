@@ -24,6 +24,7 @@ import {
   cancelUpstreamResponseBody,
   readBoundedUpstreamJson,
   readBoundedUpstreamText,
+  UpstreamRedirectLimitError,
 } from "../upstream-response"
 import { assertSafeUpstreamUrl, encodeUrlPathSegment } from "../url-policy"
 import { extractDirectMedia } from "./direct-media"
@@ -224,25 +225,53 @@ const isClearingCookie = (attributes: readonly string[]): boolean =>
   attributes.some((attribute) => {
     const [name, attributeValue] = attribute.trim().split("=", 2)
     const normalizedName = name?.toLowerCase()
+    const normalizedValue = attributeValue?.trim()
     if (normalizedName === "max-age") {
-      return Number(attributeValue) <= 0
+      return (
+        normalizedValue !== undefined &&
+        /^-?\d+$/.test(normalizedValue) &&
+        Number(normalizedValue) <= 0
+      )
     }
     if (normalizedName === "expires") {
-      const expiration = Date.parse(attributeValue ?? "")
+      const expiration = Date.parse(normalizedValue ?? "")
       return Number.isFinite(expiration) && expiration <= Date.now()
     }
     return false
   })
 
-const getActiveBhadooSessionCookie = (header: string): string | undefined => {
+const parseBhadooSessionCookie = (
+  header: string
+): { readonly name: string; readonly cookie?: string } | undefined => {
   const [cookiePair = "", ...attributes] = header.split(";")
   const cookie = cookiePair.trim()
   const separator = cookie.indexOf("=")
   if (separator <= 0 || !/^[^=\s]+$/.test(cookie.slice(0, separator))) {
     return undefined
   }
+  const name = cookie.slice(0, separator)
   const value = cookie.slice(separator + 1).trim()
-  return value && !isClearingCookie(attributes) ? cookie : undefined
+  return {
+    name,
+    cookie:
+      value && !isClearingCookie(attributes) ? `${name}=${value}` : undefined,
+  }
+}
+
+const parseBhadooSessionCookies = (headers: readonly string[]): string[] => {
+  const cookiesByName = new Map<string, string>()
+  for (const header of headers) {
+    const parsedCookie = parseBhadooSessionCookie(header)
+    if (!parsedCookie) {
+      continue
+    }
+    if (parsedCookie.cookie) {
+      cookiesByName.set(parsedCookie.name, parsedCookie.cookie)
+    } else {
+      cookiesByName.delete(parsedCookie.name)
+    }
+  }
+  return [...cookiesByName.values()]
 }
 
 const readBhadooSession = async (login: Response): Promise<string> => {
@@ -250,10 +279,11 @@ const readBhadooSession = async (login: Response): Promise<string> => {
     await cancelUpstreamResponseBody(login)
     throw invalidBhadooPassword()
   }
+  const responseText = await readBoundedUpstreamText(login)
   let ok: boolean
   try {
     ;({ ok } = Schema.decodeUnknownSync(loginResponseSchema)(
-      await readBoundedUpstreamJson(login)
+      JSON.parse(responseText)
     ))
   } catch {
     throw invalidBhadooPassword()
@@ -261,9 +291,7 @@ const readBhadooSession = async (login: Response): Promise<string> => {
   if (!ok) {
     throw invalidBhadooPassword()
   }
-  const cookies = login.headers
-    .getSetCookie()
-    .flatMap((header) => getActiveBhadooSessionCookie(header) ?? [])
+  const cookies = parseBhadooSessionCookies(login.headers.getSetCookie())
   if (cookies.length === 0) {
     throw new Error("Bhadoo sign-in did not return a session cookie.")
   }
@@ -285,10 +313,7 @@ const readBhadooLoginPage = async (
       }
     )
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Upstream redirect limit exceeded."
-    ) {
+    if (error instanceof UpstreamRedirectLimitError) {
       return undefined
     }
     throw error
@@ -314,17 +339,25 @@ const loginToBhadoo = async (
     return undefined
   }
 
-  const login = await fetchWithSourceRetries(
-    url,
-    {
-      method: "POST",
-      body: new URLSearchParams({
-        username: credentials.username,
-        password: credentials.password,
-      }),
-    },
-    { ...context, maxRedirects: 0 }
-  )
+  let login: Response
+  try {
+    login = await fetchWithSourceRetries(
+      url,
+      {
+        method: "POST",
+        body: new URLSearchParams({
+          username: credentials.username,
+          password: credentials.password,
+        }),
+      },
+      { ...context, maxRedirects: 0 }
+    )
+  } catch (error) {
+    if (error instanceof UpstreamRedirectLimitError) {
+      throw invalidBhadooPassword()
+    }
+    throw error
+  }
   if (login.status === 401 || login.status === 403) {
     await cancelUpstreamResponseBody(login)
     throw invalidBhadooPassword()

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT,
   BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT,
+  UPSTREAM_RESPONSE_BYTE_LIMIT,
 } from "../src/constants"
 import { LYNVO_PLUGIN_CATALOG } from "../src/plugin-catalog"
 import {
@@ -780,6 +781,29 @@ describe("Bhadoo source adapter", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 
+  it("maps a redirect from the Bhadoo login submission to INVALID_PASSWORD", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { Location: "https://index.example/library" },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).rejects.toMatchObject({
+      code: "INVALID_PASSWORD",
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
   it("maps a non-JSON successful login page to INVALID_PASSWORD", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
@@ -846,10 +870,16 @@ describe("Bhadoo source adapter", () => {
     ).toHaveLength(1)
   })
 
-  it("does not send clearing Set-Cookie values as a session", async () => {
+  it("keeps only the latest non-deleted cookies by name", async () => {
     const headers = new Headers({ "Content-Type": "application/json" })
-    headers.append("Set-Cookie", "session=; Max-Age=0; Path=/")
+    headers.append("Set-Cookie", "session=stale-session; Path=/; HttpOnly")
+    headers.append("Set-Cookie", "csrf=fixture-token; Path=/; HttpOnly")
     headers.append("Set-Cookie", "session=fixture-session; Path=/; HttpOnly")
+    headers.append("Set-Cookie", "max_age=deleted; Max-Age= 0; Path=/")
+    headers.append(
+      "Set-Cookie",
+      "expires=deleted; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"
+    )
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
@@ -880,8 +910,61 @@ describe("Bhadoo source adapter", () => {
     await expect(extractCredentialedFolder()).resolves.toBeDefined()
     const [, , , retryRequest] = fetchSpy.mock.calls
     expect(new Headers(retryRequest?.[1]?.headers).get("Cookie")).toBe(
-      "session=fixture-session"
+      "session=fixture-session; csrf=fixture-token"
     )
+  })
+
+  it("propagates a Bhadoo login response stream failure", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error("Bhadoo login stream failed"))
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } }
+        )
+      )
+
+    await expect(extractCredentialedFolder()).rejects.toThrow(
+      "Bhadoo login stream failed"
+    )
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it("propagates an oversized Bhadoo login response", async () => {
+    const responseBody = " ".repeat(UPSTREAM_RESPONSE_BYTE_LIMIT + 1)
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('<form id="login-form"></form>', {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(responseBody, {
+          headers: {
+            "Content-Type": "application/json",
+            "Content-Length": String(responseBody.length),
+          },
+        })
+      )
+
+    await expect(extractCredentialedFolder()).rejects.toThrow(
+      "Upstream response exceeded its byte limit."
+    )
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
   })
 
   it("reports Bhadoo sign-in rejected with an ok:false body without retrying the listing", async () => {

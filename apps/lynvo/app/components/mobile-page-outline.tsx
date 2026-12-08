@@ -16,11 +16,13 @@ const getOutlineScrollOffset = () => (window.innerWidth >= 768 ? 112 : 96)
 
 export function MobilePageOutline({
   className,
+  bleedToGutter = false,
   headings: providedHeadings,
   revealAfterSelector,
   targetId,
 }: {
   className?: string
+  bleedToGutter?: boolean
   headings?: readonly PageHeading[]
   revealAfterSelector?: string
   targetId?: string
@@ -88,7 +90,8 @@ export function MobilePageOutline({
     <nav
       aria-label="On this page"
       className={cn(
-        "sticky top-14 z-40 -mx-6 -mb-10 h-10 md:top-16 md:-mb-12 md:h-12 lg:-mx-8 xl:-mx-10",
+        "sticky top-14 z-40 -mb-10 h-10 md:top-16 md:-mb-12 md:h-12",
+        bleedToGutter && "-mx-6 lg:-mx-8 xl:-mx-10",
         className
       )}
     >

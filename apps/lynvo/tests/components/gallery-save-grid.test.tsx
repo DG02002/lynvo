@@ -552,6 +552,80 @@ describe("GallerySaveGrid", () => {
     ).toBeVisible()
   })
 
+  it("applies artwork chosen from a posterless group card to every item", async () => {
+    const items = createGroupItems()
+    const setArtwork = vi.fn()
+    const artworkIdentity = {
+      providerId: 42,
+      title: "Moonlight",
+      year: 2016,
+      mediaKind: "movie" as const,
+    }
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          results: [
+            {
+              candidates: [
+                {
+                  ...artworkIdentity,
+                  posterPath: "/moonlight.jpg",
+                },
+              ],
+            },
+          ],
+        })
+      )
+    )
+
+    try {
+      render(
+        <GallerySaveGrid
+          groups={[
+            {
+              key: "movie:moonlight",
+              displayTitle: "Moonlight",
+              artworkRequest: undefined,
+              lastAddedAt: Date.now(),
+              items,
+            },
+          ]}
+          actions={{ ...createLinkItemActions(), setArtwork }}
+          extractingItems={new Set()}
+          isHydrating={false}
+          highlightedId={null}
+          onOpenItem={vi.fn()}
+          onOpenGroup={vi.fn()}
+        />
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Change artwork" }))
+      const searchInput = screen.getByRole("textbox", { name: "Search title" })
+      fireEvent.change(searchInput, { target: { value: "Moonlight" } })
+      fireEvent.submit(searchInput.closest("form")!)
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Moonlight (2016)" })
+      )
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Use artwork" })
+      )
+
+      expect(setArtwork).toHaveBeenNthCalledWith(
+        1,
+        items[0].url,
+        artworkIdentity
+      )
+      expect(setArtwork).toHaveBeenNthCalledWith(
+        2,
+        items[1].url,
+        artworkIdentity
+      )
+      expect(setArtwork).toHaveBeenCalledTimes(2)
+    } finally {
+      fetch.mockRestore()
+    }
+  })
+
   it("keeps a merged group openable while one episode is still extracting", () => {
     render(
       <GallerySaveGrid

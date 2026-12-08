@@ -109,6 +109,24 @@ describe("Changelog", () => {
     ).toHaveAttribute("href", "/changelog")
   })
 
+  it("shows the framed Gallery cover once on the general release post", () => {
+    const updates = renderChangelog("/changelog/2026-12-08?type=general")
+
+    expect(
+      within(updates).getByRole("heading", {
+        name: "Gallery view is now generally available",
+      })
+    ).toBeVisible()
+    const overviewImages = screen.getAllByAltText(
+      "The Lynvo Library in Gallery view with a Recent row and saved movie and show artwork."
+    )
+    expect(overviewImages).toHaveLength(1)
+    expect(overviewImages[0]).toHaveAttribute(
+      "src",
+      expect.stringContaining("framed")
+    )
+  })
+
   it("shows the not-found state for an unknown changelog post", () => {
     const unknown = renderChangelog("/changelog/not-a-real-entry")
     expect(

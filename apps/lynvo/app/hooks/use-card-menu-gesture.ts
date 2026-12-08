@@ -52,6 +52,18 @@ const useCardMenuGesture = ({
     onOpenMenuRef.current = onOpenMenu
   }, [onOpenMenu])
 
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) {
+        clearTimeout(timer.current)
+      }
+      if (longPressResetTimer.current !== undefined) {
+        clearTimeout(longPressResetTimer.current)
+      }
+    },
+    []
+  )
+
   const cancel = useCallback((event?: ReactPointerEvent<HTMLElement>) => {
     if (timer.current !== undefined) {
       clearTimeout(timer.current)
@@ -117,7 +129,7 @@ const useCardMenuGesture = ({
         longPressResetTimer.current = setTimeout(() => {
           didLongPress.current = false
           longPressResetTimer.current = undefined
-        }, 100)
+        }, 300)
       }
     },
     [cancel]
@@ -147,6 +159,10 @@ const useCardMenuGesture = ({
   const consumeLongPress = useCallback((): boolean => {
     const shouldConsume = didLongPress.current
     didLongPress.current = false
+    if (longPressResetTimer.current !== undefined) {
+      clearTimeout(longPressResetTimer.current)
+      longPressResetTimer.current = undefined
+    }
     return shouldConsume
   }, [])
 
@@ -170,6 +186,7 @@ interface MenuPointerAnchor {
 interface CardMenuControls extends CardMenuGestureControls {
   readonly isMenuOpen: boolean
   readonly setMenuOpen: (open: boolean) => void
+  readonly onMenuOpenChangeComplete: (open: boolean) => void
   readonly anchorBoxRef: React.RefObject<HTMLDivElement | null>
   /** Set while the menu was opened at a pointer; undefined keeps the corner. */
   readonly pointerAnchor: MenuPointerAnchor | undefined
@@ -202,14 +219,22 @@ export const useCardMenu = (enabled: boolean): CardMenuControls => {
     },
   })
   const setMenuOpen = useCallback((open: boolean) => {
-    setPointerAnchor(undefined)
+    if (open) {
+      setPointerAnchor(undefined)
+    }
     setIsMenuOpen(open)
+  }, [])
+  const onMenuOpenChangeComplete = useCallback((open: boolean) => {
+    if (!open) {
+      setPointerAnchor(undefined)
+    }
   }, [])
 
   return {
     ...gesture,
     isMenuOpen,
     setMenuOpen,
+    onMenuOpenChangeComplete,
     anchorBoxRef,
     pointerAnchor,
   }

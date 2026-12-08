@@ -8,7 +8,6 @@ import expiredPlayableLinkImage from "../changelog/images/2026-10-18-expired-pla
 import proxySettingsImage from "../changelog/images/2026-10-18-proxy-settings.webp"
 import saveRetryReportingImage from "../changelog/images/2026-10-18-save-retry-reporting.webp"
 import galleryGroupPagesImage from "../changelog/images/2026-10-22-gallery-group-pages.webp"
-import galleryOverviewImage from "../changelog/images/2026-10-22-gallery-overview.webp"
 import gallerySeasonsImage from "../changelog/images/2026-10-22-gallery-seasons.webp"
 import inAppGuidesImage from "../changelog/images/2026-10-22-in-app-guides.webp"
 import pluginDomainSetupImage from "../changelog/images/2026-10-22-plugin-domain-setup.webp"
@@ -28,7 +27,7 @@ export interface ChangelogEntry {
   dateTime: string
   title: string
   category: "Product" | "Plugin Server"
-  image: ChangelogImage
+  image?: ChangelogImage
   coverImage?: ChangelogImage
   description: readonly string[]
   sections: readonly ChangelogSection[]
@@ -96,11 +95,11 @@ export const changelogEntries: ChangelogEntry[] = [
     dateTime: "2026-12-08",
     title: "Gallery view is now generally available",
     category: "Product",
-    image: {
-      src: galleryOverviewImage,
+    coverImage: {
+      src: galleryOverviewCover,
       alt: "The Lynvo Library in Gallery view with a Recent row and saved movie and show artwork.",
       width: 2940,
-      height: 1672,
+      height: 1654,
     },
     description: [
       "Gallery view is available to every account. Choose Gallery or List under Saved links view in Settings > General; Gallery groups movies and shows with artwork.",
@@ -115,18 +114,6 @@ export const changelogEntries: ChangelogEntry[] = [
     dateTime: "2026-12-08",
     title: "Gallery now shows the full Library at a glance",
     category: "Product",
-    image: {
-      src: galleryOverviewImage,
-      alt: "The Lynvo Library in Gallery view with a Recent row and saved movie and show artwork.",
-      width: 2940,
-      height: 1672,
-    },
-    coverImage: {
-      src: galleryOverviewCover,
-      alt: "The Lynvo Library in Gallery view with a Recent row and saved movie and show artwork.",
-      width: 2940,
-      height: 1654,
-    },
     description: [
       "Gallery is now the default Library view. Recent links appear first, followed by movies and shows grouped into artwork cards; choose List in Settings > General when you prefer rows.",
     ],

@@ -33,6 +33,7 @@ interface GalleryGroupMenuProps {
   readonly triggerLook: MenuTriggerLook
   readonly menuOpen?: boolean
   readonly onMenuOpenChange?: (open: boolean) => void
+  readonly onMenuOpenChangeComplete?: (open: boolean) => void
   /** "start" when the trigger sits at a pointer, so the menu opens beside it. */
   readonly menuAlign?: "start" | "end"
 }
@@ -58,6 +59,7 @@ export const GalleryGroupMenu = ({
   triggerLook,
   menuOpen,
   onMenuOpenChange,
+  onMenuOpenChangeComplete,
   menuAlign = "end",
 }: GalleryGroupMenuProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
@@ -74,7 +76,11 @@ export const GalleryGroupMenu = ({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={onMenuOpenChange}
+        onOpenChangeComplete={onMenuOpenChangeComplete}
+      >
         <DropdownMenuTrigger
           render={
             <MenuTriggerButton

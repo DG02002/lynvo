@@ -114,6 +114,28 @@ describe("AddPluginDomainAlertDialog credential prompt", () => {
     })
   })
 
+  it("keeps Not now enabled while the credential fields are empty", () => {
+    const onDismiss = vi.fn()
+
+    render(
+      <AddPluginDomainAlertDialog
+        suggestion={{
+          ...credentialSuggestion,
+          requiredCredentialKind: "domain-password",
+        }}
+        isAdding={false}
+        onAdd={vi.fn()}
+        onDismiss={onDismiss}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Add and load" })).toBeDisabled()
+    const cancelButton = screen.getByRole("button", { name: "Not now" })
+    expect(cancelButton).toBeEnabled()
+    fireEvent.click(cancelButton)
+    expect(onDismiss).toHaveBeenCalledOnce()
+  })
+
   it("links the confirm action to the credential form submit", () => {
     const onAdd = vi.fn()
     const onDismiss = vi.fn()
@@ -149,6 +171,36 @@ describe("AddPluginDomainAlertDialog credential prompt", () => {
     rerender(<AddPluginDomainAlertDialog {...props} isAdding />)
     expect(passwordField).toHaveValue("source-secret")
     expect(addButton).toBeDisabled()
+  })
+
+  it("clears credentials when a different suggestion replaces the prompt", () => {
+    const onAdd = vi.fn()
+    const props = {
+      suggestion: {
+        ...credentialSuggestion,
+        requiredCredentialKind: "domain-password" as const,
+      },
+      isAdding: false,
+      onAdd,
+      onDismiss: vi.fn(),
+    }
+    const { rerender } = render(<AddPluginDomainAlertDialog {...props} />)
+
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "first-domain-secret" },
+    })
+    rerender(
+      <AddPluginDomainAlertDialog
+        {...props}
+        suggestion={{
+          ...props.suggestion,
+          domain: "another.example.com",
+          sanitizedUrl: "https://another.example.com/folder",
+        }}
+      />
+    )
+
+    expect(screen.getByLabelText("Password")).toHaveValue("")
   })
 
   it("names the Custom Plugin Server that will get the domain", () => {

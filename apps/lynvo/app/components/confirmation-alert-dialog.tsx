@@ -68,7 +68,7 @@ export function ConfirmationAlertDialog({
               ref={cancelRef}
               size="lg"
               className="h-13.5 w-full"
-              disabled={disabled || pending}
+              disabled={pending}
             >
               {cancelLabel}
             </AlertDialogCancel>

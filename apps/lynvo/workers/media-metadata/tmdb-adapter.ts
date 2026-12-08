@@ -57,11 +57,11 @@ interface TmdbReleaseDateRegionPayload {
 
 interface TmdbDetailsPayload {
   readonly id?: number
-  readonly title?: string
-  readonly name?: string
-  readonly overview?: string
-  readonly release_date?: string
-  readonly first_air_date?: string
+  readonly title?: string | null
+  readonly name?: string | null
+  readonly overview?: string | null
+  readonly release_date?: string | null
+  readonly first_air_date?: string | null
   readonly poster_path?: string | null
   readonly backdrop_path?: string | null
   readonly still_path?: string | null
@@ -90,7 +90,7 @@ interface TmdbDetailsPayload {
 interface TmdbEpisodeGroupListPayload {
   readonly results?: readonly {
     readonly id?: string
-    readonly name?: string
+    readonly name?: string | null
     readonly type?: number
   }[]
 }
@@ -98,13 +98,13 @@ interface TmdbEpisodeGroupListPayload {
 interface TvSeasonListPayload {
   readonly seasons?: readonly {
     readonly season_number?: number
-    readonly name?: string
+    readonly name?: string | null
   }[]
 }
 
 interface TmdbEpisodeGroupPayload {
   readonly groups?: readonly {
-    readonly name?: string
+    readonly name?: string | null
     readonly order?: number
     readonly episodes?: readonly (TmdbDetailsPayload & {
       readonly order?: number
@@ -217,6 +217,7 @@ interface TvdbEpisodeOrderEpisode {
 
 interface TvdbEpisodeOrderGroup {
   readonly order: number
+  readonly name?: string
   readonly episodes: readonly TvdbEpisodeOrderEpisode[]
 }
 
@@ -297,11 +298,11 @@ const movieAlternativeTitlesSchema = Schema.Struct({
 
 const detailsPayloadSchema = Schema.Struct({
   id: Schema.optional(Schema.Number),
-  title: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  overview: Schema.optional(Schema.String),
-  release_date: Schema.optional(Schema.String),
-  first_air_date: Schema.optional(Schema.String),
+  title: Schema.optional(Schema.NullOr(Schema.String)),
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  overview: Schema.optional(Schema.NullOr(Schema.String)),
+  release_date: Schema.optional(Schema.NullOr(Schema.String)),
+  first_air_date: Schema.optional(Schema.NullOr(Schema.String)),
   poster_path: Schema.optional(Schema.NullOr(Schema.String)),
   backdrop_path: Schema.optional(Schema.NullOr(Schema.String)),
   still_path: Schema.optional(Schema.NullOr(Schema.String)),
@@ -381,7 +382,7 @@ const tvSeasonListPayloadSchema = Schema.Struct({
     Schema.Array(
       Schema.Struct({
         season_number: Schema.optional(Schema.Number),
-        name: Schema.optional(Schema.String),
+        name: Schema.optional(Schema.NullOr(Schema.String)),
       })
     )
   ),
@@ -392,7 +393,7 @@ const episodeGroupListPayloadSchema = Schema.Struct({
     Schema.Array(
       Schema.Struct({
         id: Schema.optional(Schema.String),
-        name: Schema.optional(Schema.String),
+        name: Schema.optional(Schema.NullOr(Schema.String)),
         type: Schema.optional(Schema.Number),
       })
     )
@@ -403,7 +404,7 @@ const episodeGroupPayloadSchema = Schema.Struct({
   groups: Schema.optional(
     Schema.Array(
       Schema.Struct({
-        name: Schema.optional(Schema.String),
+        name: Schema.optional(Schema.NullOr(Schema.String)),
         order: Schema.optional(Schema.Number),
         episodes: Schema.optional(
           Schema.Array(
@@ -422,7 +423,7 @@ const errorPayloadSchema = Schema.Struct({
   status_message: Schema.optional(Schema.String),
 })
 
-const getYear = (date: string | undefined): number | undefined => {
+const getYear = (date: string | null | undefined): number | undefined => {
   const year = date?.slice(0, 4)
   if (!year || !/^\d{4}$/.test(year)) {
     return undefined
@@ -436,7 +437,7 @@ const isInteger = (value: number | undefined): value is number =>
 // Episode group names are matched by words, so "TVDB Order" and "tvdb-order"
 // compare equal, and compatibility forms such as full-width letters fold.
 const normalizeEpisodeGroupName = (
-  name: string | undefined
+  name: string | null | undefined
 ): string | undefined =>
   name
     ?.normalize("NFKC")
@@ -893,6 +894,7 @@ export const createTmdbAdapter = (
           ? [
               {
                 order: group.order,
+                name: group.name ?? undefined,
                 episodes: (group.episodes ?? []).flatMap((episode) =>
                   isInteger(episode.order) &&
                   isInteger(episode.season_number) &&

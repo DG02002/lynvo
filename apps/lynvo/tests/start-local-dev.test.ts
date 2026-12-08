@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process"
 import { EventEmitter } from "node:events"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { DOCS_SEED_PLUGIN_SERVER_FIXTURES } from "../scripts/docs-seed-fixtures.mjs"
 import {
   createSeedFixtureWorkerProbe,
   seedLocalDevelopmentEnvironment,
+  startSeedFixtureWorker,
   waitForLocalServer,
   writeSpawnedWorkerExitNotice,
 } from "../scripts/start-local-dev.mjs"
@@ -190,8 +191,8 @@ describe("docs seed launcher orchestration", () => {
         waitForApp: async () => {
           events.push("app-ready")
         },
-        startFixtureWorker: async (fixture, _devProcess, onSpawnedWorker) => {
-          const { port } = new URL(fixture.url)
+        startFixtureWorker: async ({ fixtureWorker, onSpawnedWorker }) => {
+          const { port } = new URL(fixtureWorker.url)
           events.push(`start:${port}`)
           const worker = createSpawnedWorker(port)
           onSpawnedWorker(worker)
@@ -231,8 +232,8 @@ describe("docs seed launcher orchestration", () => {
         new EventEmitter(),
         {
           waitForApp: async () => {},
-          startFixtureWorker: async (fixture, _devProcess, onSpawnedWorker) => {
-            const { port } = new URL(fixture.url)
+          startFixtureWorker: async ({ fixtureWorker, onSpawnedWorker }) => {
+            const { port } = new URL(fixtureWorker.url)
             const worker = createSpawnedWorker(port)
             onSpawnedWorker(worker)
             return worker
@@ -258,11 +259,7 @@ describe("docs seed launcher orchestration", () => {
         new EventEmitter(),
         {
           waitForApp: async () => {},
-          startFixtureWorker: async (
-            _fixture,
-            _devProcess,
-            onSpawnedWorker
-          ) => {
+          startFixtureWorker: async ({ onSpawnedWorker }) => {
             onSpawnedWorker(worker)
             throw new Error("Worker readiness failed")
           },
@@ -274,5 +271,34 @@ describe("docs seed launcher orchestration", () => {
     ).rejects.toThrow("Worker readiness failed")
 
     expect(stoppedWorkers).toEqual(["8788"])
+  })
+
+  it("does not spawn a fixture Worker when shutdown starts during the port probe", async () => {
+    const devProcess = Object.assign(new EventEmitter(), {
+      exitCode: null,
+      signalCode: null,
+    })
+    const [fixture] = DOCS_SEED_PLUGIN_SERVER_FIXTURES
+    if (!fixture) {
+      throw new Error("Expected a docs seed Plugin Server fixture")
+    }
+    let isShuttingDown = false
+    const spawnWorker = vi.fn()
+
+    await expect(
+      startSeedFixtureWorker({
+        fixtureWorker: fixture,
+        devProcess,
+        onSpawnedWorker: vi.fn(),
+        isShuttingDown: () => isShuttingDown,
+        probeFactory: () => async () => {
+          isShuttingDown = true
+          return false
+        },
+        spawnWorker,
+      })
+    ).rejects.toThrow("The dev session is shutting down.")
+
+    expect(spawnWorker).not.toHaveBeenCalled()
   })
 })

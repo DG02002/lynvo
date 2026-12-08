@@ -196,6 +196,19 @@ const groupEntriesByDate = (entries: ChangelogEntry[]) => {
     const coverEntry = group.entries.find(
       (entry) => entry.slug === releaseDetails?.coverEntrySlug
     )
+    const fallbackImageEntry = group.entries.find(
+      (entry) => entry.coverImage ?? entry.image
+    )
+    const image =
+      coverEntry?.coverImage ??
+      coverEntry?.image ??
+      firstEntry.coverImage ??
+      firstEntry.image ??
+      fallbackImageEntry?.coverImage ??
+      fallbackImageEntry?.image
+    if (!image) {
+      throw new Error(`Changelog release ${group.dateTime} has no image.`)
+    }
 
     return {
       date: group.date,
@@ -209,11 +222,7 @@ const groupEntriesByDate = (entries: ChangelogEntry[]) => {
           ? firstEntry.description.slice(0, 1)
           : [releaseDetails.description],
       coverEntrySlug: releaseDetails?.coverEntrySlug ?? firstEntry.slug,
-      image:
-        coverEntry?.coverImage ??
-        coverEntry?.image ??
-        firstEntry.coverImage ??
-        firstEntry.image,
+      image,
     }
   })
 }
@@ -397,7 +406,7 @@ const ChangelogDateGroupBody = ({
           className="scroll-mt-24"
         >
           <EntryHeading>{entry.title}</EntryHeading>
-          {entry.slug === group.coverEntrySlug ? null : (
+          {entry.slug === group.coverEntrySlug || !entry.image ? null : (
             <ChangelogImageView image={entry.image} />
           )}
           <ChangelogCopy description={entry.description} />
@@ -734,10 +743,7 @@ export function meta({ location, params }: Route.MetaArgs) {
   const group = getChangelogDateGroup(params.slug, type)
 
   if (params.slug && !group) {
-    return [
-      { title: "Changelog post not found | Lynvo" },
-      { name: "robots", content: "noindex" },
-    ]
+    return [{ title: "Changelog post not found | Lynvo" }]
   }
 
   if (group) {

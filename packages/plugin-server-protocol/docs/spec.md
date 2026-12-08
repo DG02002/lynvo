@@ -439,8 +439,11 @@ node fields.
 Lynvo recognizes `extensions.lynvo.copyOnly: true` on a `resolvable` node that
 has a `nodeUrl`. It tells Lynvo to offer that URL for copying without treating
 the node as a folder to resolve or as a playable link to open in a player.
-Other clients may ignore this extension and handle the node according to the
-standard resolvable-node contract.
+New Plugin Servers should use the nested vendor-scoped form shown below.
+Lynvo also accepts the earlier flat `"lynvo.copyOnly": true` spelling for
+compatibility with already deployed Plugin Servers. Other clients may ignore
+this extension and handle the node according to the standard resolvable-node
+contract.
 
 ```json
 {

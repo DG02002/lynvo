@@ -31,6 +31,7 @@ const CardMenuProbe = ({ onCardClick }: { onCardClick: () => void }) => {
     menuGestureHandlers,
     pointerAnchor,
     setMenuOpen,
+    onMenuOpenChangeComplete,
   } = useCardMenu(true)
 
   return (
@@ -54,6 +55,9 @@ const CardMenuProbe = ({ onCardClick }: { onCardClick: () => void }) => {
       <output data-testid="menu-state">{isMenuOpen ? "open" : "closed"}</output>
       <button type="button" onClick={() => setMenuOpen(false)}>
         Close menu
+      </button>
+      <button type="button" onClick={() => onMenuOpenChangeComplete(false)}>
+        Finish close
       </button>
     </div>
   )
@@ -94,9 +98,10 @@ describe("useCardMenu", () => {
     fireEvent.pointerUp(card, { pointerId: 1, pointerType: "touch" })
     fireEvent.click(card)
     expect(onCardClick).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
 
     await act(async () => {
-      vi.advanceTimersByTime(100)
+      vi.advanceTimersByTime(300)
     })
     fireEvent.click(card)
     expect(onCardClick).toHaveBeenCalledOnce()
@@ -127,6 +132,11 @@ describe("useCardMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }))
     expect(screen.getByTestId("anchor-box")).toHaveAttribute(
       "data-pointer-left",
+      "30"
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Finish close" }))
+    expect(screen.getByTestId("anchor-box")).toHaveAttribute(
+      "data-pointer-left",
       "none"
     )
   })
@@ -144,5 +154,29 @@ describe("useCardMenu", () => {
       "data-pointer-left",
       "none"
     )
+  })
+
+  it("clears pending gesture timers when the card unmounts", () => {
+    vi.useFakeTimers()
+    Object.defineProperties(HTMLElement.prototype, {
+      hasPointerCapture: { configurable: true, value: () => false },
+      releasePointerCapture: { configurable: true, value: vi.fn() },
+      setPointerCapture: { configurable: true, value: vi.fn() },
+    })
+    const onCardClick = vi.fn()
+    const { unmount } = render(<CardMenuProbe onCardClick={onCardClick} />)
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Card" }), {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 10,
+      clientY: 15,
+    })
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(CARD_MENU_LONG_PRESS_DURATION_MS)
+    expect(onCardClick).not.toHaveBeenCalled()
   })
 })

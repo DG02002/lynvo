@@ -114,8 +114,11 @@ const mapGroupNode = (
   ),
 })
 
-const hasCopyOnlyExtension = Schema.is(
+const hasFlatCopyOnlyExtension = Schema.is(
   Schema.Struct({ "lynvo.copyOnly": Schema.Literal(true) })
+)
+const hasNestedCopyOnlyExtension = Schema.is(
+  Schema.Struct({ lynvo: Schema.Struct({ copyOnly: Schema.Literal(true) }) })
 )
 
 const mapResolvableNode = (
@@ -123,7 +126,8 @@ const mapResolvableNode = (
   treePath: string
 ): ExtractedLink => ({
   ...getResolvableNodeFields(node),
-  ...(hasCopyOnlyExtension(node.extensions) &&
+  ...((hasNestedCopyOnlyExtension(node.extensions) ||
+    hasFlatCopyOnlyExtension(node.extensions)) &&
     node.nodeUrl && { copyOnly: true }),
   nodeKey: getNodeIdentity(node, treePath),
   label: node.label,

@@ -1,6 +1,6 @@
 import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useNavigate } from "react-router"
 
 import {
@@ -8,6 +8,37 @@ import {
   type DocumentationSectionKey,
 } from "~/features/site/docs/docs-sections"
 import { cn } from "~/lib/utils"
+
+const moveDocsSectionMenuFocus = (
+  event: KeyboardEvent<HTMLDivElement>,
+  menuItemRefs: Array<HTMLButtonElement | null>
+) => {
+  if (!(event.target instanceof HTMLButtonElement)) {
+    return
+  }
+
+  const focusedIndex = Number(event.target.dataset.sectionIndex)
+  let nextIndex: number
+  switch (event.key) {
+    case "ArrowDown":
+      nextIndex = (focusedIndex + 1) % menuItemRefs.length
+      break
+    case "ArrowUp":
+      nextIndex = (focusedIndex - 1 + menuItemRefs.length) % menuItemRefs.length
+      break
+    case "Home":
+      nextIndex = 0
+      break
+    case "End":
+      nextIndex = menuItemRefs.length - 1
+      break
+    default:
+      return
+  }
+
+  event.preventDefault()
+  menuItemRefs[nextIndex]?.focus()
+}
 
 export const DocsSectionSwitcher = ({
   sectionKey,
@@ -84,6 +115,7 @@ export const DocsSectionSwitcher = ({
               if (event.key === "Escape") {
                 event.preventDefault()
                 event.stopPropagation()
+                event.nativeEvent.stopImmediatePropagation()
                 closeSectionList(true)
                 return
               }
@@ -93,30 +125,7 @@ export const DocsSectionSwitcher = ({
                 return
               }
 
-              if (!(event.target instanceof HTMLButtonElement)) {
-                return
-              }
-
-              const focusedIndex = Number(event.target.dataset.sectionIndex)
-              let nextIndex: number
-
-              if (event.key === "ArrowDown") {
-                nextIndex =
-                  (focusedIndex + 1) % sectionMenuItemRefs.current.length
-              } else if (event.key === "ArrowUp") {
-                nextIndex =
-                  (focusedIndex - 1 + sectionMenuItemRefs.current.length) %
-                  sectionMenuItemRefs.current.length
-              } else if (event.key === "Home") {
-                nextIndex = 0
-              } else if (event.key === "End") {
-                nextIndex = sectionMenuItemRefs.current.length - 1
-              } else {
-                return
-              }
-
-              event.preventDefault()
-              sectionMenuItemRefs.current[nextIndex]?.focus()
+              moveDocsSectionMenuFocus(event, sectionMenuItemRefs.current)
             }}
           >
             {[currentSection, otherSection].map((candidate, index) => {

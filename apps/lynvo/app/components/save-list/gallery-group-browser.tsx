@@ -264,6 +264,7 @@ export const GalleryGroupBrowser = ({
       item,
       itemLabel: itemLabels[itemIndex] ?? "",
       artworkSource: itemArtworkSources[itemIndex],
+      artworkRequest: getMediaArtworkRequest(itemLabels[itemIndex] ?? ""),
     }))
     return sortMediaEntries(itemEntries, (entry) => ({
       label: entry.itemLabel,
@@ -271,11 +272,11 @@ export const GalleryGroupBrowser = ({
       sizeBytes: 0,
       seasonNumber:
         entry.artworkSource?.kind === "episode"
-          ? getMediaArtworkRequest(entry.itemLabel)?.seasonNumber
+          ? entry.artworkRequest?.seasonNumber
           : undefined,
       episodeNumber:
         entry.artworkSource?.kind === "episode"
-          ? getMediaArtworkRequest(entry.itemLabel)?.episodeNumber
+          ? entry.artworkRequest?.episodeNumber
           : undefined,
     }))
   }, [group.items, itemLabels, itemArtworkSources])

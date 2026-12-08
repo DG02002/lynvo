@@ -751,7 +751,7 @@ describe("getGalleryGroups", () => {
             children: [
               {
                 nodeKey: "season-2-episode-1",
-                label: "Overlord.II.S02E01.1080p.mkv",
+                label: "Overlord II S02E01.1080p.mkv",
                 type: "file",
                 mediaNodeKind: "playable",
               },
@@ -765,7 +765,7 @@ describe("getGalleryGroups", () => {
             children: [
               {
                 nodeKey: "season-3-episode-1",
-                label: "Overlord.III.S03E01.1080p.mkv",
+                label: "Overlord III S03E01.1080p.mkv",
                 type: "file",
                 mediaNodeKind: "playable",
               },
@@ -779,7 +779,7 @@ describe("getGalleryGroups", () => {
             children: [
               {
                 nodeKey: "season-4-episode-1",
-                label: "OVERLORD.IV.S04E01.1080p.mkv",
+                label: "OVERLORD IV S04E01.1080p.mkv",
                 type: "file",
                 mediaNodeKind: "playable",
               },

@@ -95,6 +95,34 @@ describe("docs mobile navigation", () => {
     ).toHaveAttribute("aria-checked", "false")
   })
 
+  it("keeps Escape in the section switcher from reaching document listeners", async () => {
+    renderDocsMobileNavigation("/docs/sign-in")
+
+    const dialog = await openNavigation()
+    fireEvent.click(within(dialog).getByRole("button", { name: /Docs/ }))
+    const currentSectionItem = within(dialog).getByRole("menuitemradio", {
+      name: "Docs",
+    })
+    const escapeEvent = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+    })
+    const stopImmediatePropagation = vi.spyOn(
+      escapeEvent,
+      "stopImmediatePropagation"
+    )
+
+    fireEvent(currentSectionItem, escapeEvent)
+
+    expect(stopImmediatePropagation).toHaveBeenCalledOnce()
+    expect(
+      screen.getByRole("dialog", { name: "Documentation menu" })
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole("menuitemradio", { name: "Docs" })
+    ).not.toBeInTheDocument()
+  })
+
   it("closes from the close button and on Escape", async () => {
     renderDocsMobileNavigation("/docs/sign-in")
 

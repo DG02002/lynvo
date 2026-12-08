@@ -119,20 +119,23 @@ const compareSortKeys = (first: MediaSortKey, second: MediaSortKey): number => {
   if (first.isFolder) {
     return compareFolderKeys(first, second)
   }
-  if (
-    first.seasonNumber !== undefined &&
-    first.episodeNumber !== undefined &&
-    second.seasonNumber !== undefined &&
-    second.episodeNumber !== undefined
-  ) {
-    const seasonDifference = first.seasonNumber - second.seasonNumber
+  const firstHasEpisode =
+    first.seasonNumber !== undefined && first.episodeNumber !== undefined
+  const secondHasEpisode =
+    second.seasonNumber !== undefined && second.episodeNumber !== undefined
+  if (firstHasEpisode && secondHasEpisode) {
+    const seasonDifference =
+      (first.seasonNumber ?? 0) - (second.seasonNumber ?? 0)
     if (seasonDifference !== 0) {
       return seasonDifference
     }
-    const episodeDifference = first.episodeNumber - second.episodeNumber
+    const episodeDifference =
+      (first.episodeNumber ?? 0) - (second.episodeNumber ?? 0)
     if (episodeDifference !== 0) {
       return episodeDifference
     }
+  } else if (firstHasEpisode !== secondHasEpisode) {
+    return firstHasEpisode ? -1 : 1
   }
   return compareNaturalLabels(first.label, second.label)
 }

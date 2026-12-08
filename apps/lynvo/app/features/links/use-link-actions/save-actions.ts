@@ -15,6 +15,7 @@ import {
 } from "~/features/links/save-intent"
 import {
   clearDismissedPluginDomainSuggestion,
+  dismissPluginDomainSuggestion,
   shouldOfferPluginDomainSuggestion,
   type SavedLinkInteractionError,
   type SavedLinkInteractionReporter,
@@ -373,6 +374,12 @@ export const useSaveActions = ({
   }
 
   const clearPluginDomainSuggestion = () => {
+    if (
+      pluginDomainSuggestion &&
+      !pluginDomainSuggestion.requiredCredentialKind
+    ) {
+      dismissPluginDomainSuggestion(pluginDomainSuggestion)
+    }
     setPluginDomainSuggestion(null)
   }
 
