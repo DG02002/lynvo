@@ -19,6 +19,7 @@ strictDepBuilds: true
 
 overrides:
   smol-toml: ^1.8.0
+  ws: ^8.23.1
 
 catalog:
   "@oxlint/plugins": ^1.95.0
