@@ -11,6 +11,10 @@ bump is a breaking change that requires a new major of this package.
 
 ## [Unreleased]
 
+## [0.2.0] (2026-12-08)
+
+Highest supported wire version: `1.0`.
+
 ### Added
 
 - Exported `UNSUPPORTED_URL_CODE` so clients can classify the protocol's
@@ -22,6 +26,35 @@ bump is a breaking change that requires a new major of this package.
   and IPv6 literals, including IPv4-mapped, deprecated site-local, Teredo,
   6to4, deprecated 6to4-relay, and NAT64 forms, while leaving public DNS names
   untouched.
+- Validated outbound fetch helpers: `fetchValidatedRedirects` validates every
+  redirect hop and enforces a redirect cap, timeout, and response size limit.
+  `readBoundedResponseText` and `readBoundedResponseJson` read a response body
+  under a byte limit. Failures throw `ValidatedFetchError`, whose `code` is
+  `TOO_MANY_REDIRECTS`, `INVALID_REDIRECT`, or `RESPONSE_TOO_LARGE`.
+- `runWithRetries` retries an async operation according to a caller-supplied
+  `decide` function, and `sleep` is the delay helper it uses by default.
+- `validateBearerCredential` checks an `Authorization: Bearer` header against
+  an expected key with a constant-time comparison.
+- Node identity helpers: `hasNodeIdentity` and `requireNodeIdentity` check that
+  a node has a `nodeUrl` or a `resourceId`. `requireNodeIdentity` throws an
+  error with the message `NODE_IDENTITY_ERROR` when neither is present.
+- `canPluginServerAttemptTarget` reports whether a manifest can handle an
+  extract target, optionally scoped to one plugin ID. `describeExtractTarget`
+  returns a readable string for a target, for logs and error messages.
+- The specification documents `extensions.lynvo.copyOnly: true` on resolvable
+  nodes that have a `nodeUrl`. It offers the URL for copying without treating
+  the node as a folder or a playable link. The flat `"lynvo.copyOnly"` spelling
+  is still accepted.
+
+### Removed
+
+- `getExtractTargetUrl` is removed. It returned the node's `nodeUrl` directly,
+  so it could not represent resource-only nodes. Use
+  `getExtractTarget(request)` instead. It returns `{ kind: "url", url }` for
+  source requests and for nodes with a `nodeUrl`, or
+  `{ kind: "resourceId", resourceId }` for nodes identified only by
+  `resourceId`. Switch on `kind`, or pass the target to `describeExtractTarget`
+  when you need a display string.
 
 ## [0.1.5] (2026-08-29)
 
