@@ -12,7 +12,9 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
+  getCollectionArtworkRequest,
   getEpisodeListingLabels,
+  getFolderCollectionMembers,
   getMediaDisplayTitle,
   getMediaArtworkRequest,
   getShowFolderArtworkRequest,
@@ -142,6 +144,23 @@ const getShowFolderArtworkRequestForListing = ({
   }
 
   return getShowFolderArtworkRequest(currentFolderLabel)
+}
+
+interface CollectionArtworkRequestOptions {
+  readonly currentFolderLabel: string
+  readonly currentLinks: readonly ExtractedLink[]
+}
+
+// A folder of several films of one franchise has no season or show identity,
+// so its poster column shows the franchise collection instead.
+const getCollectionArtworkRequestForListing = ({
+  currentFolderLabel,
+  currentLinks,
+}: CollectionArtworkRequestOptions): MediaArtworkRequest | undefined => {
+  const collectionMembers = getFolderCollectionMembers(currentLinks)
+  return collectionMembers
+    ? getCollectionArtworkRequest(currentFolderLabel, collectionMembers)
+    : undefined
 }
 
 interface SaveListBrowserItemIconProps {
@@ -538,9 +557,27 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       shouldShowRowPosters,
     ]
   )
+  // A folder with no season or show identity falls back to its franchise collection.
+  const folderArtworkRequest = useMemo(
+    () =>
+      showFolderArtworkRequest ??
+      (shouldShowRowPosters && sharedSeasonIdentity === undefined
+        ? getCollectionArtworkRequestForListing({
+            currentFolderLabel,
+            currentLinks,
+          })
+        : undefined),
+    [
+      currentFolderLabel,
+      currentLinks,
+      sharedSeasonIdentity,
+      showFolderArtworkRequest,
+      shouldShowRowPosters,
+    ]
+  )
   const shouldShowArtworkPanel =
     (isEpisodeListing && sharedSeasonIdentity !== undefined) ||
-    showFolderArtworkRequest !== undefined
+    folderArtworkRequest !== undefined
   const headerTitle = sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
   const seasonArtworkRequest = useMemo<MediaArtworkRequest | undefined>(() => {
     if (!sharedSeasonIdentity) {
@@ -650,7 +687,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
               artworkRequest={
                 sharedSeasonIdentity
                   ? seasonArtworkRequest
-                  : showFolderArtworkRequest
+                  : folderArtworkRequest
               }
             />
           </SeasonArtworkAside>

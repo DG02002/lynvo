@@ -55,6 +55,19 @@ interface TmdbReleaseDateRegionPayload {
     | null
 }
 
+interface CollectionPayload {
+  readonly id?: number
+  readonly name?: string | null
+  readonly poster_path?: string | null
+  readonly parts?:
+    | readonly {
+        readonly title?: string | null
+        readonly original_title?: string | null
+        readonly release_date?: string | null
+      }[]
+    | null
+}
+
 interface TmdbDetailsPayload {
   readonly id?: number
   readonly title?: string | null
@@ -138,6 +151,19 @@ interface TmdbSeasonEpisodes {
   readonly episodes: readonly TmdbSeasonEpisode[]
 }
 
+export interface TmdbCollectionPart {
+  readonly title?: string
+  readonly originalTitle?: string
+  readonly year?: number
+}
+
+export interface TmdbCollection {
+  readonly providerId: number
+  readonly title: string
+  readonly posterPath?: string
+  readonly parts: readonly TmdbCollectionPart[]
+}
+
 interface TmdbMediaMetadata {
   readonly kind: "movie" | "tv" | "season" | "episode"
   readonly providerId: number
@@ -181,6 +207,12 @@ export interface TmdbAdapter {
     title: string,
     year?: number
   ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>
+  readonly searchCollection: (
+    query: string
+  ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>
+  readonly getCollection: (
+    providerId: number
+  ) => Promise<TmdbAdapterResult<TmdbCollection>>
   readonly getMovieDetails: (
     providerId: number
   ) => Promise<TmdbAdapterResult<TmdbMediaMetadata>>
@@ -291,6 +323,23 @@ const movieAlternativeTitlesSchema = Schema.Struct({
     Schema.NullOr(
       Schema.Array(
         Schema.Struct({ title: Schema.optional(Schema.NullOr(Schema.String)) })
+      )
+    )
+  ),
+})
+
+const collectionPayloadSchema = Schema.Struct({
+  id: Schema.optional(Schema.Number),
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  poster_path: Schema.optional(Schema.NullOr(Schema.String)),
+  parts: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({
+          title: Schema.optional(Schema.NullOr(Schema.String)),
+          original_title: Schema.optional(Schema.NullOr(Schema.String)),
+          release_date: Schema.optional(Schema.NullOr(Schema.String)),
+        })
       )
     )
   ),
@@ -515,6 +564,34 @@ const selectContentRating = (
   )
 }
 
+const toCollection = (
+  payload: CollectionPayload,
+  fallbackProviderId: number
+): TmdbCollection | undefined => {
+  const title = payload.name?.trim()
+  if (!title) {
+    return undefined
+  }
+  return {
+    providerId: payload.id ?? fallbackProviderId,
+    title,
+    posterPath: payload.poster_path ?? undefined,
+    parts: (payload.parts ?? []).flatMap((part) => {
+      const partTitle = part.title?.trim() || undefined
+      const partOriginalTitle = part.original_title?.trim() || undefined
+      return partTitle || partOriginalTitle
+        ? [
+            {
+              title: partTitle,
+              originalTitle: partOriginalTitle,
+              year: getYear(part.release_date),
+            },
+          ]
+        : []
+    }),
+  }
+}
+
 const toMediaMetadata = (
   payload: TmdbDetailsPayload,
   kind: TmdbMediaMetadata["kind"],
@@ -689,12 +766,12 @@ export const createTmdbAdapter = (
   )
 
   const search = async (
-    endpoint: "movie" | "tv",
+    endpoint: "movie" | "tv" | "collection",
     title: string,
     year?: number
   ): Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>> => {
     const query = new URLSearchParams({ query: title })
-    if (year) {
+    if (year && endpoint !== "collection") {
       query.set(
         endpoint === "movie" ? "year" : "first_air_date_year",
         String(year)
@@ -744,6 +821,10 @@ export const createTmdbAdapter = (
   // same seasons for its title.
   const getTvSeasonListPayload = createBatchRequest((path) =>
     requestJson<TvSeasonListPayload>(path, tvSeasonListPayloadSchema)
+  )
+  // A collection's parts are read once per batch, however many folders name it.
+  const getCollectionPayload = createBatchRequest((path) =>
+    requestJson<CollectionPayload>(path, collectionPayloadSchema)
   )
   const getTvSeasonPayload = createBatchRequest((path) =>
     requestJson<TmdbDetailsPayload>(
@@ -918,6 +999,21 @@ export const createTmdbAdapter = (
   return {
     searchMovie: (title, year) => search("movie", title, year),
     searchTv: (title, year) => search("tv", title, year),
+    searchCollection: (query) => search("collection", query),
+    getCollection: async (providerId) => {
+      const response = await getCollectionPayload(`/collection/${providerId}`)
+      if (response.kind !== "success") {
+        return response
+      }
+      const collection = toCollection(response.value, providerId)
+      return collection
+        ? { kind: "success", value: collection }
+        : {
+            kind: "failure",
+            failureKind: "permanent",
+            message: "TMDB returned incomplete collection",
+          }
+    },
     getMovieAlternativeTitles: async (providerId) => {
       const response = await requestJson(
         `/movie/${providerId}/alternative_titles`,

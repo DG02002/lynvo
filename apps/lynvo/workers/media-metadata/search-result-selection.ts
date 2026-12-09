@@ -1,20 +1,5 @@
+import { normalizeMediaTitle } from "../../shared/media-title"
 import type { TmdbSearchResult } from "./tmdb-adapter"
-
-// Titles must normalize the same way on both sides of the comparison.
-// Apostrophes join the word they sit in ("God's" is the one token "gods"),
-// because release filenames drop them ("Gods") while TMDB keeps them;
-// splitting there makes every apostrophe title unmatchable. Unicode
-// letters survive so non-latin scripts compare at all, and latin accents
-// fold so "Tokyo" still finds "Tôkyô".
-const normalizeTitle = (value: string): string =>
-  value
-    .normalize("NFD")
-    .replaceAll(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replaceAll(/['’]/g, "")
-    .replaceAll("&", " and ")
-    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
 
 const levenshteinWithin = (
   left: string,
@@ -65,7 +50,7 @@ const scoreSearchResultTitleText = (
   queryTokens: readonly string[],
   title: string
 ): number => {
-  const normalizedTitle = normalizeTitle(title)
+  const normalizedTitle = normalizeMediaTitle(title)
   if (normalizedTitle === normalizedQuery) {
     return 1
   }
@@ -111,7 +96,7 @@ export const scoreSearchResultTitle = (
   query: string,
   result: TmdbSearchResult
 ): number => {
-  const normalizedQuery = normalizeTitle(query)
+  const normalizedQuery = normalizeMediaTitle(query)
   return scoreSearchResult(
     normalizedQuery,
     normalizedQuery.split(" ").filter(Boolean),
@@ -133,7 +118,7 @@ export const selectBestSearchResult = (
   results: readonly TmdbSearchResult[],
   options: { readonly requireExactTitleMatch?: boolean } = {}
 ): TmdbSearchResult | undefined => {
-  const normalizedQuery = normalizeTitle(query)
+  const normalizedQuery = normalizeMediaTitle(query)
   const queryTokens = normalizedQuery.split(" ").filter(Boolean)
   if (queryTokens.length === 0) {
     return undefined
@@ -171,7 +156,7 @@ export const selectBestSearchResult = (
 }
 
 const toTokenList = (value: string): readonly string[] =>
-  normalizeTitle(value).split(" ").filter(Boolean)
+  normalizeMediaTitle(value).split(" ").filter(Boolean)
 
 const doAllTokensMatch = (
   leftTokens: readonly string[],
@@ -262,7 +247,7 @@ const SHORTEST_SUFFIX_MATCH_TITLE_LENGTH = 8
  * selectEpisodeByTitle applies the stricter rule for suffix matches.
  */
 export const canSearchEpisodesByTitle = (episodeTitle: string): boolean =>
-  distinctiveWords(normalizeTitle(episodeTitle)).some(
+  distinctiveWords(normalizeMediaTitle(episodeTitle)).some(
     (word) => word.length >= 3
   )
 
@@ -286,10 +271,10 @@ export const selectEpisodeByTitle = <
   if (!canSearchEpisodesByTitle(episodeTitle)) {
     return undefined
   }
-  const normalizedQuery = normalizeTitle(episodeTitle)
+  const normalizedQuery = normalizeMediaTitle(episodeTitle)
   const normalizedEpisodes = episodes.map((episode) => ({
     episode,
-    normalizedTitle: normalizeTitle(episode.title),
+    normalizedTitle: normalizeMediaTitle(episode.title),
   }))
   const exactMatches = normalizedEpisodes.filter(
     ({ normalizedTitle }) => normalizedTitle === normalizedQuery

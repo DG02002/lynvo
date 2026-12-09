@@ -22,6 +22,29 @@ export const getMediaArtworkEpisodeTitleCacheKeyParts = (
     ? []
     : [`episode-title:${canonicalizeMediaArtworkTitle(request.episodeTitle)}`]
 
+// A collection result depends on every member (verification checks them all)
+// and on the queries that find the collection, so both are key identity. The
+// members are sorted: folder order does not change the answer. Title-only
+// requests get no key part, keeping their keys unchanged.
+export const getMediaArtworkCollectionCacheKeyParts = (
+  request: Pick<MediaArtworkRequest, "collectionMembers" | "collectionQueries">
+): readonly string[] =>
+  request.collectionMembers === undefined
+    ? []
+    : [
+        `collection:${JSON.stringify([
+          request.collectionMembers
+            .map((member) => [
+              canonicalizeMediaArtworkTitle(member.title),
+              member.year ?? null,
+            ])
+            .toSorted((first, second) =>
+              JSON.stringify(first).localeCompare(JSON.stringify(second))
+            ),
+          request.collectionQueries ?? [],
+        ])}`,
+      ]
+
 export const isUnresolvedMediaArtworkResult = (
   result: MediaArtworkResult | null | undefined
 ): boolean =>

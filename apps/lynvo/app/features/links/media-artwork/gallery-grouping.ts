@@ -1,4 +1,8 @@
-import type { MediaArtworkRequest } from "~shared/api-contracts"
+import {
+  MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT,
+  type MediaArtworkCollectionMember,
+  type MediaArtworkRequest,
+} from "~shared/api-contracts"
 
 import {
   getLinkViewItemExtractedLinks,
@@ -7,6 +11,7 @@ import {
 import { toLinkViewModel } from "../link-view-models"
 import { getSavedLinkInteractionState } from "../saved-link-interaction"
 import type { ExtractedLink, LinkListItem } from "../types"
+import { getCollectionArtworkRequest } from "./media-artwork-identity"
 import type { GalleryGroup } from "./media-artwork-types"
 import { isNonMediaFilename, parseMediaFilename } from "./media-filename-parser"
 
@@ -36,6 +41,7 @@ interface MutableGalleryGroup {
   requestTitle?: string
   requireExactTitleMatch?: boolean
   displayTitle: string
+  collectionArtworkRequest?: MediaArtworkRequest
   lastAddedAt: number
   items: LinkListItem[]
 }
@@ -137,10 +143,9 @@ const hasConflictingDescendantIdentity = (
   return titleIdentities.size > 1 || years.size > 1
 }
 
-// A wrapper may only borrow a descendant identity when every confidently
-// parsed descendant agrees; a listing spanning several titles or seasons is
-// a mixed group and must keep its own name instead of posing as the first
-// descendant it contains.
+// Every confidently parsed descendant, in listing order. Callers decide what a
+// conflict means: a wrapper may only borrow an identity when all descendants
+// agree, while a folder of several films of one franchise is a collection.
 const collectConfidentDescendantIdentities = (
   nodes: readonly ExtractedLink[],
   parentFolderName?: string
@@ -151,9 +156,6 @@ const collectConfidentDescendantIdentities = (
     childParentFolderName?: string
   ) => {
     for (const node of childNodes) {
-      if (hasConflictingDescendantIdentity(identitiesByKey)) {
-        return
-      }
       const nodeLabel = node.label?.trim()
       const children = node.children ?? []
       if (nodeLabel) {
@@ -178,6 +180,64 @@ const collectConfidentDescendantIdentities = (
   }
   visitNodes(nodes, parentFolderName)
   return identitiesByKey
+}
+
+// A folder whose confidently parsed contents are all movies of two or more
+// titles is a franchise collection candidate. Every distinct film is a member:
+// the Worker verifies each one, so a folder cut short could hide a stray film.
+// A folder too large for one request is therefore not a candidate.
+export const getFolderCollectionMembers = (
+  extractedLinks: readonly ExtractedLink[]
+): readonly MediaArtworkCollectionMember[] | undefined => {
+  const identities = [
+    ...collectConfidentDescendantIdentities(extractedLinks).values(),
+  ]
+  if (identities.some((identity) => identity.mediaKind !== "movie")) {
+    return undefined
+  }
+  const titles = new Set(identities.map((identity) => identity.normalizedTitle))
+  if (
+    titles.size < 2 ||
+    identities.length > MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT
+  ) {
+    return undefined
+  }
+  return identities.map((identity) => ({
+    title: identity.requestTitle,
+    year: identity.year,
+  }))
+}
+
+// Names a folder Saved link after the show or movie its confidently parsed
+// contents agree on. The season is left out because one folder can span
+// several seasons; the year is kept when the contents state one.
+export const getFolderTitleFromContents = (
+  extractedLinks: readonly ExtractedLink[]
+): string | undefined => {
+  const descendantIdentities =
+    collectConfidentDescendantIdentities(extractedLinks)
+  if (hasConflictingDescendantIdentity(descendantIdentities)) {
+    return undefined
+  }
+  const identities = [...descendantIdentities.values()]
+  const [identity] = identities
+  if (!identity) {
+    return undefined
+  }
+  const year = identities.find(
+    (candidate) => candidate.year !== undefined
+  )?.year
+  const title =
+    year === undefined
+      ? identity.requestTitle
+      : `${identity.requestTitle} (${year})`
+  // A folder of one season names it, like a release folder ("S01"); a folder
+  // spanning seasons keeps the show name alone.
+  const seasons = new Set(identities.map((candidate) => candidate.seasonNumber))
+  const [seasonNumber] = seasons
+  return seasons.size === 1 && seasonNumber !== undefined
+    ? `${title} S${String(seasonNumber).padStart(2, "0")}`
+    : title
 }
 
 const getGalleryItemIdentity = (
@@ -330,16 +390,26 @@ const reconcileSavedTitle = (
   }
 }
 
+// A folder of several films has no single title to group under, so it keeps a
+// card of its own and asks for its franchise collection's poster.
 const toUnmatchedGroup = (
   item: LinkListItem,
   label: string
-): MutableGalleryGroup => ({
-  key: `item:${item.id ?? item.url}`,
-  mediaKind: "unmatched",
-  displayTitle: label,
-  lastAddedAt: item.timestamp,
-  items: [item],
-})
+): MutableGalleryGroup => {
+  const collectionMembers = getFolderCollectionMembers(
+    getLinkViewItemExtractedLinks(item)
+  )
+  return {
+    key: `item:${item.id ?? item.url}`,
+    mediaKind: "unmatched",
+    displayTitle: label,
+    collectionArtworkRequest: collectionMembers
+      ? getCollectionArtworkRequest(label, collectionMembers)
+      : undefined,
+    lastAddedAt: item.timestamp,
+    items: [item],
+  }
+}
 
 const getGalleryGroupKey = (identity: GalleryIdentity): string => {
   const seasonSegment =
@@ -395,7 +465,10 @@ const findOrAdoptYearGroup = (
 const getGroupArtworkRequest = (
   group: MutableGalleryGroup
 ): MediaArtworkRequest | undefined => {
-  if (group.mediaKind === "unmatched" || !group.requestTitle) {
+  if (group.mediaKind === "unmatched") {
+    return group.collectionArtworkRequest
+  }
+  if (!group.requestTitle) {
     return undefined
   }
   // A stored identity is authoritative: resolve by immutable id and skip

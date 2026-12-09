@@ -58,6 +58,8 @@ export const SeasonArtworkPanel = ({
 }: SeasonArtworkPanelProps) => {
   const lookup = useMediaArtworkLookup(artworkRequest)
   const artwork = lookup.artwork ?? undefined
+  // A franchise collection poster is named for its collection, not the folder.
+  const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
   const imagePath = artwork?.stillPath ?? artwork?.posterPath
   const imageType = artwork?.stillPath ? "still" : "poster"
   const isArtworkPending =
@@ -75,7 +77,7 @@ export const SeasonArtworkPanel = ({
         <div className="mx-auto w-full max-w-60 md:mx-0 md:max-w-none">
           <div className="save-list-group-artwork-frame relative overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m">
             <SeasonArtworkImage
-              displayTitle={displayTitle}
+              displayTitle={artworkDisplayTitle}
               imagePath={imagePath}
               imageType={imageType}
               isArtworkPending={isArtworkPending}

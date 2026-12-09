@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import type { MediaArtworkRequest } from "../../shared/api-contracts"
 import { lookupMediaArtwork } from "../../workers/media-metadata/media-artwork-lookup"
 import { requestUrl } from "../support/request-inspection"
 
@@ -13,10 +14,17 @@ interface TmdbStubResultItem {
   readonly poster_path?: string | null
 }
 
+interface TmdbStubCollectionPart {
+  readonly title?: string
+  readonly original_title?: string
+  readonly release_date?: string
+}
+
 interface TmdbStubPayload {
   readonly id?: number
   readonly name?: string
   readonly poster_path?: string | null
+  readonly parts?: readonly TmdbStubCollectionPart[]
   readonly still_path?: string | null
   readonly season_number?: number
   readonly episode_number?: number
@@ -2009,5 +2017,434 @@ describe("Episode title fallback", () => {
         },
       ],
     })
+  })
+})
+
+describe("Collection artwork lookup", () => {
+  const COLLECTION_ID = 9100
+  const SAGA_PARTS: TmdbStubCollectionPart[] = [
+    {
+      title: "Sample Saga One",
+      original_title: "Sample Saga One",
+      release_date: "2001-11-16",
+    },
+    {
+      title: "Sample Saga Two",
+      original_title: "Sample Saga Two",
+      release_date: "2002-11-15",
+    },
+    {
+      title: "Sample Saga Three",
+      original_title: "Sample Saga Three",
+      release_date: "2004-06-04",
+    },
+    {
+      title: "Sample Saga Four",
+      original_title: "Sample Saga Four",
+      release_date: "2005-11-18",
+    },
+    {
+      title: "Sample Saga Five",
+      original_title: "Sample Saga Five",
+      release_date: "2007-07-11",
+    },
+    {
+      title: "Sample Saga Six",
+      original_title: "Sample Saga Six",
+      release_date: "2009-07-15",
+    },
+    {
+      title: "Sample Saga Seven",
+      original_title: "Sample Saga Seven",
+      release_date: "2010-11-19",
+    },
+    {
+      title: "Sample Saga Eight",
+      original_title: "Sample Saga Eight",
+      release_date: "2011-07-15",
+    },
+  ]
+  const sagaMembers = [
+    { title: "Sample Saga One", year: 2001 },
+    { title: "Sample Saga Two", year: 2002 },
+  ]
+
+  const collectionSearchRoute = (
+    query: string,
+    results: TmdbStubResultItem[]
+  ) => ({
+    urlIncludes: `/search/collection?query=${query.replaceAll(" ", "+")}`,
+    payload: { results },
+  })
+
+  const collectionRoute = (
+    id: number,
+    parts: readonly TmdbStubCollectionPart[],
+    posterPath: string | null = "/collection.jpg"
+  ): TmdbStubRoute => ({
+    urlIncludes: `/collection/${id}`,
+    payload: {
+      id,
+      name: "Sample Saga Collection",
+      poster_path: posterPath,
+      parts,
+    },
+  })
+
+  const sagaSearchRoute = (query = "Sample Saga") =>
+    collectionSearchRoute(query, [
+      { id: COLLECTION_ID, name: "Sample Saga Collection" },
+    ])
+
+  const lookupWith = (
+    fetch: ReturnType<typeof createUrlRoutingFetch>,
+    requests: readonly MediaArtworkRequest[]
+  ) =>
+    lookupMediaArtwork(
+      { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
+      requests,
+      {
+        fetch,
+      }
+    )
+
+  // Without queries the request is a collection folder whose queries were never
+  // derived; the Worker must then read nothing.
+  const collectionRequest = (
+    collectionQueries: readonly string[] | undefined,
+    collectionMembers = sagaMembers
+  ): MediaArtworkRequest => {
+    const request: MediaArtworkRequest = {
+      title: "Sample Saga Folder",
+      collectionMembers,
+    }
+    return collectionQueries === undefined
+      ? request
+      : { ...request, collectionQueries }
+  }
+
+  it("resolves the collection poster when every folder film is a part", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+  })
+
+  it("resolves a folder holding only some of the collection's parts", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+    const fourOfEight = [
+      { title: "Sample Saga Two", year: 2002 },
+      { title: "Sample Saga Four", year: 2005 },
+      { title: "Sample Saga Six", year: 2009 },
+      { title: "Sample Saga Eight", year: 2011 },
+    ]
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"], fourOfEight),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+  })
+
+  it("matches a Roman part numeral in a filename to TMDB's digit", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, [
+        {
+          title: "Sample Saga Finale: Part 1",
+          original_title: "Sample Saga Finale: Part 1",
+          release_date: "2010-11-19",
+        },
+        {
+          title: "Sample Saga Finale: Part 2",
+          original_title: "Sample Saga Finale: Part 2",
+          release_date: "2011-07-15",
+        },
+      ]),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(
+        ["Sample Saga"],
+        [
+          { title: "Sample Saga Finale - Part I", year: 2010 },
+          { title: "Sample Saga Finale - Part II", year: 2011 },
+        ]
+      ),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+  })
+
+  it("resolves no artwork when one folder film is not a part of the collection", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(
+        ["Sample Saga"],
+        [...sagaMembers, { title: "Unrelated Film", year: 2001 }]
+      ),
+    ])
+
+    expect(results).toEqual([{}])
+  })
+
+  it("matches a film by its original title", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, [
+        {
+          title: "Sample Saga: Opening",
+          original_title: "Sample Saga One",
+          release_date: "2001-11-16",
+        },
+        { title: "Sample Saga Two", release_date: "2002-11-15" },
+      ]),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+  })
+
+  it("treats a stated year as matching within one year only", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(
+        ["Sample Saga"],
+        [
+          { title: "Sample Saga One", year: 2001 },
+          { title: "Sample Saga Two", year: 2004 },
+        ]
+      ),
+    ])
+
+    expect(results).toEqual([{}])
+  })
+
+  it("resolves no artwork when the collection has no poster", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS, null),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([{}])
+  })
+
+  it("resolves no artwork and reads no collection when no search result matches the query", async () => {
+    const fetch = createUrlRoutingFetch([
+      collectionSearchRoute("Sample Saga", [
+        { id: COLLECTION_ID, name: "Unrelated Collection" },
+      ]),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([{}])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("considers only the top three collection search results", async () => {
+    const fetch = createUrlRoutingFetch([
+      collectionSearchRoute("Sample Saga", [
+        { id: 9201, name: "Other Collection" },
+        { id: 9202, name: "Another Collection" },
+        { id: 9203, name: "Third Collection" },
+        { id: COLLECTION_ID, name: "Sample Saga" },
+      ]),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([{}])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("tries the second query after the first finds no verified collection", async () => {
+    const fetch = createUrlRoutingFetch([
+      collectionSearchRoute("Sample Saga Films", [
+        { id: 9301, name: "Sample Saga Films" },
+      ]),
+      collectionRoute(9301, [
+        { title: "Unrelated Film", release_date: "2001-01-01" },
+      ]),
+      sagaSearchRoute("Sample Saga"),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga Films", "Sample Saga"]),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+  })
+
+  it("stops at the first verified collection without searching the second query", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute("Sample Saga"),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+      sagaSearchRoute("Sample Saga Films"),
+    ])
+
+    await lookupWith(fetch, [
+      collectionRequest(["Sample Saga", "Sample Saga Films"]),
+    ])
+
+    const requestedUrls = fetch.mock.calls.map(([input]) => requestUrl(input))
+    expect(
+      requestedUrls.some((url) => url.includes("query=Sample+Saga+Films"))
+    ).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it("bounds a lookup to two searches and two collection reads", async () => {
+    const fetch = createUrlRoutingFetch([
+      collectionSearchRoute("First Query", [{ id: 9401, name: "First Query" }]),
+      collectionRoute(9401, [
+        { title: "Unrelated Film", release_date: "2001-01-01" },
+      ]),
+      collectionSearchRoute("Second Query", [
+        { id: 9402, name: "Second Query" },
+      ]),
+      collectionRoute(9402, [
+        { title: "Unrelated Film", release_date: "2001-01-01" },
+      ]),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["First Query", "Second Query"]),
+    ])
+
+    expect(results).toEqual([{}])
+    expect(fetch).toHaveBeenCalledTimes(4)
+  })
+
+  it("resolves no artwork for a keyword folder when one of its films is a stray", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute("Sample Saga"),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(
+        ["Sample Saga"],
+        [...sagaMembers, { title: "Stray Film", year: 2003 }]
+      ),
+    ])
+
+    expect(results).toEqual([{}])
+  })
+
+  it("makes no TMDB request for a collection request without queries", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [collectionRequest(undefined)])
+
+    expect(results).toEqual([{}])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("reports a transient search failure instead of negative-caching", async () => {
+    const fetch = createUrlRoutingFetch([
+      {
+        urlIncludes: "/search/collection?query=Sample+Saga",
+        payload: { status_message: "upstream unavailable" },
+        status: 503,
+      },
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([{ failed: true }])
+  })
+
+  it("reports a transient collection read failure instead of negative-caching", async () => {
+    const fetch = createUrlRoutingFetch([
+      sagaSearchRoute(),
+      {
+        urlIncludes: `/collection/${COLLECTION_ID}`,
+        payload: { status_message: "upstream unavailable" },
+        status: 503,
+      },
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["Sample Saga"]),
+    ])
+
+    expect(results).toEqual([{ failed: true }])
   })
 })

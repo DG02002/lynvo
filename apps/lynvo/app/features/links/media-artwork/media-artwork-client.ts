@@ -7,6 +7,7 @@ import {
   type MediaArtworkResult,
 } from "~shared/api-contracts"
 import {
+  getMediaArtworkCollectionCacheKeyParts,
   getMediaArtworkEpisodeTitleCacheKeyParts,
   getMediaArtworkTitleMatchCacheKeyParts,
   isCurrentMediaArtworkTitleMatchVersion,
@@ -37,7 +38,8 @@ export const getMediaArtworkKey = (request: MediaArtworkRequest): string => {
   ]
   keyParts.push(
     ...getMediaArtworkTitleMatchCacheKeyParts(request),
-    ...getMediaArtworkEpisodeTitleCacheKeyParts(request)
+    ...getMediaArtworkEpisodeTitleCacheKeyParts(request),
+    ...getMediaArtworkCollectionCacheKeyParts(request)
   )
   return keyParts.join("|")
 }

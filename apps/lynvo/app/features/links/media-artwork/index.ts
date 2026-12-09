@@ -4,11 +4,13 @@ import "./media-artwork-types"
 
 export type { GalleryGroup } from "./media-artwork-types"
 export {
+  getFolderCollectionMembers,
   getGalleryGroups,
   getGalleryItemLabel,
   getSharedSeasonIdentity,
 } from "./gallery-grouping"
 export {
+  getCollectionArtworkRequest,
   getEpisodeListingLabels,
   getMediaArtworkRequest,
   getMediaDisplayTitle,

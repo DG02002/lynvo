@@ -167,8 +167,16 @@ const stripAlternateTitle = (value: string): string => {
   return keptTail ? `${head.trim()} ${keptTail}` : head.trim()
 }
 
+// Numbered releases list their films ("1. Harry Potter ... (2001)"); the index
+// is not part of the title. The dot and space make it distinct from "1917".
+const LEADING_LIST_INDEX_PATTERN = /^\s*\d{1,3}\.\s+(?=\S)/
+
 const getMatchingText = (filename: string): string =>
-  stripAlternateTitle(normalizeSeparators(stripMediaExtension(filename)))
+  stripAlternateTitle(
+    normalizeSeparators(
+      stripMediaExtension(filename).replace(LEADING_LIST_INDEX_PATTERN, "")
+    )
+  )
 
 const getAllYearMatches = (value: string): YearMatch[] => {
   const matches: YearMatch[] = []
@@ -593,6 +601,18 @@ const parseFilename = (
     marker,
     parentCandidate,
   })
+}
+
+// The title text of a release name or folder label: the text before its first
+// quality, codec, or audio tag, with the release group removed. Undefined when
+// nothing title-like remains or the text is a generic word such as "Movie".
+export const getReleaseTitleText = (value: string): string | undefined => {
+  const technicalTokenStart = findTechnicalTokenStart(value)
+  return normalizeTitle(
+    technicalTokenStart === undefined
+      ? value
+      : value.slice(0, technicalTokenStart)
+  )
 }
 
 export const getMediaFilenameMatchingText = (filename: string): string =>
