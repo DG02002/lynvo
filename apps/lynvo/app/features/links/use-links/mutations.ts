@@ -1,5 +1,8 @@
 import { Schema } from "effect"
-import type { MediaArtworkIdentity } from "~shared/api-contracts"
+import {
+  type MediaArtworkIdentity,
+  SAVED_LINK_BULK_DELETE_LIMIT,
+} from "~shared/api-contracts"
 
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { withResolvedMirrors } from "~/features/links/link-playback-metadata"
@@ -100,6 +103,17 @@ export interface LinksMutationTargets {
   readonly onSettled: (dataVersion?: number) => void
 }
 
+const chunkIds = (
+  ids: readonly string[],
+  size: number
+): readonly (readonly string[])[] => {
+  const chunks: string[][] = []
+  for (let index = 0; index < ids.length; index += size) {
+    chunks.push(ids.slice(index, index + size))
+  }
+  return chunks
+}
+
 const failWrite = (cause: unknown): LinkWriteResult => {
   showSaveError(cause)
   return { kind: "failed", cause }
@@ -147,6 +161,62 @@ export const createLinksMutations = ({
           description: "The saved link couldn’t be removed. Try again.",
         })
       }
+    }
+  }
+
+  // Hides every item before the request queue is entered, so a group disappears
+  // at once instead of one item per serial round trip.
+  const removeMany = async (
+    items: readonly { readonly url: string; readonly id?: string }[]
+  ): Promise<void> => {
+    const candidateIds = new Set<string>()
+    for (const { url, id } of items) {
+      const item = store.findVisibleItemByUrl(url, id)
+      if (!item?.id) {
+        continue
+      }
+      if (isTemporaryLinkId(item.id)) {
+        store.discardPendingAdd(item.id)
+        continue
+      }
+      candidateIds.add(item.id)
+    }
+    // Chunks are deleted one data version apart, so a chunk's removal must not
+    // settle until its own write lands; an earlier chunk's refetch would otherwise
+    // reveal the later chunks again.
+    const chunks = chunkIds([...candidateIds], SAVED_LINK_BULK_DELETE_LIMIT)
+      .map((chunk, chunkIndex) =>
+        chunk.filter((id) => store.beginRemove(id, chunkIndex + 1))
+      )
+      .filter((chunk) => chunk.length > 0)
+    if (chunks.length === 0) {
+      return
+    }
+    try {
+      await runExclusive(async () => {
+        let lastVersion: number | undefined
+        for (const [chunkIndex, chunk] of chunks.entries()) {
+          try {
+            // SAFETY: Chunks run sequentially so each delete's data version settles in order.
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            const result = await linksDataApi.deleteByIds({ ids: chunk })
+            if (!result.success) {
+              throw new Error("Bulk delete did not complete")
+            }
+            lastVersion = result.dataVersion
+          } catch (error) {
+            store.cancelRemove(chunks.slice(chunkIndex).flat())
+            settleAndRefetch()
+            throw error
+          }
+        }
+        settleAndRefetch(lastVersion)
+      })
+    } catch {
+      showErrorToast({
+        title: "Couldn’t remove the links",
+        description: "Some saved links couldn’t be removed. Try again.",
+      })
     }
   }
 
@@ -362,6 +432,7 @@ export const createLinksMutations = ({
 
   return {
     remove,
+    removeMany,
     addLink,
     enqueueLink,
     updateLinks,

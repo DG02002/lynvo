@@ -21,6 +21,9 @@ export interface LinksActions {
   ) => Promise<LinkWriteResult>
   enqueue: (url: string) => Promise<LinkWriteResult>
   remove: (url: string, id?: string, silent?: boolean) => Promise<void>
+  removeMany: (
+    items: readonly { readonly url: string; readonly id?: string }[]
+  ) => Promise<void>
   updateLinks: (
     url: string,
     links: ExtractedLink[],

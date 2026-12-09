@@ -17,6 +17,10 @@ export const SavedLinkListResponseSchema = Schema.Struct({
   links: Schema.Array(SavedLinkApiRecordSchema),
 })
 
+// Each id binds two D1 parameters in the owned-row delete, and D1 allows 100
+// bound parameters per statement.
+export const SAVED_LINK_BULK_DELETE_LIMIT = 50
+
 export type SavedLinkApiRecord = typeof SavedLinkApiRecordSchema.Type
 type SavedLinkListResponseBody = typeof SavedLinkListResponseSchema.Type
 export type SavedLinkListResponse = SavedLinkListResponseBody & {

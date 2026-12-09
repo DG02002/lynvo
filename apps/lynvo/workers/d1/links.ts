@@ -1570,6 +1570,116 @@ export const clearSavedLinks = async (
     }
   )
 
+interface DeleteSavedLinksByIdsInput {
+  operationId: string
+  ids: readonly string[]
+  now: number
+  realtime?: DurableObjectNamespace
+}
+
+export interface DeleteSavedLinksByIdsResult {
+  success: boolean
+  replayed: boolean
+  deletedLinks: number
+  dataVersion: number
+}
+
+const executeDeleteSavedLinksByIds = async (
+  database: D1Database,
+  userId: string,
+  input: DeleteSavedLinksByIdsInput
+): Promise<SavedLinkMutationExecution<DeleteSavedLinksByIdsResult>> => {
+  const ids = [...new Set(input.ids)]
+  // Ids that are missing or owned by another user match no row and are ignored.
+  const rows =
+    ids.length === 0
+      ? []
+      : (
+          await database
+            .prepare(
+              `SELECT ${SAVED_LINK_COLUMNS} FROM links WHERE user_id = ?1 AND id IN (${ids.map((_, index) => `?${index + 2}`).join(", ")})`
+            )
+            .bind(userId, ...ids)
+            .all<LinkRow>()
+        ).results
+  if (rows.length === 0) {
+    return {
+      result: {
+        success: true,
+        replayed: false,
+        deletedLinks: 0,
+        dataVersion: await getDataVersion(database, userId),
+      },
+      completed: false,
+    }
+  }
+  const preparation = await ensureStorageLedger(database, userId, input.now)
+  // Each row keeps its own "link still exists" ledger condition, so a
+  // concurrent single delete cannot decrement the ledger twice.
+  const ledgerStatements = rows.flatMap(
+    (row) =>
+      createSavedLinkDeletionLedgerMutation({
+        database,
+        preparation,
+        row,
+        now: input.now,
+      }).statements
+  )
+  const { dataVersion } = await executeOwnedWrite({
+    database,
+    userId,
+    realtime: input.realtime,
+    statements: [
+      ...preparation.statements,
+      ...ledgerStatements,
+      ...createOwnedLinkDeletionStatements(database, rows),
+      createSavedLinkOperationCompletionStatement(database, {
+        userId,
+        operationId: input.operationId,
+      }),
+    ],
+  })
+  return {
+    result: {
+      success: true,
+      replayed: false,
+      deletedLinks: rows.length,
+      dataVersion,
+    },
+    completed: true,
+  }
+}
+
+export const deleteSavedLinksByIds = async (
+  database: D1Database,
+  userId: string,
+  input: DeleteSavedLinksByIdsInput
+): Promise<DeleteSavedLinksByIdsResult> =>
+  withReservedSavedLinkMutation(
+    {
+      database,
+      userId,
+      operationId: input.operationId,
+      command: "delete_many",
+      now: input.now,
+    },
+    {
+      onReplay: (_operation, dataVersion) => ({
+        success: true,
+        replayed: true,
+        deletedLinks: 0,
+        dataVersion,
+      }),
+      onInFlight: (dataVersion) => ({
+        success: false,
+        replayed: false,
+        deletedLinks: 0,
+        dataVersion,
+      }),
+      mutate: () => executeDeleteSavedLinksByIds(database, userId, input),
+    }
+  )
+
 interface DeleteExpiredLinksForUserInput {
   database: D1Database
   userId: string

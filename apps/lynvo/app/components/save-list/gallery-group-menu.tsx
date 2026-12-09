@@ -68,9 +68,9 @@ export const GalleryGroupMenu = ({
   const itemCountLabel = formatItemCount(group.items.length)
 
   const removeAllItems = () => {
-    for (const item of group.items) {
-      actions.remove(item.url, item.id)
-    }
+    void actions.removeMany(
+      group.items.map((item) => ({ url: item.url, id: item.id }))
+    )
     onExit?.()
   }
 

@@ -22,7 +22,8 @@ export interface LinksSnapshotStore {
     linkId: string,
     updateItem: (item: LinkViewItem) => LinkViewItem | undefined
   ) => LinkViewItem | undefined
-  beginRemove: (linkId: string) => boolean
+  beginRemove: (linkId: string, expectedVersionBumps?: number) => boolean
+  cancelRemove: (linkIds: readonly string[]) => void
   beginClear: () => void
   resetOverlayToServerSnapshot: () => void
 }
@@ -262,16 +263,29 @@ export const createLinksSnapshotStore = (
       republish()
       return updatedItem
     },
-    beginRemove: (linkId) => {
+    beginRemove: (linkId, expectedVersionBumps = 1) => {
       if (!visibleItems.some((item) => item.id === linkId)) {
         return false
       }
       pendingEntries.set(linkId, {
         kind: "remove",
-        settledAtVersion: version + 1,
+        settledAtVersion: version + expectedVersionBumps,
       })
       republish()
       return true
+    },
+    cancelRemove: (linkIds) => {
+      let cancelled = false
+      for (const linkId of linkIds) {
+        const entry = pendingEntries.get(linkId)
+        if (entry?.kind === "remove") {
+          forgetEntry(linkId, entry)
+          cancelled = true
+        }
+      }
+      if (cancelled) {
+        republish()
+      }
     },
     beginClear: () => {
       pendingEntries.clear()

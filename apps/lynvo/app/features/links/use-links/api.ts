@@ -30,6 +30,10 @@ declare global {
   }
 }
 
+export interface SavedLinkBulkDeleteResponse extends SavedLinkMutationResponse {
+  readonly deletedLinks: number
+}
+
 export type SavedLinkResponseBody =
   | Pick<SavedLinkListResponse, "links">
   | CreateOrUpdateSavedLinkResponse
@@ -263,6 +267,16 @@ export const linksDataApi = {
       payload: {
         operationId: crypto.randomUUID(),
         id: input.id,
+      },
+    }),
+  deleteByIds: (input: {
+    readonly ids: readonly string[]
+  }): Promise<SavedLinkBulkDeleteResponse> =>
+    requestDataJson("/api/data/links/delete-many", {
+      method: "POST",
+      payload: {
+        operationId: crypto.randomUUID(),
+        ids: input.ids,
       },
     }),
 }

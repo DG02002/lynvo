@@ -94,6 +94,7 @@ export function useLinkActions({
     play: handleLinkClick,
     showLinks: handleShowLinks,
     remove: linkActions.remove,
+    removeMany: linkActions.removeMany,
     markOpened: linkActions.markOpened,
     removeLink: linkActions.removeLink,
     expandFolder: handleExpandFolder,
