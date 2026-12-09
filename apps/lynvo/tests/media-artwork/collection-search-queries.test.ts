@@ -110,6 +110,21 @@ describe("getCollectionSearchQueries", () => {
     }
   )
 
+  it.each([
+    ["Harry Potter Collection H.264", "harry potter"],
+    ["The.Dark.Knight.Trilogy.H.265", "the dark knight"],
+  ])(
+    "strips dot-separated codec tags from collection labels",
+    (label, query) => {
+      expect(
+        getCollectionSearchQueries(label, [
+          { title: "Wizard One", year: 2001 },
+          { title: "Wizard Two", year: 2002 },
+        ])
+      ).toEqual([query, "wizard"])
+    }
+  )
+
   it("ignores a leading article when comparing the films' titles", () => {
     expect(
       getCollectionSearchQueries("Folder", [

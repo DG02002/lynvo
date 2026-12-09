@@ -214,10 +214,19 @@ describe("FinderBrowser collection poster", () => {
   })
 
   it("does not request a collection for a folder that holds a single title", async () => {
+    vi.useFakeTimers()
     const artworkFetch = createCollectionArtworkFetch({})
     vi.stubGlobal("fetch", artworkFetch)
 
     const view = renderFolder(singleTitleItem, true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MEDIA_ARTWORK_FLUSH_DELAY_MS)
+      await Promise.all(
+        artworkFetch.mock.results.flatMap((result) =>
+          result.type === "return" ? [result.value] : []
+        )
+      )
+    })
 
     expect(
       view.container.querySelector(".save-list-group-artwork-frame")
@@ -229,11 +238,15 @@ describe("FinderBrowser collection poster", () => {
     ).toBe(false)
   })
 
-  it("does not request a collection when row posters are off", () => {
+  it("does not request a collection when row posters are off", async () => {
+    vi.useFakeTimers()
     const artworkFetch = createCollectionArtworkFetch({})
     vi.stubGlobal("fetch", artworkFetch)
 
     const view = renderFolder(franchiseItem, false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MEDIA_ARTWORK_FLUSH_DELAY_MS)
+    })
 
     expect(
       view.container.querySelector(".save-list-group-artwork-frame")

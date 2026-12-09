@@ -173,8 +173,7 @@ export const getFolderCollectionMembers = (
 }
 
 // Names a folder Saved link after the show or movie its confidently parsed
-// contents agree on. The season is left out because one folder can span
-// several seasons; the year is kept when the contents state one.
+// contents agree on, appending the season only when every file shares one.
 export const getFolderTitleFromContents = (
   extractedLinks: readonly DescendantMediaNode[]
 ): string | undefined => {

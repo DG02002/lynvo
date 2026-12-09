@@ -362,7 +362,8 @@ const GallerySaveItem = ({
     isExtractionVisual,
     didExtractionFail: isExtractionFailed,
     isSingleItem,
-    itemTitle: item ? getItemTitle(item) : undefined,
+    itemTitle:
+      artwork?.collection?.title ?? (item ? getItemTitle(item) : undefined),
     hasDirectLink: directLink !== undefined,
   })
 

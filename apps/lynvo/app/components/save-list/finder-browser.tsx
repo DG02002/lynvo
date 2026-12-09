@@ -95,6 +95,15 @@ interface ShowFolderArtworkRequestOptions {
   readonly shouldShowRowPosters: boolean
 }
 
+const getFinderRowDisplayTitle = (
+  link: ExtractedLink,
+  titleDisplay: "episode" | "filename",
+  parentFolderName?: string
+) =>
+  titleDisplay === "episode"
+    ? (getMediaDisplayTitle(link.label, parentFolderName) ?? link.label)
+    : link.label
+
 const getShowFolderArtworkRequestForListing = ({
   currentFolderLabel,
   currentLinks,
@@ -582,10 +591,6 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     shouldShowRowPosters ? "episode" : "filename"
   )
   const currentTitleDisplay = isEpisodeListing ? titleDisplay : "filename"
-  const getRowDisplayTitle = (link: ExtractedLink) =>
-    currentTitleDisplay === "episode"
-      ? (getMediaDisplayTitle(link.label, parentFolderName) ?? link.label)
-      : link.label
 
   if (rootLinks.length === 0) {
     return (
@@ -599,6 +604,8 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     )
   }
 
+  const headerTitle = sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
+
   return (
     <section
       className={cn(
@@ -611,13 +618,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         title={
           <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
             <h1
-              aria-label={
-                sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
-              }
+              aria-label={headerTitle}
               className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"
             >
               <ExpandableFilename
-                value={sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)}
+                value={headerTitle}
                 clampClassName="line-clamp-1"
                 className="w-full"
               />
@@ -733,7 +738,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                         }
                       : undefined
                   }
-                  displayTitle={getRowDisplayTitle(link)}
+                  displayTitle={getFinderRowDisplayTitle(
+                    link,
+                    currentTitleDisplay,
+                    parentFolderName
+                  )}
                   onRemove={() =>
                     actions.removeLink?.(item.url, linkKey, linkTarget)
                   }
@@ -756,7 +765,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                   isEpisodeListing && sharedSeasonIdentity !== undefined
                 }
                 titleDisplay={currentTitleDisplay}
-                displayTitle={getRowDisplayTitle(link)}
+                displayTitle={getFinderRowDisplayTitle(
+                  link,
+                  currentTitleDisplay,
+                  parentFolderName
+                )}
                 onActivate={() => void openLink(link)}
                 onRefreshFolder={refreshFolder}
               />

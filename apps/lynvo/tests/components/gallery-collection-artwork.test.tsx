@@ -95,6 +95,9 @@ describe("Gallery folder card collection artwork", () => {
     expect(
       screen.getByAltText("Artwork for Sample Saga Collection")
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "View Sample Saga Collection" })
+    ).toBeInTheDocument()
   })
 
   it("keeps the saved title when no collection is verified", async () => {
@@ -107,6 +110,9 @@ describe("Gallery folder card collection artwork", () => {
     expect(await screen.findByText("No poster found")).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Sample Saga Trilogy" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "View Sample Saga Octalogy" })
     ).toBeInTheDocument()
   })
 })
