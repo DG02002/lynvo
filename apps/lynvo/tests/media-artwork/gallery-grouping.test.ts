@@ -1136,4 +1136,186 @@ describe("getGalleryGroups collection folders", () => {
     ])
     expect(group?.artworkRequest?.collectionMembers).toBeUndefined()
   })
+
+  it("gives a show folder of unnamed season folders the whole-show tv request", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/example-series",
+        "Example Series (2023)",
+        1,
+        [
+          folderLink("Season 1", [fileLink("S01E01.mkv")]),
+          folderLink("Season 2", [fileLink("Episode 1.mkv")]),
+          fileLink("poster.jpg"),
+        ]
+      ),
+    ])
+    expect(group?.displayTitle).toBe("Example Series (2023)")
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Example Series",
+      year: 2023,
+      requireExactTitleMatch: true,
+    })
+    expect(group?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
+
+  it("keeps a movie request for a folder with a media file beside its season folders", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/mixed-folder",
+        "Sample Movie (2021)",
+        1,
+        [folderLink("Season 1", []), fileLink("Sample.Movie.Extras.mkv")]
+      ),
+    ])
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "movie",
+      title: "Sample Movie",
+      year: 2021,
+    })
+  })
+
+  it("keeps a movie request for a folder of non-season folders and unrecognized media", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/extras-folder",
+        "Sample Movie (2021)",
+        1,
+        [
+          folderLink("Extras", [fileLink("Behind.The.Scenes.mkv")]),
+          fileLink("Sample.Movie.Extras.mkv"),
+        ]
+      ),
+    ])
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "movie",
+      title: "Sample Movie",
+      year: 2021,
+    })
+  })
+
+  it("gives a show folder of season-named episode files the season's tv request", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/example-series-episodes",
+        "Example Series (2023)",
+        1,
+        [fileLink("S01E01.mkv"), fileLink("S01E02.mkv"), fileLink("poster.jpg")]
+      ),
+    ])
+    expect(group?.displayTitle).toBe("Example Series (2023) S01")
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Example Series",
+      year: 2023,
+      seasonNumber: 1,
+      requireExactTitleMatch: true,
+    })
+  })
+
+  it("gives a show folder of unnumbered episode files the whole-show tv request", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/example-series-numbered",
+        "Example Series (2023)",
+        1,
+        [fileLink("Episode 1.mkv"), fileLink("Episode 2.mkv")]
+      ),
+    ])
+    expect(group?.displayTitle).toBe("Example Series (2023)")
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Example Series",
+      year: 2023,
+      requireExactTitleMatch: true,
+    })
+    expect(group?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
+
+  it("gives a show folder of episode files across two seasons the whole-show tv request", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/example-series-two-seasons",
+        "Example Series (2023)",
+        1,
+        [fileLink("S01E01.mkv"), fileLink("S02E01.mkv")]
+      ),
+    ])
+    expect(group?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Example Series",
+      year: 2023,
+      requireExactTitleMatch: true,
+    })
+    expect(group?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
+
+  it("keeps the movie request when a folder mixes episode files with a film-like file", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/example-series-bonus",
+        "Example Series (2023)",
+        1,
+        [fileLink("S01E01.mkv"), fileLink("Bonus Feature 2023.mkv")]
+      ),
+    ])
+    expect(group?.artworkRequest?.mediaKind).toBe("movie")
+    expect(group?.artworkRequest?.requireExactTitleMatch).toBeUndefined()
+  })
+})
+
+describe("getGalleryGroups absolute-numbered anime folders", () => {
+  it("groups three absolute-numbered episode files of one show into one tv card", () => {
+    const groups = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/sample-show-anime",
+        "Sample Show",
+        1,
+        [
+          fileLink(
+            "[GroupB]_Sample_Show_001_(1920x1080_Blu-ray_FLAC)_[211D2D73].mkv"
+          ),
+          fileLink(
+            "[GroupB]_Sample_Show_002_(1920x1080_Blu-ray_FLAC)_[3F9A0B1C].mkv"
+          ),
+          fileLink(
+            "[GroupB]_Sample_Show_003_(1920x1080_Blu-ray_FLAC)_[7C2E4D90].mkv"
+          ),
+        ]
+      ),
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.displayTitle).toBe("Sample Show")
+    expect(groups[0]?.artworkRequest).toEqual({
+      mediaKind: "tv",
+      title: "Sample Show",
+      year: undefined,
+      seasonNumber: undefined,
+    })
+    expect(groups[0]?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
+
+  it("groups dash-numbered episode files with episode names into one tv card", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/sample-show-dash",
+        "Sample Show",
+        1,
+        [
+          fileLink(
+            "[GroupA] Sample Show - 001 - Episode Name [720p][WEB-DL].mp4"
+          ),
+          fileLink(
+            "[GroupA] Sample Show - 002 - Another Name [720p][WEB-DL].mp4"
+          ),
+        ]
+      ),
+    ])
+    expect(group?.artworkRequest).toMatchObject({
+      mediaKind: "tv",
+      title: "Sample Show",
+    })
+    expect(group?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
 })

@@ -584,3 +584,143 @@ describe("parseMediaFilename", () => {
     })
   })
 })
+
+describe("parseMediaFilename bare and absolute episode numbers", () => {
+  it("reads a title-less Episode number as an episode of the folder's show", () => {
+    expect(
+      parseMediaFilename("Episode 1.mkv", "Example Series (2023)")
+    ).toMatchObject({
+      kind: "episode",
+      title: "Example Series",
+      year: 2023,
+      episodeNumber: 1,
+    })
+    expect(
+      parseMediaFilename("Episode 1.mkv", "Example Series (2023)").seasonNumber
+    ).toBeUndefined()
+  })
+
+  it("leaves a title-less Episode number without a folder title unknown", () => {
+    expect(parseMediaFilename("Episode 1.mkv")).toMatchObject({
+      kind: "unknown",
+    })
+  })
+
+  it("reads a bare SxxEyy filename as an episode of the folder's show", () => {
+    expect(
+      parseMediaFilename("S01E02.mkv", "Example Series (2023)")
+    ).toMatchObject({
+      kind: "episode",
+      title: "Example Series",
+      year: 2023,
+      seasonNumber: 1,
+      episodeNumber: 2,
+    })
+  })
+
+  it("reads an anime release with a group tag and absolute number as an episode", () => {
+    expect(
+      parseMediaFilename(
+        "[GroupA] Sample Show - 001 - Episode Name [720p][WEB-DL].mp4"
+      )
+    ).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      episodeNumber: 1,
+      episodeTitle: "Episode Name",
+      confidence: "high",
+    })
+    expect(
+      parseMediaFilename(
+        "[GroupA] Sample Show - 001 - Episode Name [720p][WEB-DL].mp4"
+      ).seasonNumber
+    ).toBeUndefined()
+  })
+
+  it("reads underscore-separated anime names and skips the resolution in parentheses", () => {
+    expect(
+      parseMediaFilename(
+        "[GroupB]_Sample_Show_001_(1920x1080_Blu-ray_FLAC)_[211D2D73].mkv"
+      )
+    ).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      episodeNumber: 1,
+    })
+  })
+
+  it("reads a group tag with no space and a number before the extension", () => {
+    expect(parseMediaFilename("[GroupC]Sample Show 01.mkv")).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      episodeNumber: 1,
+      confidence: "high",
+    })
+  })
+
+  it("takes a parenthesised year as the year, not the episode number", () => {
+    expect(
+      parseMediaFilename("[GroupD] Sample Show (2011) - 01 [BD 720p 10bit].mp4")
+    ).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      year: 2011,
+      episodeNumber: 1,
+    })
+  })
+
+  it("takes a bare year before an EP marker as the year, not the title", () => {
+    expect(
+      parseMediaFilename(
+        "[GroupE] Sample Show 1999 EP01 (DVD 768x576 x264 AAC) [1E552321].mkv"
+      )
+    ).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      year: 1999,
+      episodeNumber: 1,
+    })
+  })
+
+  it("never reads a resolution as an episode number", () => {
+    expect(
+      parseMediaFilename("[GroupG] Sample Show 1080 [BD].mkv")
+    ).toMatchObject({ kind: "movie" })
+    expect(
+      parseMediaFilename("[GroupH] Sample Show 720p 01.mkv")
+    ).toMatchObject({ kind: "episode", title: "Sample Show", episodeNumber: 1 })
+  })
+
+  it("keeps a group-tagged film with a number and a parenthesised year as a movie", () => {
+    expect(
+      parseMediaFilename("[GroupF] Sample Movie 13 (1995) [1080p].mkv")
+    ).toMatchObject({
+      kind: "movie",
+      title: "Sample Movie 13",
+      year: 1995,
+    })
+  })
+
+  it("keeps a title ending in a number without a group tag a movie", () => {
+    expect(parseMediaFilename("Sample Movie 13.mkv")).toMatchObject({
+      kind: "movie",
+      title: "Sample Movie 13",
+    })
+  })
+
+  it("keeps a dash-separated release year a movie", () => {
+    expect(parseMediaFilename("Sample Movie - 2019.mkv")).toMatchObject({
+      kind: "movie",
+      title: "Sample Movie",
+      year: 2019,
+    })
+  })
+
+  it("keeps a film with a year in parentheses a movie", () => {
+    expect(parseMediaFilename("Example Film (2001).mkv")).toMatchObject({
+      kind: "movie",
+      title: "Example Film",
+      year: 2001,
+    })
+  })
+})

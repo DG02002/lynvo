@@ -18,6 +18,7 @@ export {
   getShowFolderArtworkRequest,
   hasEpisodeMarker,
   isEpisodeOnlyListing,
+  isShowSeasonListing,
 } from "./media-artwork-identity"
 export { isNonMediaFilename } from "~shared/media-filename-parser"
 export { fetchMediaArtwork } from "./media-artwork-client"

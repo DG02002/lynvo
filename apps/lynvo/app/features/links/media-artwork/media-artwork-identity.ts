@@ -95,6 +95,32 @@ export const getShowFolderArtworkRequest = (
   }
 }
 
+// A show folder whose listing is only sidecar files and season folders named
+// after the show: the folder is the whole show, not one of its seasons.
+export const isShowSeasonListing = (
+  folderLabel: string,
+  links: readonly ExtractedLink[]
+): boolean => {
+  let hasSeasonFolder = false
+  for (const link of links) {
+    if (!getMediaNodeInteractionState(link).isFolder) {
+      if (!isNonMediaFilename(link.label)) {
+        return false
+      }
+      continue
+    }
+
+    const artworkRequest = getMediaArtworkRequest(link.label, folderLabel)
+    if (
+      artworkRequest?.mediaKind === "tv" &&
+      artworkRequest.seasonNumber !== undefined
+    ) {
+      hasSeasonFolder = true
+    }
+  }
+  return hasSeasonFolder
+}
+
 // A collection needs two films to verify, and a folder with no collection name
 // to search for sends nothing: the request would only spend TMDB searches.
 export const getCollectionArtworkRequest = (
@@ -151,6 +177,19 @@ export const getEpisodeListingLabels = (
         hasEpisodeMarker(link.label, parentFolderName)
     )
     .map((link) => link.label)
+
+// A show folder holding episode files directly, with no subfolders. The
+// filenames may carry no show title, so the folder names the show. Subfolders
+// disqualify the listing: season folders are handled by isShowSeasonListing.
+export const isEpisodeFileListing = (
+  folderLabel: string,
+  links: readonly ExtractedLink[]
+): boolean =>
+  !links.some((link) => getMediaNodeInteractionState(link).isFolder) &&
+  isEpisodeOnlyListing(
+    links.map((link) => link.label),
+    folderLabel
+  )
 
 export const getMediaDisplayTitle = (
   label: string,
