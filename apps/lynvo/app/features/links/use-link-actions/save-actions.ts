@@ -91,14 +91,21 @@ export const useSaveActions = ({
     useState<PluginDomainSuggestion | null>(null)
   const initialPendingQueuedLinkIds = useMemo(() => new Set<string>(), [])
   const pendingQueuedLinkIdsRef = useRef(initialPendingQueuedLinkIds)
+  // The Saved link a "Link already saved" message points at; the message
+  // clears once that link leaves the Library.
+  const duplicateLinkIdRef = useRef<string | null>(null)
   const reporter = useMemo<SavedLinkInteractionReporter>(
     () => ({
       publish: (outcome) => {
         switch (outcome.kind) {
           case "clear-error":
+            duplicateLinkIdRef.current = null
             setError(null)
             break
           case "error":
+            if (outcome.error.kind !== "duplicate") {
+              duplicateLinkIdRef.current = null
+            }
             setError(outcome.error)
             break
           case "clear-preview":
@@ -234,6 +241,18 @@ export const useSaveActions = ({
     }
   }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion, reporter])
 
+  useEffect(() => {
+    const duplicateLinkId = duplicateLinkIdRef.current
+    if (
+      duplicateLinkId &&
+      !links.some(
+        (linkItem) => (linkItem.id || linkItem.url) === duplicateLinkId
+      )
+    ) {
+      reporter.publish({ kind: "clear-error" })
+    }
+  }, [links, reporter])
+
   const applySaveIntentResult = (
     result: SaveIntentResult
   ): PluginDomainSuggestion | undefined => {
@@ -251,6 +270,7 @@ export const useSaveActions = ({
           kind: "error",
           error: { kind: "duplicate" },
         })
+        duplicateLinkIdRef.current = result.linkId
         reporter.publish({ kind: "link-focused", linkId: result.linkId })
         return undefined
       case "selection-required":
