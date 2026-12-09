@@ -633,14 +633,18 @@ export const extractBhadooGoogleDriveIndex = async ({
     request.basicAuth,
     sourceRequestContext
   )
-  const fallbackItem = folderTarget.fallbackId
-    ? await requestBhadooFallbackItem({
-        endpointUrl: folderTarget.endpointUrl,
-        fallbackId: folderTarget.fallbackId,
-        requestPage,
-      })
-    : undefined
-  if (fallbackItem && folderUrl.searchParams.has("a")) {
+  // The index's item endpoint fails for folder ids, so only single-item `a`
+  // views request it. Fallback folder listings carry no folder name, so they
+  // omit pageTitle and Lynvo names the folder from its contents.
+  const fallbackItem =
+    folderTarget.fallbackId && folderUrl.searchParams.has("a")
+      ? await requestBhadooFallbackItem({
+          endpointUrl: folderTarget.endpointUrl,
+          fallbackId: folderTarget.fallbackId,
+          requestPage,
+        })
+      : undefined
+  if (fallbackItem) {
     return {
       plugin: createPluginResponseMetadata(
         plugin,
@@ -652,7 +656,7 @@ export const extractBhadooGoogleDriveIndex = async ({
     }
   }
   const filename = getBhadooPathFilename(folderUrl)
-  const pageTitle = fallbackItem?.name ?? filename
+  const pageTitle = folderTarget.fallbackId ? undefined : filename
   if (!folderUrl.pathname.endsWith("/") && isVideoFile(filename)) {
     return createBhadooFileResponse({
       filename,
