@@ -522,18 +522,15 @@ describe("Bhadoo source adapter", () => {
     ).toThrowError(expect.objectContaining({ code: "UNSUPPORTED_URL" }))
   })
 
-  it("extracts fallback folders through the fallback API", async () => {
+  it("lists fallback folders without requesting the item endpoint", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "encoded-folder-token",
-          name: "Business Proposal",
-          mimeType: "application/vnd.google-apps.folder",
-        })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
+      .mockImplementation(async (...call) => {
+        const body = calledJsonBody(call)
+        if (Object.keys(body).join() === "id") {
+          return new Response("Internal Server Error", { status: 500 })
+        }
+        return Response.json({
           nextPageToken: null,
           curPageIndex: 0,
           data: {
@@ -553,7 +550,7 @@ describe("Bhadoo source adapter", () => {
             ],
           },
         })
-      )
+      })
 
     const targetUrl = "https://index.example/fallback?id=encoded-folder-token&"
     const result = await extractBhadooGoogleDriveIndex({
@@ -565,15 +562,8 @@ describe("Bhadoo source adapter", () => {
       publicAssetOrigin: "https://lynvo.example",
     })
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
-    const [calledItemRequest] = fetchSpy.mock.calls
-    expect(calledUrl(calledItemRequest)).toBe(
-      "https://index.example/0:fallback"
-    )
-    expect(calledJsonBody(calledItemRequest)).toEqual({
-      id: "encoded-folder-token",
-    })
-    const [, calledRequest] = fetchSpy.mock.calls
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [calledRequest] = fetchSpy.mock.calls
     expect(calledUrl(calledRequest)).toBe("https://index.example/0:fallback")
     expect(calledRequest?.[1]).toMatchObject({
       method: "POST",
@@ -598,7 +588,7 @@ describe("Bhadoo source adapter", () => {
         url: "https://index.example/download.aspx?file=signed",
       },
     ])
-    expect(result.plugin.pageTitle).toBe("Business Proposal")
+    expect(result.plugin.pageTitle).toBeUndefined()
   })
 
   it("extracts fallback file views through the fallback API", async () => {
@@ -662,7 +652,7 @@ describe("Bhadoo source adapter", () => {
     })
   })
 
-  it("uses a Bhadoo form session for fallback metadata and listing requests", async () => {
+  it("uses a Bhadoo form session for fallback listing requests", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
@@ -681,13 +671,6 @@ describe("Bhadoo source adapter", () => {
             },
           }
         )
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "folder",
-          name: "Fixture Folder",
-          mimeType: "application/vnd.google-apps.folder",
-        })
       )
       .mockResolvedValueOnce(
         Response.json({
@@ -720,7 +703,6 @@ describe("Bhadoo source adapter", () => {
       "https://index.example/login",
       "https://index.example/login",
       "https://index.example/0:fallback",
-      "https://index.example/0:fallback",
     ])
     const loginBody = fetchSpy.mock.calls[2]?.[1]?.body
     expect(loginBody).toEqual(
@@ -731,7 +713,7 @@ describe("Bhadoo source adapter", () => {
       expect(headers.get("Cookie")).toBe("session=fixture-session")
       expect(headers.has("Authorization")).toBe(false)
     }
-    expect(result.plugin.pageTitle).toBe("Fixture Folder")
+    expect(result.plugin.pageTitle).toBeUndefined()
     expect(result.nodes).toMatchObject([
       { kind: "playable", label: "episode.mkv" },
     ])
@@ -847,13 +829,6 @@ describe("Bhadoo source adapter", () => {
       )
       .mockResolvedValueOnce(
         Response.json({
-          id: "folder",
-          name: "Fixture Folder",
-          mimeType: "application/vnd.google-apps.folder",
-        })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
           nextPageToken: null,
           curPageIndex: 0,
           data: { files: [] },
@@ -891,13 +866,6 @@ describe("Bhadoo source adapter", () => {
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ ok: true }), { headers })
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "folder",
-          name: "Fixture Folder",
-          mimeType: "application/vnd.google-apps.folder",
-        })
       )
       .mockResolvedValueOnce(
         Response.json({
@@ -1041,9 +1009,9 @@ describe("Bhadoo source adapter", () => {
       )
       .mockResolvedValueOnce(
         Response.json({
-          id: "folder",
-          name: "Fixture Folder",
-          mimeType: "application/vnd.google-apps.folder",
+          nextPageToken: "next-page",
+          curPageIndex: 0,
+          data: { files: [] },
         })
       )
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
@@ -1134,13 +1102,6 @@ describe("Bhadoo source adapter", () => {
             },
           }
         )
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "folder",
-          name: "Fixture Folder",
-          mimeType: "application/vnd.google-apps.folder",
-        })
       )
       .mockResolvedValueOnce(
         Response.json({

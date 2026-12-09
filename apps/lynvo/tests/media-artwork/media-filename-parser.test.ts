@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-
-import { parseMediaFilename } from "~/features/links/media-artwork/media-filename-parser"
+import { parseMediaFilename } from "~shared/media-filename-parser"
 
 describe("parseMediaFilename", () => {
   it("classifies representative movie filenames", () => {
@@ -552,6 +551,36 @@ describe("parseMediaFilename", () => {
       title: "Rocky II",
       normalizedTitle: "rocky ii",
       year: 1979,
+    })
+  })
+
+  it("drops a leading list index from a numbered movie filename", () => {
+    expect(
+      parseMediaFilename(
+        "1. Harry Potter and the Philosopher's Stone (2001) 2160p BluRay 4K SDR 10bit HEVC [Org Hindi DD+ 2.0Ch 224Kbps + English AAC 7.1] MSubs.mkv"
+      )
+    ).toMatchObject({
+      kind: "movie",
+      title: "Harry Potter and the Philosopher's Stone",
+      year: 2001,
+      confidence: "high",
+    })
+    expect(
+      parseMediaFilename(
+        "2. Harry Potter and the Chamber of Secrets (2002) 2160p.mkv"
+      )
+    ).toMatchObject({
+      kind: "movie",
+      title: "Harry Potter and the Chamber of Secrets",
+      year: 2002,
+    })
+  })
+
+  it("keeps a number that is part of the title when it has no dot separator", () => {
+    expect(parseMediaFilename("1917 (2019) 2160p.mkv")).toMatchObject({
+      kind: "movie",
+      title: "1917",
+      year: 2019,
     })
   })
 })

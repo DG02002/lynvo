@@ -2,7 +2,7 @@ import {
   MEDIA_FILENAME_MAX_EPISODE_DIGITS,
   MEDIA_YEAR_MAX,
   MEDIA_YEAR_MIN,
-} from "~/lib/constants"
+} from "./constants"
 
 const MEDIA_EXTENSION_PATTERN =
   /\.(?:3g2|avi|flac|flv|iso|m2ts|m4v|mkv|mov|mp4|mpeg|mpg|ts|webm|wmv)$/i
@@ -77,7 +77,7 @@ const MALFORMED_MARKER_PLACEHOLDER_PATTERN =
   /(?:^|\s)S[xy#?*]{1,5}E[xy#?*]{1,5}\b/i
 const MALFORMED_MARKER_UPPERCASE_PATTERN = /(?:^|\s)S[A-Z]{2,5}E[A-Z]{2,5}\b/
 const TECHNICAL_TOKEN_PATTERN =
-  /\b(?:2160p|1440p|1080p|720p|576p|480p|4k|8k|\d{3,4}x\d{3,4}|\d{1,2}bit|hdr10?\+?|hdr|dolby\s+vision|dv|web[- ]?dl|webrip|web|bluray|blu[- ]?ray|brrip|bdrip|hdtc|hdtv|hevc|x264|x265|h\.?264|h\.?265|av1|aac|dts|ddp|atmos|remux|final\s+cut|subs?|subtitles?|480i|576i|bd|itunes)\b/i
+  /\b(?:2160p|1440p|1080p|720p|576p|480p|4k|8k|\d{3,4}x\d{3,4}|\d{1,2}bit|hdr10?\+?|hdr|dolby\s+vision|dv|web[- ]?dl|webrip|web|bluray|blu[- ]?ray|brrip|bdrip|hdtc|hdtv|hevc|x264|x265|h[.\s]?264|h[.\s]?265|av1|aac|dts|ddp|atmos|remux|final\s+cut|subs?|subtitles?|480i|576i|bd|itunes)\b/i
 // Release aliases can also be ordinary title words. Match these only in
 // uppercase when deciding where a title ends.
 const UPPERCASE_TECHNICAL_TOKEN_PATTERN =
@@ -167,8 +167,16 @@ const stripAlternateTitle = (value: string): string => {
   return keptTail ? `${head.trim()} ${keptTail}` : head.trim()
 }
 
+// Numbered releases list their films ("1. Harry Potter ... (2001)"); the index
+// is not part of the title. The dot and space make it distinct from "1917".
+const LEADING_LIST_INDEX_PATTERN = /^\s*\d{1,3}\.\s+(?=\S)/
+
 const getMatchingText = (filename: string): string =>
-  stripAlternateTitle(normalizeSeparators(stripMediaExtension(filename)))
+  stripAlternateTitle(
+    normalizeSeparators(
+      stripMediaExtension(filename).replace(LEADING_LIST_INDEX_PATTERN, "")
+    )
+  )
 
 const getAllYearMatches = (value: string): YearMatch[] => {
   const matches: YearMatch[] = []
@@ -593,6 +601,19 @@ const parseFilename = (
     marker,
     parentCandidate,
   })
+}
+
+// The title text of a release name or folder label: the text before its first
+// quality, codec, or audio tag, with the release group removed. Undefined when
+// nothing title-like remains or the text is a generic word such as "Movie".
+export const getReleaseTitleText = (value: string): string | undefined => {
+  const normalizedValue = normalizeSeparators(value)
+  const technicalTokenStart = findTechnicalTokenStart(normalizedValue)
+  return normalizeTitle(
+    technicalTokenStart === undefined
+      ? normalizedValue
+      : normalizedValue.slice(0, technicalTokenStart)
+  )
 }
 
 export const getMediaFilenameMatchingText = (filename: string): string =>

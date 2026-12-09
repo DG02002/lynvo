@@ -1,9 +1,11 @@
 import type {
   MediaArtworkCandidate,
+  MediaArtworkCollectionMember,
   MediaArtworkIdentity,
   MediaArtworkRequest,
   MediaArtworkResult,
 } from "../../shared/api-contracts"
+import { normalizeMediaTitle } from "../../shared/media-title"
 import {
   canSearchEpisodesByTitle,
   doesSeasonNameCoverRemainder,
@@ -16,6 +18,8 @@ import {
   createTmdbAdapter,
   type TmdbAdapter,
   type TmdbAdapterResult,
+  type TmdbCollection,
+  type TmdbCollectionPart,
   type TmdbSearchResult,
 } from "./tmdb-adapter"
 
@@ -1030,10 +1034,151 @@ const lookupMovieArtwork = async (
     : toEmptyOutcome("movie", artworkCandidates)
 }
 
+type CollectionQueryOutcome =
+  | { readonly status: "failed" }
+  | { readonly status: "unverified" }
+  | { readonly status: "verified"; readonly result: MediaArtworkResult }
+
+const toCollectionNonSuccessOutcome = (
+  result: Exclude<TmdbAdapterResult<unknown>, { readonly kind: "success" }>
+): CollectionQueryOutcome =>
+  result.kind === "failure" && result.failureKind === "permanent"
+    ? { status: "unverified" }
+    : { status: "failed" }
+
+// Search results past the top few are weaker title matches, and each candidate
+// costs a collection read, so only the best of these is read.
+const COLLECTION_SEARCH_RESULT_LIMIT = 3
+
+const ROMAN_PART_NUMBERS = new Map([
+  ["i", "1"],
+  ["ii", "2"],
+  ["iii", "3"],
+  ["iv", "4"],
+  ["v", "5"],
+  ["vi", "6"],
+  ["vii", "7"],
+  ["viii", "8"],
+  ["ix", "9"],
+  ["x", "10"],
+])
+
+// Release filenames often number a part in Roman numerals ("Part II") where
+// TMDB uses digits ("Part 2"), so a part number compares as its digits.
+const normalizeCollectionPartTitle = (value: string): string =>
+  normalizeMediaTitle(value).replaceAll(
+    /\bpart (i|ii|iii|iv|v|vi|vii|viii|ix|x)\b/g,
+    (_match, numeral: string) =>
+      `part ${ROMAN_PART_NUMBERS.get(numeral) ?? numeral}`
+  )
+
+// Allow ±1 year because release years differ across regions.
+const isMemberPartOfCollection = (
+  member: MediaArtworkCollectionMember,
+  part: TmdbCollectionPart
+): boolean => {
+  const memberTitle = normalizeCollectionPartTitle(member.title)
+  const titleMatches =
+    memberTitle !== "" &&
+    [part.title, part.originalTitle].some(
+      (partTitle) =>
+        partTitle !== undefined &&
+        normalizeCollectionPartTitle(partTitle) === memberTitle
+    )
+  if (!titleMatches) {
+    return false
+  }
+  return (
+    member.year === undefined ||
+    (part.year !== undefined && Math.abs(part.year - member.year) <= 1)
+  )
+}
+
+// Every member must be a part; the collection may hold parts the folder lacks.
+const isCollectionOfEveryMember = (
+  collection: TmdbCollection,
+  members: readonly MediaArtworkCollectionMember[]
+): boolean =>
+  members.every((member) =>
+    collection.parts.some((part) => isMemberPartOfCollection(member, part))
+  )
+
+const lookupCollectionForQuery = async (
+  adapter: TmdbAdapter,
+  query: string,
+  members: readonly MediaArtworkCollectionMember[]
+): Promise<CollectionQueryOutcome> => {
+  const search = await adapter.searchCollection(query)
+  if (search.kind !== "success") {
+    return toCollectionNonSuccessOutcome(search)
+  }
+  const candidate = selectBestSearchResult(
+    query,
+    search.value.slice(0, COLLECTION_SEARCH_RESULT_LIMIT)
+  )
+  if (!candidate) {
+    return { status: "unverified" }
+  }
+  const details = await adapter.getCollection(candidate.providerId)
+  if (details.kind !== "success") {
+    return toCollectionNonSuccessOutcome(details)
+  }
+  const { value: collection } = details
+  if (
+    collection.posterPath === undefined ||
+    !isCollectionOfEveryMember(collection, members)
+  ) {
+    return { status: "unverified" }
+  }
+  return {
+    status: "verified",
+    result: {
+      posterPath: collection.posterPath,
+      collection: {
+        providerId: collection.providerId,
+        title: collection.title,
+      },
+    },
+  }
+}
+
+// Schema caps collectionQueries at 2, bounding lookups to 2 searches + 2 reads.
+const lookupCollectionQueries = async (
+  adapter: TmdbAdapter,
+  queries: readonly string[],
+  members: readonly MediaArtworkCollectionMember[]
+): Promise<MediaArtworkLookupOutcome> => {
+  const [query, ...remainingQueries] = queries
+  if (query === undefined) {
+    return emptyOutcome
+  }
+  const outcome = await lookupCollectionForQuery(adapter, query, members)
+  if (outcome.status === "failed") {
+    return failedOutcome
+  }
+  if (outcome.status === "verified") {
+    return { status: "resolved", result: outcome.result }
+  }
+  return lookupCollectionQueries(adapter, remainingQueries, members)
+}
+
+const lookupCollectionArtwork = (
+  adapter: TmdbAdapter,
+  request: MediaArtworkRequest
+): Promise<MediaArtworkLookupOutcome> =>
+  lookupCollectionQueries(
+    adapter,
+    request.collectionQueries ?? [],
+    request.collectionMembers ?? []
+  )
+
 const lookupOutcome = (
   adapter: TmdbAdapter,
   request: MediaArtworkRequest
 ): Promise<MediaArtworkLookupOutcome> => {
+  if (request.collectionMembers !== undefined) {
+    return lookupCollectionArtwork(adapter, request)
+  }
   if (request.providerId !== undefined) {
     return lookupArtworkById(adapter, request)
   }

@@ -70,9 +70,6 @@ export const EXTRACTION_STATUS_MESSAGES = [
 export const FINDER_NAVIGATION_GESTURE_TRIGGER_DISTANCE_PX = 32
 export const FINDER_NAVIGATION_GESTURE_RESET_DELAY_MS = 160
 export const MOBILE_PRICING_CONTROLS_HEIGHT_PX = 112
-export const MEDIA_FILENAME_MAX_EPISODE_DIGITS = 4
-export const MEDIA_YEAR_MIN = 1900
-export const MEDIA_YEAR_MAX = 2099
 
 // Presses must read stronger than the hover tint. Every surface using this
 // competes with a hover utility, and Tailwind orders :active after :hover,

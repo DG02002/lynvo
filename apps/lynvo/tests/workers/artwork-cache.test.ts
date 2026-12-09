@@ -71,8 +71,11 @@ const getArtworkCacheUrl = async (
 describe("media artwork cache", () => {
   it("serves repeat lookups from the cache instead of TMDB", async () => {
     const fetchMock = createTmdbFetch()
+    const pendingCacheWrites: Promise<unknown>[] = []
     const dependencies = {
-      waitUntil: () => {},
+      waitUntil: (promise: Promise<unknown>) => {
+        pendingCacheWrites.push(promise)
+      },
       fetch: fetchMock,
     }
     const requests = [{ title: "Cache Test", mediaKind: "movie" as const }]
@@ -91,15 +94,14 @@ describe("media artwork cache", () => {
     // One search plus one work-details pass for the logo and genres.
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
-    await vi.waitFor(async () => {
-      const cached = await globalThis.caches?.default.match(
-        await getArtworkCacheUrl(
-          ["cache test", "movie", null, null, null, null],
-          MEDIA_ARTWORK_CACHE_VERSION
-        )
+    await Promise.all(pendingCacheWrites)
+    const cached = await globalThis.caches?.default.match(
+      await getArtworkCacheUrl(
+        ["cache test", "movie", null, null, null, null],
+        MEDIA_ARTWORK_CACHE_VERSION
       )
-      expect(cached).toBeDefined()
-    })
+    )
+    expect(cached).toBeDefined()
 
     const second = await lookupMediaArtworkCached(
       { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
@@ -297,5 +299,94 @@ describe("media artwork cache", () => {
     expect(first).toEqual([{ failed: true }])
     expect(second).toEqual([{ failed: true }])
     expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it("caches a collection lookup under its own key, apart from a title lookup of its first film", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      if (url.includes("/search/collection?query=Saga")) {
+        return jsonResponse({
+          results: [{ id: 900, name: "Saga Collection" }],
+        })
+      }
+      if (url.includes("/collection/900")) {
+        return jsonResponse({
+          id: 900,
+          name: "Saga Collection",
+          poster_path: "/saga.jpg",
+          parts: [
+            { title: "Saga Alpha", release_date: "2001-06-01" },
+            { title: "Saga Beta", release_date: "2002-06-01" },
+          ],
+        })
+      }
+      if (url.includes("/search/movie?query=Saga+Alpha")) {
+        return jsonResponse({
+          results: [
+            { id: 42, title: "Saga Alpha", release_date: "2001-06-01" },
+          ],
+        })
+      }
+      return jsonResponse({ results: [] })
+    })
+    const pendingCacheWrites: Promise<unknown>[] = []
+    const dependencies = {
+      waitUntil: (promise: Promise<unknown>) => {
+        pendingCacheWrites.push(promise)
+      },
+      fetch: fetchMock,
+    }
+    const collectionRequest = {
+      title: "Saga Folder",
+      collectionMembers: [
+        { title: "Saga Alpha", year: 2001 },
+        { title: "Saga Beta", year: 2002 },
+      ],
+      collectionQueries: ["Saga"],
+    }
+    const collectionResult = {
+      posterPath: "/saga.jpg",
+      collection: { providerId: 900, title: "Saga Collection" },
+    }
+    const first = await lookupMediaArtworkCached(
+      { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
+      [collectionRequest],
+      dependencies
+    )
+    expect(first).toEqual([collectionResult])
+
+    await Promise.all(pendingCacheWrites)
+    const cached = await globalThis.caches?.default.match(
+      await getArtworkCacheUrl(
+        [
+          "saga folder",
+          null,
+          null,
+          null,
+          null,
+          null,
+          'collection:[[["saga alpha",2001],["saga beta",2002]],["Saga"]]',
+        ],
+        MEDIA_ARTWORK_CACHE_VERSION
+      )
+    )
+    expect(cached).toBeDefined()
+
+    const callsAfterFirstLookup = fetchMock.mock.calls.length
+    const second = await lookupMediaArtworkCached(
+      { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
+      [collectionRequest],
+      dependencies
+    )
+    expect(second).toEqual([collectionResult])
+    expect(fetchMock.mock.calls.length).toBe(callsAfterFirstLookup)
+
+    const titleResult = await lookupMediaArtworkCached(
+      { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
+      [{ title: "Saga Alpha", year: 2001, mediaKind: "movie" as const }],
+      dependencies
+    )
+    expect(titleResult[0]).not.toHaveProperty("collection")
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirstLookup)
   })
 })

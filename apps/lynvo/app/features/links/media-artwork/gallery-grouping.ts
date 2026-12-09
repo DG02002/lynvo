@@ -1,4 +1,17 @@
-import type { MediaArtworkRequest } from "~shared/api-contracts"
+import { type MediaArtworkRequest } from "~shared/api-contracts"
+import {
+  collectConfidentDescendantIdentities,
+  getFolderCollectionMembers,
+  getGalleryIdentity,
+  getTvDisplayTitle,
+  hasConflictingDescendantIdentity,
+  normalizeEpisodeShowTitle,
+  type GalleryIdentity,
+} from "~shared/folder-media-identity"
+import {
+  isNonMediaFilename,
+  parseMediaFilename,
+} from "~shared/media-filename-parser"
 
 import {
   getLinkViewItemExtractedLinks,
@@ -6,26 +19,9 @@ import {
 } from "../link-metadata-accessors"
 import { toLinkViewModel } from "../link-view-models"
 import { getSavedLinkInteractionState } from "../saved-link-interaction"
-import type { ExtractedLink, LinkListItem } from "../types"
+import type { LinkListItem } from "../types"
+import { getCollectionArtworkRequest } from "./media-artwork-identity"
 import type { GalleryGroup } from "./media-artwork-types"
-import { isNonMediaFilename, parseMediaFilename } from "./media-filename-parser"
-
-interface GalleryIdentity {
-  readonly mediaKind: "movie" | "tv"
-  readonly normalizedTitle: string
-  readonly requestTitle: string
-  readonly displayTitle: string
-  readonly requireExactTitleMatch?: boolean
-  readonly year?: number
-  readonly seasonNumber?: number
-}
-
-interface GalleryIdentityOptions {
-  // Descendant labels are quality tags ("HQ-Rip 1080p") and resolved link names
-  // ("Direct"), so they may only identify a group when the parse is confident:
-  // a movie needs a year and a tv label an explicit episode/season marker.
-  readonly requireConfidentParse?: boolean
-}
 
 interface MutableGalleryGroup {
   key: string
@@ -36,6 +32,7 @@ interface MutableGalleryGroup {
   requestTitle?: string
   requireExactTitleMatch?: boolean
   displayTitle: string
+  collectionArtworkRequest?: MediaArtworkRequest
   lastAddedAt: number
   items: LinkListItem[]
 }
@@ -51,134 +48,6 @@ export const getGalleryItemLabel = (item: LinkListItem): string => {
 
 const getTwoDigitSeasonLabel = (seasonNumber: number): string =>
   String(seasonNumber).padStart(2, "0")
-
-const ARTICLE_AFTER_AS = /\bas (?:a|an)\b/i
-
-// Some TV releases elide the article in phrases such as "as a Slime".
-const normalizeEpisodeShowTitle = (title: string): string =>
-  title.replace(ARTICLE_AFTER_AS, "as")
-
-const getTvDisplayTitle = (
-  title: string,
-  year: number | undefined,
-  seasonNumber: number | undefined
-) => {
-  const yearLabel = year === undefined ? "" : ` (${year})`
-  const seasonLabel =
-    seasonNumber === undefined
-      ? ""
-      : ` S${getTwoDigitSeasonLabel(seasonNumber)}`
-  return `${title}${yearLabel}${seasonLabel}`
-}
-
-const getGalleryIdentity = (
-  label: string,
-  parentFolderName?: string,
-  { requireConfidentParse = false }: GalleryIdentityOptions = {}
-): GalleryIdentity | undefined => {
-  const candidate = parseMediaFilename(label, parentFolderName)
-  if (!candidate.title || !candidate.normalizedTitle) {
-    return undefined
-  }
-  if (requireConfidentParse && candidate.confidence !== "high") {
-    return undefined
-  }
-
-  if (candidate.kind === "movie") {
-    return {
-      mediaKind: "movie",
-      normalizedTitle: candidate.normalizedTitle,
-      requestTitle: candidate.title,
-      displayTitle: candidate.year
-        ? `${candidate.title} (${candidate.year})`
-        : candidate.title,
-      year: candidate.year,
-    }
-  }
-
-  if (
-    candidate.kind === "episode" ||
-    candidate.kind === "episode-range" ||
-    candidate.kind === "season"
-  ) {
-    return {
-      mediaKind: "tv",
-      normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
-      requestTitle: candidate.title,
-      displayTitle: getTvDisplayTitle(
-        candidate.title,
-        candidate.year,
-        candidate.seasonNumber
-      ),
-      year: candidate.year,
-      seasonNumber: candidate.seasonNumber,
-    }
-  }
-
-  return undefined
-}
-
-const getGalleryIdentityKey = (identity: GalleryIdentity): string =>
-  `${identity.mediaKind}:${identity.normalizedTitle}:${identity.year ?? ""}:${identity.seasonNumber ?? ""}`
-
-const hasConflictingDescendantIdentity = (
-  identities: ReadonlyMap<string, GalleryIdentity>
-): boolean => {
-  const titleIdentities = new Set(
-    [...identities.values()].map(
-      ({ mediaKind, normalizedTitle }) => `${mediaKind}:${normalizedTitle}`
-    )
-  )
-  const years = new Set(
-    [...identities.values()]
-      .map((identity) => identity.year)
-      .filter((year): year is number => year !== undefined)
-  )
-  return titleIdentities.size > 1 || years.size > 1
-}
-
-// A wrapper may only borrow a descendant identity when every confidently
-// parsed descendant agrees; a listing spanning several titles or seasons is
-// a mixed group and must keep its own name instead of posing as the first
-// descendant it contains.
-const collectConfidentDescendantIdentities = (
-  nodes: readonly ExtractedLink[],
-  parentFolderName?: string
-): Map<string, GalleryIdentity> => {
-  const identitiesByKey = new Map<string, GalleryIdentity>()
-  const visitNodes = (
-    childNodes: readonly ExtractedLink[],
-    childParentFolderName?: string
-  ) => {
-    for (const node of childNodes) {
-      if (hasConflictingDescendantIdentity(identitiesByKey)) {
-        return
-      }
-      const nodeLabel = node.label?.trim()
-      const children = node.children ?? []
-      if (nodeLabel) {
-        const identity = getGalleryIdentity(nodeLabel, childParentFolderName, {
-          requireConfidentParse: true,
-        })
-        if (
-          identity &&
-          (identity.mediaKind === "tv" || children.length === 0)
-        ) {
-          identitiesByKey.set(getGalleryIdentityKey(identity), identity)
-        }
-      }
-      if (children.length === 0) {
-        continue
-      }
-      const childFolderName = [childParentFolderName, nodeLabel]
-        .filter((value): value is string => Boolean(value))
-        .join(" ")
-      visitNodes(children, childFolderName)
-    }
-  }
-  visitNodes(nodes, parentFolderName)
-  return identitiesByKey
-}
 
 const getGalleryItemIdentity = (
   item: LinkListItem,
@@ -330,16 +199,26 @@ const reconcileSavedTitle = (
   }
 }
 
+// A folder of several films has no single title to group under, so it keeps a
+// card of its own and asks for its franchise collection's poster.
 const toUnmatchedGroup = (
   item: LinkListItem,
   label: string
-): MutableGalleryGroup => ({
-  key: `item:${item.id ?? item.url}`,
-  mediaKind: "unmatched",
-  displayTitle: label,
-  lastAddedAt: item.timestamp,
-  items: [item],
-})
+): MutableGalleryGroup => {
+  const collectionMembers = getFolderCollectionMembers(
+    getLinkViewItemExtractedLinks(item)
+  )
+  return {
+    key: `item:${item.id ?? item.url}`,
+    mediaKind: "unmatched",
+    displayTitle: label,
+    collectionArtworkRequest: collectionMembers
+      ? getCollectionArtworkRequest(label, collectionMembers)
+      : undefined,
+    lastAddedAt: item.timestamp,
+    items: [item],
+  }
+}
 
 const getGalleryGroupKey = (identity: GalleryIdentity): string => {
   const seasonSegment =
@@ -395,7 +274,10 @@ const findOrAdoptYearGroup = (
 const getGroupArtworkRequest = (
   group: MutableGalleryGroup
 ): MediaArtworkRequest | undefined => {
-  if (group.mediaKind === "unmatched" || !group.requestTitle) {
+  if (group.mediaKind === "unmatched") {
+    return group.collectionArtworkRequest
+  }
+  if (!group.requestTitle) {
     return undefined
   }
   // A stored identity is authoritative: resolve by immutable id and skip
@@ -532,8 +414,10 @@ export const getGalleryGroups = (
     const targetGroup = findOrAdoptYearGroup(bucket, identity)
     if (
       identity.mediaKind === "tv" &&
-      ARTICLE_AFTER_AS.test(identity.requestTitle) &&
-      !ARTICLE_AFTER_AS.test(targetGroup.requestTitle ?? "")
+      normalizeEpisodeShowTitle(identity.requestTitle) !==
+        identity.requestTitle &&
+      normalizeEpisodeShowTitle(targetGroup.requestTitle ?? "") ===
+        (targetGroup.requestTitle ?? "")
     ) {
       targetGroup.requestTitle = identity.requestTitle
       targetGroup.displayTitle = getTvDisplayTitle(

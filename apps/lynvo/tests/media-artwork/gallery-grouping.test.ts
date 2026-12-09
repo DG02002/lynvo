@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
+import { getFolderCollectionMembers } from "~shared/folder-media-identity"
 
 import {
   getGalleryGroups,
   getSharedSeasonIdentity,
 } from "~/features/links/media-artwork/gallery-grouping"
-import type { LinkListItem } from "~/features/links/types"
+import type { ExtractedLink, LinkListItem } from "~/features/links/types"
+
+import { MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT } from "../../shared/api-contracts"
 
 const createItem = (
   url: string,
@@ -959,5 +962,178 @@ describe("getSharedSeasonIdentity", () => {
     ])
 
     expect(identity?.displayTitle).toBe("Can This Love Be Translated S01")
+  })
+})
+
+const fileLink = (label: string): ExtractedLink => ({
+  id: label,
+  url: `https://example.com/${encodeURIComponent(label)}`,
+  label,
+  mediaNodeKind: "playable",
+  type: "file",
+})
+
+const folderLink = (
+  label: string,
+  children: ExtractedLink[]
+): ExtractedLink => ({
+  id: label,
+  url: `https://example.com/${encodeURIComponent(label)}/`,
+  label,
+  mediaNodeKind: "group",
+  type: "folder",
+  childrenResolved: true,
+  children,
+})
+
+describe("getFolderCollectionMembers", () => {
+  it("lists the films of a folder of one franchise in listing order", () => {
+    expect(
+      getFolderCollectionMembers([
+        fileLink(
+          "1. Harry Potter and the Philosopher's Stone (2001) 2160p BluRay 4K SDR 10bit HEVC [Org Hindi DD+ 2.0Ch 224Kbps + English AAC 7.1] MSubs.mkv"
+        ),
+        fileLink("2. Harry Potter and the Chamber of Secrets (2002) 2160p.mkv"),
+        fileLink(
+          "3. Harry Potter and the Prisoner of Azkaban (2004) 1080p.mkv"
+        ),
+      ])
+    ).toEqual([
+      {
+        title: "Harry Potter and the Philosopher's Stone",
+        year: 2001,
+      },
+      { title: "Harry Potter and the Chamber of Secrets", year: 2002 },
+      { title: "Harry Potter and the Prisoner of Azkaban", year: 2004 },
+    ])
+  })
+
+  it("collects films nested in subfolders and counts each film once", () => {
+    expect(
+      getFolderCollectionMembers([
+        folderLink("Films", [
+          fileLink("Sample Film One (2001) 1080p.mkv"),
+          fileLink("Sample Film One (2001) 2160p.mkv"),
+        ]),
+        folderLink("Sequels", [fileLink("Sample Film Two (2003) 1080p.mkv")]),
+      ])
+    ).toEqual([
+      { title: "Sample Film One", year: 2001 },
+      { title: "Sample Film Two", year: 2003 },
+    ])
+  })
+
+  it("returns undefined when the folder holds a single title", () => {
+    expect(
+      getFolderCollectionMembers([
+        fileLink("Sample Film (2001) 1080p.mkv"),
+        fileLink("Sample Film (2001) 2160p.mkv"),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("returns undefined when any confidently parsed descendant is a TV episode", () => {
+    expect(
+      getFolderCollectionMembers([
+        fileLink("Sample Film (2001) 1080p.mkv"),
+        fileLink("Sample Film Two (2003) 1080p.mkv"),
+        fileLink("Sample.Show.S01E01.1080p.mkv"),
+      ])
+    ).toBeUndefined()
+  })
+
+  it("ignores descendants without a confident parse", () => {
+    expect(
+      getFolderCollectionMembers([
+        fileLink("Sample Film (2001) 1080p.mkv"),
+        fileLink("Sample Film Two (2003) 1080p.mkv"),
+        fileLink("Sample.Film.Three.1080p.mkv"),
+      ])
+    ).toEqual([
+      { title: "Sample Film", year: 2001 },
+      { title: "Sample Film Two", year: 2003 },
+    ])
+  })
+
+  it("returns undefined when the folder holds more films than one request carries", () => {
+    const films = Array.from(
+      { length: MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT + 1 },
+      (_, index) => fileLink(`Film Number ${index + 1} (2000) 1080p.mkv`)
+    )
+    expect(getFolderCollectionMembers(films)).toBeUndefined()
+  })
+
+  it("returns undefined for a keyword folder holding a single film", () => {
+    expect(
+      getFolderCollectionMembers([
+        fileLink("Harry Potter and the Philosopher's Stone (2001) 1080p.mkv"),
+        fileLink("Harry Potter and the Philosopher's Stone (2001) 2160p.mkv"),
+      ])
+    ).toBeUndefined()
+  })
+})
+
+describe("getGalleryGroups collection folders", () => {
+  it("gives a folder of several films of one franchise a card asking for its collection", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/harry-potter-octalogy",
+        "Harry Potter Octalogy (2001-2011)",
+        1,
+        [
+          fileLink(
+            "1. Harry Potter and the Philosopher's Stone (2001) 2160p.mkv"
+          ),
+          fileLink(
+            "2. Harry Potter and the Chamber of Secrets (2002) 2160p.mkv"
+          ),
+        ]
+      ),
+    ])
+    expect(group?.artworkRequest).toEqual({
+      title: "Harry Potter Octalogy (2001-2011)",
+      collectionMembers: [
+        { title: "Harry Potter and the Philosopher's Stone", year: 2001 },
+        { title: "Harry Potter and the Chamber of Secrets", year: 2002 },
+      ],
+      collectionQueries: ["harry potter"],
+    })
+  })
+
+  it("keeps two franchise folders on separate cards with their own requests", () => {
+    const groups = getGalleryGroups([
+      createEpisodeItem(
+        "https://example.com/first",
+        "Harry Potter Octalogy",
+        2,
+        [
+          fileLink("Harry Potter and the Philosopher's Stone (2001) 1080p.mkv"),
+          fileLink("Harry Potter and the Chamber of Secrets (2002) 1080p.mkv"),
+        ]
+      ),
+      createEpisodeItem(
+        "https://example.com/second",
+        "Harry Potter Collection",
+        1,
+        [
+          fileLink("Harry Potter and the Prisoner of Azkaban (2004) 1080p.mkv"),
+          fileLink("Harry Potter and the Goblet of Fire (2005) 1080p.mkv"),
+        ]
+      ),
+    ])
+    expect(groups).toHaveLength(2)
+    expect(
+      groups.map((group) => group.artworkRequest?.collectionQueries)
+    ).toEqual([["harry potter"], ["harry potter"]])
+  })
+
+  it("gives a folder of one film no collection request", () => {
+    const [group] = getGalleryGroups([
+      createEpisodeItem("https://example.com/single", "Sample Film", 1, [
+        fileLink("Sample Film (2001) 1080p.mkv"),
+        fileLink("Sample Film (2001) 2160p.mkv"),
+      ]),
+    ])
+    expect(group?.artworkRequest?.collectionMembers).toBeUndefined()
   })
 })

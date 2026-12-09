@@ -3,12 +3,14 @@
 import "./media-artwork-types"
 
 export type { GalleryGroup } from "./media-artwork-types"
+export { getFolderCollectionMembers } from "~shared/folder-media-identity"
 export {
   getGalleryGroups,
   getGalleryItemLabel,
   getSharedSeasonIdentity,
 } from "./gallery-grouping"
 export {
+  getCollectionArtworkRequest,
   getEpisodeListingLabels,
   getMediaArtworkRequest,
   getMediaDisplayTitle,
@@ -17,6 +19,6 @@ export {
   hasEpisodeMarker,
   isEpisodeOnlyListing,
 } from "./media-artwork-identity"
-export { isNonMediaFilename } from "./media-filename-parser"
+export { isNonMediaFilename } from "~shared/media-filename-parser"
 export { fetchMediaArtwork } from "./media-artwork-client"
 export { useMediaArtwork, useMediaArtworkLookup } from "./use-media-artwork"

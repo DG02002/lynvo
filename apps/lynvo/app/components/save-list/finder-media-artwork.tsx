@@ -2,11 +2,14 @@ import { useMemo, type ReactNode } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import {
+  getCollectionArtworkRequest,
+  getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
+import type { ExtractedLink } from "~/features/links/types"
 import { cn } from "~/lib/utils"
 
 import {
@@ -15,6 +18,30 @@ import {
   MEDIA_LIST_EPISODE_STILL_CLASS,
   MEDIA_LIST_EPISODE_STILL_SIZES,
 } from "./save-list-layout-constants"
+
+interface FinderCollectionArtworkRequestOptions {
+  readonly currentFolderLabel: string
+  readonly currentLinks: readonly ExtractedLink[]
+  readonly isEnabled: boolean
+}
+
+export const useFinderCollectionArtworkRequest = ({
+  currentFolderLabel,
+  currentLinks,
+  isEnabled,
+}: FinderCollectionArtworkRequestOptions): MediaArtworkRequest | undefined => {
+  const collectionArtworkRequest = useMemo(() => {
+    if (!isEnabled) {
+      return undefined
+    }
+    const collectionMembers = getFolderCollectionMembers(currentLinks)
+    return collectionMembers
+      ? getCollectionArtworkRequest(currentFolderLabel, collectionMembers)
+      : undefined
+  }, [currentFolderLabel, currentLinks, isEnabled])
+  const lookup = useMediaArtworkLookup(collectionArtworkRequest)
+  return lookup.artwork?.posterPath ? collectionArtworkRequest : undefined
+}
 
 interface FinderArtworkImageProps {
   readonly imagePath: string | undefined

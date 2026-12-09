@@ -666,13 +666,6 @@ const ChangelogPost = ({ group }: { group: ChangelogDateGroup }) => (
       </aside>
 
       <article className="changelog-post">
-        <Link
-          prefetch="intent"
-          to={sitePaths.changelog}
-          className="mb-6 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          Back to changelog
-        </Link>
         <header className="changelog-post__header flex flex-wrap items-start gap-4">
           <h1 className="changelog-post__title mt-0 min-w-0 flex-1">
             {group.title}

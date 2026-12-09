@@ -65,10 +65,10 @@ Lynvo prefers the response body's `code` over the HTTP status when classifying a
 
 ## Temporary extraction failures
 
-Lynvo retries a failed extraction when the connection drops, a request times out, or it receives a temporary upstream response such as a 503. Retries are bounded — two retries with a 20-second per-attempt timeout — so a page never keeps a loading state forever.
+While the Save dialog is open, Lynvo retries a failed extraction when the connection drops, a request times out, or it receives a temporary upstream response such as a 503. Retries are bounded — two retries with a 20-second per-attempt timeout — so a page never keeps a loading state forever.
 
 - A rate-limited extraction waits for the server's retry hint when the hint is short. A `RATE_LIMITED` hint longer than about 20 seconds is shown as a rate-limit message instead of keeping the page busy.
 - An expired session asks you to sign in again and does not retry the request.
-- A Plugin Server temporary-failure response asks you to try again later or choose another Plugin Server; Lynvo maps `TEMPORARY_FAILURE` to its own message rather than retrying automatically.
+- A Plugin Server temporary-failure response asks you to try again later or choose another Plugin Server. While the Save dialog is open, Lynvo does not retry `TEMPORARY_FAILURE`. A Saved link extracting in the background retries `TEMPORARY_FAILURE`, 408, and 5xx responses 30 seconds apart, up to three attempts in total, before it shows the failure.
 
 </DocSection>

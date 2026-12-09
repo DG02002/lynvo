@@ -367,6 +367,56 @@ describe("useSaveActions", () => {
     expect(setHighlightedId).toHaveBeenLastCalledWith("link-fail")
   })
 
+  it("clears the duplicate message once the existing Saved link is removed", async () => {
+    const url = "https://index.example.com/fallback?id=folder"
+    const existingLink: LinkViewItem = {
+      id: "existing-link",
+      url,
+      timestamp: 1,
+      metadata: {
+        schemaVersion: 3,
+        source: {},
+        extraction: { extractedLinks: [] },
+        playback: { openedUrls: [] },
+        debugLog: [],
+      },
+    }
+    const setError = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ links }: { links: LinkViewItem[] }) =>
+        useSaveActions({
+          url,
+          links,
+          addLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
+          enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
+          updateLinks: vi.fn(),
+          openSelectionDialog: vi.fn(),
+          setExtractionPreview: vi.fn(),
+          closeSelectionDialog: vi.fn(),
+          selectionDialogState: {
+            open: false,
+            links: [],
+            meta: {},
+            originalUrl: "",
+          },
+          setError,
+          setCurrentUrl: vi.fn(),
+          setHighlightedId: vi.fn(),
+          retryLink: vi.fn(async () => {}),
+        }),
+      { initialProps: { links: [existingLink] } }
+    )
+
+    await act(async () => {
+      await result.current.handleSave()
+    })
+    expect(setError).toHaveBeenLastCalledWith({ kind: "duplicate" })
+
+    rerender({ links: [] })
+
+    expect(setError).toHaveBeenLastCalledWith(null)
+  })
+
   it("shows one toast for a failed write without setting the inline error", async () => {
     const toastAdd = vi.spyOn(toast, "add")
     const setError = vi.fn()

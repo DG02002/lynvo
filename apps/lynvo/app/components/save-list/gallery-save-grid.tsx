@@ -267,6 +267,15 @@ const getGallerySingleItemState = (
   }
 }
 
+// A folder of films shows its franchise collection's name once its poster
+// resolves; every other card keeps its saved title.
+const useGalleryCardArtwork = (group: GalleryGroup) => {
+  const artworkLookup = useMediaArtworkLookup(group.artworkRequest)
+  const artwork = artworkLookup.artwork ?? undefined
+  const cardTitle = artwork?.collection?.title ?? group.displayTitle
+  return { artworkLookup, artwork, cardTitle }
+}
+
 const GallerySaveItem = ({
   group,
   actions,
@@ -287,8 +296,7 @@ const GallerySaveItem = ({
     isFolderContainer,
     statusSpec,
   } = getGallerySingleItemState(group, extractingItems, currentTimeMs)
-  const artworkLookup = useMediaArtworkLookup(group.artworkRequest)
-  const artwork = artworkLookup.artwork ?? undefined
+  const { artworkLookup, artwork, cardTitle } = useGalleryCardArtwork(group)
   const hasHydrated = useHasHydrated()
   // Server HTML cannot read the browser's artwork cache, so an artwork card
   // waits for hydration and then enters with its poster already in place.
@@ -350,11 +358,12 @@ const GallerySaveItem = ({
     onOpenItem(item.url)
   }
   const activationLabel = getGallerySaveItemAriaLabel({
-    groupTitle: group.displayTitle,
+    groupTitle: cardTitle,
     isExtractionVisual,
     didExtractionFail: isExtractionFailed,
     isSingleItem,
-    itemTitle: item ? getItemTitle(item) : undefined,
+    itemTitle:
+      artwork?.collection?.title ?? (item ? getItemTitle(item) : undefined),
     hasDirectLink: directLink !== undefined,
   })
 
@@ -389,7 +398,7 @@ const GallerySaveItem = ({
       )}
       <GalleryCardArtworkFrame ref={anchorBoxRef}>
         <GallerySaveItemArtwork
-          displayTitle={group.displayTitle}
+          displayTitle={cardTitle}
           imagePath={imagePath}
           imageType={imageType}
           isArtworkPending={isArtworkPending}
@@ -414,7 +423,7 @@ const GallerySaveItem = ({
             type="button"
             variant="overlay"
             size="xs"
-            aria-label={`Choose links for ${group.displayTitle}`}
+            aria-label={`Choose links for ${cardTitle}`}
             className="absolute bottom-4 left-1/2 z-10 h-10 -translate-x-1/2 sm:left-4 sm:translate-x-0"
             onClick={(event) => {
               event.stopPropagation()
@@ -471,10 +480,10 @@ const GallerySaveItem = ({
         >
           <div className="min-h-12">
             <h3
-              title={group.displayTitle}
+              title={cardTitle}
               className="font-heading text-base font-normal break-words line-clamp-2"
             >
-              {group.displayTitle}
+              {cardTitle}
             </h3>
             {isSingleItem && directLink?.expiry !== undefined && (
               <span className="mt-1 flex justify-center text-xs text-muted-foreground">

@@ -286,3 +286,58 @@ describe("Media artwork client key episode titles", () => {
     ).toBe(titledKey)
   })
 })
+
+describe("Media artwork client key collection members", () => {
+  it("keys a collection request by every member, ignoring folder order", async () => {
+    const client = await importMediaArtworkClient()
+    const collectionRequest = {
+      title: "Sample Saga Folder",
+      collectionMembers: [
+        { title: "Sample Film One", year: 2001 },
+        { title: "Sample Film Two", year: 2002 },
+        { title: "Sample Film Three", year: 2003 },
+      ],
+      collectionQueries: ["sample saga"],
+    }
+
+    const collectionKey = client.getMediaArtworkKey(collectionRequest)
+    expect(
+      client.getMediaArtworkKey({
+        ...collectionRequest,
+        collectionMembers: collectionRequest.collectionMembers.toReversed(),
+      })
+    ).toBe(collectionKey)
+    expect(
+      client.getMediaArtworkKey({
+        ...collectionRequest,
+        collectionMembers: collectionRequest.collectionMembers.slice(0, 2),
+      })
+    ).not.toBe(collectionKey)
+  })
+
+  it("keys a collection request by its queries", async () => {
+    const client = await importMediaArtworkClient()
+    const collectionRequest = {
+      title: "Sample Saga Folder",
+      collectionMembers: [
+        { title: "Sample Film One", year: 2001 },
+        { title: "Sample Film Two", year: 2002 },
+      ],
+      collectionQueries: ["sample saga"],
+    }
+
+    expect(
+      client.getMediaArtworkKey({
+        ...collectionRequest,
+        collectionQueries: ["sample saga", "sample films"],
+      })
+    ).not.toBe(client.getMediaArtworkKey(collectionRequest))
+    expect(
+      client.getMediaArtworkKey({
+        title: "Sample Film One",
+        mediaKind: "movie",
+        year: 2001,
+      })
+    ).not.toBe(client.getMediaArtworkKey(collectionRequest))
+  })
+})

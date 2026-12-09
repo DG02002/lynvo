@@ -4,6 +4,7 @@ import {
   type MediaArtworkResult,
 } from "../../shared/api-contracts"
 import {
+  getMediaArtworkCollectionCacheKeyParts,
   getMediaArtworkEpisodeTitleCacheKeyParts,
   getMediaArtworkTitleMatchCacheKeyParts,
   isCurrentMediaArtworkTitleMatchVersion,
@@ -46,6 +47,7 @@ const canonicalRequestJson = (request: MediaArtworkRequest): string =>
     request.episodeNumber ?? null,
     ...getMediaArtworkTitleMatchCacheKeyParts(request),
     ...getMediaArtworkEpisodeTitleCacheKeyParts(request),
+    ...getMediaArtworkCollectionCacheKeyParts(request),
   ])
 
 const buildCacheUrl = async (request: MediaArtworkRequest): Promise<string> => {

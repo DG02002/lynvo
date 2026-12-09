@@ -1,12 +1,16 @@
-import type { MediaArtworkRequest } from "~shared/api-contracts"
-
-import { getMediaNodeInteractionState } from "../media-node-interaction"
-import type { ExtractedLink } from "../types"
+import type {
+  MediaArtworkCollectionMember,
+  MediaArtworkRequest,
+} from "~shared/api-contracts"
 import {
   getMediaFilenameMatchingText,
   isNonMediaFilename,
   parseMediaFilename,
-} from "./media-filename-parser"
+} from "~shared/media-filename-parser"
+
+import { getMediaNodeInteractionState } from "../media-node-interaction"
+import type { ExtractedLink } from "../types"
+import { getCollectionSearchQueries } from "./collection-search-queries"
 
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean
@@ -89,6 +93,27 @@ export const getShowFolderArtworkRequest = (
     year: candidate.year,
     requireExactTitleMatch: true,
   }
+}
+
+// A collection needs two films to verify, and a folder with no collection name
+// to search for sends nothing: the request would only spend TMDB searches.
+export const getCollectionArtworkRequest = (
+  folderLabel: string,
+  collectionMembers: readonly MediaArtworkCollectionMember[]
+): MediaArtworkRequest | undefined => {
+  const collectionQueries = getCollectionSearchQueries(
+    folderLabel,
+    collectionMembers
+  )
+  return folderLabel.trim() === "" ||
+    collectionMembers.length < 2 ||
+    collectionQueries.length === 0
+    ? undefined
+    : {
+        title: folderLabel,
+        collectionMembers: [...collectionMembers],
+        collectionQueries: [...collectionQueries],
+      }
 }
 
 export const hasEpisodeMarker = (

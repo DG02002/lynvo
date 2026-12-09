@@ -10,6 +10,7 @@ import type { ExtractionServiceContract } from "../../app/lib/effect/services/ex
 import {
   EMPTY_LINK_METADATA_JSON,
   LINK_EXTRACTION_MAX_ATTEMPTS,
+  LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS,
   LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS,
 } from "../../workers/constants"
 import { enqueueSavedLinkExtraction } from "../../workers/d1/link-extraction-queue"
@@ -26,6 +27,14 @@ const createUser = createUserFactory(
   () => "runner-test@example.com"
 )
 
+const createFileLink = (label: string): ExtractedLink => ({
+  nodeKey: `runner:${label}`,
+  url: `https://media.example/${encodeURIComponent(label)}`,
+  label,
+  type: "file",
+  mediaNodeKind: "playable",
+})
+
 const playableLink: ExtractedLink = {
   nodeKey: "runner:file",
   url: "https://media.example/runner.mp4",
@@ -34,8 +43,10 @@ const playableLink: ExtractedLink = {
   mediaNodeKind: "playable",
 }
 
-const enqueueLink = async (userId: string) => {
-  const url = `https://source.example/${crypto.randomUUID()}`
+const enqueueLink = async (
+  userId: string,
+  url = `https://source.example/${crypto.randomUUID()}`
+) => {
   const queued = await enqueueSavedLinkExtraction(env.DB, userId, {
     meta: EMPTY_LINK_METADATA_JSON,
     operationId: `runner:queue:${crypto.randomUUID()}`,
@@ -372,7 +383,7 @@ describe("link extraction runner", () => {
     ).resolves.toBe(1)
   })
 
-  it("settles a transient failure after the maximum attempts", async () => {
+  it("settles a transient failure after the transient attempt limit", async () => {
     const user = await createUser()
     const queued = await enqueueLink(user.id)
     const recorder = createDataChangedRecorder()
@@ -388,7 +399,7 @@ describe("link extraction runner", () => {
     try {
       for (
         let attempt = 0;
-        attempt < LINK_EXTRACTION_MAX_ATTEMPTS;
+        attempt < LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS;
         attempt += 1
       ) {
         await expect(
@@ -407,13 +418,121 @@ describe("link extraction runner", () => {
     )
     expect(snapshot.results[0]?.extractionState).toBe("failed")
     await expect(getExtractionAttemptCount(queued.id)).resolves.toBe(
-      LINK_EXTRACTION_MAX_ATTEMPTS
+      LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS
+    )
+    await expect(
+      countExtractionOperations(user.id, queued.id, "link-extraction-pending")
+    ).resolves.toBe(LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS - 1)
+    await expect(
+      countExtractionOperations(user.id, queued.id, "link-extraction-settle")
+    ).resolves.toBe(1)
+  })
+
+  it("keeps requeueing a deferred extraction past the transient attempt limit", async () => {
+    const user = await createUser()
+    const queued = await enqueueLink(user.id)
+    const recorder = createDataChangedRecorder()
+    const clock = createTestClock()
+    const extract: ExtractionServiceContract["extract"] = () =>
+      Effect.succeed({ links: [], pending: { retryAfterSeconds: 30 } })
+
+    try {
+      for (
+        let attempt = 0;
+        attempt < LINK_EXTRACTION_MAX_ATTEMPTS - 1;
+        attempt += 1
+      ) {
+        await expect(
+          processWithExtraction(queued.id, recorder.realtime, extract)
+        ).resolves.toBe(true)
+        clock.advance(30_000)
+      }
+    } finally {
+      clock.restore()
+    }
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      Date.now()
+    )
+    expect(snapshot.results[0]?.extractionState).toBe("queued")
+    await expect(getExtractionAttemptCount(queued.id)).resolves.toBe(
+      LINK_EXTRACTION_MAX_ATTEMPTS - 1
     )
     await expect(
       countExtractionOperations(user.id, queued.id, "link-extraction-pending")
     ).resolves.toBe(LINK_EXTRACTION_MAX_ATTEMPTS - 1)
     await expect(
       countExtractionOperations(user.id, queued.id, "link-extraction-settle")
-    ).resolves.toBe(1)
+    ).resolves.toBe(0)
+  })
+
+  it("names a completed untitled folder from its episode contents", async () => {
+    const user = await createUser()
+    const queued = await enqueueLink(
+      user.id,
+      `https://index.example/fallback?id=${crypto.randomUUID()}`
+    )
+    const recorder = createDataChangedRecorder()
+
+    await expect(
+      processWithExtraction(queued.id, recorder.realtime, () =>
+        Effect.succeed({
+          links: [
+            createFileLink("Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv"),
+            createFileLink("Agent.Kim.Reactivated.S01E02.1080p.WEB-DL.mkv"),
+          ],
+          meta: { pluginId: "bhadoo-google-drive-index" },
+        })
+      )
+    ).resolves.toBe(true)
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      Date.now()
+    )
+    expect(snapshot.results[0]?.title).toBe("Agent Kim Reactivated S01")
+  })
+
+  it("numbers untitled folders that cannot be named from contents", async () => {
+    const user = await createUser()
+    const recorder = createDataChangedRecorder()
+    const extractUnnamedFolder = () =>
+      Effect.succeed({
+        links: [createFileLink("cover.jpg")],
+        meta: { pluginId: "bhadoo-google-drive-index" },
+      })
+    const first = await enqueueLink(
+      user.id,
+      `https://index.example/fallback?id=${crypto.randomUUID()}`
+    )
+    const second = await enqueueLink(
+      user.id,
+      `https://index.example/fallback?id=${crypto.randomUUID()}`
+    )
+
+    await processWithExtraction(
+      first.id,
+      recorder.realtime,
+      extractUnnamedFolder
+    )
+    await processWithExtraction(
+      second.id,
+      recorder.realtime,
+      extractUnnamedFolder
+    )
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      Date.now()
+    )
+    const titlesById = new Map(
+      snapshot.results.map((link) => [link.id, link.title])
+    )
+    expect(titlesById.get(first.id)).toBe("Folder")
+    expect(titlesById.get(second.id)).toBe("Folder (2)")
   })
 })

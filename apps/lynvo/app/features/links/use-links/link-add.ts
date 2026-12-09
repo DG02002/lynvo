@@ -1,6 +1,7 @@
+import { getFilenameFromUrl, getLinkTitle } from "~shared/link-title"
+
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
 import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { getFilenameFromUrl, getLinkTitle } from "~/features/links/link-title"
 import type {
   ExtractedLink,
   LinkExtractionStatus,
@@ -23,7 +24,9 @@ export const buildLinkViewItem = async ({
   extractionStatus?: LinkExtractionStatus
 }) => {
   const resolvedMeta = meta ?? (await fetchMetaInternal(targetUrl))
-  const title = getLinkTitle(targetUrl, resolvedMeta)
+  // The Worker stores the final name of an untitled folder and numbers it
+  // against the Library, so this title only shows until the snapshot refetch.
+  const title = getLinkTitle(targetUrl, resolvedMeta, extractedLinks)
   const metadata = createLinkMetadata({
     meta: resolvedMeta,
     extractedLinks,

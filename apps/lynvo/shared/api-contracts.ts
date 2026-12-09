@@ -41,6 +41,16 @@ const MediaArtworkCandidateSchema = Schema.Struct({
   posterPath: Schema.optional(Schema.String),
 })
 
+// The films of a folder whose contents are all movies of several titles.
+export const MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT = 20
+// Each query costs one collection search and at most one collection read.
+export const MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT = 2
+
+const MediaArtworkCollectionMemberSchema = Schema.Struct({
+  title: Schema.NonEmptyString,
+  year: Schema.optional(Schema.Number),
+})
+
 export const MediaArtworkRequestSchema = Schema.Struct({
   title: Schema.NonEmptyString,
   mediaKind: Schema.optional(MediaArtworkKindSchema),
@@ -53,11 +63,34 @@ export const MediaArtworkRequestSchema = Schema.Struct({
   requireExactTitleMatch: Schema.optional(Schema.Boolean),
   // When set, artwork resolves by immutable id; title matching is skipped.
   providerId: Schema.optional(Schema.Number),
+  // A collection request, for a folder of several films: its artwork is a TMDB
+  // collection that contains every member, and `title` is only the folder's
+  // label. Members are every distinct film in the folder.
+  collectionMembers: Schema.optional(
+    Schema.Array(MediaArtworkCollectionMemberSchema).pipe(
+      Schema.check(Schema.isMinLength(2)),
+      Schema.check(Schema.isMaxLength(MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT))
+    )
+  ),
+  // Collection names to search, in the order the client wants them tried. The
+  // Worker searches at most two.
+  collectionQueries: Schema.optional(
+    Schema.Array(Schema.NonEmptyString).pipe(
+      Schema.check(Schema.isMaxLength(MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT))
+    )
+  ),
 })
 
 const MediaArtworkResultSchema = Schema.Struct({
   posterPath: Schema.optional(Schema.String),
   stillPath: Schema.optional(Schema.String),
+  // The TMDB collection a collection request resolved to; posterPath is its poster.
+  collection: Schema.optional(
+    Schema.Struct({
+      providerId: Schema.Number,
+      title: Schema.String,
+    })
+  ),
   episodeTitle: Schema.optional(Schema.String),
   // Canonical TMDB numbering, reported when an episode was found by its title.
   seasonNumber: Schema.optional(Schema.Number),
@@ -77,6 +110,8 @@ export const MediaArtworkResponseSchema = Schema.Struct({
 
 export type MediaArtworkIdentity = typeof MediaArtworkIdentitySchema.Type
 export type MediaArtworkCandidate = typeof MediaArtworkCandidateSchema.Type
+export type MediaArtworkCollectionMember =
+  typeof MediaArtworkCollectionMemberSchema.Type
 
 /** The optional provider id selects an immutable artwork identity. */
 export type MediaArtworkRequest = typeof MediaArtworkRequestSchema.Type
