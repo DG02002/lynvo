@@ -23,6 +23,9 @@ export interface LinksSnapshotStore {
     updateItem: (item: LinkViewItem) => LinkViewItem | undefined
   ) => LinkViewItem | undefined
   beginRemove: (linkId: string) => boolean
+  beginRemoveMany: (linkIds: readonly string[]) => string[]
+  settleRemove: (linkIds: readonly string[], settledAtVersion: number) => void
+  cancelRemove: (linkIds: readonly string[]) => void
   beginClear: () => void
   resetOverlayToServerSnapshot: () => void
 }
@@ -272,6 +275,52 @@ export const createLinksSnapshotStore = (
       })
       republish()
       return true
+    },
+    beginRemoveMany: (linkIds) => {
+      const hiddenIds = linkIds.filter((linkId) =>
+        visibleItems.some((item) => item.id === linkId)
+      )
+      for (const linkId of hiddenIds) {
+        pendingEntries.set(linkId, {
+          kind: "remove",
+          settledAtVersion: Number.POSITIVE_INFINITY,
+        })
+      }
+      if (hiddenIds.length > 0) {
+        republish()
+      }
+      return hiddenIds
+    },
+    settleRemove: (linkIds, settledAtVersion) => {
+      let forgotEntry = false
+      for (const linkId of linkIds) {
+        const entry = pendingEntries.get(linkId)
+        if (entry?.kind !== "remove") {
+          continue
+        }
+        if (version >= settledAtVersion) {
+          forgetEntry(linkId, entry)
+          forgotEntry = true
+        } else {
+          entry.settledAtVersion = settledAtVersion
+        }
+      }
+      if (forgotEntry) {
+        republish()
+      }
+    },
+    cancelRemove: (linkIds) => {
+      let cancelled = false
+      for (const linkId of linkIds) {
+        const entry = pendingEntries.get(linkId)
+        if (entry?.kind === "remove") {
+          forgetEntry(linkId, entry)
+          cancelled = true
+        }
+      }
+      if (cancelled) {
+        republish()
+      }
     },
     beginClear: () => {
       pendingEntries.clear()

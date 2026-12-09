@@ -14,12 +14,11 @@ import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
   getEpisodeListingLabels,
   getMediaDisplayTitle,
-  getMediaArtworkRequest,
   getShowFolderArtworkRequest,
   getSharedSeasonIdentity,
   hasEpisodeMarker,
-  isNonMediaFilename,
   isEpisodeOnlyListing,
+  isShowSeasonListing,
 } from "~/features/links/media-artwork"
 import {
   getMediaNodeKey,
@@ -115,29 +114,7 @@ const getShowFolderArtworkRequestForListing = ({
     return undefined
   }
 
-  let hasSeasonFolder = false
-  for (const link of currentLinks) {
-    const interactionState = getMediaNodeInteractionState(link)
-    if (!interactionState.isFolder) {
-      if (!isNonMediaFilename(link.label)) {
-        return undefined
-      }
-      continue
-    }
-
-    const artworkRequest = getMediaArtworkRequest(
-      link.label,
-      currentFolderLabel
-    )
-    if (
-      artworkRequest?.mediaKind === "tv" &&
-      artworkRequest.seasonNumber !== undefined
-    ) {
-      hasSeasonFolder = true
-    }
-  }
-
-  if (!hasSeasonFolder) {
+  if (!isShowSeasonListing(currentFolderLabel, currentLinks)) {
     return undefined
   }
 

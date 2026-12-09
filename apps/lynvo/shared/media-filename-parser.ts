@@ -81,7 +81,7 @@ const TECHNICAL_TOKEN_PATTERN =
 // Release aliases can also be ordinary title words. Match these only in
 // uppercase when deciding where a title ends.
 const UPPERCASE_TECHNICAL_TOKEN_PATTERN =
-  /\b(?:DD|TRUEHD|AC3|EAC3|DUAL\s+AUDIO|MULTI\s+AUDIO|MULTI|AMZN|NF|ATV|DSNP|HULU|PCOK|STRZ|NTSC|DS4K)\b/
+  /\b(?:DD|TRUEHD|AC3|EAC3|DUAL\s+AUDIO|MULTI\s+AUDIO|MULTI|AMZN|NF|ATV|DSNP|HULU|PCOK|STRZ|NTSC|DS4K|DVD|DVDRIP)\b/
 const TECHNICAL_TOKEN_PATTERNS = [
   TECHNICAL_TOKEN_PATTERN,
   UPPERCASE_TECHNICAL_TOKEN_PATTERN,
@@ -251,7 +251,7 @@ const normalizeTitle = (value: string): string | undefined => {
     .replaceAll(/\s+/g, " ")
     .trim()
   const withoutDanglingPunctuation = withoutTechnicalTail
-    .replaceAll(/^[\s[({\-_,.]+|[\s\])}({\-_,.]+$/g, "")
+    .replaceAll(/^[\s[({\-_,.]+|[\s[\])}({\-_,.]+$/g, "")
     .trim()
   const normalized = withoutDanglingPunctuation
     .replaceAll(/(?<=\w)-(?=\w)/g, " ")
@@ -544,6 +544,129 @@ const createCandidate = ({
   }
 }
 
+// Anime releases number episodes across the whole show, so the number is an
+// absolute episode. A [Group] tag marks such a release: the number follows the
+// title, optionally after a "(YYYY)" year, and ends at a tag, an " - episode
+// name", or the name's end. A "(YYYY)" right after the number means the number
+// is part of a movie title ("[YTS] Apollo 13 (1995)").
+const GROUPED_ABSOLUTE_EPISODE_PATTERN =
+  /^\[[^\]]+\]\s*(?<title>.*?\S)(?:\s+\((?<year>(?:19|20)\d{2})\))?(?:(?<dash>\s*-\s*)|\s+)(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s*[[(]|\s+-\s|\s*$)/i
+// Without a [Group] tag only the explicit " - NNN" separator counts, so titles
+// ending in a number ("Apollo 13", "Ocean's 11") stay movies.
+const DASH_ABSOLUTE_EPISODE_PATTERN =
+  /^(?<title>.*?\S)(?:\s+\((?<year>(?:19|20)\d{2})\))?\s+-\s+(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s+-\s|\s*[[(]|\s*$)/i
+// Resolutions written bare beside a [Group] tag ("[Group] Show 1080 [BD]") are
+// not episode numbers; the " - NNN" form may still number an episode 720.
+const RESOLUTION_LIKE_EPISODE_NUMBERS = new Set([
+  480, 576, 720, 1080, 1440, 2160, 4320,
+])
+
+const isYearLikeNumber = (numberText: string): boolean =>
+  numberText.length === 4 &&
+  Number(numberText) >= MEDIA_YEAR_MIN &&
+  Number(numberText) <= MEDIA_YEAR_MAX
+
+const getAbsoluteEpisodeCandidate = (
+  originalFilename: string,
+  matchingText: string
+): MediaClassificationCandidate | undefined => {
+  const groupedMatch = GROUPED_ABSOLUTE_EPISODE_PATTERN.exec(matchingText)
+  const dashMatch = groupedMatch
+    ? undefined
+    : DASH_ABSOLUTE_EPISODE_PATTERN.exec(matchingText)
+  const match = groupedMatch ?? dashMatch
+  if (!match) {
+    return undefined
+  }
+
+  const titleText = match.groups?.title ?? ""
+  const numberText = match.groups?.episode ?? ""
+  const yearText = match.groups?.year
+  const isDashed = groupedMatch ? match.groups?.dash !== undefined : true
+  const episodeNumber = Number(numberText)
+  const title = normalizeTitle(titleText)
+  const numberStart = match.index + match[0].lastIndexOf(numberText)
+  const numberEnd = numberStart + numberText.length
+  const overlapsTechnicalToken = [
+    ...matchingText.matchAll(new RegExp(TECHNICAL_TOKEN_PATTERN.source, "gi")),
+  ].some((technicalMatch) => {
+    const tokenStart = technicalMatch.index
+    const tokenEnd = tokenStart + technicalMatch[0].length
+    return tokenStart < numberEnd && tokenEnd > numberStart
+  })
+  if (
+    !title ||
+    isYearLikeNumber(numberText) ||
+    (!isDashed && RESOLUTION_LIKE_EPISODE_NUMBERS.has(episodeNumber)) ||
+    overlapsTechnicalToken
+  ) {
+    return undefined
+  }
+
+  const year = yearText === undefined ? undefined : Number(yearText)
+  const numberEndIndex = match.index + match[0].length
+  return {
+    kind: "episode",
+    originalFilename,
+    rawText: originalFilename,
+    title,
+    normalizedTitle: getNormalizedTitleIdentity(title),
+    year,
+    episodeNumber,
+    episodeTitle: getFilenameEpisodeTitle(
+      matchingText.slice(numberEndIndex),
+      year
+    ),
+    confidence: groupedMatch ? "high" : "medium",
+  }
+}
+
+const parseMarkerlessEpisode = (
+  originalFilename: string,
+  matchingText: string,
+  parentCandidate?: MediaClassificationCandidate
+): MediaClassificationCandidate | undefined => {
+  const absoluteEpisodeCandidate = getAbsoluteEpisodeCandidate(
+    originalFilename,
+    matchingText
+  )
+  if (absoluteEpisodeCandidate) {
+    return absoluteEpisodeCandidate
+  }
+
+  const childEpisodeMatch = CHILD_EPISODE_PATTERN.exec(matchingText)
+  const seasonNumber =
+    parentCandidate?.kind === "season"
+      ? parentCandidate.seasonNumber
+      : undefined
+  const hasSeasonContext = seasonNumber !== undefined
+  const isTitlelessEpisode =
+    childEpisodeMatch !== null &&
+    matchingText.slice(0, childEpisodeMatch.index).trim() === ""
+  if (childEpisodeMatch && (hasSeasonContext || isTitlelessEpisode)) {
+    if (!hasSeasonContext && !parentCandidate?.title) {
+      return toUnknownCandidate(originalFilename)
+    }
+    const episodeMarker = {
+      kind: "episode" as const,
+      index: childEpisodeMatch.index,
+      endIndex: childEpisodeMatch.index + childEpisodeMatch[0].length,
+      episodeNumber: Number(childEpisodeMatch[1]),
+    }
+    const marker: MarkerMatch = hasSeasonContext
+      ? { ...episodeMarker, seasonNumber }
+      : episodeMarker
+    return createCandidate({
+      originalFilename,
+      matchingText,
+      parentCandidate,
+      marker,
+    })
+  }
+
+  return undefined
+}
+
 const parseFilename = (
   originalFilename: string,
   parentCandidate?: MediaClassificationCandidate
@@ -574,25 +697,11 @@ const parseFilename = (
     return toAmbiguousCandidate(originalFilename)
   }
 
-  const childEpisodeMatch = CHILD_EPISODE_PATTERN.exec(matchingText)
-  if (
-    !marker &&
-    childEpisodeMatch &&
-    parentCandidate?.kind === "season" &&
-    parentCandidate.seasonNumber !== undefined
-  ) {
-    return createCandidate({
-      originalFilename,
-      matchingText,
-      parentCandidate,
-      marker: {
-        kind: "episode",
-        index: childEpisodeMatch.index,
-        endIndex: childEpisodeMatch.index + childEpisodeMatch[0].length,
-        seasonNumber: parentCandidate.seasonNumber,
-        episodeNumber: Number(childEpisodeMatch[1]),
-      },
-    })
+  const markerlessEpisode = marker
+    ? undefined
+    : parseMarkerlessEpisode(originalFilename, matchingText, parentCandidate)
+  if (markerlessEpisode) {
+    return markerlessEpisode
   }
 
   return createCandidate({

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
+import { SAVED_LINK_BULK_DELETE_LIMIT } from "../../shared/api-contracts"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "../../shared/docs-seed-constants"
 import app from "../../workers/app"
 import {
@@ -32,11 +33,23 @@ const createSessionFor = createSessionForFactory(env.DB)
 
 const dataApiRequest = (
   path: string,
-  session: { readonly id: string },
+  session: { readonly id: string; readonly userId: string },
   init: RequestInit = {}
 ): Request => {
   const headers = new Headers(init.headers)
-  headers.set("Cookie", `lynvo_session=${session.id}`)
+  if (!headers.has("Origin")) {
+    headers.set("Origin", "https://lynvo.test")
+  }
+  headers.set("x-lynvo-expected-user-id", session.userId)
+  headers.set("x-lynvo-expected-session-id", session.id)
+  headers.set(
+    "Cookie",
+    `lynvo_session=${session.id}; csrf-token=${btoa(JSON.stringify("test-csrf-token"))}`
+  )
+  headers.set("X-CSRF-Token", "test-csrf-token")
+  if (init.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
   return new Request(`https://lynvo.test${path}`, { ...init, headers })
 }
 
@@ -566,6 +579,74 @@ describe("d1 data routes", () => {
     }>(response)
     expect(body.failure.kind).toBe("link-too-large")
     expect(body.failure.limitBytes).toBe(LINK_LIMIT_BYTES)
+  })
+
+  it("deletes many links in one request and rejects batches over the limit", async () => {
+    const user = await createUser()
+    const session = await createSessionFor(user.id)
+    const createLinkByUrl = async (url: string) => {
+      const response = await app.fetch(
+        dataApiRequest("/api/data/links/create-or-update", session, {
+          method: "POST",
+          body: JSON.stringify({
+            operationId: crypto.randomUUID(),
+            url,
+            meta: emptyMetadataJson(),
+          }),
+        }),
+        env
+      )
+      return await readJsonBody<{ id: string }>(response)
+    }
+    const firstLink = await createLinkByUrl("https://example.com/bulk-first")
+    const secondLink = await createLinkByUrl("https://example.com/bulk-second")
+
+    const tooManyResponse = await app.fetch(
+      dataApiRequest("/api/data/links/delete-many", session, {
+        method: "POST",
+        body: JSON.stringify({
+          operationId: crypto.randomUUID(),
+          ids: Array.from(
+            { length: SAVED_LINK_BULK_DELETE_LIMIT + 1 },
+            (_, index) => `missing-link-${index}`
+          ),
+        }),
+      }),
+      env
+    )
+    expect(tooManyResponse.status).toBe(400)
+
+    const deleteResponse = await app.fetch(
+      dataApiRequest("/api/data/links/delete-many", session, {
+        method: "POST",
+        body: JSON.stringify({
+          operationId: crypto.randomUUID(),
+          ids: [firstLink.id, secondLink.id],
+        }),
+      }),
+      env
+    )
+    const deleted = await readJsonBody<{
+      success: boolean
+      replayed: boolean
+      deletedLinks: number
+      dataVersion: number
+    }>(deleteResponse)
+    expect(deleted).toMatchObject({
+      success: true,
+      replayed: false,
+      deletedLinks: 2,
+    })
+    expect(deleteResponse.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe(
+      String(deleted.dataVersion)
+    )
+
+    const listResponse = await app.fetch(
+      dataApiRequest("/api/data/links", session),
+      env
+    )
+    const listed = await readJsonBody<{ links: unknown[] }>(listResponse)
+    expect(listed.links).toHaveLength(0)
   })
 
   it("deletes by id and clears all links through the API", async () => {

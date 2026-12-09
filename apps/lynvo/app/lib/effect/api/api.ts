@@ -5,6 +5,7 @@ import { PluginDomainsGroup } from "./groups/plugin-domains-group"
 import { PluginServersGroup } from "./groups/plugin-servers-group"
 import { ProxyGroup } from "./groups/proxy-group"
 import { RemoteGroup } from "./groups/remote-group"
+import { SavedLinksGroup } from "./groups/saved-links-group"
 import { SettingsGroup } from "./groups/settings-group"
 
 export class Api extends HttpApi.make("lynvo-api")
@@ -13,4 +14,5 @@ export class Api extends HttpApi.make("lynvo-api")
   .add(PluginDomainsGroup)
   .add(ExtractionGroup)
   .add(RemoteGroup)
+  .add(SavedLinksGroup)
   .add(SettingsGroup) {}

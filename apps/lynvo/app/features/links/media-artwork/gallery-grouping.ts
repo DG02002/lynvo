@@ -19,8 +19,12 @@ import {
 } from "../link-metadata-accessors"
 import { toLinkViewModel } from "../link-view-models"
 import { getSavedLinkInteractionState } from "../saved-link-interaction"
-import type { LinkListItem } from "../types"
-import { getCollectionArtworkRequest } from "./media-artwork-identity"
+import type { ExtractedLink, LinkListItem } from "../types"
+import {
+  getCollectionArtworkRequest,
+  isEpisodeFileListing,
+  isShowSeasonListing,
+} from "./media-artwork-identity"
 import type { GalleryGroup } from "./media-artwork-types"
 
 interface MutableGalleryGroup {
@@ -48,6 +52,76 @@ export const getGalleryItemLabel = (item: LinkListItem): string => {
 
 const getTwoDigitSeasonLabel = (seasonNumber: number): string =>
   String(seasonNumber).padStart(2, "0")
+
+// A show folder named "Title (Year)" whose season folders carry no title of
+// their own. Matches the folder page's show artwork request: the whole show,
+// with no season, and an exact title match.
+const getShowFolderIdentity = (
+  folderLabel: string
+): GalleryIdentity | undefined => {
+  const identity = getGalleryIdentity(folderLabel)
+  if (identity?.mediaKind !== "movie") {
+    return undefined
+  }
+  return {
+    mediaKind: "tv",
+    normalizedTitle: normalizeEpisodeShowTitle(identity.normalizedTitle),
+    requestTitle: identity.requestTitle,
+    displayTitle: getTvDisplayTitle(
+      identity.requestTitle,
+      identity.year,
+      undefined
+    ),
+    requireExactTitleMatch: true,
+    year: identity.year,
+  }
+}
+
+// The show's season is named only when every episode file agrees on one. Files
+// spanning seasons, or with no season (Episode 1.mkv), keep the whole-show poster.
+const getEpisodeFileShowIdentity = (
+  savedTitle: string,
+  extractedLinks: readonly ExtractedLink[]
+): GalleryIdentity | undefined => {
+  const identity = getShowFolderIdentity(savedTitle)
+  if (!identity) {
+    return undefined
+  }
+  const seasonNumber = getSharedSeasonIdentity(
+    extractedLinks.map((link) => link.label),
+    savedTitle,
+    savedTitle
+  )?.seasonNumber
+  return seasonNumber === undefined
+    ? identity
+    : {
+        ...identity,
+        seasonNumber,
+        displayTitle: getTvDisplayTitle(
+          identity.requestTitle,
+          identity.year,
+          seasonNumber
+        ),
+      }
+}
+
+// Season folders and episode files with no title of their own leave the
+// descendant walk empty; the saved show folder is then the only source of the
+// show's identity.
+const getListingShowIdentity = (
+  item: LinkListItem,
+  itemLabel: string,
+  extractedLinks: readonly ExtractedLink[]
+): GalleryIdentity | undefined => {
+  const savedTitle = item.title?.trim() || itemLabel
+  if (isShowSeasonListing(savedTitle, extractedLinks)) {
+    return getShowFolderIdentity(savedTitle)
+  }
+  if (isEpisodeFileListing(savedTitle, extractedLinks)) {
+    return getEpisodeFileShowIdentity(savedTitle, extractedLinks)
+  }
+  return undefined
+}
 
 const getGalleryItemIdentity = (
   item: LinkListItem,
@@ -94,7 +168,10 @@ const getGalleryItemIdentity = (
       return reconcileSavedTitle(descendantIdentity, savedTitle)
     }
   }
-  return getGalleryIdentity(itemLabel)
+  return (
+    getListingShowIdentity(item, itemLabel, extractedLinks) ??
+    getGalleryIdentity(itemLabel)
+  )
 }
 
 // The selection's title may retain an article omitted by release filenames.

@@ -21,6 +21,11 @@ const mutationRoutes = [
   },
   { group: "proxy", method: "POST", path: "/api/proxy/key" },
   { group: "remote", method: "POST", path: "/api/remote/send" },
+  {
+    group: "saved-links-bulk-delete",
+    method: "POST",
+    path: "/api/data/links/delete-many",
+  },
 ] as const
 
 describe("Effect API mutation rate limits", () => {

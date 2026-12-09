@@ -2,19 +2,45 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { renderToString } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { toast } from "~/components/ui/toast"
 import type { RealtimeContextValue } from "~/context/realtime-context"
 import type { LinkMetadata, LinkViewItem } from "~/features/links/types"
 import { useLinksWithRuntime } from "~/features/links/use-links"
 import type { SavedLinkResponseBody } from "~/features/links/use-links/api"
 import { clearLinksSnapshotStores } from "~/features/links/use-links/links-store"
 
-import { requestUrl } from "./support/request-inspection"
+import { readJsonInitBody, requestUrl } from "./support/request-inspection"
 
 const realtime = {
   status: "connected" as const,
   connectionGeneration: 1,
   subscribe: vi.fn(() => () => undefined),
 }
+
+const createRealtimeHarness = () => {
+  let listener: ((message: RealtimeMessage) => void) | undefined
+  const realtimeWithListener: RealtimeContextValue = {
+    ...realtime,
+    subscribe: vi.fn((nextListener) => {
+      listener = nextListener
+      return () => {
+        if (listener === nextListener) {
+          listener = undefined
+        }
+      }
+    }),
+  }
+  return {
+    realtime: realtimeWithListener,
+    get hasListener() {
+      return listener !== undefined
+    },
+    notify: (message: RealtimeMessage) => listener?.(message),
+  }
+}
+
+const bulkDeleteRequestPath = (input: RequestInfo | URL): string =>
+  new URL(requestUrl(input), "http://localhost").pathname
 
 const renderLinksHook = () =>
   renderHook(() =>
@@ -61,6 +87,25 @@ const serverRecord = (
   updatedAt: overrides.updatedAt ?? 100,
 })
 
+const createGroupItems = (count: number): LinkViewItem[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `group-link-${index}`,
+    url: `https://example.com/group-link-${index}`,
+    timestamp: 100,
+    metadata: metadata(`group-file-${index}`),
+  }))
+
+const respondBulkDelete = (body: {
+  success: boolean
+  replayed: boolean
+  deletedLinks: number
+  dataVersion: number
+}) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  })
+
 const fetchResponses = vi.fn()
 
 const countListRequests = (): number =>
@@ -83,6 +128,7 @@ describe("useLinks", () => {
   beforeEach(() => {
     clearLinksSnapshotStores()
     vi.clearAllMocks()
+    document.head.innerHTML = ""
     fetchResponses.mockImplementation(async (input: RequestInfo | URL) => {
       const path = requestUrl(input)
       if (path === "/api/data/links") {
@@ -551,5 +597,316 @@ describe("useLinks", () => {
       expect(operation).toMatchObject({ kind: "replaceExtraction" })
       expect(JSON.parse(operation.debugLogEntryJson)).toEqual(retryLogEntry)
     })
+  })
+
+  it("hides a whole group at once and deletes it in chunks of 50", async () => {
+    const groupItems = createGroupItems(51)
+    const deletedChunks: string[][] = []
+    const deleteRequests: Request[] = []
+    document.head.innerHTML = `
+      <meta name="csrf-token" content="csrf-token">
+      <meta name="lynvo-user-id" content="user-1">
+      <meta name="lynvo-session-id" content="session-1">
+    `
+    fetchResponses.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = requestUrl(input)
+        if (bulkDeleteRequestPath(input) === "/api/data/links/delete-many") {
+          deleteRequests.push(
+            new Request(new URL(requestUrl(input), "http://localhost"), init)
+          )
+          const { ids } = readJsonInitBody(init)
+          deletedChunks.push(ids)
+          return new Response(
+            JSON.stringify({
+              success: true,
+              replayed: false,
+              deletedLinks: ids.length,
+              dataVersion: 6,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        }
+        if (path === "/api/data/links") {
+          return respondJson({ links: [] }, { "X-Lynvo-Data-Version": "6" })
+        }
+        throw new Error(`Unexpected request: ${path}`)
+      }
+    )
+    const { result } = renderHook(() =>
+      useLinksWithRuntime(
+        {
+          initialItems: groupItems,
+          initialSnapshotMeta: { hasRouteSnapshot: true, dataVersion: 5 },
+        },
+        { user: { sub: "group-delete-user" }, realtime }
+      )
+    )
+    expect(result.current.links).toHaveLength(51)
+
+    act(() => {
+      void result.current.actions.removeMany(
+        groupItems.map((item) => ({ url: item.url, id: item.id }))
+      )
+    })
+
+    expect(result.current.links).toHaveLength(0)
+    await waitFor(() => expect(deletedChunks).toHaveLength(2))
+    expect(deletedChunks.map((chunk) => chunk.length)).toEqual([50, 1])
+    expect(deletedChunks.flat()).toEqual(groupItems.map((item) => item.id))
+    expect(deleteRequests[0]?.headers.get("X-CSRF-Token")).toBe("csrf-token")
+    expect(deleteRequests[0]?.headers.get("X-Lynvo-Expected-User-Id")).toBe(
+      "user-1"
+    )
+    expect(deleteRequests[0]?.headers.get("X-Lynvo-Expected-Session-Id")).toBe(
+      "session-1"
+    )
+  })
+
+  it("keeps a later chunk hidden when an earlier chunk's refetch lands", async () => {
+    const groupItems = createGroupItems(51)
+    const lastId = "group-link-50"
+    const lastUrl = "https://example.com/group-link-50"
+    const realtimeHarness = createRealtimeHarness()
+    let serverRecords = groupItems.map((item) =>
+      serverRecord(item.id ?? "", { url: item.url })
+    )
+    let serverVersion = 5
+    let deleteRequests = 0
+    let releaseSecondChunk: ((response: Response) => void) | undefined
+    const secondChunkResponse = new Promise<Response>((resolve) => {
+      releaseSecondChunk = resolve
+    })
+    fetchResponses.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = requestUrl(input)
+      if (bulkDeleteRequestPath(input) === "/api/data/links/delete-many") {
+        deleteRequests += 1
+        if (deleteRequests === 1) {
+          // The first chunk lands on the server while the last item is still stored.
+          serverRecords = [
+            serverRecord(lastId, { url: lastUrl }),
+            serverRecord("late-link", {
+              url: "https://example.com/late-link",
+            }),
+          ]
+          serverVersion = 6
+          return respondBulkDelete({
+            success: true,
+            replayed: false,
+            deletedLinks: 50,
+            dataVersion: 6,
+          })
+        }
+        return await secondChunkResponse
+      }
+      if (path === "/api/data/links") {
+        return respondJson(
+          { links: serverRecords },
+          { "X-Lynvo-Data-Version": String(serverVersion) }
+        )
+      }
+      throw new Error(`Unexpected request: ${path}`)
+    })
+    const { result } = renderHook(() =>
+      useLinksWithRuntime(
+        {
+          initialItems: groupItems,
+          initialSnapshotMeta: { hasRouteSnapshot: true, dataVersion: 5 },
+        },
+        {
+          user: { sub: "chunk-refetch-user" },
+          realtime: realtimeHarness.realtime,
+        }
+      )
+    )
+    await waitFor(() => expect(realtimeHarness.hasListener).toBe(true))
+
+    act(() => {
+      void result.current.actions.removeMany(
+        groupItems.map((item) => ({ url: item.url, id: item.id }))
+      )
+    })
+    await waitFor(() => expect(deleteRequests).toBe(2))
+
+    act(() => {
+      realtimeHarness.notify({ type: "data-changed", payload: { version: 6 } })
+    })
+    await waitFor(() =>
+      expect(result.current.links.map((link) => link.id)).toEqual(["late-link"])
+    )
+
+    serverRecords = [
+      serverRecord("late-link", { url: "https://example.com/late-link" }),
+    ]
+    serverVersion = 7
+    await act(async () => {
+      releaseSecondChunk?.(
+        respondBulkDelete({
+          success: true,
+          replayed: false,
+          deletedLinks: 1,
+          dataVersion: 7,
+        })
+      )
+    })
+    await waitFor(() =>
+      expect(
+        fetchResponses.mock.calls.filter(
+          ([path]) => String(path) === "/api/data/links"
+        )
+      ).toHaveLength(2)
+    )
+    expect(result.current.links.map((link) => link.id)).toEqual(["late-link"])
+  })
+
+  it("keeps every bulk removal hidden across realtime snapshots until the chunks settle", async () => {
+    const groupItems = createGroupItems(51)
+    const realtimeHarness = createRealtimeHarness()
+    let serverRecords = groupItems.map((item) =>
+      serverRecord(item.id ?? "", { url: item.url })
+    )
+    let serverVersion = 5
+    let deleteRequests = 0
+    const pendingDeleteResponses: Array<(response: Response) => void> = []
+    fetchResponses.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = requestUrl(input)
+      if (bulkDeleteRequestPath(input) === "/api/data/links/delete-many") {
+        deleteRequests += 1
+        return await new Promise<Response>((resolve) => {
+          pendingDeleteResponses.push(resolve)
+        })
+      }
+      if (path === "/api/data/links") {
+        return respondJson(
+          { links: serverRecords },
+          { "X-Lynvo-Data-Version": String(serverVersion) }
+        )
+      }
+      throw new Error("Unexpected request: " + path)
+    })
+    const { result } = renderHook(() =>
+      useLinksWithRuntime(
+        {
+          initialItems: groupItems,
+          initialSnapshotMeta: { hasRouteSnapshot: true, dataVersion: 5 },
+        },
+        {
+          user: { sub: "bulk-delete-realtime-race-user" },
+          realtime: realtimeHarness.realtime,
+        }
+      )
+    )
+    await waitFor(() => expect(realtimeHarness.hasListener).toBe(true))
+
+    act(() => {
+      void result.current.actions.removeMany(
+        groupItems.map((item) => ({ url: item.url, id: item.id }))
+      )
+    })
+    await waitFor(() => expect(deleteRequests).toBe(1))
+    expect(result.current.links).toHaveLength(0)
+
+    for (const version of [6, 7, 8]) {
+      serverVersion = version
+      act(() => {
+        realtimeHarness.notify({ type: "data-changed", payload: { version } })
+      })
+      await waitFor(() => expect(result.current.dataVersion).toBe(version))
+      expect(result.current.links).toHaveLength(0)
+    }
+
+    await act(async () => {
+      pendingDeleteResponses[0]?.(
+        respondBulkDelete({
+          success: true,
+          replayed: false,
+          deletedLinks: 50,
+          dataVersion: 9,
+        })
+      )
+    })
+    await waitFor(() => expect(deleteRequests).toBe(2))
+    expect(result.current.links).toHaveLength(0)
+
+    serverRecords = []
+    serverVersion = 10
+    await act(async () => {
+      pendingDeleteResponses[1]?.(
+        respondBulkDelete({
+          success: true,
+          replayed: false,
+          deletedLinks: 1,
+          dataVersion: 10,
+        })
+      )
+    })
+    await waitFor(() => expect(result.current.dataVersion).toBe(10))
+    expect(result.current.links).toHaveLength(0)
+  })
+
+  it("shows a failed chunk's links again with an error toast", async () => {
+    const groupItems = createGroupItems(51)
+    const toastAdd = vi.spyOn(toast, "add")
+    let serverRecords = groupItems.map((item) =>
+      serverRecord(item.id ?? "", { url: item.url })
+    )
+    let serverVersion = 5
+    let deleteRequests = 0
+    fetchResponses.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = requestUrl(input)
+      if (bulkDeleteRequestPath(input) === "/api/data/links/delete-many") {
+        deleteRequests += 1
+        if (deleteRequests === 1) {
+          serverRecords = serverRecords.slice(50)
+          serverVersion = 6
+          return respondBulkDelete({
+            success: true,
+            replayed: false,
+            deletedLinks: 50,
+            dataVersion: 6,
+          })
+        }
+        return respondBulkDelete({
+          success: false,
+          replayed: false,
+          deletedLinks: 0,
+          dataVersion: 6,
+        })
+      }
+      if (path === "/api/data/links") {
+        return respondJson(
+          { links: serverRecords },
+          { "X-Lynvo-Data-Version": String(serverVersion) }
+        )
+      }
+      throw new Error(`Unexpected request: ${path}`)
+    })
+    const { result } = renderHook(() =>
+      useLinksWithRuntime(
+        {
+          initialItems: groupItems,
+          initialSnapshotMeta: { hasRouteSnapshot: true, dataVersion: 5 },
+        },
+        { user: { sub: "failed-chunk-user" }, realtime }
+      )
+    )
+
+    act(() => {
+      void result.current.actions.removeMany(
+        groupItems.map((item) => ({ url: item.url, id: item.id }))
+      )
+    })
+
+    await waitFor(() =>
+      expect(toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Couldn’t remove the links" })
+      )
+    )
+    await waitFor(() =>
+      expect(result.current.links.map((link) => link.id)).toEqual([
+        "group-link-50",
+      ])
+    )
+    toastAdd.mockRestore()
   })
 })

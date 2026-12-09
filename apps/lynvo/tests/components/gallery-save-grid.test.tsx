@@ -438,8 +438,12 @@ describe("GallerySaveGrid", () => {
     ).toBeVisible()
     fireEvent.click(screen.getByRole("button", { name: "Delete all" }))
 
-    expect(actions.remove).toHaveBeenCalledWith(firstItem.url, firstItem.id)
-    expect(actions.remove).toHaveBeenCalledWith(secondItem.url, secondItem.id)
+    expect(actions.removeMany).toHaveBeenCalledTimes(1)
+    expect(actions.removeMany).toHaveBeenCalledWith([
+      { url: firstItem.url, id: firstItem.id },
+      { url: secondItem.url, id: secondItem.id },
+    ])
+    expect(actions.remove).not.toHaveBeenCalled()
   })
 
   it("shows a poster skeleton while artwork is being looked up", () => {

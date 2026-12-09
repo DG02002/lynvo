@@ -430,6 +430,7 @@ const useLinksMutationActions = ({
     add: mutations.addLink,
     enqueue: mutations.enqueueLink,
     remove: mutations.remove,
+    removeMany: mutations.removeMany,
     updateLinks: mutations.updateLinks,
     appendDebugLog: mutations.appendDebugLog,
     markOpened: mutations.markLinkAsOpened,

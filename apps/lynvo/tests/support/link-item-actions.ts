@@ -7,6 +7,7 @@ export const createLinkItemActions = (
 ): LinkItemActions => ({
   play: vi.fn().mockResolvedValue({ accepted: true }),
   remove: vi.fn(),
+  removeMany: vi.fn(),
   showLinks: vi.fn(),
   markOpened: vi.fn(),
   expandFolder: vi.fn(),

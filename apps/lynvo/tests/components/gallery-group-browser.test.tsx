@@ -600,15 +600,18 @@ describe("GalleryGroupBrowser", () => {
       within(confirmDialog).getByRole("button", { name: "Delete all" })
     )
 
-    expect(actions.remove).toHaveBeenCalledTimes(2)
-    expect(actions.remove).toHaveBeenCalledWith(
-      "https://media.example/sample-episode-1",
-      "sample-episode-1"
-    )
-    expect(actions.remove).toHaveBeenCalledWith(
-      "https://media.example/sample-episode-2",
-      "sample-episode-2"
-    )
+    expect(actions.removeMany).toHaveBeenCalledTimes(1)
+    expect(actions.removeMany).toHaveBeenCalledWith([
+      {
+        url: "https://media.example/sample-episode-1",
+        id: "sample-episode-1",
+      },
+      {
+        url: "https://media.example/sample-episode-2",
+        id: "sample-episode-2",
+      },
+    ])
+    expect(actions.remove).not.toHaveBeenCalled()
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 })

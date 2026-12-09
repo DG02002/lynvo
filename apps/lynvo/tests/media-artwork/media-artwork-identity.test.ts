@@ -6,8 +6,11 @@ import {
   getMediaDisplayTitle,
   getShowFolderArtworkRequest,
   hasEpisodeMarker,
+  isEpisodeFileListing,
   isEpisodeOnlyListing,
+  isShowSeasonListing,
 } from "~/features/links/media-artwork/media-artwork-identity"
+import type { ExtractedLink } from "~/features/links/types"
 
 describe("Episode marker detection", () => {
   it("detects episode and episode-range labels", () => {
@@ -16,10 +19,20 @@ describe("Episode marker detection", () => {
     expect(hasEpisodeMarker("Episode 02.mkv", "Slow Sample S03")).toBe(true)
   })
 
+  it("detects episode files named only by number when the folder names the show", () => {
+    expect(hasEpisodeMarker("S01E01.mkv", "Example Series (2023)")).toBe(true)
+    expect(hasEpisodeMarker("Episode 1.mkv", "Example Series (2023)")).toBe(
+      true
+    )
+  })
+
   it("rejects movies, folders, and junk labels", () => {
     expect(hasEpisodeMarker("The.Sample.1999.1080p.mkv")).toBe(false)
     expect(hasEpisodeMarker("Season 2", "Slow Sample")).toBe(false)
     expect(hasEpisodeMarker("2160p HDR BluRay REMUX H.265")).toBe(false)
+    expect(
+      hasEpisodeMarker("Bonus Feature 2023.mkv", "Example Series (2023)")
+    ).toBe(false)
   })
 })
 
@@ -135,6 +148,101 @@ describe("Media artwork identity", () => {
   it("returns undefined for labels without a usable title", () => {
     expect(getMediaArtworkRequest("file.mkv")).toBeUndefined()
     expect(getMediaArtworkRequest("")).toBeUndefined()
+  })
+})
+
+const folder = (label: string): ExtractedLink => ({
+  label,
+  type: "folder",
+  mediaNodeKind: "group",
+  children: [],
+})
+const file = (label: string): ExtractedLink => ({
+  label,
+  type: "file",
+  mediaNodeKind: "playable",
+})
+
+describe("isShowSeasonListing", () => {
+  it("accepts season folders named after the show with sidecar files", () => {
+    expect(
+      isShowSeasonListing("Example Series (2023)", [
+        folder("Season 1"),
+        folder("Season 2"),
+        file("poster.jpg"),
+      ])
+    ).toBe(true)
+  })
+
+  it("rejects a listing containing a media file", () => {
+    expect(
+      isShowSeasonListing("Example Series (2023)", [
+        folder("Season 1"),
+        file("S01E01.mkv"),
+      ])
+    ).toBe(false)
+  })
+
+  it("rejects a listing without any season folder", () => {
+    expect(
+      isShowSeasonListing("Example Series (2023)", [
+        folder("Extras"),
+        file("poster.jpg"),
+      ])
+    ).toBe(false)
+  })
+
+  it("rejects an empty listing", () => {
+    expect(isShowSeasonListing("Example Series (2023)", [])).toBe(false)
+  })
+})
+
+describe("isEpisodeFileListing", () => {
+  it("accepts episode files named only by season and number", () => {
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [
+        file("S01E01.mkv"),
+        file("S01E02.mkv"),
+        file("poster.jpg"),
+      ])
+    ).toBe(true)
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [
+        file("Episode 1.mkv"),
+        file("Episode 2.mkv"),
+      ])
+    ).toBe(true)
+  })
+
+  it("rejects a listing containing a film-like file", () => {
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [
+        file("S01E01.mkv"),
+        file("Bonus Feature 2023.mkv"),
+      ])
+    ).toBe(false)
+  })
+
+  it("rejects a listing with any subfolder, including non-season folders", () => {
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [
+        file("S01E01.mkv"),
+        folder("Extras"),
+      ])
+    ).toBe(false)
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [
+        file("S01E01.mkv"),
+        folder("Season 1"),
+      ])
+    ).toBe(false)
+  })
+
+  it("rejects a listing with no media files", () => {
+    expect(
+      isEpisodeFileListing("Example Series (2023)", [file("poster.jpg")])
+    ).toBe(false)
+    expect(isEpisodeFileListing("Example Series (2023)", [])).toBe(false)
   })
 })
 

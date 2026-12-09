@@ -3,6 +3,7 @@ import {
   SavedLinkListResponseSchema,
   type SavedLinkApiRecord,
   type SavedLinkListResponse,
+  type DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
 
 import { parseLinkMetadata } from "~/features/links/link-metadata-normalization"
@@ -11,7 +12,11 @@ import {
   type SavedLink,
 } from "~/features/links/link-view-models"
 import type { LinkExtractionStatus } from "~/features/links/types"
-import { requestSameOrigin, type RequestOptions } from "~/lib/api/client"
+import {
+  client,
+  requestSameOrigin,
+  type RequestOptions,
+} from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
@@ -34,6 +39,7 @@ export type SavedLinkResponseBody =
   | Pick<SavedLinkListResponse, "links">
   | CreateOrUpdateSavedLinkResponse
   | SavedLinkMutationResponse
+  | DeleteSavedLinksByIdsResponse
 
 const toSavedLink = (record: SavedLinkApiRecord): SavedLink => ({
   id: record.id,
@@ -263,6 +269,16 @@ export const linksDataApi = {
       payload: {
         operationId: crypto.randomUUID(),
         id: input.id,
+      },
+    }),
+  deleteByIds: (input: {
+    readonly ids: readonly string[]
+  }): Promise<DeleteSavedLinksByIdsResponse> =>
+    client.savedLinks.deleteMany({
+      timeoutMs: DATA_API_TIMEOUT_MS,
+      payload: {
+        operationId: crypto.randomUUID(),
+        ids: input.ids,
       },
     }),
 }

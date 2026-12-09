@@ -13,6 +13,7 @@ import {
 } from "~/features/links/storage-schemas"
 import type { ExtractedLink, LinkMetadata } from "~/features/links/types"
 
+import type { DeleteSavedLinksByIdsResponse } from "../../shared/api-contracts"
 import { isUntitledFolder } from "../../shared/link-title"
 import {
   DAY_MS,
@@ -287,11 +288,16 @@ const createOwnedLinkPredicate = (
 const createOwnedLinkDeletionStatements = (
   database: D1Database,
   rows: readonly OwnedLinkIdentity[],
-  options: { readonly deleteExtractionCredentials?: boolean } = {}
+  options: {
+    readonly deleteExtractionCredentials?: boolean
+    readonly returningDeletedLinkIds?: boolean
+  } = {}
 ): D1PreparedStatement[] => {
   const bindings = rows.flatMap((row) => [row.id, row.user_id])
   const linkDeletion = database
-    .prepare(`DELETE FROM links WHERE ${createOwnedLinkPredicate(rows, "id")}`)
+    .prepare(
+      `DELETE FROM links WHERE ${createOwnedLinkPredicate(rows, "id")}${options.returningDeletedLinkIds ? " RETURNING id" : ""}`
+    )
     .bind(...bindings)
   if (options.deleteExtractionCredentials === false) {
     // The foreign key cascades this child cleanup. Keeping the links DELETE
@@ -339,12 +345,24 @@ const createSavedLinkDeletionLedgerMutation = ({
     condition: createSavedLinkExistsCondition(row),
   })
 
-interface ClearSavedLinksResult {
-  success: boolean
-  replayed: boolean
-  deletedLinks: number
-  dataVersion: number
-}
+// The row-existence condition avoids decrementing the ledger after a concurrent delete.
+const createSavedLinkDeletionLedgerStatements = (input: {
+  database: D1Database
+  preparation: StorageLedgerPreparation
+  rows: readonly LinkRow[]
+  now: number
+}): D1PreparedStatement[] =>
+  input.rows.flatMap(
+    (row) =>
+      createSavedLinkDeletionLedgerMutation({
+        database: input.database,
+        preparation: input.preparation,
+        row,
+        now: input.now,
+      }).statements
+  )
+
+type ClearSavedLinksResult = DeleteSavedLinksByIdsResponse
 
 interface ExpiredLinkUserSummary {
   userId: string
@@ -1570,6 +1588,115 @@ export const clearSavedLinks = async (
     }
   )
 
+interface DeleteSavedLinksByIdsInput {
+  operationId: string
+  ids: readonly string[]
+  now: number
+  realtime?: DurableObjectNamespace
+}
+
+export type DeleteSavedLinksByIdsResult = DeleteSavedLinksByIdsResponse
+
+const executeDeleteSavedLinksByIds = async (
+  database: D1Database,
+  userId: string,
+  input: DeleteSavedLinksByIdsInput
+): Promise<SavedLinkMutationExecution<DeleteSavedLinksByIdsResult>> => {
+  const ids = [...new Set(input.ids)]
+  const rows =
+    ids.length === 0
+      ? []
+      : (
+          await database
+            .prepare(
+              `SELECT ${SAVED_LINK_COLUMNS} FROM links WHERE user_id = ?1 AND id IN (${ids.map((_, index) => `?${index + 2}`).join(", ")})`
+            )
+            .bind(userId, ...ids)
+            .all<LinkRow>()
+        ).results
+  if (rows.length === 0) {
+    await database.batch([
+      createSavedLinkOperationCompletionStatement(database, {
+        userId,
+        operationId: input.operationId,
+      }),
+    ])
+    return {
+      result: {
+        success: true,
+        replayed: false,
+        deletedLinks: 0,
+        dataVersion: await getDataVersion(database, userId),
+      },
+      completed: true,
+    }
+  }
+  const preparation = await ensureStorageLedger(database, userId, input.now)
+  const ledgerStatements = createSavedLinkDeletionLedgerStatements({
+    database,
+    preparation,
+    rows,
+    now: input.now,
+  })
+  const { dataVersion, statementResults } = await executeOwnedWrite({
+    database,
+    userId,
+    realtime: input.realtime,
+    statements: [
+      ...preparation.statements,
+      ...ledgerStatements,
+      createSavedLinkOperationCompletionStatement(database, {
+        userId,
+        operationId: input.operationId,
+      }),
+      ...createOwnedLinkDeletionStatements(database, rows, {
+        returningDeletedLinkIds: true,
+      }),
+    ],
+    guard: CHANGED_ROWS_GUARD,
+  })
+  return {
+    result: {
+      success: true,
+      replayed: false,
+      deletedLinks:
+        statementResults[statementResults.length - 2]?.results?.length ?? 0,
+      dataVersion,
+    },
+    completed: true,
+  }
+}
+
+export const deleteSavedLinksByIds = async (
+  database: D1Database,
+  userId: string,
+  input: DeleteSavedLinksByIdsInput
+): Promise<DeleteSavedLinksByIdsResult> =>
+  withReservedSavedLinkMutation(
+    {
+      database,
+      userId,
+      operationId: input.operationId,
+      command: "delete-many",
+      now: input.now,
+    },
+    {
+      onReplay: (_operation, dataVersion) => ({
+        success: true,
+        replayed: true,
+        deletedLinks: 0,
+        dataVersion,
+      }),
+      onInFlight: (dataVersion) => ({
+        success: false,
+        replayed: false,
+        deletedLinks: 0,
+        dataVersion,
+      }),
+      mutate: () => executeDeleteSavedLinksByIds(database, userId, input),
+    }
+  )
+
 interface DeleteExpiredLinksForUserInput {
   database: D1Database
   userId: string
@@ -1602,15 +1729,12 @@ export const deleteExpiredLinksForUser = async ({
     }
   }
   const preparation = await ensureStorageLedger(database, userId, now)
-  const ledgerStatements = results.flatMap(
-    (row) =>
-      createSavedLinkDeletionLedgerMutation({
-        database,
-        preparation,
-        row,
-        now,
-      }).statements
-  )
+  const ledgerStatements = createSavedLinkDeletionLedgerStatements({
+    database,
+    preparation,
+    rows: results,
+    now,
+  })
   const { dataVersion } = await executeOwnedWrite({
     database,
     userId,
@@ -1664,15 +1788,12 @@ const prepareExpiredLinkUserMutation = async (
   now: number
 ): Promise<PreparedExpiredLinkUserMutation> => {
   const preparation = await ensureStorageLedger(database, summary.userId, now)
-  const ledgerStatements = summary.rows.flatMap(
-    (row) =>
-      createSavedLinkDeletionLedgerMutation({
-        database,
-        preparation,
-        row,
-        now,
-      }).statements
-  )
+  const ledgerStatements = createSavedLinkDeletionLedgerStatements({
+    database,
+    preparation,
+    rows: summary.rows,
+    now,
+  })
   return {
     statements: [
       ...preparation.statements,
