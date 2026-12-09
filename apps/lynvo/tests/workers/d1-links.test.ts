@@ -2148,4 +2148,53 @@ describe("d1 links", () => {
     expect(changed).toBe(false)
     expect(dataVersion).toBe(before)
   })
+
+  it("names a saved untitled folder on the server and numbers it against the Library", async () => {
+    const user = await createUser()
+    const folderMetadata = (label: string) =>
+      JSON.stringify({
+        schemaVersion: 3,
+        source: {},
+        extraction: {
+          extractedLinks: [
+            {
+              nodeKey: `file:${label}`,
+              url: `https://media.example/${encodeURIComponent(label)}`,
+              label,
+              type: "file",
+              mediaNodeKind: "playable",
+            },
+          ],
+        },
+        playback: { openedUrls: [], resolvedMirrors: {} },
+      })
+    const saveFolder = (label: string, now: number) =>
+      createOrUpdateSavedLink(env.DB, user.id, {
+        operationId: `untitled-folder:${label}:${now}`,
+        url: `https://index.example/fallback?id=${label}-${now}`,
+        title: "fallback",
+        meta: folderMetadata(label),
+        now,
+      })
+    const firstFolder = await saveFolder("cover.jpg", NOW)
+    const secondFolder = await saveFolder("cover.jpg", NOW + 1_000)
+    const episodeFolder = await saveFolder(
+      "Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv",
+      NOW + 2_000
+    )
+
+    const snapshot = await listSavedLinksWithDataVersion(
+      env.DB,
+      user.id,
+      NOW + 3_000
+    )
+    const titlesById = new Map(
+      snapshot.results.map((link) => [link.id, link.title])
+    )
+    expect(titlesById.get(firstFolder.id ?? "")).toBe("Folder")
+    expect(titlesById.get(secondFolder.id ?? "")).toBe("Folder (2)")
+    expect(titlesById.get(episodeFolder.id ?? "")).toBe(
+      "Agent Kim Reactivated S01"
+    )
+  })
 })

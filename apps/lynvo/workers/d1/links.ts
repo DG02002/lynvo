@@ -1,6 +1,8 @@
 import { Schema } from "effect"
 import { appendLinkDebugLog } from "~shared/link-debug-log"
 
+import { toFlatMeta } from "~/features/links/link-metadata-normalization"
+import { isUntitledFolder } from "~/features/links/link-title"
 import {
   mergeUnique,
   removeLinkFromTree,
@@ -56,6 +58,7 @@ import {
   type CompletedSavedLinkOperation,
   type SavedLinkCommandOperationKey,
 } from "./saved-link-storage"
+import { resolveUntitledFolderTitle } from "./saved-link-title"
 import {
   assertLinkSize,
   applyStorageMutation,
@@ -1200,11 +1203,30 @@ const createOrUpdateSavedLinkAttempt = async ({
     )
     .bind(userId, input.url)
     .first<LinkRow>()
+  // The client's title for an untitled folder is only a placeholder, so the
+  // server numbers it here, once, for both the foreground and background paths.
+  const metadata = parseCanonicalLinkMetadataJson(metadataJson)
+  const { extractedLinks } = metadata.extraction
+  const attemptInput = isUntitledFolder(
+    input.url,
+    toFlatMeta(metadata),
+    extractedLinks
+  )
+    ? {
+        ...input,
+        title: await resolveUntitledFolderTitle({
+          database,
+          userId,
+          excludedLinkId: existingRow?.id,
+          extractedLinks,
+        }),
+      }
+    : input
   if (existingRow) {
     return updateExistingSavedLink({
       database,
       userId,
-      input,
+      input: attemptInput,
       existingRow,
       metadataJson,
       extractionState,
@@ -1214,7 +1236,7 @@ const createOrUpdateSavedLinkAttempt = async ({
   return insertNewSavedLink({
     database,
     userId,
-    input,
+    input: attemptInput,
     metadataJson,
     extractionState,
     retentionDays,

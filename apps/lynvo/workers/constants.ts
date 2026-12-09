@@ -83,6 +83,9 @@ export const PLUGIN_SERVER_PROXY_BALANCE_REFRESH_INTERVAL_MS =
   6 * 60 * 60 * 1000
 export const LINK_EXTRACTION_LEASE_MS = 5 * 60 * 1000
 export const LINK_EXTRACTION_MAX_ATTEMPTS = 10
+// A deterministic upstream failure would otherwise keep a Saved link loading
+// for several minutes of requeues before the user sees its error.
+export const LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS = 3
 export const LINK_EXTRACTION_MAX_PENDING_RETRY_SECONDS = 600
 export const LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS = 30
 export const MEDIA_METADATA_REQUEST_TIMEOUT_MS = 8 * 1000

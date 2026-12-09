@@ -1,7 +1,7 @@
 import { appendLinkDebugLog } from "~shared/link-debug-log"
 
 import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { getLinkTitle } from "~/features/links/link-title"
+import { getLinkTitle, isUntitledFolder } from "~/features/links/link-title"
 import { parseCanonicalLinkMetadataJson } from "~/features/links/storage-schemas"
 import type {
   ExtractedLink,
@@ -28,6 +28,7 @@ import {
   findSavedLinkById,
   SAVED_LINK_COLUMNS,
 } from "./saved-link-storage"
+import { resolveUntitledFolderTitle } from "./saved-link-title"
 import {
   applyStorageMutation,
   assertLinkSize,
@@ -309,22 +310,52 @@ export const claimNextSavedLinkExtraction = async (
   return toExtractionJob(nextRow, { leaseExpiresAt, dataVersion, claimId })
 }
 
+interface SettledSavedLinkInput {
+  readonly state: "complete" | "failed"
+  readonly meta?: MetaData
+  readonly extractedLinks?: ExtractedLink[]
+  readonly error?: string
+  readonly debugLogEntry?: LinkDebugLogEntry
+  readonly now: number
+}
+
 interface CreateSettledLinkRowInput {
   existingRow: LinkRow
   previousMetadata: LinkMetadata
-  input: {
-    readonly state: "complete" | "failed"
-    readonly meta?: MetaData
-    readonly extractedLinks?: ExtractedLink[]
-    readonly error?: string
-    readonly debugLogEntry?: LinkDebugLogEntry
-    readonly now: number
+  title: string | null
+  input: SettledSavedLinkInput
+}
+
+const getSettledSavedLinkTitle = async ({
+  database,
+  userId,
+  existingRow,
+  input,
+}: {
+  database: D1Database
+  userId: string
+  existingRow: LinkRow
+  input: SettledSavedLinkInput
+}): Promise<string | null> => {
+  if (input.state !== "complete" || !input.meta) {
+    return existingRow.title
   }
+  const extractedLinks = input.extractedLinks ?? []
+  if (isUntitledFolder(existingRow.url, input.meta, extractedLinks)) {
+    return resolveUntitledFolderTitle({
+      database,
+      userId,
+      excludedLinkId: existingRow.id,
+      extractedLinks,
+    })
+  }
+  return getLinkTitle(existingRow.url, input.meta, extractedLinks)
 }
 
 const createSettledLinkRow = ({
   existingRow,
   previousMetadata,
+  title,
   input,
 }: CreateSettledLinkRowInput): LinkRow => {
   if (input.state === "complete") {
@@ -339,9 +370,7 @@ const createSettledLinkRow = ({
     })
     return {
       ...existingRow,
-      title: input.meta
-        ? getLinkTitle(existingRow.url, input.meta)
-        : existingRow.title,
+      title,
       meta_json: JSON.stringify(metadata),
       updated_at: input.now,
       extraction_state: "complete",
@@ -436,6 +465,12 @@ export const settleSavedLinkExtraction = async (
   const nextRow = createSettledLinkRow({
     existingRow,
     previousMetadata,
+    title: await getSettledSavedLinkTitle({
+      database,
+      userId,
+      existingRow,
+      input,
+    }),
     input,
   })
 

@@ -14,6 +14,7 @@ import { decideSavePresentation } from "../app/lib/extraction/presentation"
 import {
   LINK_EXTRACTION_BATCH_SIZE,
   LINK_EXTRACTION_MAX_ATTEMPTS,
+  LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS,
   LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS,
 } from "./constants"
 import {
@@ -336,7 +337,7 @@ export const processSavedLinkExtraction = async (
         })
     if (
       isRetryableExtractionError(extractionError) &&
-      claim.extractionAttempts < LINK_EXTRACTION_MAX_ATTEMPTS
+      claim.extractionAttempts < LINK_EXTRACTION_MAX_TRANSIENT_ATTEMPTS
     ) {
       await requeueRetryableExtraction({ ...context, extractionError })
     } else {
