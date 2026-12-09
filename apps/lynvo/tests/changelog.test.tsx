@@ -96,7 +96,7 @@ describe("Changelog", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("shows a working return link on a changelog post", () => {
+  it("shows a changelog post without a return link", () => {
     renderChangelog("/changelog/2026-12-08-gallery-view-generally-available")
 
     expect(
@@ -105,8 +105,8 @@ describe("Changelog", () => {
       })
     ).toBeVisible()
     expect(
-      screen.getByRole("link", { name: "Back to changelog" })
-    ).toHaveAttribute("href", "/changelog")
+      screen.queryByRole("link", { name: "Back to changelog" })
+    ).not.toBeInTheDocument()
   })
 
   it("shows the framed Gallery cover once on the general release post", () => {
