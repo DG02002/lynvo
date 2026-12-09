@@ -42,7 +42,6 @@ const dataApiRequest = (
   }
   headers.set("x-lynvo-expected-user-id", session.userId)
   headers.set("x-lynvo-expected-session-id", session.id)
-  headers.set("Cookie", `lynvo_session=${session.id}`)
   headers.set(
     "Cookie",
     `lynvo_session=${session.id}; csrf-token=${btoa(JSON.stringify("test-csrf-token"))}`

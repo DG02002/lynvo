@@ -554,7 +554,7 @@ const GROUPED_ABSOLUTE_EPISODE_PATTERN =
 // Without a [Group] tag only the explicit " - NNN" separator counts, so titles
 // ending in a number ("Apollo 13", "Ocean's 11") stay movies.
 const DASH_ABSOLUTE_EPISODE_PATTERN =
-  /^(?<title>.*?\S)\s+-\s+(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s+-\s|\s*[[(]|\s*$)/i
+  /^(?<title>.*?\S)(?:\s+\((?<year>(?:19|20)\d{2})\))?\s+-\s+(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s+-\s|\s*[[(]|\s*$)/i
 // Resolutions written bare beside a [Group] tag ("[Group] Show 1080 [BD]") are
 // not episode numbers; the " - NNN" form may still number an episode 720.
 const RESOLUTION_LIKE_EPISODE_NUMBERS = new Set([

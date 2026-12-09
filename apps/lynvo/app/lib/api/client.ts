@@ -1,4 +1,9 @@
 import { Result, Schema } from "effect"
+import {
+  DeleteSavedLinksByIdsResponseSchema,
+  type DeleteSavedLinksByIdsPayload,
+  type DeleteSavedLinksByIdsResponse,
+} from "~shared/api-contracts"
 
 import {
   MutationResultSchema,
@@ -392,6 +397,21 @@ export const client = {
         "/api/remote/result",
         "POST",
         { payload: input.payload, schema: VersionedMutationBodySchema }
+      ),
+  },
+  savedLinks: {
+    deleteMany: (input: {
+      readonly payload: DeleteSavedLinksByIdsPayload
+      readonly timeoutMs?: number
+    }): Promise<DeleteSavedLinksByIdsResponse> =>
+      requestJson<DeleteSavedLinksByIdsResponse, DeleteSavedLinksByIdsPayload>(
+        "/api/data/links/delete-many",
+        {
+          method: "POST",
+          payload: input.payload,
+          timeoutMs: input.timeoutMs,
+        },
+        DeleteSavedLinksByIdsResponseSchema
       ),
   },
   settings: {

@@ -13,6 +13,7 @@ import {
 } from "~/features/links/storage-schemas"
 import type { ExtractedLink, LinkMetadata } from "~/features/links/types"
 
+import type { DeleteSavedLinksByIdsResponse } from "../../shared/api-contracts"
 import { isUntitledFolder } from "../../shared/link-title"
 import {
   DAY_MS,
@@ -361,14 +362,7 @@ const createSavedLinkDeletionLedgerStatements = (input: {
       }).statements
   )
 
-interface BulkSavedLinkDeletionResult {
-  success: boolean
-  replayed: boolean
-  deletedLinks: number
-  dataVersion: number
-}
-
-type ClearSavedLinksResult = BulkSavedLinkDeletionResult
+type ClearSavedLinksResult = DeleteSavedLinksByIdsResponse
 
 interface ExpiredLinkUserSummary {
   userId: string
@@ -1601,7 +1595,7 @@ interface DeleteSavedLinksByIdsInput {
   realtime?: DurableObjectNamespace
 }
 
-export type DeleteSavedLinksByIdsResult = BulkSavedLinkDeletionResult
+export type DeleteSavedLinksByIdsResult = DeleteSavedLinksByIdsResponse
 
 const executeDeleteSavedLinksByIds = async (
   database: D1Database,

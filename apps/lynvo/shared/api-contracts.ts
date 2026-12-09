@@ -36,6 +36,11 @@ export const DeleteSavedLinksByIdsResponseSchema = Schema.Struct({
   dataVersion: Schema.Number,
 })
 
+export type DeleteSavedLinksByIdsPayload =
+  typeof DeleteSavedLinksByIdsPayloadSchema.Type
+export type DeleteSavedLinksByIdsResponse =
+  typeof DeleteSavedLinksByIdsResponseSchema.Type
+
 export type SavedLinkApiRecord = typeof SavedLinkApiRecordSchema.Type
 type SavedLinkListResponseBody = typeof SavedLinkListResponseSchema.Type
 export type SavedLinkListResponse = SavedLinkListResponseBody & {

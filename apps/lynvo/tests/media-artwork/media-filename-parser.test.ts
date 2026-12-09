@@ -637,6 +637,24 @@ describe("parseMediaFilename bare and absolute episode numbers", () => {
     ).toBeUndefined()
   })
 
+  it("reads an ungrouped dash-separated episode with and without a year", () => {
+    expect(parseMediaFilename("Sample Show - 01 [720p].mkv")).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      episodeNumber: 1,
+      confidence: "medium",
+    })
+    expect(
+      parseMediaFilename("Sample Show (2011) - 01 [BD 720p].mp4")
+    ).toMatchObject({
+      kind: "episode",
+      title: "Sample Show",
+      year: 2011,
+      episodeNumber: 1,
+      confidence: "medium",
+    })
+  })
+
   it("reads underscore-separated anime names and skips the resolution in parentheses", () => {
     expect(
       parseMediaFilename(

@@ -8,7 +8,6 @@ import {
   BackendApiError,
   CsrfApiError,
   UnauthorizedApiError,
-  ValidationApiError,
 } from "../../errors"
 import { WebAuth, CsrfMiddleware } from "../middleware"
 import { withDataVersionResponseSchema } from "../versioned-response"
@@ -21,12 +20,7 @@ export class SavedLinksGroup extends HttpApiGroup.make("savedLinks")
     HttpApiEndpoint.post("deleteMany", "/links/delete-many", {
       payload: DeleteSavedLinksByIdsPayloadSchema,
       success: DeleteSavedLinksByIdsResponseWithHeadersSchema,
-      error: [
-        UnauthorizedApiError,
-        CsrfApiError,
-        ValidationApiError,
-        BackendApiError,
-      ],
+      error: [UnauthorizedApiError, CsrfApiError, BackendApiError],
     })
   )
   .middleware(WebAuth)
