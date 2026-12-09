@@ -20,6 +20,5 @@ export {
   isEpisodeOnlyListing,
   isShowSeasonListing,
 } from "./media-artwork-identity"
-export { isNonMediaFilename } from "~shared/media-filename-parser"
 export { fetchMediaArtwork } from "./media-artwork-client"
 export { useMediaArtwork, useMediaArtworkLookup } from "./use-media-artwork"
