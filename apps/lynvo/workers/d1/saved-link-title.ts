@@ -1,9 +1,11 @@
 import {
-  getAvailableUntitledFolderTitle,
   getFolderTitleFromContents,
+  type DescendantMediaNode,
+} from "../../shared/folder-media-identity"
+import {
+  getAvailableUntitledFolderTitle,
   UNTITLED_FOLDER_TITLE,
-} from "~/features/links/link-title"
-import type { ExtractedLink } from "~/features/links/types"
+} from "../../shared/link-title"
 
 // Only the server can number an untitled folder: it is the one place that
 // sees every title in the user's Library at write time.
@@ -16,13 +18,14 @@ export const resolveUntitledFolderTitle = async ({
   database: D1Database
   userId: string
   excludedLinkId?: string | undefined
-  extractedLinks: readonly ExtractedLink[]
+  extractedLinks: readonly DescendantMediaNode[]
 }): Promise<string> => {
   const contentsTitle = getFolderTitleFromContents(extractedLinks)
   if (contentsTitle) {
     return contentsTitle
   }
   // A link's own title never blocks its number, so re-extracting it keeps it.
+  // Concurrent untitled saves may choose the same display label; numbering is best-effort.
   const { results } = await database
     .prepare(
       "SELECT title FROM links WHERE user_id = ?1 AND id IS NOT ?2 AND (title = ?3 OR title LIKE ?4)"

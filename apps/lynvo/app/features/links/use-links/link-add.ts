@@ -1,6 +1,7 @@
+import { getFilenameFromUrl, getLinkTitle } from "~shared/link-title"
+
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
 import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { getFilenameFromUrl, getLinkTitle } from "~/features/links/link-title"
 import type {
   ExtractedLink,
   LinkExtractionStatus,

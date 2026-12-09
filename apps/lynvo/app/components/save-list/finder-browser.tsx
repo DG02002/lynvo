@@ -12,9 +12,7 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
-  getCollectionArtworkRequest,
   getEpisodeListingLabels,
-  getFolderCollectionMembers,
   getMediaDisplayTitle,
   getMediaArtworkRequest,
   getShowFolderArtworkRequest,
@@ -43,6 +41,7 @@ import { cn } from "~/lib/utils"
 import {
   EpisodeStillSlot,
   FinderArtworkDisplay,
+  useFinderCollectionArtworkRequest,
   useFinderEpisodeStill,
 } from "./finder-media-artwork"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
@@ -144,23 +143,6 @@ const getShowFolderArtworkRequestForListing = ({
   }
 
   return getShowFolderArtworkRequest(currentFolderLabel)
-}
-
-interface CollectionArtworkRequestOptions {
-  readonly currentFolderLabel: string
-  readonly currentLinks: readonly ExtractedLink[]
-}
-
-// A folder of several films of one franchise has no season or show identity,
-// so its poster column shows the franchise collection instead.
-const getCollectionArtworkRequestForListing = ({
-  currentFolderLabel,
-  currentLinks,
-}: CollectionArtworkRequestOptions): MediaArtworkRequest | undefined => {
-  const collectionMembers = getFolderCollectionMembers(currentLinks)
-  return collectionMembers
-    ? getCollectionArtworkRequest(currentFolderLabel, collectionMembers)
-    : undefined
 }
 
 interface SaveListBrowserItemIconProps {
@@ -557,28 +539,19 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       shouldShowRowPosters,
     ]
   )
-  // A folder with no season or show identity falls back to its franchise collection.
-  const folderArtworkRequest = useMemo(
-    () =>
-      showFolderArtworkRequest ??
-      (shouldShowRowPosters && sharedSeasonIdentity === undefined
-        ? getCollectionArtworkRequestForListing({
-            currentFolderLabel,
-            currentLinks,
-          })
-        : undefined),
-    [
-      currentFolderLabel,
-      currentLinks,
-      sharedSeasonIdentity,
-      showFolderArtworkRequest,
-      shouldShowRowPosters,
-    ]
-  )
+  const collectionArtworkRequest = useFinderCollectionArtworkRequest({
+    currentFolderLabel,
+    currentLinks,
+    isEnabled:
+      showFolderArtworkRequest === undefined &&
+      shouldShowRowPosters &&
+      sharedSeasonIdentity === undefined,
+  })
+  const folderArtworkRequest =
+    showFolderArtworkRequest ?? collectionArtworkRequest
   const shouldShowArtworkPanel =
     (isEpisodeListing && sharedSeasonIdentity !== undefined) ||
     folderArtworkRequest !== undefined
-  const headerTitle = sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
   const seasonArtworkRequest = useMemo<MediaArtworkRequest | undefined>(() => {
     if (!sharedSeasonIdentity) {
       return undefined
@@ -638,11 +611,13 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         title={
           <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
             <h1
-              aria-label={headerTitle}
+              aria-label={
+                sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
+              }
               className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"
             >
               <ExpandableFilename
-                value={headerTitle}
+                value={sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)}
                 clampClassName="line-clamp-1"
                 className="w-full"
               />

@@ -2,15 +2,15 @@ import type {
   MediaArtworkCollectionMember,
   MediaArtworkRequest,
 } from "~shared/api-contracts"
-
-import { getMediaNodeInteractionState } from "../media-node-interaction"
-import type { ExtractedLink } from "../types"
-import { getCollectionSearchQueries } from "./collection-search-queries"
 import {
   getMediaFilenameMatchingText,
   isNonMediaFilename,
   parseMediaFilename,
-} from "./media-filename-parser"
+} from "~shared/media-filename-parser"
+
+import { getMediaNodeInteractionState } from "../media-node-interaction"
+import type { ExtractedLink } from "../types"
+import { getCollectionSearchQueries } from "./collection-search-queries"
 
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean

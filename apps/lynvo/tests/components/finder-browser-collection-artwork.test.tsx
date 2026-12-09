@@ -1,8 +1,9 @@
-import { screen } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FinderBrowser } from "~/components/save-list/finder-browser"
 import type { ExtractedLink, SavedLinkListItem } from "~/features/links/types"
+import { MEDIA_ARTWORK_FLUSH_DELAY_MS } from "~/lib/constants"
 
 import type {
   MediaArtworkRequest,
@@ -151,6 +152,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   localStorageValues.clear()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -186,14 +188,28 @@ describe("FinderBrowser collection poster", () => {
     )
   })
 
-  it("shows the poster column's missing-poster fallback when no collection resolves", async () => {
-    vi.stubGlobal("fetch", createCollectionArtworkFetch({}))
+  it("keeps the folder tree visible when no collection resolves", async () => {
+    vi.useFakeTimers()
+    const artworkFetch = createCollectionArtworkFetch({})
+    vi.stubGlobal("fetch", artworkFetch)
 
     const view = renderFolder(otherFranchiseItem, true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MEDIA_ARTWORK_FLUSH_DELAY_MS)
+      const [fetchResult] = artworkFetch.mock.results
+      expect(fetchResult?.type).toBe("return")
+      if (fetchResult?.type !== "return") {
+        throw new Error("Expected the collection artwork request to start")
+      }
+      await fetchResult.value
+    })
 
-    expect(await screen.findByText("No poster found")).toBeInTheDocument()
+    expect(screen.queryByText("No poster found")).not.toBeInTheDocument()
     expect(
       view.container.querySelector(".save-list-group-artwork-frame")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Sample Saga" })
     ).toBeInTheDocument()
   })
 

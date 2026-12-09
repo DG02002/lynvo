@@ -2347,6 +2347,68 @@ describe("Collection artwork lookup", () => {
     ])
   })
 
+  it.each([
+    {
+      label: "a 404",
+      route: {
+        urlIncludes: "/collection/9301",
+        payload: { status_message: "not found" },
+        status: 404,
+      },
+    },
+    {
+      label: "an incomplete collection",
+      route: {
+        urlIncludes: "/collection/9301",
+        payload: { id: 9301, name: "", poster_path: null, parts: [] },
+      },
+    },
+  ])("tries the second query after $label", async ({ route }) => {
+    const fetch = createUrlRoutingFetch([
+      collectionSearchRoute("First Query", [{ id: 9301, name: "First Query" }]),
+      route,
+      sagaSearchRoute("Sample Saga"),
+      collectionRoute(COLLECTION_ID, SAGA_PARTS),
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["First Query", "Sample Saga"]),
+    ])
+
+    expect(results).toEqual([
+      {
+        posterPath: "/collection.jpg",
+        collection: {
+          providerId: COLLECTION_ID,
+          title: "Sample Saga Collection",
+        },
+      },
+    ])
+    expect(fetch).toHaveBeenCalledTimes(4)
+  })
+
+  it("treats permanent failures for every query as an empty result", async () => {
+    const fetch = createUrlRoutingFetch([
+      {
+        urlIncludes: "/search/collection?query=First+Query",
+        payload: { status_message: "not found" },
+        status: 404,
+      },
+      {
+        urlIncludes: "/search/collection?query=Second+Query",
+        payload: { status_message: "not found" },
+        status: 404,
+      },
+    ])
+
+    const results = await lookupWith(fetch, [
+      collectionRequest(["First Query", "Second Query"]),
+    ])
+
+    expect(results).toEqual([{}])
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it("stops at the first verified collection without searching the second query", async () => {
     const fetch = createUrlRoutingFetch([
       sagaSearchRoute("Sample Saga"),
@@ -2415,21 +2477,24 @@ describe("Collection artwork lookup", () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it("reports a transient search failure instead of negative-caching", async () => {
-    const fetch = createUrlRoutingFetch([
-      {
-        urlIncludes: "/search/collection?query=Sample+Saga",
-        payload: { status_message: "upstream unavailable" },
-        status: 503,
-      },
-    ])
+  it.each([429, 503])(
+    "reports a transient search failure (%s) instead of negative-caching",
+    async (status) => {
+      const fetch = createUrlRoutingFetch([
+        {
+          urlIncludes: "/search/collection?query=Sample+Saga",
+          payload: { status_message: "upstream unavailable" },
+          status,
+        },
+      ])
 
-    const results = await lookupWith(fetch, [
-      collectionRequest(["Sample Saga"]),
-    ])
+      const results = await lookupWith(fetch, [
+        collectionRequest(["Sample Saga"]),
+      ])
 
-    expect(results).toEqual([{ failed: true }])
-  })
+      expect(results).toEqual([{ failed: true }])
+    }
+  )
 
   it("reports a transient collection read failure instead of negative-caching", async () => {
     const fetch = createUrlRoutingFetch([

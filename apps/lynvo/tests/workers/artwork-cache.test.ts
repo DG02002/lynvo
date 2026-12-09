@@ -71,8 +71,11 @@ const getArtworkCacheUrl = async (
 describe("media artwork cache", () => {
   it("serves repeat lookups from the cache instead of TMDB", async () => {
     const fetchMock = createTmdbFetch()
+    const pendingCacheWrites: Promise<unknown>[] = []
     const dependencies = {
-      waitUntil: () => {},
+      waitUntil: (promise: Promise<unknown>) => {
+        pendingCacheWrites.push(promise)
+      },
       fetch: fetchMock,
     }
     const requests = [{ title: "Cache Test", mediaKind: "movie" as const }]
@@ -91,15 +94,14 @@ describe("media artwork cache", () => {
     // One search plus one work-details pass for the logo and genres.
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
-    await vi.waitFor(async () => {
-      const cached = await globalThis.caches?.default.match(
-        await getArtworkCacheUrl(
-          ["cache test", "movie", null, null, null, null],
-          MEDIA_ARTWORK_CACHE_VERSION
-        )
+    await Promise.all(pendingCacheWrites)
+    const cached = await globalThis.caches?.default.match(
+      await getArtworkCacheUrl(
+        ["cache test", "movie", null, null, null, null],
+        MEDIA_ARTWORK_CACHE_VERSION
       )
-      expect(cached).toBeDefined()
-    })
+    )
+    expect(cached).toBeDefined()
 
     const second = await lookupMediaArtworkCached(
       { TMDB_API_READ_ACCESS_TOKEN: TMDB_TOKEN },
@@ -327,8 +329,11 @@ describe("media artwork cache", () => {
       }
       return jsonResponse({ results: [] })
     })
+    const pendingCacheWrites: Promise<unknown>[] = []
     const dependencies = {
-      waitUntil: () => {},
+      waitUntil: (promise: Promise<unknown>) => {
+        pendingCacheWrites.push(promise)
+      },
       fetch: fetchMock,
     }
     const collectionRequest = {
@@ -350,23 +355,22 @@ describe("media artwork cache", () => {
     )
     expect(first).toEqual([collectionResult])
 
-    await vi.waitFor(async () => {
-      const cached = await globalThis.caches?.default.match(
-        await getArtworkCacheUrl(
-          [
-            "saga folder",
-            null,
-            null,
-            null,
-            null,
-            null,
-            'collection:[[["saga alpha",2001],["saga beta",2002]],["Saga"]]',
-          ],
-          MEDIA_ARTWORK_CACHE_VERSION
-        )
+    await Promise.all(pendingCacheWrites)
+    const cached = await globalThis.caches?.default.match(
+      await getArtworkCacheUrl(
+        [
+          "saga folder",
+          null,
+          null,
+          null,
+          null,
+          null,
+          'collection:[[["saga alpha",2001],["saga beta",2002]],["Saga"]]',
+        ],
+        MEDIA_ARTWORK_CACHE_VERSION
       )
-      expect(cached).toBeDefined()
-    })
+    )
+    expect(cached).toBeDefined()
 
     const callsAfterFirstLookup = fetchMock.mock.calls.length
     const second = await lookupMediaArtworkCached(

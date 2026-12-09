@@ -74,6 +74,42 @@ describe("getCollectionSearchQueries", () => {
     ).toEqual([])
   })
 
+  it.each(["Folder (2)", "Folder (10)", "Movies 2"])(
+    "does not search numbered generic folder labels: %s",
+    (folderLabel) => {
+      expect(
+        getCollectionSearchQueries(folderLabel, [
+          { title: "Inception", year: 2010 },
+          { title: "Interstellar", year: 2014 },
+        ])
+      ).toEqual([])
+    }
+  )
+
+  it("keeps numeric-leading film titles searchable", () => {
+    expect(
+      getCollectionSearchQueries("28 Days Later", [
+        { title: "28 Days Later", year: 2002 },
+        { title: "28 Weeks Later", year: 2007 },
+      ])
+    ).toEqual(["28 days later"])
+  })
+
+  it.each([
+    ["Harry_Potter_Collection_1080p", "harry potter"],
+    ["The.Dark.Knight.Trilogy.2160p", "the dark knight"],
+  ])(
+    "cleans separators and release tags in collection labels",
+    (label, query) => {
+      expect(
+        getCollectionSearchQueries(label, [
+          { title: "Wizard One", year: 2001 },
+          { title: "Wizard Two", year: 2002 },
+        ])
+      ).toEqual([query, "wizard"])
+    }
+  )
+
   it("ignores a leading article when comparing the films' titles", () => {
     expect(
       getCollectionSearchQueries("Folder", [

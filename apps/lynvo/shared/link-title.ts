@@ -1,8 +1,13 @@
-import type { ExtractedLink, MetaData } from "~/features/links/types"
+import {
+  getFolderTitleFromContents,
+  type DescendantMediaNode,
+} from "./folder-media-identity"
 
-import { getFolderTitleFromContents } from "./media-artwork/gallery-grouping"
-
-export { getFolderTitleFromContents }
+interface LinkTitleMetadata {
+  readonly title?: string
+  readonly pageTitle?: string
+  readonly filename?: string
+}
 
 export const UNTITLED_FOLDER_TITLE = "Folder"
 
@@ -37,29 +42,39 @@ export const getFilenameFromUrl = (url: string): string => {
   }
 }
 
-const getSourceTitle = (meta: MetaData): string | undefined =>
+const getSourceTitle = (meta: LinkTitleMetadata): string | undefined =>
   meta.title || meta.pageTitle || meta.filename || undefined
 
-// A URL that identifies its folder through the query string, such as a
-// Bhadoo `/fallback?id=` link, names an endpoint rather than the folder.
+const GENERIC_FOLDER_ENDPOINT_PATTERN = /^(?:\d+:)?fallback$/i
+
 const urlNamesFolder = (targetUrl: string): boolean => {
   try {
     const parsedUrl = new URL(targetUrl)
-    return (
-      parsedUrl.search === "" &&
-      parsedUrl.pathname.split("/").some((pathPart) => pathPart.length > 0)
-    )
+    const lastPathPart = parsedUrl.pathname
+      .split("/")
+      .findLast((pathPart) => pathPart.length > 0)
+    if (!lastPathPart) {
+      return false
+    }
+    if (
+      parsedUrl.searchParams.has("id") ||
+      (parsedUrl.search !== "" &&
+        GENERIC_FOLDER_ENDPOINT_PATTERN.test(lastPathPart))
+    ) {
+      return false
+    }
+    return true
   } catch {
+    // Malformed URLs cannot be inspected for query-based folder ids; fall back
+    // to getFilenameFromUrl so the raw URL is preserved instead of "Folder".
     return true
   }
 }
 
-// A folder that neither its Source nor its URL names is titled from its
-// extracted contents.
 export const isUntitledFolder = (
   targetUrl: string,
-  meta: MetaData,
-  extractedLinks: readonly ExtractedLink[]
+  meta: LinkTitleMetadata,
+  extractedLinks: readonly DescendantMediaNode[]
 ): boolean =>
   getSourceTitle(meta) === undefined &&
   extractedLinks.length > 0 &&
@@ -67,8 +82,8 @@ export const isUntitledFolder = (
 
 export const getLinkTitle = (
   targetUrl: string,
-  meta: MetaData,
-  extractedLinks: readonly ExtractedLink[] = []
+  meta: LinkTitleMetadata,
+  extractedLinks: readonly DescendantMediaNode[] = []
 ): string => {
   const sourceTitle = getSourceTitle(meta)
   if (sourceTitle) {
@@ -83,7 +98,6 @@ export const getLinkTitle = (
 const formatUntitledFolderTitle = (number: number): string =>
   number === 1 ? UNTITLED_FOLDER_TITLE : `${UNTITLED_FOLDER_TITLE} (${number})`
 
-// Takes the lowest number not already used by one of the user's titles.
 export const getAvailableUntitledFolderTitle = (
   takenTitles: ReadonlySet<string>
 ): string => {

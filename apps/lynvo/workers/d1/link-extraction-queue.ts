@@ -1,7 +1,6 @@
 import { appendLinkDebugLog } from "~shared/link-debug-log"
 
 import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { getLinkTitle, isUntitledFolder } from "~/features/links/link-title"
 import { parseCanonicalLinkMetadataJson } from "~/features/links/storage-schemas"
 import type {
   ExtractedLink,
@@ -10,6 +9,7 @@ import type {
   MetaData,
 } from "~/features/links/types"
 
+import { getLinkTitle, isUntitledFolder } from "../../shared/link-title"
 import {
   LINK_EXTRACTION_LEASE_MS,
   LINK_EXTRACTION_MAX_PENDING_RETRY_SECONDS,

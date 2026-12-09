@@ -522,29 +522,35 @@ describe("Bhadoo source adapter", () => {
     ).toThrowError(expect.objectContaining({ code: "UNSUPPORTED_URL" }))
   })
 
-  it("extracts fallback folders through the listing API without an item request", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      Response.json({
-        nextPageToken: null,
-        curPageIndex: 0,
-        data: {
-          files: [
-            {
-              id: "child-folder",
-              name: "Season 1",
-              mimeType: "application/vnd.google-apps.folder",
-            },
-            {
-              id: "video-file",
-              name: "episode-01.mkv",
-              mimeType: "video/x-matroska",
-              size: "492077810",
-              link: "/download.aspx?file=signed",
-            },
-          ],
-        },
+  it("lists fallback folders without requesting the item endpoint", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (...call) => {
+        const body = calledJsonBody(call)
+        if (Object.keys(body).join() === "id") {
+          return new Response("Internal Server Error", { status: 500 })
+        }
+        return Response.json({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: {
+            files: [
+              {
+                id: "child-folder",
+                name: "Season 1",
+                mimeType: "application/vnd.google-apps.folder",
+              },
+              {
+                id: "video-file",
+                name: "episode-01.mkv",
+                mimeType: "video/x-matroska",
+                size: "492077810",
+                link: "/download.aspx?file=signed",
+              },
+            ],
+          },
+        })
       })
-    )
 
     const targetUrl = "https://index.example/fallback?id=encoded-folder-token&"
     const result = await extractBhadooGoogleDriveIndex({
@@ -583,69 +589,6 @@ describe("Bhadoo source adapter", () => {
       },
     ])
     expect(result.plugin.pageTitle).toBeUndefined()
-  })
-
-  it("lists fallback folders when the index rejects item requests for folder ids", async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (...call) => {
-        const body = calledJsonBody(call)
-        if (Object.keys(body).join() === "id") {
-          return new Response("Internal Server Error", { status: 500 })
-        }
-        return Response.json({
-          nextPageToken: null,
-          curPageIndex: 0,
-          data: {
-            files: [
-              {
-                id: "child-folder",
-                name: "Season 1",
-                mimeType: "application/vnd.google-apps.folder",
-              },
-              {
-                id: "video-file",
-                name: "episode-01.mkv",
-                mimeType: "video/x-matroska",
-                link: "/download.aspx?file=signed",
-              },
-            ],
-          },
-        })
-      })
-
-    const targetUrl = "https://index.example/fallback?id=encoded-folder-token"
-    const result = await extractBhadooGoogleDriveIndex({
-      request: {
-        input: { kind: "source", sourceUrl: targetUrl },
-      },
-      targetUrl,
-      plugin,
-      publicAssetOrigin: "https://lynvo.example",
-    })
-
-    expect(fetchSpy.mock.calls.map(calledJsonBody)).toEqual([
-      {
-        id: "encoded-folder-token",
-        type: "folder",
-        password: "",
-        page_token: "",
-        page_index: 0,
-      },
-    ])
-    expect(result.plugin.pageTitle).toBeUndefined()
-    expect(result.nodes).toMatchObject([
-      {
-        kind: "resolvable",
-        label: "Season 1",
-        nodeUrl: "https://index.example/fallback?id=child-folder",
-      },
-      {
-        kind: "playable",
-        label: "episode-01.mkv",
-        url: "https://index.example/download.aspx?file=signed",
-      },
-    ])
   })
 
   it("extracts fallback file views through the fallback API", async () => {

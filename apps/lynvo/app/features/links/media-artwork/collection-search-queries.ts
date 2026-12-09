@@ -2,9 +2,8 @@ import {
   MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT,
   type MediaArtworkCollectionMember,
 } from "~shared/api-contracts"
+import { getReleaseTitleText } from "~shared/media-filename-parser"
 import { normalizeMediaTitle } from "~shared/media-title"
-
-import { getReleaseTitleText } from "./media-filename-parser"
 
 const COLLECTION_KEYWORD_PATTERN =
   /\b(?:trilogy|duology|tetralogy|quadrilogy|pentalogy|hexalogy|septology|octalogy|saga|collection|anthology|box[\s-]?set)\b/i
@@ -79,6 +78,7 @@ const TRAILING_CONNECTOR_WORDS = new Set([
 const LEADING_ARTICLE_WORDS = new Set(["a", "an", "the"])
 
 const MINIMUM_SINGLE_WORD_LENGTH = 4
+const PURE_NUMBER_PATTERN = /^\d+$/
 
 const isSearchableWords = (words: readonly string[]): boolean => {
   const [firstWord = ""] = words
@@ -88,7 +88,9 @@ const isSearchableWords = (words: readonly string[]): boolean => {
   ) {
     return false
   }
-  return words.some((word) => !GENERIC_FOLDER_WORDS.has(word))
+  return words.some(
+    (word) => !GENERIC_FOLDER_WORDS.has(word) && !PURE_NUMBER_PATTERN.test(word)
+  )
 }
 
 const toWords = (title: string): readonly string[] =>
@@ -104,8 +106,6 @@ const dropLeadingArticle = (words: readonly string[]): readonly string[] => {
 const hasCollectionKeyword = (folderLabel: string): boolean =>
   COLLECTION_KEYWORD_PATTERN.test(folderLabel)
 
-// The words a folder's label shares with its franchise: the label minus years
-// and collection keywords, then minus release tags.
 const getFolderLabelQuery = (folderLabel: string): string | undefined => {
   const label = folderLabel
     .replaceAll(YEAR_RANGE_PATTERN, " ")
@@ -119,8 +119,6 @@ const getFolderLabelQuery = (folderLabel: string): string | undefined => {
   return isSearchableWords(words) ? words.join(" ") : undefined
 }
 
-// The words every member title starts with, ignoring a leading article. The
-// members must share at least one searchable word after connectors are dropped.
 const getCommonLeadingTitleQuery = (
   titles: readonly string[]
 ): string | undefined => {
@@ -155,11 +153,15 @@ export const getCollectionSearchQueries = (
   folderLabel: string,
   members: readonly MediaArtworkCollectionMember[]
 ): readonly string[] => {
-  const labelQuery = getFolderLabelQuery(folderLabel)
+  const normalizedLabel = folderLabel
+    .replaceAll(/[._]+/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+  const labelQuery = getFolderLabelQuery(normalizedLabel)
   const prefixQuery = getCommonLeadingTitleQuery(
     members.map((member) => member.title)
   )
-  const orderedQueries = hasCollectionKeyword(folderLabel)
+  const orderedQueries = hasCollectionKeyword(normalizedLabel)
     ? [labelQuery, prefixQuery]
     : [prefixQuery, labelQuery]
   return [

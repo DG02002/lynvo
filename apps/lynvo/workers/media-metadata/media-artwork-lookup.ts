@@ -1039,6 +1039,13 @@ type CollectionQueryOutcome =
   | { readonly status: "unverified" }
   | { readonly status: "verified"; readonly result: MediaArtworkResult }
 
+const toCollectionNonSuccessOutcome = (
+  result: Exclude<TmdbAdapterResult<unknown>, { readonly kind: "success" }>
+): CollectionQueryOutcome =>
+  result.kind === "failure" && result.failureKind === "permanent"
+    ? { status: "unverified" }
+    : { status: "failed" }
+
 // Search results past the top few are weaker title matches, and each candidate
 // costs a collection read, so only the best of these is read.
 const COLLECTION_SEARCH_RESULT_LIMIT = 3
@@ -1065,9 +1072,7 @@ const normalizeCollectionPartTitle = (value: string): string =>
       `part ${ROMAN_PART_NUMBERS.get(numeral) ?? numeral}`
   )
 
-// The member is a part when its title equals the part's title or original
-// title after normalization, and a stated year agrees with the part's year to
-// within one year (release years differ across regions).
+// Allow ±1 year because release years differ across regions.
 const isMemberPartOfCollection = (
   member: MediaArtworkCollectionMember,
   part: TmdbCollectionPart
@@ -1105,7 +1110,7 @@ const lookupCollectionForQuery = async (
 ): Promise<CollectionQueryOutcome> => {
   const search = await adapter.searchCollection(query)
   if (search.kind !== "success") {
-    return { status: "failed" }
+    return toCollectionNonSuccessOutcome(search)
   }
   const candidate = selectBestSearchResult(
     query,
@@ -1116,7 +1121,7 @@ const lookupCollectionForQuery = async (
   }
   const details = await adapter.getCollection(candidate.providerId)
   if (details.kind !== "success") {
-    return { status: "failed" }
+    return toCollectionNonSuccessOutcome(details)
   }
   const { value: collection } = details
   if (
@@ -1137,9 +1142,7 @@ const lookupCollectionForQuery = async (
   }
 }
 
-// Queries run in order and stop at the first verified collection. The schema
-// caps the queries at two, which bounds the lookup to two searches and two
-// collection reads.
+// Schema caps collectionQueries at 2, bounding lookups to 2 searches + 2 reads.
 const lookupCollectionQueries = async (
   adapter: TmdbAdapter,
   queries: readonly string[],

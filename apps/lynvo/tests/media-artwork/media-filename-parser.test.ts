@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-
-import { parseMediaFilename } from "~/features/links/media-artwork/media-filename-parser"
+import { parseMediaFilename } from "~shared/media-filename-parser"
 
 describe("parseMediaFilename", () => {
   it("classifies representative movie filenames", () => {

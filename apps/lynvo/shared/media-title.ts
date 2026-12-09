@@ -7,7 +7,7 @@
 export const normalizeMediaTitle = (value: string): string =>
   value
     .normalize("NFD")
-    .replaceAll(/[̀-ͯ]/g, "")
+    .replaceAll(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replaceAll(/['’]/g, "")
     .replaceAll("&", " and ")

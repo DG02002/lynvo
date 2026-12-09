@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { getFolderCollectionMembers } from "~shared/folder-media-identity"
 
 import {
-  getFolderCollectionMembers,
   getGalleryGroups,
   getSharedSeasonIdentity,
 } from "~/features/links/media-artwork/gallery-grouping"

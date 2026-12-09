@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
-
+import { getFolderTitleFromContents } from "~shared/folder-media-identity"
 import {
   getAvailableUntitledFolderTitle,
   getLinkTitle,
-} from "~/features/links/link-title"
-import { getFolderTitleFromContents } from "~/features/links/media-artwork/gallery-grouping"
+} from "~shared/link-title"
+
 import type { ExtractedLink } from "~/features/links/types"
 
 const createFileLink = (label: string): ExtractedLink => ({
@@ -114,6 +114,25 @@ describe("getLinkTitle", () => {
         createFileLink("cover.jpg"),
       ])
     ).toBe("Breaking Bad")
+  })
+
+  it("keeps path-named folders with benign query parameters", () => {
+    expect(
+      getLinkTitle("https://index.example/Breaking%20Bad/?view=list", {}, [
+        createFileLink("cover.jpg"),
+      ])
+    ).toBe("Breaking Bad")
+  })
+
+  it.each([
+    "https://index.example/fallback?id=abc",
+    "https://index.example/0:fallback?token=x",
+  ])("treats query-addressed fallback URLs as untitled folders: %s", (url) => {
+    expect(
+      getLinkTitle(url, {}, [
+        createFileLink("Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv"),
+      ])
+    ).toBe("Agent Kim Reactivated S01")
   })
 
   it("keeps the URL filename when there are no extracted links", () => {

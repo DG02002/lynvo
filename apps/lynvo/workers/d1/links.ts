@@ -2,7 +2,6 @@ import { Schema } from "effect"
 import { appendLinkDebugLog } from "~shared/link-debug-log"
 
 import { toFlatMeta } from "~/features/links/link-metadata-normalization"
-import { isUntitledFolder } from "~/features/links/link-title"
 import {
   mergeUnique,
   removeLinkFromTree,
@@ -14,6 +13,7 @@ import {
 } from "~/features/links/storage-schemas"
 import type { ExtractedLink, LinkMetadata } from "~/features/links/types"
 
+import { isUntitledFolder } from "../../shared/link-title"
 import {
   DAY_MS,
   DEFAULT_RETENTION_DAYS,

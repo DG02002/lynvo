@@ -2,7 +2,7 @@ import {
   MEDIA_FILENAME_MAX_EPISODE_DIGITS,
   MEDIA_YEAR_MAX,
   MEDIA_YEAR_MIN,
-} from "~/lib/constants"
+} from "./constants"
 
 const MEDIA_EXTENSION_PATTERN =
   /\.(?:3g2|avi|flac|flv|iso|m2ts|m4v|mkv|mov|mp4|mpeg|mpg|ts|webm|wmv)$/i
@@ -607,11 +607,12 @@ const parseFilename = (
 // quality, codec, or audio tag, with the release group removed. Undefined when
 // nothing title-like remains or the text is a generic word such as "Movie".
 export const getReleaseTitleText = (value: string): string | undefined => {
-  const technicalTokenStart = findTechnicalTokenStart(value)
+  const normalizedValue = normalizeSeparators(value)
+  const technicalTokenStart = findTechnicalTokenStart(normalizedValue)
   return normalizeTitle(
     technicalTokenStart === undefined
-      ? value
-      : value.slice(0, technicalTokenStart)
+      ? normalizedValue
+      : normalizedValue.slice(0, technicalTokenStart)
   )
 }
 
