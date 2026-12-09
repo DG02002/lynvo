@@ -725,6 +725,75 @@ describe("getGalleryGroups", () => {
     })
   })
 
+  it("matches an apostrophe saved title to release filenames that drop it", () => {
+    const groups = getGalleryGroups([
+      {
+        ...createItem(
+          "https://sample-hd.example/the-samples-plan-series-632/",
+          "The Sample's Plan (2023)",
+          2_000
+        ),
+        metadata: {
+          schemaVersion: 3,
+          source: { pageTitle: "The Sample's Plan (2023)" },
+          extraction: {
+            extractedLinks: [
+              {
+                label: "Season 1",
+                type: "folder",
+                mediaNodeKind: "group",
+                children: [
+                  {
+                    label: "AVC 1080p WEB-DL",
+                    type: "folder",
+                    mediaNodeKind: "group",
+                    children: [
+                      {
+                        label:
+                          "The.Samples.Plan.S01E01.1080p.WEB-DL.H.264-SampleTag.Com.mkv",
+                        type: "folder",
+                        mediaNodeKind: "resolvable",
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                label: "Season 2",
+                type: "folder",
+                mediaNodeKind: "group",
+                children: [
+                  {
+                    label: "AVC 1080p WEB-DL",
+                    type: "folder",
+                    mediaNodeKind: "group",
+                    children: [
+                      {
+                        label:
+                          "The.Samples.Plan.S02E01.1080p.WEB-DL.H.264-SampleTag.Com.mkv",
+                        type: "folder",
+                        mediaNodeKind: "resolvable",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          playback: { openedUrls: [] },
+        },
+      },
+    ])
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.artworkRequest).toMatchObject({
+      mediaKind: "tv",
+      title: "The Sample's Plan",
+      year: 2023,
+    })
+    expect(groups[0]?.artworkRequest?.seasonNumber).toBeUndefined()
+  })
+
   it("identifies a show whose sequel-season releases carry matching season numerals", () => {
     const groups = getGalleryGroups([
       createEpisodeItem(

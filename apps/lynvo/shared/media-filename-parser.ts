@@ -263,10 +263,13 @@ const normalizeTitle = (value: string): string | undefined => {
   return normalized
 }
 
+// Apostrophes join their word, as in normalizeMediaTitle: release filenames
+// drop them ("Gods Plan") where saved titles keep them ("God's Plan").
 const getNormalizedTitleIdentity = (title: string): string =>
   title
     .normalize("NFKC")
     .toLocaleLowerCase()
+    .replaceAll(/['’]/g, "")
     .replaceAll("&", " and ")
     .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
