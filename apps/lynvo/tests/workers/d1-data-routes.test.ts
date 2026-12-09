@@ -33,11 +33,24 @@ const createSessionFor = createSessionForFactory(env.DB)
 
 const dataApiRequest = (
   path: string,
-  session: { readonly id: string },
+  session: { readonly id: string; readonly userId: string },
   init: RequestInit = {}
 ): Request => {
   const headers = new Headers(init.headers)
+  if (!headers.has("Origin")) {
+    headers.set("Origin", "https://lynvo.test")
+  }
+  headers.set("x-lynvo-expected-user-id", session.userId)
+  headers.set("x-lynvo-expected-session-id", session.id)
   headers.set("Cookie", `lynvo_session=${session.id}`)
+  headers.set(
+    "Cookie",
+    `lynvo_session=${session.id}; csrf-token=${btoa(JSON.stringify("test-csrf-token"))}`
+  )
+  headers.set("X-CSRF-Token", "test-csrf-token")
+  if (init.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
   return new Request(`https://lynvo.test${path}`, { ...init, headers })
 }
 
@@ -625,6 +638,9 @@ describe("d1 data routes", () => {
       replayed: false,
       deletedLinks: 2,
     })
+    expect(deleteResponse.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe(
+      String(deleted.dataVersion)
+    )
 
     const listResponse = await app.fetch(
       dataApiRequest("/api/data/links", session),

@@ -658,6 +658,52 @@ describe("parseMediaFilename bare and absolute episode numbers", () => {
     })
   })
 
+  it("keeps grouped movies with codec numbers or glued title numbers as movies", () => {
+    const cases: Array<{
+      filename: string
+      title: string
+      year?: number
+    }> = [
+      {
+        filename: "[Group] Sample Movie (2020) x264.mkv",
+        title: "Sample Movie",
+        year: 2020,
+      },
+      {
+        filename: "[Group] Sample Movie 2020 1080p BluRay x264 [AAC].mkv",
+        title: "Sample Movie",
+        year: 2020,
+      },
+      {
+        filename: "[Group] Sample Movie (2020) H.265 [BD].mkv",
+        title: "Sample Movie",
+        year: 2020,
+      },
+      {
+        filename: "[Group] Sample Movie (2020) H.264 [BD].mkv",
+        title: "Sample Movie",
+        year: 2020,
+      },
+      {
+        filename: "[Group] Sample88 [1080p].mkv",
+        title: "Sample88",
+      },
+    ]
+
+    for (const testCase of cases) {
+      const candidate = parseMediaFilename(testCase.filename)
+      expect(candidate).toMatchObject({
+        kind: "movie",
+        title: testCase.title,
+      })
+      if (testCase.year !== undefined) {
+        expect(candidate.year).toBe(testCase.year)
+      } else {
+        expect(candidate.year).toBeUndefined()
+      }
+    }
+  })
+
   it("takes a parenthesised year as the year, not the episode number", () => {
     expect(
       parseMediaFilename("[GroupD] Sample Show (2011) - 01 [BD 720p 10bit].mp4")

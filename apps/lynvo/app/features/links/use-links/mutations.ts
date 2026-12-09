@@ -4,6 +4,7 @@ import {
   SAVED_LINK_BULK_DELETE_LIMIT,
 } from "~shared/api-contracts"
 
+import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { withResolvedMirrors } from "~/features/links/link-playback-metadata"
 import { removeLinkFromTree } from "~/features/links/link-tree-metadata"
@@ -167,7 +168,7 @@ export const createLinksMutations = ({
   // Hides every item before the request queue is entered, so a group disappears
   // at once instead of one item per serial round trip.
   const removeMany = async (
-    items: readonly { readonly url: string; readonly id?: string }[]
+    items: readonly SavedLinkRemovalTarget[]
   ): Promise<void> => {
     const candidateIds = new Set<string>()
     for (const { url, id } of items) {
@@ -181,14 +182,8 @@ export const createLinksMutations = ({
       }
       candidateIds.add(item.id)
     }
-    // Chunks are deleted one data version apart, so a chunk's removal must not
-    // settle until its own write lands; an earlier chunk's refetch would otherwise
-    // reveal the later chunks again.
-    const chunks = chunkIds([...candidateIds], SAVED_LINK_BULK_DELETE_LIMIT)
-      .map((chunk, chunkIndex) =>
-        chunk.filter((id) => store.beginRemove(id, chunkIndex + 1))
-      )
-      .filter((chunk) => chunk.length > 0)
+    const hiddenIds = store.beginRemoveMany([...candidateIds])
+    const chunks = chunkIds(hiddenIds, SAVED_LINK_BULK_DELETE_LIMIT)
     if (chunks.length === 0) {
       return
     }
@@ -203,6 +198,7 @@ export const createLinksMutations = ({
             if (!result.success) {
               throw new Error("Bulk delete did not complete")
             }
+            store.settleRemove(chunk, result.dataVersion)
             lastVersion = result.dataVersion
           } catch (error) {
             store.cancelRemove(chunks.slice(chunkIndex).flat())

@@ -97,6 +97,7 @@ const effectMutationRouteGroups = [
   { name: "plugin-domains", path: "/api/plugin-domains" },
   { name: "proxy", path: "/api/proxy" },
   { name: "remote", path: "/api/remote" },
+  { name: "saved-links-bulk-delete", path: "/api/data/links/delete-many" },
 ] as const
 
 const effectMutationRateLimit =

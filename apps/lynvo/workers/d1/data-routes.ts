@@ -2,10 +2,7 @@ import { Result, Schema } from "effect"
 import { Hono, type Context as HonoContext } from "hono"
 
 import { extractHttpBasicCredential } from "../../app/lib/plugins/http-basic-credential"
-import {
-  MediaArtworkRequestSchema,
-  SAVED_LINK_BULK_DELETE_LIMIT,
-} from "../../shared/api-contracts"
+import { MediaArtworkRequestSchema } from "../../shared/api-contracts"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "../../shared/docs-seed-constants"
 import {
   DEFAULT_RETENTION_DAYS,
@@ -40,7 +37,6 @@ import {
   createOrUpdateSavedLink,
   deleteExpiredLinksForUser,
   deleteSavedLinkById,
-  deleteSavedLinksByIds,
   getUserRetentionDays,
   listSavedLinksWithDataVersion,
   updateSavedLinkMeta,
@@ -371,14 +367,6 @@ const deleteLinkSchema = Schema.Struct({
   id: Schema.NonEmptyString,
 })
 
-const deleteLinksSchema = Schema.Struct({
-  operationId: Schema.NonEmptyString,
-  ids: Schema.Array(Schema.NonEmptyString).pipe(
-    Schema.check(Schema.isMinLength(1)),
-    Schema.check(Schema.isMaxLength(SAVED_LINK_BULK_DELETE_LIMIT))
-  ),
-})
-
 const clearLinksSchema = Schema.Struct({
   operationId: Schema.NonEmptyString,
 })
@@ -565,30 +553,6 @@ dataApp.post("/links/delete", async (context) => {
     {
       operationId: body.operationId,
       id: body.id,
-      now: Date.now(),
-      realtime: context.env.USER_REALTIME_ROOM,
-    }
-  )
-  return context.json(result)
-})
-
-dataApp.post("/links/delete-many", async (context) => {
-  addRequestContext(context, { operation: "data_links_delete_many" })
-  const preparation = await beginDataRequest(context, { mutating: true })
-  if (!isReadyDataRequest(preparation)) {
-    return preparation.response
-  }
-  const requestBody = await readDataJsonBody(context, deleteLinksSchema)
-  if (requestBody.kind === "invalid") {
-    return requestBody.response
-  }
-  const { body } = requestBody
-  const result = await deleteSavedLinksByIds(
-    preparation.database,
-    preparation.session.userId,
-    {
-      operationId: body.operationId,
-      ids: body.ids,
       now: Date.now(),
       realtime: context.env.USER_REALTIME_ROOM,
     }

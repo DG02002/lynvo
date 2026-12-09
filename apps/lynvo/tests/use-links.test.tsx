@@ -725,6 +725,102 @@ describe("useLinks", () => {
     expect(result.current.links.map((link) => link.id)).toEqual(["late-link"])
   })
 
+  it("keeps every bulk removal hidden across realtime snapshots until the chunks settle", async () => {
+    const groupItems = createGroupItems(51)
+    let notify: ((message: RealtimeMessage) => void) | undefined
+    const realtimeWithListener: RealtimeContextValue = {
+      ...realtime,
+      subscribe: vi.fn((listener) => {
+        notify = listener
+        return () => {
+          if (notify === listener) {
+            notify = undefined
+          }
+        }
+      }),
+    }
+    let serverRecords = groupItems.map((item) =>
+      serverRecord(item.id ?? "", { url: item.url })
+    )
+    let serverVersion = 5
+    let deleteRequests = 0
+    const pendingDeleteResponses: Array<(response: Response) => void> = []
+    fetchResponses.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = requestUrl(input)
+      if (path === "/api/data/links/delete-many") {
+        deleteRequests += 1
+        return await new Promise<Response>((resolve) => {
+          pendingDeleteResponses.push(resolve)
+        })
+      }
+      if (path === "/api/data/links") {
+        return respondJson(
+          { links: serverRecords },
+          { "X-Lynvo-Data-Version": String(serverVersion) }
+        )
+      }
+      throw new Error("Unexpected request: " + path)
+    })
+    const { result } = renderHook(() =>
+      useLinksWithRuntime(
+        {
+          initialItems: groupItems,
+          initialSnapshotMeta: { hasRouteSnapshot: true, dataVersion: 5 },
+        },
+        {
+          user: { sub: "bulk-delete-realtime-race-user" },
+          realtime: realtimeWithListener,
+        }
+      )
+    )
+    await waitFor(() => expect(notify).toBeTypeOf("function"))
+
+    act(() => {
+      void result.current.actions.removeMany(
+        groupItems.map((item) => ({ url: item.url, id: item.id }))
+      )
+    })
+    await waitFor(() => expect(deleteRequests).toBe(1))
+    expect(result.current.links).toHaveLength(0)
+
+    for (const version of [6, 7, 8]) {
+      serverVersion = version
+      act(() => {
+        notify?.({ type: "data-changed", payload: { version } })
+      })
+      await waitFor(() => expect(result.current.dataVersion).toBe(version))
+      expect(result.current.links).toHaveLength(0)
+    }
+
+    await act(async () => {
+      pendingDeleteResponses[0]?.(
+        respondBulkDelete({
+          success: true,
+          replayed: false,
+          deletedLinks: 50,
+          dataVersion: 9,
+        })
+      )
+    })
+    await waitFor(() => expect(deleteRequests).toBe(2))
+    expect(result.current.links).toHaveLength(0)
+
+    serverRecords = []
+    serverVersion = 10
+    await act(async () => {
+      pendingDeleteResponses[1]?.(
+        respondBulkDelete({
+          success: true,
+          replayed: false,
+          deletedLinks: 1,
+          dataVersion: 10,
+        })
+      )
+    })
+    await waitFor(() => expect(result.current.dataVersion).toBe(10))
+    expect(result.current.links).toHaveLength(0)
+  })
+
   it("shows a failed chunk's links again with an error toast", async () => {
     const groupItems = createGroupItems(51)
     const toastAdd = vi.spyOn(toast, "add")

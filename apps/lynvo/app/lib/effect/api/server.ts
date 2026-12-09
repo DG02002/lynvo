@@ -18,6 +18,7 @@ import { PluginDomainsHandlers } from "./handlers/plugin-domains-handlers"
 import { PluginServersHandlers } from "./handlers/plugin-servers-handlers"
 import { ProxyHandlers } from "./handlers/proxy-handlers"
 import { RemoteHandlers } from "./handlers/remote-handlers"
+import { SavedLinksHandlers } from "./handlers/saved-links-handlers"
 import { SettingsHandlers } from "./handlers/settings-handlers"
 import { WebAuth, CsrfMiddleware, CurrentUser } from "./middleware"
 
@@ -106,6 +107,7 @@ const HandlersLive = Layer.mergeAll(
   PluginDomainsHandlers,
   ExtractionHandlers,
   RemoteHandlers,
+  SavedLinksHandlers,
   SettingsHandlers
 )
 

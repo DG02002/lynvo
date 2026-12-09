@@ -13,6 +13,7 @@ import {
 import type { LinkExtractionStatus } from "~/features/links/types"
 import { requestSameOrigin, type RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
+import { getCsrfToken } from "~/lib/utils"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
 
@@ -145,7 +146,8 @@ const sendDataRequest = async <Payload = undefined>(
     httpResponse = await requestSameOrigin(path, {
       ...options,
       headers: { Accept: "application/json", ...options.headers },
-      includeSessionIdentityHeaders: false,
+      includeSessionIdentityHeaders:
+        options.includeSessionIdentityHeaders ?? false,
       timeoutMs: DATA_API_TIMEOUT_MS,
     })
   } catch (cause) {
@@ -274,6 +276,8 @@ export const linksDataApi = {
   }): Promise<SavedLinkBulkDeleteResponse> =>
     requestDataJson("/api/data/links/delete-many", {
       method: "POST",
+      includeSessionIdentityHeaders: true,
+      headers: { "X-CSRF-Token": getCsrfToken() },
       payload: {
         operationId: crypto.randomUUID(),
         ids: input.ids,

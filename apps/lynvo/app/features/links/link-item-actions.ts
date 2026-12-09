@@ -2,12 +2,15 @@ import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import type { ExtractedLink, LinkViewItem } from "./types"
 
+export interface SavedLinkRemovalTarget {
+  readonly url: string
+  readonly id?: string
+}
+
 export interface LinkItemActions {
   play: (target: string | ExtractedLink) => Promise<PlaybackHandoffResult>
   remove: (url: string, id?: string) => void
-  removeMany: (
-    items: readonly { readonly url: string; readonly id?: string }[]
-  ) => Promise<void>
+  removeMany: (items: readonly SavedLinkRemovalTarget[]) => Promise<void>
   showLinks: (url: string) => void
   markOpened: (itemUrl: string, linkUrl: string) => void
   removeLink?: (itemUrl: string, linkKey: string, linkUrl: string) => void

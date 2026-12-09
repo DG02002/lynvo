@@ -168,7 +168,6 @@ const getGalleryItemIdentity = (
       return reconcileSavedTitle(descendantIdentity, savedTitle)
     }
   }
-  // Only reached when no descendant identified the item.
   return (
     getListingShowIdentity(item, itemLabel, extractedLinks) ??
     getGalleryIdentity(itemLabel)

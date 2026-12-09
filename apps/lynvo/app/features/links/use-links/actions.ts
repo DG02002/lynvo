@@ -1,5 +1,6 @@
 import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
+import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import type {
   ExtractedLink,
   LinkDebugLogEntry,
@@ -21,9 +22,7 @@ export interface LinksActions {
   ) => Promise<LinkWriteResult>
   enqueue: (url: string) => Promise<LinkWriteResult>
   remove: (url: string, id?: string, silent?: boolean) => Promise<void>
-  removeMany: (
-    items: readonly { readonly url: string; readonly id?: string }[]
-  ) => Promise<void>
+  removeMany: (items: readonly SavedLinkRemovalTarget[]) => Promise<void>
   updateLinks: (
     url: string,
     links: ExtractedLink[],

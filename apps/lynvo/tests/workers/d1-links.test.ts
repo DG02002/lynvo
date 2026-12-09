@@ -1829,6 +1829,94 @@ describe("d1 links", () => {
     ).toEqual([second.id, added.id].toSorted((a, b) => a.localeCompare(b)))
   })
 
+  it("replays an empty bulk delete without acting on ids from the retry", async () => {
+    const user = await createUser()
+    const created = await createOrUpdateSavedLink(env.DB, user.id, {
+      meta: emptyMetadataJson(),
+      operationId: "bulk-empty-replay:create",
+      url: "https://example.com/bulk-empty-replay",
+      now: NOW,
+    })
+    const before = await getDataVersion(env.DB, user.id)
+    const command = {
+      operationId: "bulk-empty-replay:remove",
+      ids: ["missing-link-id"],
+      now: NOW + 1_000,
+    }
+
+    const original = await deleteSavedLinksByIds(env.DB, user.id, command)
+    const replay = await deleteSavedLinksByIds(env.DB, user.id, {
+      ...command,
+      ids: [created.id ?? ""],
+      now: NOW + 2_000,
+    })
+
+    expect(original).toMatchObject({
+      success: true,
+      replayed: false,
+      deletedLinks: 0,
+      dataVersion: before,
+    })
+    expect(replay).toMatchObject({
+      success: true,
+      replayed: true,
+      deletedLinks: 0,
+      dataVersion: before,
+    })
+    const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
+    expect(snapshot.results.map((link) => link.id)).toEqual([created.id])
+    expect(await getDataVersion(env.DB, user.id)).toBe(before)
+  })
+
+  it("does not bump data_version when a bulk deletion matches no links", async () => {
+    const user = await createUser()
+    const before = await getDataVersion(env.DB, user.id)
+
+    const outcome = await deleteSavedLinksByIds(env.DB, user.id, {
+      operationId: "bulk-missing:remove",
+      ids: ["missing-link-id"],
+      now: NOW,
+    })
+
+    expect(outcome).toMatchObject({
+      success: true,
+      replayed: false,
+      deletedLinks: 0,
+      dataVersion: before,
+    })
+    expect(await getDataVersion(env.DB, user.id)).toBe(before)
+  })
+
+  it("does not bump data_version when bulk deletion matches an already-deleted link", async () => {
+    const user = await createUser()
+    const created = await createOrUpdateSavedLink(env.DB, user.id, {
+      meta: emptyMetadataJson(),
+      operationId: "bulk-already-deleted:create",
+      url: "https://example.com/bulk-already-deleted",
+      now: NOW,
+    })
+    await deleteSavedLinksByIds(env.DB, user.id, {
+      operationId: "bulk-already-deleted:first-remove",
+      ids: [created.id ?? ""],
+      now: NOW + 1_000,
+    })
+    const before = await getDataVersion(env.DB, user.id)
+
+    const outcome = await deleteSavedLinksByIds(env.DB, user.id, {
+      operationId: "bulk-already-deleted:retry",
+      ids: [created.id ?? ""],
+      now: NOW + 2_000,
+    })
+
+    expect(outcome).toMatchObject({
+      success: true,
+      replayed: false,
+      deletedLinks: 0,
+      dataVersion: before,
+    })
+    expect(await getDataVersion(env.DB, user.id)).toBe(before)
+  })
+
   it("replays a delete instead of reporting a missing link when a retry lands", async () => {
     const user = await createUser()
     const created = await createOrUpdateSavedLink(env.DB, user.id, {
