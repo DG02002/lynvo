@@ -22,25 +22,25 @@ overrides:
   ws: ^8.23.1
 
 catalog:
-  "@oxlint/plugins": ^1.95.0
-  "@cloudflare/vitest-plugin": ^1.10.0
-  "@cloudflare/workers-types": ^5.20261128.1
-  "@types/node": ^26.6.11
+  "@oxlint/plugins": ^1.97.0
+  "@cloudflare/vitest-plugin": ^1.11.3
+  "@cloudflare/workers-types": ^5.20261210.1
+  "@types/node": ^26.6.12
   cheerio: ^1.2.0
-  effect: ~4.1.7
-  evlog: ^2.37.1
-  hono: ^4.13.23
+  effect: ~4.2.1
+  evlog: ^2.40.1
+  hono: ^5.0.2
   husky: ^9.1.7
-  lint-staged: ^17.6.3
-  oxfmt: ^0.80.0
-  oxlint: ^1.95.0
+  lint-staged: ^17.7.0
+  oxfmt: ^0.82.0
+  oxlint: ^1.97.0
   oxlint-tsgolint: ^7.0.2009
-  sharp: ^0.35.5
-  tsx: ^4.23.15
+  sharp: ^0.35.6
+  tsx: ^4.23.16
   typescript: ^7.0.2
-  vite: ^8.4.0
+  vite: ^8.4.2
   vitest: ^5.1.2
-  wrangler: ^4.169.0
+  wrangler: ^4.173.1
 
 saveWorkspaceProtocol: rolling
 
