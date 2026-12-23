@@ -29,7 +29,7 @@ catalog:
   cheerio: ^1.2.0
   effect: ~4.1.7
   evlog: ^2.37.1
-  hono: ^4.13.23
+  hono: ^4.13.26
   husky: ^9.1.7
   lint-staged: ^17.6.3
   oxfmt: ^0.80.0
