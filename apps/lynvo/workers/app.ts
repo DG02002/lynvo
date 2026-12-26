@@ -193,6 +193,14 @@ app.onError((error, context) => {
   )
 })
 
+app.get("/healthz", (context) => {
+  return context.json({
+    ok: true,
+    service: "lynvo",
+    environment: context.env.ENVIRONMENT,
+  })
+})
+
 app.get("/api/version", (context) => {
   addRequestContext(context, { operation: "version_read" })
   return context.json(buildReleaseIdentity(context.env, __BUILD_TIME__))
