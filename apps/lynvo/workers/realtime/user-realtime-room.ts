@@ -100,6 +100,23 @@ interface RealtimeWebSocketSession {
   deviceName: string
 }
 
+const sendRealtimeMessage = (
+  sockets: Array<WebSocket>,
+  message: unknown
+): number => {
+  const serialized = JSON.stringify(message)
+  let delivered = 0
+  for (const socket of sockets) {
+    try {
+      socket.send(serialized)
+      delivered += 1
+    } catch {
+      continue
+    }
+  }
+  return delivered
+}
+
 const handleRealtimeDataChanged = async (
   context: DurableObjectState,
   request: Request
@@ -114,12 +131,9 @@ const handleRealtimeDataChanged = async (
     type: "data-changed",
     payload: { version: input.success.version },
   }
-  const serialized = JSON.stringify(message)
-  const sockets = context.getWebSockets()
-  for (const socket of sockets) {
-    socket.send(serialized)
-  }
-  return Response.json({ deliveredSocketCount: sockets.length })
+  return Response.json({
+    deliveredSocketCount: sendRealtimeMessage(context.getWebSockets(), message),
+  })
 }
 
 const handleRealtimeInboxNotification = async (
@@ -136,12 +150,12 @@ const handleRealtimeInboxNotification = async (
     type: "remote-inbox.changed",
     payload: {},
   }
-  const serialized = JSON.stringify(message)
-  const sockets = context.getWebSockets(input.success.receiverId)
-  for (const socket of sockets) {
-    socket.send(serialized)
-  }
-  return Response.json({ deliveredSocketCount: sockets.length })
+  return Response.json({
+    deliveredSocketCount: sendRealtimeMessage(
+      context.getWebSockets(input.success.receiverId),
+      message
+    ),
+  })
 }
 
 const handleRealtimeSessionRevocation = async (
@@ -259,7 +273,7 @@ const sendRealtimeSessionHello = (
           sessionId: session.sessionId,
           dataVersion,
         }
-  server.send(JSON.stringify(helloPayload))
+  sendRealtimeMessage([server], helloPayload)
 }
 
 const scheduleRealtimeSessionAlarm = async (

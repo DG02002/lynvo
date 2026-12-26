@@ -8,7 +8,6 @@ export const readSharedUrl = (form: FormData): string | null => {
         ? value.match(FIRST_URL)?.[0].replace(/[.,!?;:]+$/, "")
         : undefined
     if (match && match.length <= 4096 && URL.canParse(match)) {
-      void 0
       return new URL(match).href
     }
   }
@@ -25,16 +24,13 @@ export const decideShare = (input: {
   fetchSite: string | undefined
 }): ShareOutcome => {
   if (!input.url) {
-    const result = { kind: "redirect" as const, location: "/save" }
-    return result
+    return { kind: "redirect", location: "/save" }
   }
   const prefill = `#share=${encodeURIComponent(input.url)}`
   if (!input.signedIn) {
-    void 0
     return { kind: "redirect", location: `/auth/log-in${prefill}` }
   }
   if (input.fetchSite !== "none") {
-    void 0
     return { kind: "redirect", location: `/save${prefill}` }
   }
   return { kind: "save", url: input.url }

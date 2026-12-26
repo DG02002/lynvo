@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { Link, useLocation } from "react-router"
 
 import {
@@ -42,9 +43,25 @@ const SignIn = () => {
   const viewTransition = useViewTransition()
   const location = useLocation()
   const url = new URL(location.pathname + location.search, "https://lynvo.test")
-  const returnTo = normalizeReturnTo(
-    url.searchParams.get("redirect") ?? undefined
-  )
+  const sharing = location.hash.startsWith("#share=")
+  useEffect(() => {
+    if (sharing) {
+      try {
+        sessionStorage.setItem(
+          "lynvo:pending-share",
+          new URLSearchParams({
+            hash: location.hash.slice(1),
+            expires: String(Date.now() + 600_000),
+          }).toString()
+        )
+      } catch {
+        return
+      }
+    }
+  }, [location.hash, sharing])
+  const returnTo = sharing
+    ? "/save#pending-share"
+    : normalizeReturnTo(url.searchParams.get("redirect") ?? undefined)
   const errorReason = url.searchParams.get("error")
   const errorMessage = getSignInErrorMessage(errorReason)
 

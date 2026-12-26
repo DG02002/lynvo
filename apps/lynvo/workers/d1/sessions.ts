@@ -281,13 +281,19 @@ export const deleteStaleSessions = async (
   database: D1Database,
   now: number
 ): Promise<number> => {
-  const result = await database
-    .prepare(
-      "DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE expires_at <= ?1 OR revoked_at IS NOT NULL LIMIT ?2)"
-    )
-    .bind(now, SESSION_SWEEP_BATCH_SIZE)
-    .run()
-  return result.meta.changes ?? 0
+  const results = await database.batch([
+    database
+      .prepare(
+        "DELETE FROM sessions WHERE rowid IN (SELECT rowid FROM sessions WHERE expires_at <= ?1 LIMIT ?2)"
+      )
+      .bind(now, SESSION_SWEEP_BATCH_SIZE),
+    database
+      .prepare(
+        "DELETE FROM sessions WHERE rowid IN (SELECT rowid FROM sessions WHERE revoked_at IS NOT NULL LIMIT ?1)"
+      )
+      .bind(SESSION_SWEEP_BATCH_SIZE),
+  ])
+  return results.reduce((count, result) => count + result.meta.changes, 0)
 }
 
 export const createD1SessionCookie = (

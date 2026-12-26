@@ -49,7 +49,6 @@ export const DocumentLayout = ({
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
-        <script src="/init.js" />
         <script
           dangerouslySetInnerHTML={{
             __html: CLIENT_PROFILE_BOOTSTRAP_SCRIPT,

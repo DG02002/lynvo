@@ -1,6 +1,9 @@
 import { Result, Schema } from "effect"
 import { Hono } from "hono"
 import type { Context as HonoContext } from "hono"
+import { getFilenameFromUrl } from "~shared/link-title"
+
+import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
 
 import { extractHttpBasicCredential } from "../../app/lib/plugins/http-basic-credential"
 import { MediaArtworkRequestSchema } from "../../shared/api-contracts"
@@ -20,6 +23,7 @@ import { lookupMediaArtworkCached } from "../media-metadata/artwork-cache"
 import { addRequestContext } from "../request-logging"
 import type { RequestLoggingEnvironment } from "../request-logging"
 import { isSameOriginRequest } from "../same-origin"
+import { decideShare, readSharedUrl } from "../share"
 import { notifyAccountDataChangedSafely } from "./data-version-notification"
 import { getD1Database } from "./db"
 import { resetDocsSeedManagedUsage } from "./docs-seed-usage"
@@ -753,5 +757,52 @@ dataApp.post("/usage/docs-seed", async (context) => {
 export const registerD1DataRoutes = (
   app: Hono<RequestLoggingEnvironment>
 ): void => {
+  app.post("/api/share", async (context) => {
+    context.header("Cache-Control", "no-store")
+    const request = context.req.raw
+    if (
+      request.headers
+        .get("content-type")
+        ?.split(";")[0]
+        ?.trim()
+        .toLowerCase() !== "application/x-www-form-urlencoded"
+    ) {
+      return context.redirect("/save", 303)
+    }
+    const url = readSharedUrl(await request.formData())
+    if (!url) {
+      return context.redirect("/save", 303)
+    }
+    const preparation = await beginDataRequest(context, { mutating: false })
+    const outcome = decideShare({
+      url,
+      signedIn: isReadyDataRequest(preparation),
+      fetchSite: isSameOriginRequest(request)
+        ? context.req.header("Sec-Fetch-Site")
+        : undefined,
+    })
+    if (outcome.kind === "redirect") {
+      return context.redirect(outcome.location, 303)
+    }
+    if (!isReadyDataRequest(preparation)) {
+      return preparation.response
+    }
+    const response = await createOrUpdateLink({
+      context,
+      preparation,
+      body: {
+        operationId: crypto.randomUUID(),
+        url,
+        meta: JSON.stringify(
+          createLinkMetadata({ meta: { title: getFilenameFromUrl(url) } })
+        ),
+        extractionState: "queued",
+      },
+    })
+    return context.redirect(
+      response.ok ? "/save" : `/save#share=${encodeURIComponent(url)}`,
+      303
+    )
+  })
   app.route("/api/data", dataApp)
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
@@ -37,6 +37,38 @@ export function useLinkActions({
   setHighlightedId,
 }: UseLinkActionsProps) {
   const [url, setUrl] = useState("")
+  useEffect(() => {
+    const applyShare = () => {
+      try {
+        let params = new URLSearchParams(window.location.hash.slice(1))
+        if (window.location.hash === "#pending-share") {
+          const pending = new URLSearchParams(
+            sessionStorage.getItem("lynvo:pending-share") ?? ""
+          )
+          sessionStorage.removeItem("lynvo:pending-share")
+          if (!(Number(pending.get("expires")) > Date.now())) {
+            return
+          }
+          params = new URLSearchParams(pending.get("hash") ?? "")
+        }
+        const shared = params.get("share")
+        if (!shared || shared.length > 4096 || !/^https?:\/\//i.test(shared)) {
+          return
+        }
+        setUrl(new URL(shared).href)
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search
+        )
+      } catch {
+        return
+      }
+    }
+    applyShare()
+    window.addEventListener("hashchange", applyShare)
+    return () => window.removeEventListener("hashchange", applyShare)
+  }, [])
   const [error, setError] = useState<SavedLinkInteractionError | null>(null)
   const [extractionPreview, setExtractionPreview] =
     useState<ExtractionPreview | null>(null)

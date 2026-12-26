@@ -60,7 +60,6 @@ import {
   responseSecurityHeaders,
 } from "./response-security-headers"
 import { isSameOriginRequest } from "./same-origin"
-import { decideShare, readSharedUrl } from "./share"
 export { scheduled }
 export { UserRealtimeRoom } from "./realtime/user-realtime-room"
 export { AuthRateLimiter } from "./auth-rate-limiter"
@@ -200,24 +199,6 @@ app.get("/healthz", (context) => {
     service: "lynvo",
     environment: context.env.ENVIRONMENT,
   })
-})
-
-app.post("/api/share", async (context) => {
-  const form = await context.req.raw.formData()
-  const url = readSharedUrl(form)
-  const session = await resolveRequestSession(context.req.raw, context.env)
-  const outcome = decideShare({
-    url,
-    signedIn: session.kind === "authenticated",
-    fetchSite: context.req.header("Sec-Fetch-Site"),
-  })
-  if (outcome.kind === "save") {
-    return context.redirect(
-      `/save#share=${encodeURIComponent(outcome.url)}`,
-      303
-    )
-  }
-  return context.redirect(outcome.location, 303)
 })
 
 app.get("/api/version", (context) => {

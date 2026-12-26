@@ -176,7 +176,14 @@ describe("UserRealtimeRoom inbox notification", () => {
       typeof UserRealtimeRoom
     >
     Reflect.set(room, "ctx", {
-      getWebSockets: () => Array.from({ length: count }, () => ({ send })),
+      getWebSockets: () => [
+        {
+          send: () => {
+            throw new Error("closed")
+          },
+        },
+        ...Array.from({ length: count }, () => ({ send })),
+      ],
     })
 
     const response = await room.fetch(
@@ -202,7 +209,14 @@ describe("UserRealtimeRoom data-changed broadcast", () => {
       typeof UserRealtimeRoom
     >
     Reflect.set(room, "ctx", {
-      getWebSockets: () => Array.from({ length: count }, () => ({ send })),
+      getWebSockets: () => [
+        {
+          send: () => {
+            throw new Error("closed")
+          },
+        },
+        ...Array.from({ length: count }, () => ({ send })),
+      ],
     })
 
     const response = await room.fetch(

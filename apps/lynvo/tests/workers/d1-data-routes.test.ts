@@ -67,6 +67,38 @@ const emptyMetadataJson = () =>
   })
 
 describe("d1 data routes", () => {
+  it("persists only authenticated native shares", async () => {
+    const user = await createUser()
+    const session = await createSessionFor(user.id)
+    const url = "https://example.com/video.mp4"
+    for (const [site, origin, saved] of [
+      ["cross-site", "https://other.test", false],
+      ["none", "https://other.test", false],
+      ["none", "https://lynvo.test", true],
+    ] as const) {
+      const response = await dispatchRequest(
+        new Request("https://lynvo.test/api/share", {
+          method: "POST",
+          headers: {
+            Cookie: `lynvo_session=${session.id}`,
+            Origin: origin,
+            "Sec-Fetch-Site": site,
+          },
+          body: new URLSearchParams({ url }),
+        }),
+        env
+      )
+      expect(response.status).toBe(303)
+      expect(response.headers.get("location")).toBe(
+        saved ? "/save" : `/save#share=${encodeURIComponent(url)}`
+      )
+      expect(
+        await env.DB.prepare("SELECT url FROM links WHERE user_id = ?")
+          .bind(user.id)
+          .first("url")
+      ).toBe(saved ? url : null)
+    }
+  })
   it("accepts requests without a cookie in local no-auth mode", async () => {
     // SAFETY: This fixture provides the local Worker bindings needed by the route.
     const response = await dispatchRequest(
@@ -99,13 +131,16 @@ describe("d1 data routes", () => {
     expect(body.failure.kind).toBe("session-expired")
   })
 
-  it("rejects cross-origin mutations with a csrf failure", async () => {
+  it.each([
+    new Headers({ Origin: "https://evil.example" }),
+    new Headers({ "Sec-Fetch-Site": "cross-site" }),
+  ])("rejects cross-origin mutations with a csrf failure", async (headers) => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
     const response = await dispatchRequest(
       dataApiRequest("/api/data/links/clear", session, {
         method: "POST",
-        headers: { Origin: "https://evil.example" },
+        headers,
       }),
       env
     )

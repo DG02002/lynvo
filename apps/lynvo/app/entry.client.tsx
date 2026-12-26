@@ -11,7 +11,7 @@ startTransition(() => {
   )
 })
 
-if ("serviceWorker" in navigator) {
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const registration = navigator.serviceWorker.register("/sw.js")
   void registration.catch(() => undefined)
 }

@@ -1,23 +1,15 @@
-const CACHE = "lynvo-shell-v1"
-const SHELLS = ["/", "/save", "/settings"]
-const shellFor = (path) =>
-  SHELLS.find((root) => path === root || path.startsWith(`${root}/`))
+const CACHE = "lynvo-assets-v2"
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELLS)))
+  event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            .filter((name) => name.startsWith("lynvo-shell-") && name !== CACHE)
-            .map((name) => caches.delete(name))
-        )
-      )
+    (async () => {
+      await caches.delete("lynvo-shell-v1")
+      await self.clients.claim()
+    })()
   )
 })
 
@@ -26,19 +18,36 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url)
   if (
     request.method !== "GET" ||
+    request.mode === "navigate" ||
     url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api/")
+    !url.pathname.startsWith("/assets/") ||
+    url.search ||
+    request.headers.has("range")
   ) {
     return
   }
-  const key = request.mode === "navigate" ? shellFor(url.pathname) : undefined
-  if (!key) {
-    return
-  }
   event.respondWith(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.match(key))
-      .then((hit) => hit ?? fetch(request))
+    (async () => {
+      const cache = await caches.open(CACHE).catch(() => null)
+      const hit = await cache?.match(request)
+      if (hit) {
+        return hit
+      }
+      const response = await fetch(request)
+      const policy = response.headers.get("cache-control") ?? ""
+      if (
+        cache &&
+        response.status === 200 &&
+        !response.redirected &&
+        /\bimmutable\b/i.test(policy) &&
+        !/private|no-store/i.test(policy) &&
+        !response.headers.get("content-type")?.includes("text/html")
+      ) {
+        event.waitUntil(
+          cache.put(request, response.clone()).catch(() => undefined)
+        )
+      }
+      return response
+    })()
   )
 })
