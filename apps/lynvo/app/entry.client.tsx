@@ -10,3 +10,8 @@ startTransition(() => {
     </StrictMode>
   )
 })
+
+if ("serviceWorker" in navigator) {
+  const registration = navigator.serviceWorker.register("/sw.js")
+  void registration.catch(() => undefined)
+}
