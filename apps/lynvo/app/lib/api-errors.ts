@@ -16,7 +16,7 @@ const apiErrorCodeSchema = choices([
   "service_unavailable",
 ])
 
-export const apiErrorResponseSchema = struct({
+const apiErrorResponseSchema = struct({
   code: apiErrorCodeSchema,
   error: nonempty,
   retryable: optional(flag),
@@ -24,8 +24,6 @@ export const apiErrorResponseSchema = struct({
 })
 
 export type ApiErrorCode = typeof apiErrorCodeSchema.Type
-export type ApiErrorResponse = typeof apiErrorResponseSchema.Type
-
 interface ApiResponseErrorDetails {
   code: ApiErrorCode | "unknown"
   message: string
@@ -51,10 +49,6 @@ export class ApiResponseError extends Error {
     this.requestId = requestId
   }
 }
-
-export const createApiErrorResponse = (
-  error: ApiErrorResponse
-): ApiErrorResponse => apiErrorResponseSchema.parse(error)
 
 export const readApiResponseError = async (
   response: Response,

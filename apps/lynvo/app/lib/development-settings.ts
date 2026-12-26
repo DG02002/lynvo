@@ -1,11 +1,9 @@
 import { getCookieValueFromHeader } from "./auth-cookie"
 import { readStorageItem, writeStorageItem } from "./browser-storage"
 
-export const DEVELOPMENT_TVBRO_UI_STORAGE_KEY = "lynvo:development:tvbro-ui"
-export const DEVELOPMENT_FREEZE_USAGE_STORAGE_KEY =
-  "lynvo:development:freeze-usage"
-export const DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME =
-  "lynvo-development-freeze-usage"
+const DEVELOPMENT_TVBRO_UI_STORAGE_KEY = "lynvo:development:tvbro-ui"
+const DEVELOPMENT_FREEZE_USAGE_STORAGE_KEY = "lynvo:development:freeze-usage"
+const DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME = "lynvo-development-freeze-usage"
 const DEVELOPMENT_SETTINGS_EVENT = "lynvo:development-settings-changed"
 
 const DEVELOPMENT_PREFERENCE_MAX_AGE_SECONDS = 31_536_000

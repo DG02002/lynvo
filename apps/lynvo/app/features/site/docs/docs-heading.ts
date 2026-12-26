@@ -1,4 +1,4 @@
-export const removeHtmlLikeTags = (heading: string) => {
+const removeHtmlLikeTags = (heading: string) => {
   let isInsideTag = false
   let tagContent = ""
   let textWithoutTags = ""
@@ -31,7 +31,7 @@ export const removeHtmlLikeTags = (heading: string) => {
   return isInsideTag ? textWithoutTags + tagContent : textWithoutTags
 }
 
-export const createHeadingId = (heading: string) =>
+const createHeadingId = (heading: string) =>
   removeHtmlLikeTags(
     heading
       .toLowerCase()

@@ -43,6 +43,7 @@ import {
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
+import { highlightCodeBlock } from "./code-highlighter"
 import { getDocumentationImageAsset } from "./docs-image-assets"
 import { DocsZoomableFigure } from "./screenshot-zoom"
 
@@ -165,7 +166,7 @@ const subscribeToLocationHash = (onHashChange: () => void) => {
 
 const getLocationHash = () => window.location.hash
 
-export function DocsFaq({
+function DocsFaq({
   question,
   children,
 }: {
@@ -291,14 +292,20 @@ function DocsInstallApps({ apps }: { apps?: string }) {
   )
 }
 
-export function DocsScreenshot({ name, alt }: { name: string; alt: string }) {
+function DocsScreenshot({ name, alt }: { name: string; alt: string }) {
   const image = getDocumentationImageAsset(name)
 
   if (!image) {
     throw new Error(`Documentation screenshot asset is missing: ${name}`)
   }
 
-  return <DocsZoomableFigure alt={alt} source={image.source} />
+  return (
+    <DocsZoomableFigure
+      alt={alt}
+      avifSrcSet={image.avifSrcSet}
+      source={image.source}
+    />
+  )
 }
 
 const copyWithTextArea = (value: string) => {
@@ -566,6 +573,9 @@ const DocsLink = ({
     </a>
   )
 
+const attachHighlighter = (block: HTMLPreElement | null) =>
+  block ? highlightCodeBlock(block) : undefined
+
 export const docsComponents: MDXComponents = {
   DocSection,
   CodeBlock,
@@ -609,12 +619,10 @@ export const docsComponents: MDXComponents = {
     )
   },
   a: DocsLink,
-  // rehype-shiki supplies the nested code element and token markup, so
-  // CodeBlockContent would add another code element around that markup. Keep
-  // the Shiki pre focusable and give it its own inset focus ring.
   pre: ({ className, ...props }: ComponentProps<"pre">) => (
     <pre
       {...props}
+      ref={attachHighlighter}
       dir="ltr"
       role="region"
       aria-label="Code example"

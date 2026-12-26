@@ -20,10 +20,10 @@ export const HomeHero = () => (
   >
     <div className={cn(PAGE_GUTTER_CLASS, "relative z-10 w-full")}>
       <div className="flex max-w-4xl flex-col gap-4">
-        <h1 className="t-stagger-line t-stagger-line--2 mt-8 text-balance text-5xl font-normal md:text-7xl lg:text-display">
+        <h1 className="mt-8 text-balance text-5xl font-normal md:text-7xl lg:text-display">
           Save it here. Open it in an Android player.
         </h1>
-        <p className="t-stagger-line t-stagger-line--3 mt-2 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
+        <p className="t-stagger-line t-stagger-line--2 mt-2 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
           Use Lynvo in any browser to save supported links to your Library. Then
           open them in an Android player on Android TV, an Android phone, or an
           Android tablet.
@@ -39,7 +39,6 @@ export const HomeHero = () => (
       phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
       desktopSizes="100vw"
       phoneSizes="100vw"
-      loading="eager"
       fetchPriority="high"
     />
     <HomeScreenshotPicture
@@ -50,7 +49,6 @@ export const HomeHero = () => (
       phoneHeight={HERO_PHONE_IMAGE_HEIGHT}
       desktopSizes="100vw"
       phoneSizes="100vw"
-      loading="eager"
       fetchPriority="high"
     />
   </section>

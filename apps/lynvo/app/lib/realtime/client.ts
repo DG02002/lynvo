@@ -18,7 +18,7 @@ import type {
 
 export type RealtimeStatus = "connecting" | "connected" | "offline"
 
-export interface ExtractionProgress {
+interface ExtractionProgress {
   readonly step: string
   readonly resolvedCount: number
 }
@@ -27,14 +27,14 @@ export const pageReceiverId = crypto.randomUUID()
 
 export const realtimeStatusStore =
   createExternalStore<RealtimeStatus>("connecting")
-export const receiversStore = createExternalStore<ReadonlyArray<Receiver>>([])
+const receiversStore = createExternalStore<ReadonlyArray<Receiver>>([])
 export const serverPlayerPreferencesStore = createExternalStore<
   PlayerPreferences | undefined
 >(undefined)
 export const serverBuildTimeStore = createExternalStore<string | undefined>(
   undefined
 )
-export const extractionProgressStore = createExternalStore<
+const extractionProgressStore = createExternalStore<
   ReadonlyMap<string, ExtractionProgress>
 >(new Map())
 

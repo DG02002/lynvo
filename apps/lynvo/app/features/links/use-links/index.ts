@@ -30,7 +30,5 @@ export {
   libraryActions,
   libraryStore,
   refreshLibrary,
-  restoreLibrary,
   startLibrary,
 } from "./library"
-export type { LinksActions, UpdateLinksOptions } from "./actions"

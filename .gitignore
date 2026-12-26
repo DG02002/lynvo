@@ -17,6 +17,8 @@ dist/
 # Generated Wrangler runtime types (cf-typegen); never committed
 .cloudflare/
 apps/lynvo/.screenshots/intermediates/
+apps/lynvo/.screenshots/font-diff/
+apps/lynvo/.screenshots/font-control/
 
 .env*
 !.env.example

@@ -14,8 +14,8 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { sitePaths } from "~/lib/paths"
 
-import { UserMenuTrigger } from "./user-menu"
-import type { UserMenuProps } from "./user-menu"
+import { UserMenuTrigger } from "./user-menu-trigger"
+import type { UserMenuProps } from "./user-menu-trigger"
 
 const UserDropdown = ({
   onRemotePlay,

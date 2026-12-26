@@ -16,7 +16,7 @@ import {
 import { SavedLinkApiRecordSchema } from "./api-contracts"
 import { playerPreferencesSchema } from "./player-preferences"
 
-export const receiverSchema = struct({
+const receiverSchema = struct({
   id: nonempty,
   receiverId: nonempty,
   sessionId: nonempty,
@@ -25,14 +25,9 @@ export const receiverSchema = struct({
   controls: optional(nonempty),
 })
 
-export const settingsScopeSchema = choices([
-  "plugins",
-  "proxy",
-  "storage",
-  "player",
-])
+const settingsScopeSchema = choices(["plugins", "proxy", "storage", "player"])
 
-export const syncOpSchema = union([
+const syncOpSchema = union([
   struct({
     kind: literal("links"),
     upsert: list(SavedLinkApiRecordSchema),
@@ -139,7 +134,6 @@ export const clientMessageSchema = union([
 ])
 
 export type Receiver = typeof receiverSchema.Type
-export type SettingsScope = typeof settingsScopeSchema.Type
 export type SyncOp = typeof syncOpSchema.Type
 export type SyncState = typeof syncStateSchema.Type
 export type RemotePlaybackIntent = typeof remotePlaybackIntentSchema.Type

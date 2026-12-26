@@ -13,7 +13,7 @@ export interface PageHeadInput {
   readonly type?: "website" | "article"
 }
 
-export const toCanonicalPath = (pathname: string): string =>
+const toCanonicalPath = (pathname: string): string =>
   pathname === "/" ? pathname : pathname.replace(/\/+$/, "")
 
 export const pageHead = ({

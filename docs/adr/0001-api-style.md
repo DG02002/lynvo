@@ -1,5 +1,8 @@
 # Use Effect HttpApi for new JSON endpoints
 
-Effect HttpApi owns every new JSON endpoint and its payload schemas, session and CSRF middleware, versioned responses, and error-to-status mapping. Existing `/api/data/*` routes migrate incrementally, while Hono remains the edge shell for SSR, WebSocket upgrades, security headers, request logging, rate limits, and redirect or HTML auth flows.
+Superseded by [ADR 0002](0002-security-and-session-model.md).
 
-Edge rate limiting: the Effect API mutation groups are limited in the Hono shell because no Cloudflare WAF rule covers them. The limiter fails closed with `503` when unavailable. The realtime handshake remains fail-open because its limiter protects a latency optimization, not a mutation.
+Effect, its HTTP API layer and the server-rendered app were removed. The Worker
+now has one plain Hono router in `apps/lynvo/workers/index.ts`, and request
+bodies are checked with the small decoders from
+`@dg02002/lynvo-plugin-server-protocol/decoder`.

@@ -141,7 +141,6 @@ export const HomeViewsSection = () => {
                   phoneHeight={1848}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
-                  loading="lazy"
                 />
                 <HomeScreenshotPicture
                   name={capture}
@@ -151,7 +150,6 @@ export const HomeViewsSection = () => {
                   phoneHeight={1848}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
-                  loading="lazy"
                 />
               </div>
             )

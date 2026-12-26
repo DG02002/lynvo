@@ -145,13 +145,14 @@ export const PrivacyPolicyContent = () => (
 
     <PolicySection title="3. Cookies and browser storage">
       <p>
-        Lynvo uses cookies required for sign-in, request security, and your
-        theme choice. Your browser may also store the following items:
+        Lynvo uses cookies required for sign-in and request security. Your
+        browser may also store the following items:
       </p>
       <ul className="list-disc pl-6">
         <li>Theme and player preferences</li>
         <li>A local cache of synchronized saved-link records</li>
-        <li>Remote Play session and paired-device details</li>
+        <li>Your account name and email address, until you sign out</li>
+        <li>The selected Remote Play device</li>
       </ul>
       <p>
         These items support the current browser session, preserve local
@@ -192,7 +193,7 @@ export const PrivacyPolicyContent = () => (
       <ul className="list-disc pl-6">
         <li>
           <strong className="text-foreground">Cloudflare:</strong> website
-          hosting and delivery through Workers, the D1 database that stores
+          hosting and delivery through Workers, the databases that store
           accounts, settings, and saved links, request security, rate limiting,
           and real-time connections. Cloudflare may process IP addresses,
           traffic-routing data, system-configuration information, request data,

@@ -26,7 +26,7 @@ const statusMessageSchema = struct({
   status: choices(["pending", "authorized", "consumed", "expired"]),
 })
 
-export type DevicePairingState =
+type DevicePairingState =
   | { readonly phase: "loading" }
   | { readonly phase: "pending"; readonly code: string }
   | { readonly phase: "approved" }

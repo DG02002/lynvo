@@ -3,6 +3,8 @@ import { Suspense } from "react"
 import { lazySection } from "~/components/lazy-section"
 import { HomeHero } from "~/features/site/home/home-hero"
 
+import "../home/home.css"
+
 const loadClosingSections = () =>
   import("~/features/site/home/home-closing-sections")
 const loadMiddleSections = () => import("~/features/site/home/home-sections")

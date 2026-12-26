@@ -171,18 +171,7 @@ export const getMediaArtworkSnapshotForKey = (
   return mediaArtworkResults.get(key)
 }
 
-export const seedMediaArtwork = (
-  key: string,
-  value: MediaArtworkResult
-): void => {
-  if (mediaArtworkResults.get(key)) {
-    return
-  }
-  mediaArtworkResults.set(key, value)
-  notifyMediaArtworkListeners(key)
-}
-
-export const getMediaArtworkForKey = (
+const getMediaArtworkForKey = (
   key: string
 ): MediaArtworkResult | null | undefined => {
   const snapshot = getMediaArtworkSnapshotForKey(key)

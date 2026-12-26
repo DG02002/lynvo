@@ -1133,18 +1133,3 @@ export const lookupArtwork = (
     ? lookupTvArtwork(adapter, request)
     : lookupMovieArtwork(adapter, request)
 }
-
-export const mediaArtworkOutcomeToResult = (
-  outcome: MediaArtworkLookupOutcome
-): MediaArtworkResult => {
-  if (outcome.status === "resolved") {
-    return outcome.result
-  }
-  if (outcome.status === "failed") {
-    return { failed: true }
-  }
-  if (outcome.candidates) {
-    return { candidates: outcome.candidates }
-  }
-  return {}
-}

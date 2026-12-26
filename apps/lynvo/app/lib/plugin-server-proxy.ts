@@ -1,4 +1,4 @@
-export const SCRAPE_DO_PROXY_PROVIDER = "scrape-do" as const
+const SCRAPE_DO_PROXY_PROVIDER = "scrape-do" as const
 
 export type SupportedProxyProvider = typeof SCRAPE_DO_PROXY_PROVIDER
 

@@ -17,7 +17,7 @@ export interface PlaybackTargets {
   readonly playHere: (intent: RemotePlaybackIntent) => PlaybackHandoffResult
 }
 
-export const createPlayLink =
+const createPlayLink =
   ({ lock, isRemote, playRemotely, playHere }: PlaybackTargets) =>
   async (target: string | ExtractedLink): Promise<PlaybackHandoffResult> => {
     if (!lock.tryLock()) {
@@ -44,8 +44,6 @@ export const createPlayLink =
   }
 
 const lock = createPlaybackLock({ now: () => performance.now() })
-
-export const releasePlaybackLock = lock.release
 
 export const playLink = createPlayLink({
   lock,

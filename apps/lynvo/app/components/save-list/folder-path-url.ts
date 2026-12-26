@@ -50,7 +50,7 @@ export const parseFolderPath = (search: string): ParsedFolderPath => {
 
 // The value is URI-encoded once so that URLSearchParams decodes it back to the
 // escaped path; the "/" separators stay readable in the URL.
-export const encodeFolderPath = (folderPath: Array<FolderLevel>): string =>
+const encodeFolderPath = (folderPath: Array<FolderLevel>): string =>
   folderPath
     .map((folder) => encodeURIComponent(escapeFolderId(folder.id)))
     .join("/")

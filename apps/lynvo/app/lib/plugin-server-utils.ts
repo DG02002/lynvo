@@ -1,8 +1,4 @@
-import { matchPluginServerUrl } from "@dg02002/lynvo-plugin-server-protocol"
-import type {
-  MediaNode,
-  PluginServerMatcher,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import type { MediaNode } from "@dg02002/lynvo-plugin-server-protocol"
 import {
   literal,
   struct,
@@ -10,11 +6,6 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { ExtractedLink } from "~/features/links/types"
-
-export const matchUrl = (
-  targetUrl: string,
-  matchers: ReadonlyArray<PluginServerMatcher>
-): boolean => matchPluginServerUrl(targetUrl, matchers)
 
 const getNodeIdentityValue = (node: MediaNode) => {
   if (node.id !== undefined && node.id !== null) {
@@ -158,9 +149,6 @@ const mapNode = (node: MediaNode, treePath: string): ExtractedLink => {
   }
   return mapPlayableNode(node, treePath)
 }
-
-export const mapNodeToExtractedLink = (node: MediaNode): ExtractedLink =>
-  mapNode(node, "0")
 
 export const mapNodesToExtractedLinks = (
   nodes: ReadonlyArray<MediaNode>

@@ -49,7 +49,7 @@ export const isPlayableHttpLink = (link: ExtractedLink): boolean =>
   link.url !== undefined &&
   /^https?:\/\//i.test(link.url)
 
-export const getSinglePlayableMirror = (
+const getSinglePlayableMirror = (
   mirrors: ReadonlyArray<ExtractedLink>
 ): ExtractedLink | undefined =>
   mirrors.length === 1 && isPlayableHttpLink(mirrors[0])

@@ -1,9 +1,8 @@
 import { lazy, useState } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
-import { endSession, signOut } from "~/lib/account-session"
+import { signOut } from "~/lib/account-session"
 import { useSessionUser } from "~/lib/session-store"
-import { showErrorToast } from "~/lib/toast-notifications"
 
 import { UserNavActions } from "./user-nav-actions"
 
@@ -12,18 +11,6 @@ const LogoutDialog = lazy(() =>
     default: module.LogoutDialog,
   }))
 )
-
-const handleLogout = async () => {
-  try {
-    await signOut()
-    endSession("/")
-  } catch {
-    showErrorToast({
-      title: "Couldn’t sign out",
-      description: "Check the connection, then try again.",
-    })
-  }
-}
 
 export const HeaderAccountControls = ({
   showSaveAction,
@@ -53,7 +40,7 @@ export const HeaderAccountControls = ({
           open={logoutDialogOpen}
           onOpenChange={setLogoutDialogOpen}
           email={user.email}
-          onLogout={() => void handleLogout()}
+          onLogout={() => void signOut()}
         />
       </LazyWhen>
     </>

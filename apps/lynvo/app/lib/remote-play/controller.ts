@@ -235,5 +235,3 @@ export const createRemotePlayController = ({
     },
   }
 }
-
-export type RemotePlayController = ReturnType<typeof createRemotePlayController>

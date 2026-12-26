@@ -115,7 +115,7 @@ export interface PlayableMedia {
   readonly title?: string
 }
 
-export const buildIntentUrl = (
+const buildIntentUrl = (
   { url, title }: PlayableMedia,
   player?: Pick<PlayerDefinition, "packageName">
 ): string => {

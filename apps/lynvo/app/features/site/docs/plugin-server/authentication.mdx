@@ -31,15 +31,17 @@ LYNVO_PLUGIN_SERVER_API_KEY=YOUR_LOCAL_PLUGIN_SERVER_API_KEY
 
 </CodeBlock>
 
-Keep `.dev.vars` out of version control; the template already ignores it. To configure the production key as a Cloudflare secret, run:
+Keep `.dev.vars` out of version control; the template already ignores it. Put the production key in a separate file, which the template also ignores:
 
-<CodeBlock label="Terminal">
+<CodeBlock label=".dev.vars.production">
 
-```sh
-pnpm wrangler secret put LYNVO_PLUGIN_SERVER_API_KEY
+```dotenv
+LYNVO_PLUGIN_SERVER_API_KEY=YOUR_PRODUCTION_PLUGIN_SERVER_API_KEY
 ```
 
 </CodeBlock>
+
+The first [deployment](/developer/deployment) uploads this file as a Cloudflare secret.
 
 Never place the key in a manifest, URL, response body, browser bundle, or log. A rejected key produces an `AUTH_INVALID` error with HTTP status 401:
 

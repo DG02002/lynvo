@@ -57,7 +57,7 @@ const SETUP_CODES = new Set([
   "INVALID_PASSWORD",
 ])
 
-export const describeExtractionError = (
+const describeExtractionError = (
   error: Pick<ExtractionError, "message" | "status">,
   url: string
 ): string => {
@@ -99,7 +99,7 @@ const findOnlyMirror = (
     ? links.find((link) => isMirrorResolvableMediaNode(link) && !link.copyOnly)
     : undefined
 
-export interface RunnerClock {
+interface RunnerClock {
   readonly now: () => number
   readonly sleep: (delayMs: number) => Promise<void>
   readonly random: () => number
@@ -126,7 +126,7 @@ interface Run {
   readonly operationId: string
   readonly startedAt: number
   nextPageAt: number
-  hasFirstPlayable: boolean
+  firstPlayableMs?: number
   readonly signal: AbortSignal
 }
 
@@ -158,7 +158,6 @@ export class LinkRunner {
       operationId: `link:${claim.id}:${claim.leaseExpiresAt}`,
       startedAt: clock.now(),
       nextPageAt: 0,
-      hasFirstPlayable: false,
       signal: AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
     }
     this.progress(claim.id, { state: "running", step: "Opening the source" })
@@ -191,6 +190,8 @@ export class LinkRunner {
       if (settled) {
         this.progress(claim.id, { state: "failed", step: "Finished" })
       }
+    } finally {
+      enrichEvent({ firstPlayableMs: run.firstPlayableMs })
     }
   }
 
@@ -247,7 +248,7 @@ export class LinkRunner {
         nodeCount: result.links.length,
       })
     )
-    this.recordFirstPlayable(run)
+    run.firstPlayableMs ??= this.input.clock.now() - run.startedAt
     enrichEvent({ nodeCount: result.links.length })
     if (settled) {
       this.progress(claim.id, {
@@ -319,22 +320,13 @@ export class LinkRunner {
     }
   }
 
-  private recordFirstPlayable = (run: Run): void => {
-    if (!run.hasFirstPlayable) {
-      run.hasFirstPlayable = true
-      enrichEvent({
-        firstPlayableMs: this.input.clock.now() - run.startedAt,
-      })
-    }
-  }
-
   private showFirstPages = (run: Run, links: Array<ExtractedLink>): void => {
     const { clock, library } = this.input
     if (clock.now() < run.nextPageAt) {
       return
     }
     run.nextPageAt = clock.now() + PAGE_INTERVAL_MS
-    this.recordFirstPlayable(run)
+    run.firstPlayableMs ??= clock.now() - run.startedAt
     library.showFirstPages(run.claim, links)
     this.progress(run.claim.id, {
       state: "running",

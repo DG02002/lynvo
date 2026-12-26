@@ -5,6 +5,8 @@ import { PageTableOfContents } from "~/components/page-table-of-contents"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import "~/typeset.css"
+
 const createPolicySectionId = (title: string) =>
   title
     .toLowerCase()

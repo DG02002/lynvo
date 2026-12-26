@@ -32,7 +32,7 @@ interface Pairing {
   readonly isExchanged?: boolean
 }
 
-export interface PairingSummary {
+interface PairingSummary {
   readonly status: "pending" | "authorized" | "consumed"
   readonly deviceName: string
   readonly expiresAt: number

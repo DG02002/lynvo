@@ -23,7 +23,7 @@ const INFO_TIMEOUT_MS = 10_000
 const UNAVAILABLE_MESSAGE =
   "Scrape.do account information is unavailable. Try again."
 
-export const PROXY_BALANCE_REFRESH_MS = 6 * 60 * 60 * 1000
+const PROXY_BALANCE_REFRESH_MS = 6 * 60 * 60 * 1000
 
 const accountInfoSchema = struct({
   IsActive: flag,
@@ -55,7 +55,7 @@ const decodeAccountInfo = (body: string) => {
   }
 }
 
-export const readScrapeDoBalance = async (token: string): Promise<Balance> => {
+const readScrapeDoBalance = async (token: string): Promise<Balance> => {
   let response: Response
   let body: string
   try {
@@ -217,7 +217,9 @@ export class ProxyKeys {
     this.store.sql.exec<ProxyRow>("SELECT * FROM proxy_providers").toArray()[0]
 
   private readBalance = async (token: string): Promise<Balance> =>
-    isDevelopmentAuthEnabled(this.env) && token === DOCS_SEED_PROXY_KEY
+    import.meta.env.DEV &&
+    isDevelopmentAuthEnabled(this.env) &&
+    token === DOCS_SEED_PROXY_KEY
       ? DOCS_SEED_PROXY_BALANCE
       : await readScrapeDoBalance(token)
 }

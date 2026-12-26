@@ -13,6 +13,8 @@ const environment = {
   LYNVO_BUILD_TIME: process.env.LYNVO_BUILD_TIME ?? new Date().toISOString(),
 }
 
+const modeArguments = process.argv.slice(2)
+
 const run = (arguments_: ReadonlyArray<string>): void => {
   const { status, error } = spawnSync(process.execPath, arguments_, {
     cwd: appDirectory,
@@ -27,7 +29,7 @@ const run = (arguments_: ReadonlyArray<string>): void => {
   }
 }
 
-run([viteCli, "build", "--logLevel", "warn"])
+run([viteCli, "build", "--logLevel", "warn", ...modeArguments])
 run([
   viteCli,
   "build",
@@ -35,5 +37,6 @@ run([
   "vite.prerender.config.ts",
   "--logLevel",
   "warn",
+  ...modeArguments,
 ])
 run([path.join(appDirectory, "scripts/prerender.ts")])

@@ -91,8 +91,8 @@ const MAX_ARTWORK_REQUESTS = 12
 const SOCKET_MESSAGE_LIMIT = 4096
 const DEVICE_NAME_LIMIT = 80
 
-export const REVOKED_SOCKET_CODE = 4001
-export const ERASED_SOCKET_CODE = 4401
+const REVOKED_SOCKET_CODE = 4001
+const ERASED_SOCKET_CODE = 4401
 
 export type AccountState = "ready" | "account_gone"
 

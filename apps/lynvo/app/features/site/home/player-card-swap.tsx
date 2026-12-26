@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react"
 
+import { AvifPicture } from "~/components/avif-picture"
 import type { CSSVariableStyle } from "~/lib/style"
 
-import { HOME_PLAYERS } from "./home-players"
+import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
 
 // The initial slot placement travels through custom properties so the
@@ -380,14 +381,18 @@ export const PlayerCardSwap = () => {
             style={slotStyle}
           >
             <div className="player-card-swap__preview">
-              <img
-                src={`${player.preview}.webp`}
+              <AvifPicture
+                avifSrcSet={player.previewAvif}
+                sizes={PLAYER_PREVIEW_SIZES}
+                src={player.preview}
                 loading="lazy"
                 alt={`${player.name} interface preview`}
                 className="size-full bg-black object-contain"
               />
-              <img
-                src={`${player.preview}.webp`}
+              <AvifPicture
+                avifSrcSet={player.previewAvif}
+                sizes={PLAYER_PREVIEW_SIZES}
+                src={player.preview}
                 alt=""
                 aria-hidden="true"
                 loading="lazy"

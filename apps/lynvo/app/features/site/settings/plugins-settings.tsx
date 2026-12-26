@@ -464,7 +464,7 @@ const EMPTY_PLUGIN_SERVER_FORM: CustomPluginServerFormValues = {
   apiKey: "",
 }
 
-export const CustomPluginServersSection = ({
+const CustomPluginServersSection = ({
   pluginServers,
   requestOrigin,
   isAddPluginServerOpen,

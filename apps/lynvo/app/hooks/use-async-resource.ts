@@ -39,14 +39,6 @@ const getCacheEntry = <Result>(
     | undefined
 }
 
-export const clearAsyncResourceCache = (cacheKey?: string): void => {
-  if (cacheKey) {
-    asyncResourceCache.delete(cacheKey)
-    return
-  }
-  asyncResourceCache.clear()
-}
-
 export const clearAsyncResourceCacheWhere = (
   predicate: (cacheKey: string) => boolean
 ): void => {

@@ -42,7 +42,7 @@ const removeShellHead = (): void => {
   }
 }
 
-const startApp = async (): Promise<void> => {
+export const startApp = async (): Promise<void> => {
   recoverFromMissingChunks()
   applyTheme()
   followSystemTheme()
@@ -73,5 +73,3 @@ const startApp = async (): Promise<void> => {
   removeShellHead()
   createRoot(container).render(app)
 }
-
-await startApp()

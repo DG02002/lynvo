@@ -42,10 +42,8 @@ import {
   GalleryCardArtworkFrame,
   GalleryCardArtworkGloss,
 } from "./gallery-card-artwork-frame"
-import {
-  createGalleryGroupArtworkSetter,
-  GalleryGroupMenu,
-} from "./gallery-group-menu"
+import { GalleryGroupMenu } from "./gallery-group-menu"
+import { createGalleryGroupArtworkSetter } from "./gallery-group-menu-trigger"
 import { getGallerySaveItemAriaLabel } from "./item-aria-label"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { SaveDateGroupSection } from "./save-date-group-heading"
@@ -264,8 +262,14 @@ const getGallerySingleItemState = (
     statusSpec,
   }
 }
+const getSavedArtwork = (items: GalleryGroup["items"]) =>
+  items.find((item) => item.artwork?.posterPath)?.artwork
+
 const useGalleryCardArtwork = (group: GalleryGroup) => {
-  const artworkLookup = useMediaArtworkLookup(group.artworkRequest)
+  const artworkLookup = useMediaArtworkLookup(
+    group.artworkRequest,
+    getSavedArtwork(group.items)
+  )
   const artwork = artworkLookup.artwork ?? undefined
   const cardTitle = artwork?.collection?.title ?? group.displayTitle
   return { artworkLookup, artwork, cardTitle }

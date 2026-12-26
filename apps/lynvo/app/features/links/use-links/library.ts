@@ -61,7 +61,7 @@ const schedulePersist = (): void => {
   }
 }
 
-export const restoreLibrary = (): void => {
+const restoreLibrary = (): void => {
   const userId = getSessionUser()?.userId
   const snapshot = userId
     ? readStorageJson(snapshotKey(userId), storedSnapshotSchema)

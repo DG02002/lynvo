@@ -103,7 +103,7 @@ const limitFailure = (error: LibraryLimitError): RequestError =>
         },
       })
 
-export const toRequestError = (error: unknown): RequestError => {
+const toRequestError = (error: unknown): RequestError => {
   if (isRequestError(error)) {
     return error
   }

@@ -1,5 +1,5 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, onTestFinished, vi } from "vitest"
 import type { SavedLinkApiRecord } from "~shared/api-contracts"
 
 import { connect, createUser, openRoom, saveBody } from "./support/account"
@@ -281,4 +281,28 @@ it("adds less than 100 ms on top of the plugin server", async () => {
     Math.floor(MEDIAN_RUNS / 2)
   ]
   expect(median).toBeLessThan(OVERHEAD_LIMIT_MS)
+})
+
+it("logs how long each part took without logging the link", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(-1)
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+  const logged = Promise.withResolvers<string>()
+  vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+    if (String(line).includes('"route":"extract-link"')) {
+      logged.resolve(String(line))
+    }
+  })
+  const account = await openAccount()
+  await account.save("https://media.example/folder/")
+  const line = await logged.promise
+  expect(JSON.parse(line)).toMatchObject({
+    ok: true,
+    saveReceivedMs: expect.any(Number),
+    firstUpstreamByteMs: expect.any(Number),
+    firstPlayableMs: expect.any(Number),
+    upstreamMs: expect.any(Number),
+  })
+  expect(line).not.toContain("media.example")
 })

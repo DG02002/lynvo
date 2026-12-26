@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import type {
   MediaArtworkRequest,
   MediaArtworkResult,
+  SavedArtwork,
 } from "~shared/api-contracts"
 
 import {
@@ -14,30 +15,50 @@ import {
 import type { MediaArtworkSnapshot } from "./media-artwork-client"
 
 export interface MediaArtworkLookup {
-  // Undefined while the lookup is pending; null when the lookup settled with
-  // no artwork.
   readonly artwork: MediaArtworkResult | null | undefined
   readonly isFailed: boolean
 }
-
-// The server has no browser cache; hydration starts empty and React re-renders
-// with the cached artwork before the first paint.
 const getServerMediaArtworkSnapshot = (): undefined => undefined
 
+const pickSavedArtwork = (
+  request: MediaArtworkRequest | undefined,
+  saved: SavedArtwork | undefined
+): MediaArtworkResult | undefined => {
+  if (
+    !request ||
+    !saved?.posterPath ||
+    request.collectionMembers !== undefined ||
+    (request.providerId !== undefined &&
+      request.providerId !== saved.providerId)
+  ) {
+    return undefined
+  }
+  const { posterPath, stillPath, genres, contentRating } = saved
+  return {
+    posterPath,
+    genres,
+    contentRating,
+    ...(request.episodeNumber !== undefined && { stillPath }),
+  }
+}
+
 export const useMediaArtworkLookup = (
-  request: MediaArtworkRequest | undefined
+  request: MediaArtworkRequest | undefined,
+  saved?: SavedArtwork
 ): MediaArtworkLookup => {
   const requestKey = useMemo(
     () => (request ? getMediaArtworkKey(request) : undefined),
     [request]
   )
 
+  const savedArtwork = pickSavedArtwork(request, saved)
+  const hasSavedArtwork = savedArtwork !== undefined
+
   useEffect(() => {
-    if (!request || !requestKey) {
-      return
+    if (request && requestKey && !hasSavedArtwork) {
+      requestMediaArtwork(requestKey, request)
     }
-    requestMediaArtwork(requestKey, request)
-  }, [request, requestKey])
+  }, [hasSavedArtwork, request, requestKey])
 
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -58,7 +79,10 @@ export const useMediaArtworkLookup = (
   )
 
   const isFailed = snapshot === MEDIA_ARTWORK_LOOKUP_FAILED
-  return { artwork: isFailed ? undefined : snapshot, isFailed }
+  return {
+    artwork: isFailed ? undefined : (snapshot ?? savedArtwork ?? snapshot),
+    isFailed,
+  }
 }
 
 export const useMediaArtwork = (

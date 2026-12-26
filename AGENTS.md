@@ -77,7 +77,7 @@ Use the product terms in `CONTEXT.md` instead of inventing synonyms.
   Server project.
 - **environment** means a Lynvo deployment and the bindings, data, and
   services it owns.
-- **Lynvo app** means the React Router application and its Cloudflare Worker.
+- **Lynvo app** means the browser application and its Cloudflare Worker.
 - **managed Plugin Server** means the Worker operated by Lynvo for first-party
   Plugins.
 - **Custom Plugin Server** means a server a Lynvo user connects and manages.
@@ -86,18 +86,23 @@ Use the product terms in `CONTEXT.md` instead of inventing synonyms.
 
 ## Product invariants
 
-- D1 is the only Lynvo application database.
+- Each account's data lives in its `UserRealtimeRoom` Durable Object. D1 keeps
+  users, sessions, device codes, pending erasures and refresh times.
 - Every Saved link mutation goes through the Worker API with a client-generated
   `operationId`. The server idempotency ledger handles retries.
 - The server snapshot is the persisted client state for Saved links. Use
   server-assigned IDs, not URLs, as entity identity.
-- Each owned-data write increments the account `data_version` in the same D1
-  transaction and returns it in the response body and
-  `X-Lynvo-Data-Version` header.
-- WebSocket `data-changed` messages reduce latency. They never establish
-  freshness by themselves. Compare versions and fetch the server snapshot.
-- Browser code uses only the opaque HttpOnly `lynvo_session` cookie for
+- Each change increments the account version in the same transaction. Browsers
+  receive the change with the version it follows, and ask for a full copy when
+  they missed one.
+- Browser code uses only the HttpOnly `__Host-session` cookie for
   authentication. Sign-in is Google-only.
+- The security model is deliberately small. Read
+  [ADR 0002](docs/adr/0002-security-and-session-model.md) before adding to it.
+- Breaking changes are made in one step. Do not add compatibility shims or
+  rollback jobs.
+- Bundle sizes are reported in CI. Do not add failing size limits or work
+  around an assumed CPU limit.
 - Plugin Server API keys stay on the server. Browser code talks to Lynvo, not
   directly to a Plugin Server.
 
@@ -121,10 +126,10 @@ which entries applied. Fixing one path is not fixing the feature.
 
 ## Ways to hurt yourself
 
-1. **Pointing wrangler at production.** D1 is the only Lynvo application
-   database, and a logged-in wrangler can reach the real one. Never run
-   `wrangler deploy` or any `--remote` D1 command from a development shell;
-   CI owns production migrations and deploys.
+1. **Pointing `cf` at production.** `cf` commands reach the real account unless
+   they use `--local`, and a signed-in `cf` can change production data. Never
+   run `cf deploy`, or a D1 command without `--local`, from a development
+   shell; CI owns production migrations and deploys.
 2. **Killing processes by pattern.** Never `pkill -f`, pipe `pgrep` to
    `kill`, or kill a PID found by matching a name, path, or worktree
    string; the pattern can match your own session or an unrelated dev
@@ -276,20 +281,20 @@ code.
 ## How it works
 
 The browser calls Lynvo's same-origin API. The app Worker authenticates the
-session, owns D1 transactions and Durable Object coordination, and routes
+session, passes account changes to the account's Durable Object, and routes
 extraction through the managed or Custom Plugin Server. Plugin Servers return
 versioned Media Nodes. Lynvo stores the account snapshot and hands selected
 Playable links to an external Android player.
 
 ## Where code lives
 
-- `apps/lynvo` - React Router UI, Hono/Worker, D1, Durable Objects, extraction,
+- `apps/lynvo` - browser app, Hono Worker, D1, Durable Objects, extraction,
   realtime, and in-app docs.
 - `apps/lynvo/shared` - contracts and utilities imported by both the browser and
   Worker. Browser imports use the `~shared/*` alias.
 - `apps/lynvo-plugin-server` - managed Worker, protocol routes, and Source
   adapters.
-- `packages/plugin-server-protocol` - Effect/Schema contracts, runtime
+- `packages/plugin-server-protocol` - public contracts, decoders, runtime
   helpers, and protocol docs.
 - `packages/create-lynvo-plugin-server` - standalone generator and template.
 - `apps/lynvo/app/components/ui/` - generated shadcn primitives. Treat them as

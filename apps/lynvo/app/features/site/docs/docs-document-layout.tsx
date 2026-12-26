@@ -8,6 +8,8 @@ import { PageTableOfContents } from "~/components/page-table-of-contents"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import "~/typeset.css"
+
 import { docsCatalog } from "./docs-catalog"
 import { DocsPageActions } from "./docs-page-actions"
 import type { DocumentationSectionKey } from "./docs-sections"

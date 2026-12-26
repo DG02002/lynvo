@@ -7,7 +7,7 @@ import { MANIFEST_REFRESH_MS, MANIFEST_RETRY_MS } from "./plugin-servers"
 import { finishErasure } from "./sessions"
 import type { AccountRooms } from "./sessions"
 
-export const HOURLY_CRON = "9 * * * *"
+const HOURLY_CRON = "9 * * * *"
 const MIGRATIONS_PER_RUN = 25
 const REFRESHES_PER_RUN = 50
 const ERASURES_PER_RUN = 25

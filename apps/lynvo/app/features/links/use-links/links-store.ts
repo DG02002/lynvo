@@ -5,7 +5,7 @@ import type { LinkViewItem } from "~/features/links/types"
 
 import { savedLinkApiRecordToViewItem } from "./link-record"
 
-export interface LinksState {
+interface LinksState {
   readonly items: ReadonlyArray<LinkViewItem>
   readonly version: number
   readonly isLoaded: boolean

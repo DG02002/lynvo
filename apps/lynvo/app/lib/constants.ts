@@ -1,13 +1,6 @@
 import { DAY_MS } from "~shared/constants"
 
-export const PLUGIN_SERVER_INTERNAL_ORIGIN = "https://plugin-server.internal"
-export const PLUGIN_SERVER_REQUEST_TIMEOUT_MS = 50_000
-// The managed Plugin Server's built-in Direct Media source id, as recorded in
-// saved-link metadata.source.pluginId.
 export const DIRECT_MEDIA_PLUGIN_ID = "direct-media"
-export const OUTBOUND_HTTP_MAX_REDIRECTS = 3
-export const OUTBOUND_HTTP_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
-export const OUTBOUND_HTTP_TIMEOUT_MS = 15_000
 export const DOCS_SCROLL_OFFSET_PX = 112
 export const DOCS_SCROLL_END_TOLERANCE_PX = 2
 export const SAVE_LIST_OLDER_AFTER_DAY_COUNT = 7
@@ -19,7 +12,6 @@ export const MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS = 300
 export const TMDB_SITE_URL = "https://www.themoviedb.org"
 export const TMDB_LOGO_SHORT_SRC = "/images/tmdb-logo-blue-short.svg"
 export const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
-export const MILLISECONDS_PER_SECOND = 1000
 export const TMDB_POSTER_SRC_WIDTHS_PX = [154, 185, 342, 500, 780] as const
 export const TMDB_STILL_SRC_WIDTHS_PX = [300, 780, 1280] as const
 // v11 refreshes results cached before work-level content certifications were

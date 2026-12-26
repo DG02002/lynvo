@@ -43,11 +43,7 @@ import type {
   UserSessionList,
   VersionedMutationBody,
 } from "../api-contracts"
-import {
-  bindSessionIdentityToUrl,
-  sessionIdentityHeaders,
-} from "../session-identity"
-import type { SessionIdentity } from "../session-identity"
+import { sessionIdentityHeaders } from "../session-identity"
 
 interface ApiRequestOptions {
   readonly cache?: RequestCache
@@ -215,31 +211,6 @@ export const requestSameOrigin = async <Payload = undefined>(
   }
   const requestPath = appendQuery(path, query)
   return await fetch(requestPath, requestInit)
-}
-
-type NoStoreSessionIdentityRequestOptions<Payload = undefined> = Omit<
-  RequestOptions<Payload>,
-  "cache" | "includeSessionIdentityHeaders" | "query"
-> & {
-  readonly identity?: SessionIdentity
-}
-
-export const requestNoStoreSameOriginWithSessionIdentity = <
-  Payload = undefined,
->(
-  path: string,
-  { identity, ...options }: NoStoreSessionIdentityRequestOptions<Payload> = {}
-): Promise<Response> => {
-  const resolvedPath = resolveRequestUrl(path)
-  const requestPath =
-    globalThis.location === undefined
-      ? resolvedPath
-      : bindSessionIdentityToUrl(new URL(resolvedPath), identity).toString()
-  return requestSameOrigin(requestPath, {
-    ...options,
-    cache: "no-store",
-    includeSessionIdentityHeaders: false,
-  })
 }
 
 type MutationOptions<ResponseBody, Payload> = {

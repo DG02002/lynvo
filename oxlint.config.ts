@@ -209,7 +209,20 @@ export default defineConfig({
     ],
     "shadcn/no-inline-styles": "warn",
     "shadcn/require-static-classes": "warn",
-    "shadcn/no-unknown-classes": "warn",
+    "shadcn/no-unknown-classes": [
+      "warn",
+      {
+        allow: [
+          "changelog-*",
+          "docs-*",
+          "home-*",
+          "not-typeset",
+          "player-*",
+          "typeset",
+          "typeset-*",
+        ],
+      },
+    ],
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "error",
     "react/react-in-jsx-scope": "off",

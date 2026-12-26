@@ -33,7 +33,7 @@ interface OutboundHttpTransport {
   ) => Promise<Response>
 }
 
-export class OutboundHttpError extends Error {
+class OutboundHttpError extends Error {
   readonly code: string
 
   constructor(code: string, message: string) {
@@ -43,7 +43,7 @@ export class OutboundHttpError extends Error {
   }
 }
 
-export const validateOutboundUrl = (
+const validateOutboundUrl = (
   value: string | URL,
   options: {
     allowedProtocols?: ReadonlyArray<string>

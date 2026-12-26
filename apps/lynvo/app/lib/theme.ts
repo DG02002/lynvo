@@ -9,14 +9,14 @@ const LEGACY_THEME_STORAGE_KEY = "theme"
 const THEME_EVENT = "lynvo:theme-changed"
 const DARK_QUERY = "(prefers-color-scheme: dark)"
 
-export const getThemePreference = (): ThemePreference => {
+const getThemePreference = (): ThemePreference => {
   const stored =
     readStorageItem(THEME_STORAGE_KEY) ??
     readStorageItem(LEGACY_THEME_STORAGE_KEY)
   return stored === "dark" || stored === "light" ? stored : "system"
 }
 
-export const getResolvedTheme = (): "dark" | "light" => {
+const getResolvedTheme = (): "dark" | "light" => {
   const preference = getThemePreference()
   if (preference !== "system") {
     return preference

@@ -4,10 +4,10 @@ import type { LynvoUsageSnapshot } from "~shared/usage-contracts"
 import type { AccountStore } from "./account-store"
 import { failure } from "./failure"
 
-export const DAILY_METRIC_ID = "lynvo-plugin-server-operations"
-export const MONTHLY_METRIC_ID = "lynvo-plugin-server-extractions"
-export const USER_DAILY_LIMIT = 30
-export const USER_MONTHLY_LIMIT = 200
+const DAILY_METRIC_ID = "lynvo-plugin-server-operations"
+const MONTHLY_METRIC_ID = "lynvo-plugin-server-extractions"
+const USER_DAILY_LIMIT = 30
+const USER_MONTHLY_LIMIT = 200
 
 const RESERVATION_LEASE_MS = 5 * 60 * 1000
 const KEEP_RESERVATIONS_MS = 2 * DAY_MS

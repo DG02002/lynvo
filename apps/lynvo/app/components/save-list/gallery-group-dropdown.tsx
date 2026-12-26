@@ -18,8 +18,8 @@ import { formatItemCount } from "~/lib/format-item-count"
 import {
   createGalleryGroupArtworkSetter,
   GalleryGroupMenuTrigger,
-} from "./gallery-group-menu"
-import type { GalleryGroupMenuProps } from "./gallery-group-menu"
+} from "./gallery-group-menu-trigger"
+import type { GalleryGroupMenuProps } from "./gallery-group-menu-trigger"
 
 interface GalleryGroupDropdownProps extends GalleryGroupMenuProps {
   readonly defaultOpen?: boolean

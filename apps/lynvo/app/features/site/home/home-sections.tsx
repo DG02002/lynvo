@@ -1,5 +1,7 @@
 import { Link } from "~/components/app-link"
+import { AvifPicture } from "~/components/avif-picture"
 import { PluginIcon } from "~/components/plugin-icon"
+import { getAvifSrcSet } from "~/lib/avif"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
@@ -56,7 +58,8 @@ const HomeThemeImage = ({
   const { width, height } = HOMEPAGE_IMAGE_SIZES[imageName]
   return (
     <>
-      <img
+      <AvifPicture
+        avifSrcSet={getAvifSrcSet(`/images/homepage/${imageName}`, width)}
         src={`/images/homepage/${imageName}.webp`}
         srcSet={getHomepageImageSrcSet(imageName, width)}
         sizes={sizes}
@@ -66,7 +69,8 @@ const HomeThemeImage = ({
         loading="lazy"
         className={cn("home-theme-image--light", className)}
       />
-      <img
+      <AvifPicture
+        avifSrcSet={getAvifSrcSet(`/images/homepage/${imageName}-dark`, width)}
         src={`/images/homepage/${imageName}-dark.webp`}
         srcSet={getHomepageImageSrcSet(`${imageName}-dark`, width)}
         sizes={sizes}

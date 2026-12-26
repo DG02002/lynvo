@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Fragment, useState } from "react"
 
 import { Link } from "~/components/app-link"
+import { AvifPicture } from "~/components/avif-picture"
 import {
   Accordion,
   AccordionContent,
@@ -18,6 +19,9 @@ import { sitePaths } from "~/lib/paths"
 import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
+import "~/typeset.css"
+
+import { getChangelogAvifSrcSet } from "../changelog/changelog-image-avif"
 import type {
   ChangelogImage,
   ChangelogParagraph,
@@ -49,6 +53,8 @@ const getChangelogParagraphKey = (paragraph: ChangelogParagraph) =>
         .map((segment) => (segment.type === "text" ? segment.text : segment.to))
         .join("")
     : paragraph
+
+const CHANGELOG_IMAGE_SIZES = "(min-width: 64rem) 56rem, 100vw"
 
 type ChangelogTab = ChangelogType | "all"
 type ChangelogAreaTone = "success" | "warning" | "link" | "stable" | "neutral"
@@ -94,6 +100,8 @@ const ChangelogImageView = ({
     figureClassName = heroSpacing ? "my-8" : "my-0"
   }
 
+  const avifSrcSet = getChangelogAvifSrcSet(image.src)
+
   if (linkTo) {
     return (
       <figure className={cn("not-typeset my-10", figureClassName)}>
@@ -101,7 +109,9 @@ const ChangelogImageView = ({
           to={linkTo}
           className="block w-full overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <img
+          <AvifPicture
+            avifSrcSet={avifSrcSet}
+            sizes={CHANGELOG_IMAGE_SIZES}
             src={image.src}
             alt={image.alt}
             width={image.width}
@@ -118,6 +128,8 @@ const ChangelogImageView = ({
   const figure = (
     <DocsZoomableFigure
       alt={image.alt}
+      avifSrcSet={avifSrcSet}
+      sizes={CHANGELOG_IMAGE_SIZES}
       className={figureClassName}
       source={image.src}
       width={image.width}

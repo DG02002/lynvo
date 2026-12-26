@@ -55,7 +55,7 @@ const tmdbEpisodeSchema = struct({
 type TvMazeEpisode = typeof episodeSchema.Type
 type TvMazeShow = typeof showSchema.Type
 
-export interface EpisodeIdentity {
+interface EpisodeIdentity {
   readonly seasonNumber: number
   readonly episodeNumber: number
   readonly title?: string
@@ -72,7 +72,7 @@ const isSameTitle = (left?: string | null, right?: string | null): boolean => {
   return title !== "" && title === normalizeMediaTitle(right ?? "")
 }
 
-export const matchTvMazeEpisode = (
+const matchTvMazeEpisode = (
   episodes: ReadonlyArray<TvMazeEpisode>,
   wanted: EpisodeIdentity,
   isRelatedShow = false

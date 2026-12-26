@@ -30,12 +30,6 @@ declare global {
   }
 }
 
-export type SavedLinkResponseBody =
-  | Pick<SavedLinkListResponse, "links">
-  | CreateOrUpdateSavedLinkResponse
-  | SavedLinkMutationResponse
-  | DeleteSavedLinksByIdsResponse
-
 const failureBodySchema = struct({
   failure: struct({
     kind: text,

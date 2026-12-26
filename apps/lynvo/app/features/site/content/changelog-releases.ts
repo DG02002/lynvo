@@ -237,10 +237,6 @@ export const allChangelogGroups = changelogTypes
   .flatMap(getChangelogTypeGroups)
   .toSorted((left, right) => right.dateTime.localeCompare(left.dateTime))
 
-export const changelogSlugs: ReadonlyArray<string> = [
-  ...new Set(changelogEntries.flatMap((entry) => [entry.dateTime, entry.slug])),
-]
-
 export const getChangelogPostSummary = (slug: string) => {
   const group = getChangelogDateGroup(slug)
   return group

@@ -8,7 +8,7 @@ const RECONNECT_LIMIT_MS = 30_000
 const SESSION_REVOKED_CODE = 4001
 const ACCOUNT_ERASED_CODE = 4401
 
-export interface RealtimeClock {
+interface RealtimeClock {
   readonly setTimeout: (callback: () => void, delayMs: number) => number
   readonly clearTimeout: (timer: number) => void
   readonly random: () => number

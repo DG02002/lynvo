@@ -29,7 +29,7 @@ pnpm create lynvo-plugin-server@latest my-plugin-server
 ```
 
 The generator creates the Worker, Hono route wiring, contract tests, and
-Wrangler configuration. It installs the published protocol package rather
+Cloudflare configuration. It installs the published protocol package rather
 than requiring a Lynvo checkout.
 
 Then read:
@@ -165,7 +165,7 @@ Enable `nodejs_compat` only when you actually need npm packages or Node APIs tha
 Cloudflare currently documents that:
 
 - `nodejs_compat` requires a compatibility date of `2024-09-23` or later
-- it enables built-in Node APIs plus Wrangler polyfills
+- it enables built-in Node APIs plus polyfills
 
 Do not enable it by reflex. Many Plugin Servers can stay on pure web-standard APIs:
 
@@ -183,7 +183,7 @@ This keeps the Worker smaller and avoids adding APIs you do not need.
 
 Use Cloudflare's documented approach:
 
-- store secrets with `wrangler secret`
+- store secrets as Cloudflare Worker secrets
 - do not commit secrets into source
 - prefer runtime bindings over hard-coded values
 

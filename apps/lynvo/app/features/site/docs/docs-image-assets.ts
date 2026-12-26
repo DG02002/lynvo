@@ -1,23 +1,29 @@
-export type DocumentationImageExtension = "png" | "webp"
+import { buildAvifSrcSet } from "../screenshot-avif"
 
-const documentationImageModules = import.meta.glob<string>(
-  "./images/*.{png,webp}",
-  { eager: true, import: "default", query: "?url" }
-)
+export type DocumentationImageExtension = "webp"
 
-export const getDocumentationImageAsset = (
-  name: string,
-  imageModules: Readonly<Record<string, string>> = documentationImageModules
-) => {
-  for (const extension of ["png", "webp"] as const) {
-    const source = imageModules[`./images/${name}.${extension}`]
-    if (source) {
-      return { extension, source }
-    }
-  }
+const screenshots = import.meta.glob<string>("./images/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url&no-inline",
+})
+const avifCopies = import.meta.glob<string>("./images/*.avif", {
+  eager: true,
+  import: "default",
+  query: "?url&no-inline",
+})
 
-  return undefined
+const getScreenshotPath = (name: string): string => `./images/${name}.webp`
+
+export const getDocumentationImageAsset = (name: string) => {
+  const path = getScreenshotPath(name)
+  const source = screenshots[path]
+  return source
+    ? { source, avifSrcSet: buildAvifSrcSet(avifCopies, path) }
+    : undefined
 }
 
-export const getDocumentationImageExtension = (name: string) =>
-  getDocumentationImageAsset(name)?.extension
+export const getDocumentationImageExtension = (
+  name: string
+): DocumentationImageExtension | undefined =>
+  screenshots[getScreenshotPath(name)] ? "webp" : undefined

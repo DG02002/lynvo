@@ -78,7 +78,7 @@ published package.
 
 - `PROTOCOL_MISMATCH`: compare the Worker manifest, package version, and
   `/manifest` response with the protocol specification.
-- `AUTH_INVALID`: confirm the secret in Wrangler matches the registered bearer
+- `AUTH_INVALID`: confirm the Worker secret matches the registered bearer
   credential. Do not put it in a URL or browser code.
 - `UNSUPPORTED_URL`: update the manifest matcher and Plugin metadata together,
   then rerun contract tests.

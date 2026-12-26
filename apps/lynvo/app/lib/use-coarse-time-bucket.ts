@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { DAY_MS } from "~shared/constants"
 
-export const MINUTE_MS = 60 * 1000
+const MINUTE_MS = 60 * 1000
 
 const getTimeBucket = (intervalMs: number): number =>
   Math.floor(Date.now() / intervalMs) * intervalMs

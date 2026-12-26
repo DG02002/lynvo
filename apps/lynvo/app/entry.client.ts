@@ -12,4 +12,5 @@ if (needsPolyfills) {
   const { installPolyfills } = await import("./lib/tv-webview-polyfills")
   installPolyfills()
 }
-await import("./app-client")
+const { startApp } = await import("./app-client")
+void startApp()

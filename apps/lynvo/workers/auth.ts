@@ -31,7 +31,7 @@ const GOOGLE_ISSUERS = new Set([
   "accounts.google.com",
 ])
 
-export const DEVELOPMENT_USER_ID = "lynvo-development-user"
+const DEVELOPMENT_USER_ID = "lynvo-development-user"
 const DEVELOPMENT_SESSION_ID = "lynvo-development-session"
 
 export interface SessionToken {
@@ -165,7 +165,7 @@ const createDevelopmentSession = async (env: Env): Promise<SessionToken> => {
 
 let developmentSession: Promise<SessionToken> | undefined
 
-export const resetDevelopmentSession = (): void => {
+const resetDevelopmentSession = (): void => {
   developmentSession = undefined
 }
 
@@ -173,7 +173,7 @@ export const readSession = async (
   request: Request,
   env: Env
 ): Promise<SessionToken | null> => {
-  if (isDevelopmentAuthEnabled(env)) {
+  if (import.meta.env.DEV && isDevelopmentAuthEnabled(env)) {
     developmentSession ??= createDevelopmentSession(env)
     developmentSession.catch(resetDevelopmentSession)
     return await developmentSession
@@ -396,7 +396,7 @@ const exchangeCode = async (
   }
 }
 
-export const parseGoogleProfile = (
+const parseGoogleProfile = (
   idToken: string,
   clientId: string,
   now: number

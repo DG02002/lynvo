@@ -47,8 +47,8 @@ const DEBUG_ENTRIES_PER_LINK = 20
 const DEFAULT_RETENTION_DAYS = 30
 const RETENTION_DELETE_BATCH = 100
 
-export const CLAIM_LEASE_MS = 30_000
-export const LIBRARY_FULL_MESSAGE =
+const CLAIM_LEASE_MS = 30_000
+const LIBRARY_FULL_MESSAGE =
   "Your library is full. Remove some links and try again."
 const LINK_TOO_LARGE_MESSAGE = "This link holds too many files to save."
 
@@ -152,7 +152,7 @@ const replaceExtraction = (
   metadata.playback.resolvedMirrors = {}
 }
 
-export const applyMetadataOperation = (
+const applyMetadataOperation = (
   metadata: LinkMetadata,
   operation: SavedLinkMetadataOperation,
   now: number

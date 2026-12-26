@@ -9,7 +9,7 @@ const PENDING_SHARE_LIFETIME_MS = 15 * 60 * 1000
 const MAX_SHARED_URL_LENGTH = 4096
 const FIRST_URL = /https?:\/\/[^\s<>"']+/i
 
-export const parseSharedUrl = (value: string | null): string | undefined => {
+const parseSharedUrl = (value: string | null): string | undefined => {
   const match = value?.match(FIRST_URL)?.[0].replace(/[.,!?;:]+$/, "")
   return match && match.length <= MAX_SHARED_URL_LENGTH && URL.canParse(match)
     ? new URL(match).href

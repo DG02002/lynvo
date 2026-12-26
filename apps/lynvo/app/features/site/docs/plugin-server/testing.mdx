@@ -7,7 +7,7 @@ contentType: Tutorial
 
 <DocSection id="testing">
 
-The generated checks prove the protocol contract — types, endpoint behavior, and the Wrangler bundle — without a live Cloudflare Worker. Run them after implementing the Plugin and before deploying the Worker.
+The generated checks prove the protocol contract — types, endpoint behavior, and the Worker bundle — without a live Cloudflare Worker. Run them after implementing the Plugin and before deploying the Worker.
 
 To run the local checks, use:
 
@@ -79,7 +79,7 @@ curl -X POST http://localhost:8787/extract \
 
 Use `http://localhost:8787` when Lynvo and the Plugin Server run on the same machine. Lynvo accepts local HTTP only when the hostname is exactly `localhost`; loopback IP addresses such as `127.0.0.1`, LAN addresses, and every other host must use HTTPS.
 
-To test against a remotely hosted Lynvo instance, expose the local Worker through an HTTPS tunnel. Wrangler's interactive development server starts one with the `t` shortcut. To verify the public origin before connecting it, call:
+To test against a remotely hosted Lynvo instance, expose the local Worker through an HTTPS tunnel. For example, `cloudflared tunnel --url http://localhost:8787` starts one. To verify the public origin before connecting it, call:
 
 <CodeBlock label="Terminal">
 

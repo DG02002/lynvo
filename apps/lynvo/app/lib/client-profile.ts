@@ -1,11 +1,11 @@
 import { getDevelopmentTvBroUiEnabled } from "./development-settings"
 
 export const TVBRO_ANDROID_TV_PROFILE = "tvbro-android-tv"
-export const CLIENT_PROFILE_ATTRIBUTE = "data-lynvo-client-profile"
+const CLIENT_PROFILE_ATTRIBUTE = "data-lynvo-client-profile"
 
 export type ClientProfile = typeof TVBRO_ANDROID_TV_PROFILE
 
-export const getClientProfile = ({
+const getClientProfile = ({
   hasTvBroBridge,
 }: {
   hasTvBroBridge: boolean

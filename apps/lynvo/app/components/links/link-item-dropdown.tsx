@@ -33,8 +33,8 @@ import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
 import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 import { openLinkDialog } from "./link-dialogs"
-import { LinkItemMenuTrigger } from "./link-item-menu"
-import type { LinkItemMenuProps } from "./link-item-menu"
+import { LinkItemMenuTrigger } from "./link-item-menu-trigger"
+import type { LinkItemMenuProps } from "./link-item-menu-trigger"
 
 interface LinkItemDropdownProps extends LinkItemMenuProps {
   readonly defaultOpen?: boolean

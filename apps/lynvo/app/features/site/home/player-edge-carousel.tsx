@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react"
 
-import { HOME_PLAYERS } from "./home-players"
+import { AvifPicture } from "~/components/avif-picture"
+
+import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
 
 const STORAGE_KEY = "lynvo-player-carousel-track-start"
@@ -124,8 +126,10 @@ export const PlayerEdgeCarousel = () => {
                 >
                   <div className="player-edge-carousel__card">
                     <span className="player-edge-carousel__preview">
-                      <img
-                        src={`${player.preview}.webp`}
+                      <AvifPicture
+                        avifSrcSet={player.previewAvif}
+                        sizes={PLAYER_PREVIEW_SIZES}
+                        src={player.preview}
                         loading="lazy"
                         alt={`${player.name} interface preview`}
                         className="size-full bg-black object-contain"

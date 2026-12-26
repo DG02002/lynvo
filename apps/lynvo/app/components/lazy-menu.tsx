@@ -1,7 +1,7 @@
 import { Suspense, useState } from "react"
 import type { ReactElement, ReactNode } from "react"
 
-export interface LazyMenuTriggerProps {
+interface LazyMenuTriggerProps {
   readonly "aria-haspopup": "menu"
   readonly "aria-expanded": boolean
   readonly onClick: () => void

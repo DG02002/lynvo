@@ -6,16 +6,17 @@ import { policyPaths } from "~/lib/paths"
 const cookieRows = [
   {
     source: "Lynvo",
-    name: "csrf-token",
-    duration: "1 day",
-    purpose: "Request security and forgery prevention",
+    name: "__Host-session",
+    duration: "Up to 1 year; cleared when you sign out",
+    purpose: "Authentication and session continuity",
     domain: "Lynvo host",
   },
   {
     source: "Lynvo",
-    name: "lynvo_session",
-    duration: "Up to 1 year; cleared when you sign out or revoke the session",
-    purpose: "Authentication and session continuity",
+    name: "lynvo_signed_in",
+    duration: "Up to 1 year; cleared when you sign out",
+    purpose:
+      "Remembering that you are signed in, so pages open in the right state",
     domain: "Lynvo host",
   },
   {
@@ -25,55 +26,83 @@ const cookieRows = [
     purpose: "Protecting the Google sign-in request",
     domain: "Lynvo host",
   },
-  {
-    source: "Lynvo",
-    name: "lynvo-theme",
-    duration: "1 year",
-    purpose: "Remembering light or dark appearance",
-    domain: "Lynvo host",
-  },
 ] as const
 
 const browserStorageRows = [
   {
     source: "Lynvo",
-    name: "theme",
+    name: "lynvo-theme",
     duration: "Until cleared",
-    purpose: "Remembering your appearance preference",
+    purpose: "Remembering light or dark appearance",
     domain: "Lynvo origin",
   },
   {
     source: "Lynvo",
-    name: "lynvo:player:range-supported:v1",
-    duration: "Until cleared",
-    purpose: "Remembering the selected player for range-supported links",
+    name: "lynvo-session:v1",
+    duration: "Until you sign out or clear it",
+    purpose: "Showing your account details before the server answers",
     domain: "Lynvo origin",
   },
   {
     source: "Lynvo",
-    name: "lynvo:player:range-unsupported:v1",
-    duration: "Until cleared",
-    purpose: "Remembering the selected player for other links",
+    name: "lynvo-links-snapshot:v1",
+    duration: "Until you sign out or clear it",
+    purpose: "Showing your saved links before the server answers",
     domain: "Lynvo origin",
   },
   {
     source: "Lynvo",
-    name: "lynvo_remote_session_id",
-    duration: "Until cleared",
-    purpose: "Remembering a paired Remote Play session",
+    name: "lynvo:player-preferences:v1",
+    duration: "Until you sign out or clear it",
+    purpose: "Remembering the selected players",
     domain: "Lynvo origin",
   },
   {
     source: "Lynvo",
-    name: "lynvo_remote_device_name",
-    duration: "Until cleared",
-    purpose: "Remembering the paired Remote Play device name",
+    name: "lynvo:settings",
+    duration: "Until you sign out or clear it",
+    purpose: "Remembering display and saving preferences",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo:remote-play-target:v1",
+    duration: "Until you sign out or clear it",
+    purpose: "Remembering the selected Remote Play device",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo:plugin-domain-suggestion-dismissals",
+    duration: "Until you sign out or clear it",
+    purpose: "Remembering which Plugin suggestions you dismissed",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo:pending-share",
+    duration: "Until you sign in or close the tab",
+    purpose: "Keeping a shared link while you sign in",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo:chunk-reload",
+    duration: "Until you close the tab",
+    purpose: "Preventing repeated reloads after an update",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo-shell",
+    duration: "Until the next update",
+    purpose: "Opening Lynvo faster and showing a page when you are offline",
     domain: "Lynvo origin",
   },
 ] as const
 
 export const CookiePolicyContent = () => (
-  <PolicyLayout title="Cookie policy" updatedAt="August 25, 2026">
+  <PolicyLayout title="Cookie policy" updatedAt="December 26, 2026">
     <p className="max-w-3xl text-left text-base leading-7 text-foreground">
       This Cookie Policy explains what cookies and similar technologies Lynvo
       uses, why Lynvo uses them, and how you can manage them. Read it with the{" "}
@@ -154,7 +183,8 @@ export const CookiePolicyContent = () => (
     <PolicySection title="Similar browser storage used by Lynvo">
       <p>
         Lynvo uses local browser storage for settings that do not need to be
-        sent with every web request. The table lists the current items:
+        sent with every web request, and to show pages faster. The table lists
+        the current items:
       </p>
 
       <div className="my-6 overflow-x-auto">

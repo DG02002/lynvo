@@ -15,7 +15,7 @@ const OUTPUT_DIRECTORY = path.join(
 const ROUTES_DIRECTORY = path.join(APP_DIRECTORY, "app/routes")
 const ENTRY_MODULES = ["index.html", "app/app-client.tsx"]
 const APP_SHELL_MODULES = ["app/app-runtime.ts"]
-const LATIN_FONT = /inter-(?:latin-wght-normal|core)-[^/]*\.woff2$/
+const CORE_FONT = /inter-core-[^/]*\.woff2$/
 const HOISTED_TAG = /^(?:<title>[\s\S]*?<\/title>|<(?:meta|link)\b[^>]*?\/?>)/
 
 const importPrerenderModule = async (): Promise<PrerenderEntry> => {
@@ -110,9 +110,9 @@ const main = async (): Promise<void> => {
   ])
   const fontFile = Object.values(manifest)
     .flatMap((chunk) => chunk.assets ?? [])
-    .find((file) => LATIN_FONT.test(file))
+    .find((file) => CORE_FONT.test(file))
   if (!fontFile) {
-    throw new Error("The Latin font is missing from the client build.")
+    throw new Error("The core font is missing from the client build.")
   }
 
   const findAssets = (

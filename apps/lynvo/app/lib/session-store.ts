@@ -63,9 +63,6 @@ const readCachedSession = (): Session => {
 
 const store = createExternalStore<Session>(readCachedSession())
 
-export const getSession = store.getSnapshot
-export const subscribeToSession = store.subscribe
-
 export const getSessionUser = (): SessionUser | undefined => {
   const session = store.getSnapshot()
   return session.status === "member" ? session.user : undefined
@@ -128,17 +125,10 @@ export const ensureSession = async (): Promise<Session> => {
   return session.status === "unknown" ? await refreshSession() : session
 }
 
-export const useSession = (): Session =>
+const useSession = (): Session =>
   useSyncExternalStore(store.subscribe, store.getSnapshot, () => UNKNOWN)
 
 export const useSessionUser = (): SessionUser | undefined => {
   const session = useSession()
   return session.status === "member" ? session.user : undefined
 }
-
-export const useHasSignedInHint = (): boolean =>
-  useSyncExternalStore(
-    store.subscribe,
-    () => store.getSnapshot().status === "member" || hasSignedInHint(),
-    () => false
-  )

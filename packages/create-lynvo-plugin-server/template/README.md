@@ -33,20 +33,23 @@ origin only, without `/manifest`. Lynvo permits local HTTP only for the exact
 For a remote Lynvo instance, use a trusted HTTPS tunnel and configure its
 public origin explicitly. Keep the tunnel running while testing.
 
-Deploy after configuring your Cloudflare account:
+To deploy, put the production `LYNVO_PLUGIN_SERVER_API_KEY` in
+`.dev.vars.production`, then run:
 
 ```sh
 pnpm cf auth login
-pnpm deploy
+pnpm run deploy --secrets-file .dev.vars.production
 ```
 
+Cloudflare keeps the secret, so later deployments need only `pnpm run deploy`.
+
 Register the deployed Worker URL and the same bearer secret in Lynvo. Never
-send the secret to a browser or commit `.dev.vars`.
+send the secret to a browser or commit a `.dev.vars` file.
 
 ## Optimize Plugin icons
 
 Place PNG or WebP Plugin icons in `public/icons/sources/`. The `pnpm build` and
-`pnpm deploy` commands optimize them to WebP at up to 256 pixels per side. Run
+`pnpm run deploy` commands optimize them to WebP at up to 256 pixels per side. Run
 `pnpm images:optimize` directly when you want to update the assets without a
 deployment.
 

@@ -10,7 +10,7 @@ const unreachable = (value: never): never => {
 const withReference = (message: string, reference?: string): string =>
   reference ? `${message} Reference: ${reference}` : message
 
-export const presentSavedLinkCommandFailure = (
+const presentSavedLinkCommandFailure = (
   failure: SavedLinkCommandFailure
 ): string => {
   switch (failure.kind) {

@@ -1,6 +1,8 @@
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import "~/typeset.css"
+
 const externalLinkClassName =
   "underline underline-offset-4 transition-opacity hover:opacity-70"
 

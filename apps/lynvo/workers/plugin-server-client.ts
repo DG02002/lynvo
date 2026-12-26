@@ -21,6 +21,7 @@ import type {
   ProxyCredential,
   UsageResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
 
 import { createOutboundHttpTransport } from "./outbound-http"
 
@@ -248,6 +249,7 @@ export class PluginServerClient {
     target: { readonly kind: "source" | "node"; readonly url: string },
     options: PluginServerRequestOptions
   ): Promise<ExtractSuccessResponse> => {
+    const startedAt = Date.now()
     const response = await this.request(
       "/extract",
       {
@@ -257,6 +259,7 @@ export class PluginServerClient {
       },
       options
     )
+    enrichEvent({ firstUpstreamByteMs: Date.now() - startedAt })
     const value = await parseJson(response)
     if (!response.ok) {
       throwResponseFailure(value, response.status)

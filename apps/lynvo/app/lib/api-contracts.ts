@@ -150,7 +150,7 @@ const UserSessionSchema = struct({
   isCurrent: flag,
 })
 
-export const DeleteAccountPayloadSchema = struct({
+const DeleteAccountPayloadSchema = struct({
   confirmEmail: text,
 })
 
@@ -174,7 +174,6 @@ export type SetCredentialPayload = typeof SetCredentialPayloadSchema.Type
 export type StorageSettingsSnapshot = typeof StorageSettingsSnapshotSchema.Type
 export type UpdateRetentionResponse = typeof UpdateRetentionResponseSchema.Type
 export type ClearLinksResponse = typeof ClearLinksResponseSchema.Type
-export type ExtractQuery = typeof ExtractQuerySchema.Type
 export type DeleteAccountPayload = typeof DeleteAccountPayloadSchema.Type
 export type PluginServerList = typeof PluginServerListSchema.Type
 export type PluginServerUsageList = typeof PluginServerUsageListSchema.Type

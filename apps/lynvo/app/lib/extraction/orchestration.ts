@@ -58,7 +58,7 @@ const getSavedPluginServerId = (item: LinkViewItem | undefined) =>
 const getSavedSourceId = (item: LinkViewItem | undefined) =>
   getLinkViewItemSourceId(item) || undefined
 
-export const createExtractionOrchestration = (
+const createExtractionOrchestration = (
   transport: ExtractionTransport
 ): ExtractionOrchestration => {
   const extractSavedItemNode = async (

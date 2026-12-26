@@ -36,7 +36,7 @@ export const extracted = (nodes: Array<object>, extra: object = {}) => ({
   ...extra,
 })
 
-export const manifest = {
+const manifest = {
   protocolVersion: "1.0",
   pluginServerId: "com.example.plugins",
   displayName: "Example plugins",

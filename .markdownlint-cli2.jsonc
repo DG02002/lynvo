@@ -14,7 +14,7 @@
     ".repos/**",
     ".claude/**",
     ".zcode/**",
-    ".wrangler/**",
+    "**/.cache/**",
     ".react-router/**",
     ".cache/**",
     "build/**",

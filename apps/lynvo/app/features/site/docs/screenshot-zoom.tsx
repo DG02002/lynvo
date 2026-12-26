@@ -8,6 +8,7 @@ import {
 import type { RefObject } from "react"
 import { createPortal } from "react-dom"
 
+import { AvifPicture } from "~/components/avif-picture"
 import { cn } from "~/lib/utils"
 
 // Port of the Linear docs image viewer, measured from linear.app/docs. The
@@ -21,6 +22,8 @@ const DOCS_SCREENSHOT_ZOOM_GUTTER_PX = 24
 const DOCS_SCREENSHOT_ZOOM_DURATION_MS = 400
 const DOCS_SCREENSHOT_ZOOM_SPRING_EASING =
   "linear(0, 0.1803, 0.4551, 0.6711, 0.8122, 0.8966, 0.9445, 0.9708, 0.9848, 0.9922, 0.996, 0.998, 1)"
+
+const DOCS_SCREENSHOT_SIZES = "(min-width: 48rem) 45rem, 100vw"
 
 interface ZoomPose {
   borderRadius: number
@@ -532,19 +535,23 @@ function DocsScreenshotZoom({
 
 export function DocsZoomableFigure({
   alt,
+  avifSrcSet,
   className,
   fetchPriority,
   height,
   loading = "lazy",
+  sizes = DOCS_SCREENSHOT_SIZES,
   source,
   thumbnailClassName,
   width,
 }: {
   alt: string
+  avifSrcSet?: string
   className?: string
   fetchPriority?: "high" | "low" | "auto"
   height?: number
   loading?: "eager" | "lazy"
+  sizes?: string
   source: string
   thumbnailClassName?: string
   width?: number
@@ -567,7 +574,9 @@ export function DocsZoomableFigure({
       >
         {/* Framed captures share one canvas per set, so full-width
             rendering keeps every figure in a set the same size. */}
-        <img
+        <AvifPicture
+          avifSrcSet={avifSrcSet}
+          sizes={sizes}
           src={source}
           alt={alt}
           width={width}

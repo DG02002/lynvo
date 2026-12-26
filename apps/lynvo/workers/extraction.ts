@@ -468,12 +468,20 @@ export class Extractor {
     if (isMetered) {
       this.usage.reserve(input.operationId)
     }
+    const startedAt = Date.now()
+    let firstByteAt: number | undefined
     let succeeded = false
     try {
       const response = await managedServer(this.env).extract(
         createExtractRequest(input, options),
-        (nodes) => input.showFirstPages?.(mapFirstPages(nodes))
+        (nodes) => {
+          firstByteAt ??= Date.now()
+          input.showFirstPages?.(mapFirstPages(nodes))
+        }
       )
+      enrichEvent({
+        firstUpstreamByteMs: (firstByteAt ?? Date.now()) - startedAt,
+      })
       if ("error" in response) {
         const { error } = response
         throw new ExtractionError({

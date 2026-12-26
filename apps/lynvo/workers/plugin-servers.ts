@@ -96,7 +96,7 @@ export const readManifest = (
   return manifest
 }
 
-export const normalizeServerUrl = (value: string): string => {
+const normalizeServerUrl = (value: string): string => {
   const url = URL.parse(value.trim())
   if (!url) {
     throw failure(
@@ -147,7 +147,7 @@ const runCheck = async <Value>(
   }
 }
 
-export const checkPluginServer = async (
+const checkPluginServer = async (
   baseUrl: string,
   apiKey: string
 ): Promise<string> => {

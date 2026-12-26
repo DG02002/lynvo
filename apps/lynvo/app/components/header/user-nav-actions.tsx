@@ -15,7 +15,7 @@ const RemotePlayDialog = lazy(() =>
   }))
 )
 
-export const SavedLibraryLink = () => (
+const SavedLibraryLink = () => (
   <Link
     to="/save"
     aria-label="Save"

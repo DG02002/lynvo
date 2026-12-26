@@ -16,9 +16,9 @@ const unreachable = (value: never): never => {
   throw new Error(`Unhandled user-facing error case: ${String(value)}`)
 }
 
-export const extractionErrorMessage =
+const extractionErrorMessage =
   "Links couldn’t be loaded from this address. Check the link, then try again."
-export const unsupportedLinkMessage = "The link is not supported."
+const unsupportedLinkMessage = "The link is not supported."
 
 export type SaveIntentErrorKind =
   | "missing-url"
