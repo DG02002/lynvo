@@ -1,13 +1,62 @@
-import { getCookieValueFromHeader } from "./auth-cookie"
+import { useSyncExternalStore } from "react"
 
-const THEME_STORAGE_KEY = "theme"
-export const THEME_COOKIE_NAME = "lynvo-theme"
-export const THEME_COOKIE_MAX_AGE_SECONDS = 31_536_000
+import { readStorageItem, writeStorageItem } from "./browser-storage"
 
-export const THEME_BOOTSTRAP_SCRIPT = `(()=>{try{const storedTheme=localStorage.getItem("${THEME_STORAGE_KEY}");const resolvedTheme=storedTheme==="dark"||storedTheme==="light"?storedTheme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const root=document.documentElement;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme;root.style.backgroundColor=resolvedTheme==="dark"?"#000":"#fff";document.cookie="${THEME_COOKIE_NAME}="+resolvedTheme+"; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax";addEventListener("DOMContentLoaded",()=>root.style.removeProperty("background-color"),{once:true})}catch{}})()`
+export type ThemePreference = "dark" | "light" | "system"
 
-export const getThemeFromCookieHeader = (cookieHeader: string | null) => {
-  const theme = getCookieValueFromHeader(cookieHeader, THEME_COOKIE_NAME)
+const THEME_STORAGE_KEY = "lynvo-theme"
+const LEGACY_THEME_STORAGE_KEY = "theme"
+const THEME_EVENT = "lynvo:theme-changed"
+const DARK_QUERY = "(prefers-color-scheme: dark)"
 
-  return theme === "dark" || theme === "light" ? theme : null
+export const getThemePreference = (): ThemePreference => {
+  const stored =
+    readStorageItem(THEME_STORAGE_KEY) ??
+    readStorageItem(LEGACY_THEME_STORAGE_KEY)
+  return stored === "dark" || stored === "light" ? stored : "system"
+}
+
+export const getResolvedTheme = (): "dark" | "light" => {
+  const preference = getThemePreference()
+  if (preference !== "system") {
+    return preference
+  }
+  return matchMedia(DARK_QUERY).matches ? "dark" : "light"
+}
+
+export const applyTheme = (): void => {
+  const theme = getResolvedTheme()
+  const root = document.documentElement
+  root.classList.toggle("dark", theme === "dark")
+  root.style.colorScheme = theme
+}
+
+export const setThemePreference = (preference: ThemePreference): void => {
+  writeStorageItem(THEME_STORAGE_KEY, preference)
+  applyTheme()
+  window.dispatchEvent(new Event(THEME_EVENT))
+}
+
+const subscribe = (notify: () => void) => {
+  window.addEventListener(THEME_EVENT, notify)
+  window.addEventListener("storage", notify)
+  return () => {
+    window.removeEventListener(THEME_EVENT, notify)
+    window.removeEventListener("storage", notify)
+  }
+}
+
+export const useThemePreference = (): ThemePreference =>
+  useSyncExternalStore(subscribe, getThemePreference, () => "system")
+
+export const followSystemTheme = (): void => {
+  matchMedia(DARK_QUERY).addEventListener("change", () => {
+    applyTheme()
+    window.dispatchEvent(new Event(THEME_EVENT))
+  })
+  window.addEventListener("storage", (event) => {
+    if (event.key === THEME_STORAGE_KEY) {
+      applyTheme()
+    }
+  })
 }

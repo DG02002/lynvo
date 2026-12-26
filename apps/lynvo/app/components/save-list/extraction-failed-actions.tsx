@@ -4,9 +4,8 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useState } from "react"
 
-import { ReportIssueDialog } from "~/components/links/report-issue-dialog"
+import { openLinkDialog } from "~/components/links/link-dialogs"
 import { Button } from "~/components/ui/button"
 import { linkCopy } from "~/features/links/link-copy"
 import type { LinkViewItem } from "~/features/links/types"
@@ -26,53 +25,42 @@ export const ExtractionFailedActions = ({
   onRetry,
   isRetrying = false,
   className,
-}: ExtractionFailedActionsProps) => {
-  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
-
-  return (
-    <span
-      className={cn("relative z-10 [&_button]:pointer-events-auto", className)}
-    >
-      <span className="flex flex-wrap items-center gap-2">
-        {onRetry && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isRetrying}
-            aria-busy={isRetrying}
-            onClick={onRetry}
-          >
-            <HugeiconsIcon
-              icon={Refresh01Icon}
-              className={
-                isRetrying
-                  ? "animate-spin motion-reduce:animate-none"
-                  : undefined
-              }
-            />
-            Retry
-          </Button>
-        )}
-        <Button type="button" variant="outline" size="sm" onClick={onDelete}>
-          <HugeiconsIcon icon={Delete02Icon} />
-          Delete
-        </Button>
+}: ExtractionFailedActionsProps) => (
+  <span
+    className={cn("relative z-10 [&_button]:pointer-events-auto", className)}
+  >
+    <span className="flex flex-wrap items-center gap-2">
+      {onRetry && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setIsReportDialogOpen(true)}
+          disabled={isRetrying}
+          aria-busy={isRetrying}
+          onClick={onRetry}
         >
-          <HugeiconsIcon icon={Bug01Icon} />
-          {linkCopy.actions.reportIssue}
+          <HugeiconsIcon
+            icon={Refresh01Icon}
+            className={
+              isRetrying ? "animate-spin motion-reduce:animate-none" : undefined
+            }
+          />
+          Retry
         </Button>
-      </span>
-      <ReportIssueDialog
-        item={item}
-        open={isReportDialogOpen}
-        onOpenChange={setIsReportDialogOpen}
-      />
+      )}
+      <Button type="button" variant="outline" size="sm" onClick={onDelete}>
+        <HugeiconsIcon icon={Delete02Icon} />
+        Delete
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => openLinkDialog({ kind: "report", item })}
+      >
+        <HugeiconsIcon icon={Bug01Icon} />
+        {linkCopy.actions.reportIssue}
+      </Button>
     </span>
-  )
-}
+  </span>
+)

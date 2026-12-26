@@ -20,22 +20,20 @@ export interface ExtractionPreview {
 
 export interface SoftRefreshOptions {
   itemUrl: string
-  links: Array<LinkViewItem>
+  links: ReadonlyArray<LinkViewItem>
   reporter: SavedLinkInteractionReporter
 }
 
 export interface MirrorExpandOptions {
-  throwOnError?: boolean
   itemUrl: string
   lazyItemUrl: string
-  links: Array<LinkViewItem>
-  reporter: SavedLinkInteractionReporter
+  links: ReadonlyArray<LinkViewItem>
 }
 
 export interface FolderExpandOptions {
   itemUrl: string
   linkId: string
   linkUrl: string
-  links: Array<LinkViewItem>
+  links: ReadonlyArray<LinkViewItem>
   reporter: SavedLinkInteractionReporter
 }

@@ -4,8 +4,7 @@ import type { ReactNode } from "react"
 
 import { Button } from "~/components/ui/button"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
-
-import type { RemoteSession } from "./types"
+import type { RemoteDevice } from "~/lib/remote-play/controller"
 
 const RemoteSessionSkeletonRow = () => (
   <div
@@ -24,22 +23,17 @@ export const RemoteSessionList = ({
   sessions,
   loading,
   hasError,
-  activeSessionId,
   onSelect,
   onSearchAgain,
 }: {
-  sessions: Array<RemoteSession>
+  sessions: ReadonlyArray<RemoteDevice>
   loading: boolean
   hasError: boolean
-  activeSessionId: string | null
-  onSelect: (session: RemoteSession) => void
+  onSelect: (session: RemoteDevice) => void
   onSearchAgain: () => void
 }) => {
-  const visibleSessions = sessions.filter(
-    (session) => session.id !== activeSessionId
-  )
   let sessionContent: ReactNode
-  if (loading && visibleSessions.length === 0 && !hasError) {
+  if (loading && sessions.length === 0 && !hasError) {
     sessionContent = (
       <div className="flex flex-col gap-2 px-4 py-3" role="status">
         <p className="text-sm text-muted-foreground">
@@ -49,7 +43,7 @@ export const RemoteSessionList = ({
         <RemoteSessionSkeletonRow />
       </div>
     )
-  } else if (hasError || visibleSessions.length === 0) {
+  } else if (hasError || sessions.length === 0) {
     sessionContent = (
       <div className="flex flex-col items-center px-4 py-6 text-center">
         <p className="text-sm font-medium">
@@ -77,7 +71,7 @@ export const RemoteSessionList = ({
       </div>
     )
   } else {
-    sessionContent = visibleSessions.map((session) => (
+    sessionContent = sessions.map((session) => (
       <button
         key={session.id}
         type="button"
@@ -90,7 +84,7 @@ export const RemoteSessionList = ({
         />
         <div className="flex-1 overflow-hidden">
           <p className="text-sm font-medium leading-none truncate block">
-            {session.deviceName || "Unnamed device"}
+            {session.name}
           </p>
         </div>
       </button>

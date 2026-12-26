@@ -1,30 +1,21 @@
 import { TickDouble02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useEffect, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { OPENED_CONFIRMATION_EVENT } from "~/lib/opened-confirmation-events"
 
-export const OpenedConfirmationDialog = () => {
-  const [confirmation, setConfirmation] =
-    useState<OpenedConfirmationDetail | null>(null)
+interface OpenedConfirmationDialogProps {
+  readonly confirmation: OpenedConfirmationDetail | null
+  readonly onClose: () => void
+}
 
-  useEffect(() => {
-    const handleConfirmation = (
-      event: CustomEvent<OpenedConfirmationDetail>
-    ) => {
-      setConfirmation(event.detail)
-    }
-
-    window.addEventListener(OPENED_CONFIRMATION_EVENT, handleConfirmation)
-    return () =>
-      window.removeEventListener(OPENED_CONFIRMATION_EVENT, handleConfirmation)
-  }, [])
-
+const OpenedConfirmationDialog = ({
+  confirmation,
+  onClose,
+}: OpenedConfirmationDialogProps) => {
   return (
     <ConfirmationAlertDialog
       open={confirmation !== null}
-      onOpenChange={(open) => !open && setConfirmation(null)}
+      onOpenChange={(open) => !open && onClose()}
       title="Mark as watched?"
       description={
         confirmation
@@ -41,8 +32,10 @@ export const OpenedConfirmationDialog = () => {
       cancelLabel="Not yet"
       onConfirm={() => {
         confirmation?.markOpened()
-        setConfirmation(null)
+        onClose()
       }}
     />
   )
 }
+
+export default OpenedConfirmationDialog

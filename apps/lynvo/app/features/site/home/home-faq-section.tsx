@@ -1,11 +1,11 @@
 import { useId, useState } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { FREE_PLAN } from "../pricing/pricing-content"
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
 const FOCUS_RING_CLASS =
   "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -138,7 +138,6 @@ const HomeFaqItem = ({ question, answer, link }: HomeFaqEntry) => {
             </p>
             <Link
               to={link.to}
-              prefetch="intent"
               className={cn(
                 "inline-flex min-h-11 items-center text-base text-link underline-offset-4 hover:underline",
                 FOCUS_RING_CLASS

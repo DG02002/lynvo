@@ -13,9 +13,10 @@ import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono/tiny"
 
 import {
-  clearedSessionCookie,
+  clearedSessionCookies,
   finishGoogleSignIn,
   readSession,
+  signedInHintCookie,
   startGoogleSignIn,
   startSession,
 } from "./auth"
@@ -254,6 +255,15 @@ const decodeBody = async <Value>(
   }
 }
 
+const setCookies = (
+  context: AppContext,
+  cookies: ReadonlyArray<string>
+): void => {
+  for (const cookie of cookies) {
+    context.header("Set-Cookie", cookie, { append: true })
+  }
+}
+
 const app = new Hono<AppEnvironment>()
 
 app.use("*", responseSecurityHeaders())
@@ -263,9 +273,7 @@ app.use("/api/*", limitBody)
 app.use("/api/*", async (context, next) => {
   await next()
   if (context.res.status === 401) {
-    context.header("Set-Cookie", clearedSessionCookie(context.req.raw), {
-      append: true,
-    })
+    setCookies(context, clearedSessionCookies(context.req.raw))
   }
 })
 app.onError((error) => {
@@ -396,12 +404,12 @@ app.post("/api/auth/device/exchange", async (context) => {
   if (!approval) {
     throw failure("ForbiddenError", USED_CODE_MESSAGE)
   }
-  const { token, cookie } = await startSession(
+  const { token, cookies } = await startSession(
     context.req.raw,
     context.env,
     approval
   )
-  context.header("Set-Cookie", cookie)
+  setCookies(context, cookies)
   return context.json({
     success: true,
     userId: token.userId,
@@ -417,8 +425,10 @@ app.get("/api/auth/session/status", async (context) => {
       .getByName(session.userId)
       .isSessionActive(session.userId, session.sessionId))
   if (!session || !isActive) {
+    setCookies(context, clearedSessionCookies(context.req.raw))
     return context.json({ status: "unauthenticated" })
   }
+  setCookies(context, [signedInHintCookie(context.req.raw)])
   const account = await context.env.DB.prepare(
     "SELECT email, display_name AS displayName, avatar_url AS avatarUrl FROM users WHERE id = ?1"
   )
@@ -442,10 +452,8 @@ app.delete("/api/auth/session", async (context) => {
     await readIdentity(context)
     await revokeSession(context.env, rooms(), session)
   }
-  return new Response(null, {
-    status: 204,
-    headers: { "Set-Cookie": clearedSessionCookie(context.req.raw) },
-  })
+  setCookies(context, clearedSessionCookies(context.req.raw))
+  return context.body(null, 204)
 })
 
 app.get("/api/settings/security/sessions", async (context) => {
@@ -484,7 +492,7 @@ app.delete("/api/settings/security/account", async (context) => {
     userId: session.userId,
     confirmEmail: input ? input.confirmEmail : "",
   })
-  context.header("Set-Cookie", clearedSessionCookie(context.req.raw))
+  setCookies(context, clearedSessionCookies(context.req.raw))
   return context.json({ success: true })
 })
 
@@ -511,15 +519,15 @@ app.post("/api/share", async (context) => {
     )
   }
   await checkRate(context.env.RL_MUTATION, session.userId)
-  const wasSaved = await rooms()
+  const savedId = await rooms()
     .getByName(session.userId)
     .saveShared(session.userId, session.sessionId, outcome.url)
-  return wasSaved
-    ? toSave()
-    : context.redirect(
-        `/auth/log-in#share=${encodeURIComponent(outcome.url)}`,
-        303
-      )
+  return context.redirect(
+    savedId
+      ? `/save?saved=${encodeURIComponent(savedId)}`
+      : `/auth/log-in#share=${encodeURIComponent(outcome.url)}`,
+    303
+  )
 })
 
 app.all("/api/*", forwardToRoom)

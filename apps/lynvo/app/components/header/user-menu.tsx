@@ -1,95 +1,54 @@
-import {
-  AirplayLineIcon,
-  Logout05Icon,
-  Settings01Icon,
-  UserIcon,
-} from "@hugeicons/core-free-icons"
+import { UserIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
+import { lazy } from "react"
+import type { ComponentProps } from "react"
 
+import { LazyMenu } from "~/components/lazy-menu"
 import { Button } from "~/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu"
-import { sitePaths } from "~/lib/paths"
-import { useViewTransition } from "~/lib/use-client-profile"
 
-export const UserMenu = ({
+const loadDropdown = () => import("./user-dropdown")
+const UserDropdown = lazy(loadDropdown)
+
+interface UserIdentity {
+  readonly name?: string | null
+  readonly email: string
+}
+
+export interface UserMenuProps extends UserIdentity {
+  readonly onRemotePlay: () => void
+  readonly onLogout: () => void
+}
+
+export const UserMenuTrigger = ({
   name,
   email,
-  onRemotePlay,
-  onLogout,
-}: {
-  name?: string | null
-  email: string
-  onRemotePlay: () => void
-  onLogout: () => void
-}) => {
-  const viewTransition = useViewTransition()
+  ...props
+}: UserIdentity & Omit<ComponentProps<typeof Button>, "name">) => (
+  <Button
+    {...props}
+    type="button"
+    variant="ghost"
+    size="adaptive"
+    aria-label={name || email || "Account"}
+  >
+    <HugeiconsIcon icon={UserIcon} className="size-4" strokeWidth={2} />
+    <span className="hidden text-base font-normal sm:inline">
+      {name || email}
+    </span>
+  </Button>
+)
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="adaptive"
-            aria-label={name || email || "Account"}
-          >
-            <HugeiconsIcon icon={UserIcon} className="size-4" strokeWidth={2} />
-            <span className="hidden text-base font-normal sm:inline">
-              {name || email}
-            </span>
-          </Button>
-        }
+export const UserMenu = (props: UserMenuProps) => (
+  <LazyMenu
+    preload={loadDropdown}
+    renderTrigger={(triggerProps) => (
+      <UserMenuTrigger
+        {...triggerProps}
+        name={props.name}
+        email={props.email}
       />
-      <DropdownMenuContent align="end" className="w-max min-w-max">
-        <DropdownMenuItem
-          render={
-            <Link
-              to="#"
-              onClick={(event) => {
-                event.preventDefault()
-                onRemotePlay()
-              }}
-              className="cursor-pointer"
-            >
-              <HugeiconsIcon icon={AirplayLineIcon} strokeWidth={2} />
-              <span>Remote Play</span>
-            </Link>
-          }
-        />
-        <DropdownMenuItem
-          render={
-            <Link
-              to={sitePaths.settings}
-              prefetch="intent"
-              viewTransition={viewTransition}
-              className="cursor-pointer"
-            >
-              <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />
-              <span>Settings</span>
-            </Link>
-          }
-        />
-        <DropdownMenuItem
-          nativeButton
-          render={
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-full cursor-pointer"
-            >
-              <HugeiconsIcon icon={Logout05Icon} strokeWidth={2} />
-              <span>Sign out</span>
-            </button>
-          }
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
+    )}
+  >
+    <UserDropdown {...props} />
+  </LazyMenu>
+)

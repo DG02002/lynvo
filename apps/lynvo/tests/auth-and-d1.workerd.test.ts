@@ -233,10 +233,13 @@ it("signs out one device and leaves the others signed in", async () => {
       ({ isCurrent }) => isCurrent
     )?.id
   ).toBe(sessionId)
-  await sendToWorker("/api/auth/session", {
+  const signOut = await sendToWorker("/api/auth/session", {
     method: "DELETE",
     cookie: other.cookie,
   })
+  expect(
+    signOut.headers.getSetCookie().every((value) => value.includes("Max-Age=0"))
+  ).toBe(true)
   const [signedOut, signedIn] = await Promise.all(
     [other.cookie, cookie].map((value) =>
       sendToWorker("/api/data/links", { cookie: value })
@@ -300,7 +303,8 @@ it("saves a share only when the phone itself sent it", async () => {
   )
   expect(await count()).toBe(0)
   const saved = await share("none", cookie)
-  expect([saved.status, saved.headers.get("Location")]).toEqual([303, "/save"])
+  expect(saved.status).toBe(303)
+  expect(saved.headers.get("Location")).toMatch(/^\/save\?saved=.+/)
   expect(await count()).toBe(1)
 })
 

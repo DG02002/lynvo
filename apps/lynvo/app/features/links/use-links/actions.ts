@@ -20,7 +20,7 @@ export interface LinksActions {
     meta?: MetaData,
     extractedLinks?: Array<ExtractedLink>
   ) => Promise<LinkWriteResult>
-  enqueue: (url: string) => Promise<LinkWriteResult>
+  enqueue: (url: string, sourceUrl?: string) => Promise<LinkWriteResult>
   remove: (url: string, id?: string, silent?: boolean) => Promise<void>
   removeMany: (items: ReadonlyArray<SavedLinkRemovalTarget>) => Promise<void>
   updateLinks: (

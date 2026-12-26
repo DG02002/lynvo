@@ -1,6 +1,6 @@
 import React from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { FieldSet } from "~/components/field"
 import { LoadErrorRetry } from "~/components/load-error-retry"
 import { LynvoLink } from "~/components/lynvo-link"
@@ -10,7 +10,6 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { useAsyncResource } from "~/hooks/use-async-resource"
 import { authPaths } from "~/lib/paths"
 import { showErrorToast } from "~/lib/toast-notifications"
-import { useViewTransition } from "~/lib/use-client-profile"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { AuthPolicyLinks, DeviceVerificationCode } from "./auth-form-parts"
@@ -108,8 +107,7 @@ const DeviceApprovalStatusMessage = ({
   )
 }
 
-const DeviceApproval = () => {
-  const viewTransition = useViewTransition()
+export const DeviceApproval = () => {
   const params = new URLSearchParams(
     globalThis.window !== undefined ? window.location.search : ""
   )
@@ -175,15 +173,7 @@ const DeviceApproval = () => {
               <Button
                 className="h-13.5 w-full"
                 nativeButton={false}
-                render={
-                  <Link
-                    prefetch="intent"
-                    to="/"
-                    viewTransition={viewTransition}
-                  >
-                    Go home
-                  </Link>
-                }
+                render={<Link to="/">Go home</Link>}
               />
             ) : (
               <>
@@ -204,15 +194,7 @@ const DeviceApproval = () => {
                   variant="secondary"
                   className="h-13.5 w-full"
                   nativeButton={false}
-                  render={
-                    <Link
-                      prefetch="intent"
-                      to={authPaths.signIn}
-                      viewTransition={viewTransition}
-                    >
-                      Back to sign in
-                    </Link>
-                  }
+                  render={<Link to={authPaths.signIn}>Back to sign in</Link>}
                 />
               </>
             )}
@@ -224,5 +206,3 @@ const DeviceApproval = () => {
     </div>
   )
 }
-
-export default DeviceApproval

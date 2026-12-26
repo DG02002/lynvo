@@ -4,8 +4,8 @@ import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { useAsyncResource } from "~/hooks/use-async-resource"
+import { endSession } from "~/lib/account-session"
 import { client } from "~/lib/api/client"
-import { signOut } from "~/lib/session-http"
 import {
   showErrorToast,
   showSuccessToast,
@@ -54,8 +54,7 @@ export function SecuritySettings({
     setBusy("revokeAll")
     try {
       await client.settings.revokeAllSessions()
-      await signOut()
-      window.location.href = "/"
+      endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t sign out of all sessions",
@@ -87,7 +86,7 @@ export function SecuritySettings({
         title: "Account deleted",
         description: "Your account has been permanently removed.",
       })
-      window.location.href = "/"
+      endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t delete the account",

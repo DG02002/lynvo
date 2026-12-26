@@ -1,234 +1,80 @@
-import { useCallback, useEffect, useState } from "react"
-
-import type { LinkItemActions } from "~/features/links/link-item-actions"
-import {
-  getLinkViewItemExtractedLinks,
-  getLinkViewItemFlatMeta,
-} from "~/features/links/link-metadata-accessors"
 import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
-import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
-import type { LinkListItem, LinkViewItem } from "~/features/links/types"
+import type { ExtractedLink, SavedLinkListItem } from "~/features/links/types"
+import { useExternalStore } from "~/lib/external-store"
 import { extractionOrchestration } from "~/lib/extraction/orchestration"
 import { showErrorToast } from "~/lib/toast-notifications"
-import { useEnsureSessionIdentity } from "~/root/identity-synchronizer"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
-import type { LinksActions } from "../use-links/actions"
-import type { ExtractionPreview } from "./action-types"
-import { getExtractionErrorMessage } from "./extraction-error-message"
-import {
-  useExtractingItems,
-  useOpeningState,
-  useSelectionDialog,
-} from "./interaction-state"
-import { usePlaybackActions } from "./playback-actions"
-import { useRefreshActions } from "./refresh-actions"
+import { linkItemActions } from "./item-actions"
 import { useSaveActions } from "./save-actions"
-import { runAfterSessionIdentity } from "./session-gated-action"
+import {
+  extractingItemsStore,
+  highlightedLinkStore,
+  selectionDialogStore,
+  setSelectionDialogOpen,
+} from "./stores"
 
-interface UseLinkActionsProps {
-  links: Array<LinkListItem>
-  linkActions: LinksActions
-  setHighlightedId: (id: string | null) => void
+const expandSelectionFolder = async (
+  linkId: string,
+  linkUrl: string
+): Promise<Array<ExtractedLink> | null> => {
+  const { meta, originalUrl } = selectionDialogStore.getSnapshot()
+  try {
+    const resolvedChildren = await extractionOrchestration.resolveFolder({
+      folderUrl: linkUrl,
+      pluginServerId: meta.pluginServerId,
+      pluginId: meta.pluginId,
+    })
+    const current = selectionDialogStore.getSnapshot()
+    if (current.originalUrl === originalUrl) {
+      selectionDialogStore.set({
+        ...current,
+        links: attachResolvedChildren({
+          links: current.links,
+          linkId,
+          linkUrl,
+          resolvedChildren,
+        }),
+      })
+    }
+    return resolvedChildren
+  } catch (error) {
+    console.error(error)
+    showErrorToast({
+      title: "The folder couldn’t be opened",
+      description: getUserFacingErrorMessage(error, "Try again."),
+    })
+    return null
+  }
 }
 
-export function useLinkActions({
-  links,
-  linkActions,
-  setHighlightedId,
-}: UseLinkActionsProps) {
-  const [url, setUrl] = useState("")
-  useEffect(() => {
-    const applyShare = () => {
-      try {
-        let params = new URLSearchParams(window.location.hash.slice(1))
-        if (window.location.hash === "#pending-share") {
-          const pending = new URLSearchParams(
-            sessionStorage.getItem("lynvo:pending-share") ?? ""
-          )
-          sessionStorage.removeItem("lynvo:pending-share")
-          if (!(Number(pending.get("expires")) > Date.now())) {
-            return
-          }
-          params = new URLSearchParams(pending.get("hash") ?? "")
-        }
-        const shared = params.get("share")
-        if (!shared || shared.length > 4096 || !/^https?:\/\//i.test(shared)) {
-          return
-        }
-        setUrl(new URL(shared).href)
-        window.history.replaceState(
-          window.history.state,
-          "",
-          window.location.pathname + window.location.search
-        )
-      } catch {
-        return
-      }
-    }
-    applyShare()
-    window.addEventListener("hashchange", applyShare)
-    return () => window.removeEventListener("hashchange", applyShare)
-  }, [])
-  const [error, setError] = useState<SavedLinkInteractionError | null>(null)
-  const [extractionPreview, setExtractionPreview] =
-    useState<ExtractionPreview | null>(null)
-  const savedLinks = links.filter((item) => item.kind === "saved")
-
+export const useLinkActions = (links: Array<SavedLinkListItem>) => {
+  const extractingItems = useExternalStore(extractingItemsStore)
+  const highlightedId = useExternalStore(highlightedLinkStore)
+  const selection = useExternalStore(selectionDialogStore)
   const {
-    selectionDialogState,
-    setSelectionDialogState,
-    openSelectionDialog,
-    closeSelectionDialog,
-  } = useSelectionDialog()
-  const { isOpening, setIsOpening, isOpeningRef, resetOpeningWhenReady } =
-    useOpeningState()
-  const { extractingItems, runWithExtractingItem } = useExtractingItems()
-  const ensureSessionIdentity = useEnsureSessionIdentity()
-  const { handleLinkClick } = usePlaybackActions({
-    isOpeningRef,
-    setIsOpening,
-    resetOpeningWhenReady,
-  })
-  const {
-    handleShowLinks,
-    handleExpandFolder,
-    handleSoftRefresh,
-    handleHardRefresh,
-    handleRetry,
-    handleMirrorExpand,
-  } = useRefreshActions({
-    links: savedLinks,
-    updateLinks: linkActions.updateLinks,
-    appendDebugLog: linkActions.appendDebugLog,
-    cacheResolvedMirrors: linkActions.cacheResolvedMirrors,
-    openSelectionDialog,
-    extractingItems,
-    runWithExtractingItem,
-    ensureSessionIdentity,
-  })
-  const handleChooseLinks = useCallback(
-    (item: LinkViewItem) => {
-      const extractedLinks = getLinkViewItemExtractedLinks(item)
-      if (extractedLinks.length < 2) {
-        return
-      }
-      openSelectionDialog({
-        originalUrl: item.url,
-        links: extractedLinks,
-        meta: getLinkViewItemFlatMeta(item),
-        existingItemId: item.id,
-      })
-    },
-    [openSelectionDialog]
-  )
-
-  const linkItemActions: LinkItemActions = {
-    play: handleLinkClick,
-    showLinks: (targetUrl) => void handleShowLinks(targetUrl),
-    remove: (targetUrl, id) => void linkActions.remove(targetUrl, id),
-    removeMany: linkActions.removeMany,
-    markOpened: linkActions.markOpened,
-    removeLink: linkActions.removeLink,
-    expandFolder: handleExpandFolder,
-    softRefresh: (targetUrl) => void handleSoftRefresh(targetUrl),
-    hardRefresh: (targetUrl) => void handleHardRefresh(targetUrl),
-    retry: (targetUrl) => void handleRetry(targetUrl),
-    expandMirror: handleMirrorExpand,
-    chooseLinks: handleChooseLinks,
-    setArtwork: linkActions.setArtwork,
-  }
-  const { isSaving, handleSave, confirmSelection, pluginDomainDialog } =
-    useSaveActions({
-      url,
-      links: savedLinks,
-      addLink: linkActions.add,
-      enqueueLink: linkActions.enqueue,
-      updateLinks: linkActions.updateLinks,
-      openSelectionDialog,
-      setExtractionPreview,
-      closeSelectionDialog,
-      selectionDialogState,
-      setError,
-      setCurrentUrl: setUrl,
-      setHighlightedId,
-      retryLink: handleRetry,
-    })
-
-  const expandSelectionFolder = useCallback(
-    async (linkId: string, linkUrl: string) => {
-      try {
-        const resolvedChildren = await runAfterSessionIdentity(
-          ensureSessionIdentity,
-          () =>
-            extractionOrchestration.resolveFolder({
-              folderUrl: linkUrl,
-              pluginServerId: selectionDialogState.meta.pluginServerId,
-              pluginId: selectionDialogState.meta.pluginId,
-            })
-        )
-        if (resolvedChildren === null) {
-          return null
-        }
-        setSelectionDialogState((currentState) =>
-          currentState.originalUrl === selectionDialogState.originalUrl
-            ? {
-                ...currentState,
-                links: attachResolvedChildren({
-                  links: currentState.links,
-                  linkId,
-                  linkUrl,
-                  resolvedChildren,
-                }),
-              }
-            : currentState
-        )
-        return resolvedChildren
-      } catch (caughtError) {
-        console.error(caughtError)
-        showErrorToast({
-          title: "The folder couldn’t be opened",
-          description: getExtractionErrorMessage(caughtError, "Try again."),
-        })
-        return null
-      }
-    },
-    [
-      selectionDialogState.meta.pluginId,
-      selectionDialogState.meta.pluginServerId,
-      selectionDialogState.originalUrl,
-      ensureSessionIdentity,
-      setSelectionDialogState,
-    ]
-  )
+    isSaving,
+    error,
+    setError,
+    extractionPreview,
+    handleSave,
+    confirmSelection,
+    pluginDomainDialog,
+  } = useSaveActions(links)
 
   return {
-    input: {
-      url,
-      setUrl,
-      error,
-      setError,
-      extractionPreview,
-      handleSave,
-    },
-    isSaving,
-    isOpening,
+    input: { error, setError, extractionPreview, handleSave, isSaving },
     extractingItems,
+    highlightedId,
     linkItemActions,
     selectionDialog: {
-      state: selectionDialogState,
-      setOpen: (open: boolean) =>
-        setSelectionDialogState((prev) => ({ ...prev, open })),
+      state: selection,
+      setOpen: setSelectionDialogOpen,
       display: {
-        pluginIcon:
-          selectionDialogState.meta?.sourceIconUrl ||
-          selectionDialogState.meta?.pluginIcon,
-        pluginName:
-          selectionDialogState.meta?.sourceName ||
-          selectionDialogState.meta?.pluginName,
-        pageTitle:
-          selectionDialogState.meta?.pageTitle ||
-          selectionDialogState.meta?.filename,
-        audioInfo: selectionDialogState.meta?.audio,
+        pluginIcon: selection.meta.sourceIconUrl || selection.meta.pluginIcon,
+        pluginName: selection.meta.sourceName || selection.meta.pluginName,
+        pageTitle: selection.meta.pageTitle || selection.meta.filename,
+        audioInfo: selection.meta.audio,
       },
       confirmSelection,
       expandFolder: expandSelectionFolder,
@@ -237,4 +83,5 @@ export function useLinkActions({
   }
 }
 
+export { highlightLink, saveInputStore } from "./stores"
 export type { ExtractionPreview } from "./action-types"

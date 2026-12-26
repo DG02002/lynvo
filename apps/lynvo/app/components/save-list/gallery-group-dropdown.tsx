@@ -1,0 +1,113 @@
+import { AiImageEditIcon, Delete02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useState } from "react"
+
+import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
+import { openLinkDialog } from "~/components/links/link-dialogs"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
+import { linkCopy } from "~/features/links/link-copy"
+import { formatItemCount } from "~/lib/format-item-count"
+
+import {
+  createGalleryGroupArtworkSetter,
+  GalleryGroupMenuTrigger,
+} from "./gallery-group-menu"
+import type { GalleryGroupMenuProps } from "./gallery-group-menu"
+
+interface GalleryGroupDropdownProps extends GalleryGroupMenuProps {
+  readonly defaultOpen?: boolean
+}
+
+const GalleryGroupDropdown = ({
+  group,
+  actions,
+  onExit,
+  triggerLook,
+  menuOpen,
+  defaultOpen,
+  onMenuOpenChange,
+  onMenuOpenChangeComplete,
+  menuAlign = "end",
+}: GalleryGroupDropdownProps) => {
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const { setArtwork } = actions
+  const itemCountLabel = formatItemCount(group.items.length)
+
+  const removeAllItems = () => {
+    void actions.removeMany(
+      group.items.map((item) => ({ url: item.url, id: item.id }))
+    )
+    onExit?.()
+  }
+
+  return (
+    <>
+      <DropdownMenu
+        open={menuOpen}
+        defaultOpen={defaultOpen}
+        onOpenChange={onMenuOpenChange}
+        onOpenChangeComplete={onMenuOpenChangeComplete}
+      >
+        <DropdownMenuTrigger
+          render={
+            <GalleryGroupMenuTrigger group={group} triggerLook={triggerLook} />
+          }
+        />
+        <DropdownMenuContent align={menuAlign} className="w-48">
+          {setArtwork && (
+            <>
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  onClick={() =>
+                    openLinkDialog({
+                      kind: "artwork",
+                      item: group.items[0],
+                      setArtwork: createGalleryGroupArtworkSetter(
+                        group,
+                        setArtwork
+                      ),
+                    })
+                  }
+                >
+                  <HugeiconsIcon icon={AiImageEditIcon} />
+                  {linkCopy.actions.changeArtwork}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setIsDeleteDialogOpen(true)}
+            >
+              <HugeiconsIcon icon={Delete02Icon} />
+              Delete all
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmationAlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+        title={`Remove ${itemCountLabel} from your library?`}
+        description={`This removes every saved link grouped under ${group.displayTitle}. You can save them again from their source links.`}
+        confirmLabel="Delete all"
+        confirmVariant="destructive"
+        onConfirm={() => {
+          removeAllItems()
+          setIsDeleteDialogOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
+export default GalleryGroupDropdown

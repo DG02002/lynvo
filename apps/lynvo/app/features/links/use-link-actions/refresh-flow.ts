@@ -11,13 +11,13 @@ import type {
 } from "~/features/links/types"
 import { ApiClientError } from "~/lib/api/client"
 import { extractionOrchestration } from "~/lib/extraction/orchestration"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import type {
   FolderExpandOptions,
   MirrorExpandOptions,
   SoftRefreshOptions,
 } from "./action-types"
-import { getExtractionErrorMessage } from "./extraction-error-message"
 
 const reportRefreshFailure = (
   reporter: SoftRefreshOptions["reporter"],
@@ -27,7 +27,7 @@ const reportRefreshFailure = (
   console.error(cause)
   reportGenericSavedLinkError(
     reporter,
-    getExtractionErrorMessage(cause, fallbackMessage)
+    getUserFacingErrorMessage(cause, fallbackMessage)
   )
 }
 
@@ -39,8 +39,6 @@ type RefreshDebugLogDetails = Pick<
 const getRefreshFailureDetails = (cause: unknown): RefreshDebugLogDetails => {
   if (cause instanceof ApiClientError) {
     return {
-      // The Worker echoes the request id it logged for this attempt, so a
-      // report referencing it can be found in Cloudflare observability.
       requestId: cause.headers.get("x-request-id") ?? undefined,
       errorCode: cause.body?.message ?? cause._tag,
       detail: cause.message,
@@ -214,11 +212,6 @@ export const softRefreshLink = async ({
   }
 }
 
-/**
- * Extracts the Source again. `askForSelection` opens the selection dialog for
- * several links, as "Refresh link choices" does; without it every link is
- * kept, as the first save does, and the card still offers "Choose links".
- */
 export const hardRefreshLink = async ({
   itemUrl,
   links,
@@ -309,21 +302,18 @@ export const expandMirrorLinks = async ({
   itemUrl,
   lazyItemUrl,
   links,
-  reporter,
-  throwOnError,
-}: MirrorExpandOptions): Promise<Array<ExtractedLink> | null> => {
+}: MirrorExpandOptions): Promise<Array<ExtractedLink>> => {
   try {
     const item = links.find((linkItem) => linkItem.url === itemUrl)
     return await extractionOrchestration.resolveMirror(item, lazyItemUrl)
   } catch (error) {
-    const fallback = "Playable links couldn’t be loaded. Try again."
-    if (throwOnError) {
-      throw new Error(getExtractionErrorMessage(error, fallback), {
-        cause: error,
-      })
-    }
-    reportRefreshFailure(reporter, error, fallback)
-    return null
+    throw new Error(
+      getUserFacingErrorMessage(
+        error,
+        "Playable links couldn’t be loaded. Try again."
+      ),
+      { cause: error }
+    )
   }
 }
 

@@ -1,7 +1,8 @@
 import { ArrowRight02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import React from "react"
+import React, { lazy, Suspense } from "react"
 
+import { LazyWhen } from "~/components/lazy-when"
 import { Spinner } from "~/components/spinner"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -12,13 +13,25 @@ import {
 } from "~/components/ui/input-group"
 import { linkCopy } from "~/features/links/link-copy"
 import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
+import { saveInputStore } from "~/features/links/use-link-actions"
 import type { ExtractionPreview } from "~/features/links/use-link-actions"
+import { useExternalStore } from "~/lib/external-store"
+import { takeSharedLink } from "~/lib/shared-link"
 import { cn } from "~/lib/utils"
 
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
-import { ClipboardPermissionDialog } from "./clipboard-permission-dialog"
-import { ExtractionSourceFlow } from "./extraction-source-flow"
 import { useClipboardUrl } from "./use-clipboard-url"
+
+const ExtractionSourceFlow = lazy(() =>
+  import("./extraction-source-flow").then((module) => ({
+    default: module.ExtractionSourceFlow,
+  }))
+)
+const ClipboardPermissionDialog = lazy(() =>
+  import("./clipboard-permission-dialog").then((module) => ({
+    default: module.ClipboardPermissionDialog,
+  }))
+)
 
 const sourceStatusMessage = (status: string | undefined) => {
   if (status === "maintenance") {
@@ -56,43 +69,58 @@ const getErrorTitle = (error: SavedLinkInteractionError) =>
   errorTitles[error.kind]
 
 interface LinkInputSectionProps {
-  url: string
-  setUrl: (url: string) => void
   onSave: (url?: string) => void
   isSaving: boolean
   extractionPreview: ExtractionPreview | null
   error: SavedLinkInteractionError | null
   setError: (error: SavedLinkInteractionError | null) => void
-  savedUrls?: ReadonlySet<string>
+  savedUrls: ReadonlySet<string>
 }
 
-const EMPTY_SAVED_URLS = new Set<string>()
+const usePrefilledSharedLink = (
+  saveButtonRef: React.RefObject<HTMLButtonElement | null>
+) => {
+  React.useEffect(() => {
+    const prefill = () => {
+      const sharedUrl = takeSharedLink()
+      if (sharedUrl) {
+        saveInputStore.set(sharedUrl)
+        window.requestAnimationFrame(() => saveButtonRef.current?.focus())
+      }
+    }
+    prefill()
+    window.addEventListener("hashchange", prefill)
+    return () => window.removeEventListener("hashchange", prefill)
+  }, [saveButtonRef])
+}
+
 export function LinkInputSection({
-  url,
-  setUrl,
   onSave,
   isSaving,
   extractionPreview,
   error,
   setError,
-  savedUrls = EMPTY_SAVED_URLS,
+  savedUrls,
 }: LinkInputSectionProps) {
+  const url = useExternalStore(saveInputStore)
+  const saveButtonRef = React.useRef<HTMLButtonElement>(null)
+  usePrefilledSharedLink(saveButtonRef)
   const linkInputErrorId = React.useId()
   const [isClipboardDialogOpen, setIsClipboardDialogOpen] =
     React.useState(false)
   const {
     clipboardUrl,
     clipboardPermission,
-    checkClipboard,
     requestClipboardAccess,
-    pasteClipboardUrl,
-    clearMatchedClipboardUrl,
+    applyCopiedUrl,
   } = useClipboardUrl({
     currentUrl: url,
     savedUrls,
-    setUrl,
-    setError,
-    onSave,
+    onUse: (copiedUrl) => {
+      saveInputStore.set(copiedUrl)
+      setError(null)
+      onSave(copiedUrl)
+    },
   })
   const statusMessage = sourceStatusMessage(
     extractionPreview?.meta.sourceStatus
@@ -113,7 +141,7 @@ export function LinkInputSection({
           <button
             type="button"
             className="w-full cursor-pointer rounded-md px-1 py-2 text-left"
-            onClick={pasteClipboardUrl}
+            onClick={applyCopiedUrl}
             tabIndex={clipboardUrl ? 0 : -1}
           >
             <span className="shimmer shimmer-color-blue-500/60 shimmer-duration-5000 shimmer-spread-24 motion-reduce:animate-none block max-w-full truncate text-base font-normal text-primary">
@@ -149,18 +177,13 @@ export function LinkInputSection({
           data-url-field-input=""
           value={url}
           onChange={(e) => {
-            setUrl(e.target.value)
-            if (e.target.value === "") {
-              setError(null)
-            } else if (error) {
+            saveInputStore.set(e.target.value)
+            if (error) {
               setError(null)
             }
-            clearMatchedClipboardUrl(e.target.value)
           }}
-          onClick={() => void checkClipboard()}
-          onFocus={() => void checkClipboard()}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               onSave()
             }
           }}
@@ -183,6 +206,7 @@ export function LinkInputSection({
             </InputGroupButton>
           )}
           <InputGroupButton
+            ref={saveButtonRef}
             type="button"
             onClick={() => onSave()}
             disabled={isSaving || !url.trim()}
@@ -206,23 +230,27 @@ export function LinkInputSection({
         </InputGroupAddon>
       </InputGroup>
 
-      <ClipboardPermissionDialog
-        open={isClipboardDialogOpen}
-        onOpenChange={setIsClipboardDialogOpen}
-        onAllow={requestClipboardAccess}
-      />
+      <LazyWhen isNeeded={isClipboardDialogOpen}>
+        <ClipboardPermissionDialog
+          open={isClipboardDialogOpen}
+          onOpenChange={setIsClipboardDialogOpen}
+          onAllow={requestClipboardAccess}
+        />
+      </LazyWhen>
 
       {isSaving && extractionPreview && (
         <div className="flex flex-col gap-1 px-3 text-xs text-muted-foreground">
-          <ExtractionSourceFlow
-            meta={extractionPreview.meta}
-            statusLabel={
-              extractionPreview.meta.sourceStatus &&
-              extractionPreview.meta.sourceStatus !== "active"
-                ? sourceStatusLabel(extractionPreview.meta.sourceStatus)
-                : undefined
-            }
-          />
+          <Suspense>
+            <ExtractionSourceFlow
+              meta={extractionPreview.meta}
+              statusLabel={
+                extractionPreview.meta.sourceStatus &&
+                extractionPreview.meta.sourceStatus !== "active"
+                  ? sourceStatusLabel(extractionPreview.meta.sourceStatus)
+                  : undefined
+              }
+            />
+          </Suspense>
           {statusMessage && (
             <span className="text-xs text-muted-foreground">
               {statusMessage}

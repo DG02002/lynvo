@@ -1,0 +1,88 @@
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+
+type StorageKind = "localStorage" | "sessionStorage"
+
+const openStorage = (kind: StorageKind): Storage | undefined => {
+  try {
+    return globalThis.window === undefined ? undefined : window[kind]
+  } catch {
+    return undefined
+  }
+}
+
+export const readStorageItem = (
+  key: string,
+  kind: StorageKind = "localStorage"
+): string | null => {
+  try {
+    return openStorage(kind)?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+export const writeStorageItem = (
+  key: string,
+  value: string,
+  kind: StorageKind = "localStorage"
+): boolean => {
+  try {
+    const storage = openStorage(kind)
+    storage?.setItem(key, value)
+    return storage !== undefined
+  } catch {
+    return false
+  }
+}
+
+export const removeStorageItem = (
+  key: string,
+  kind: StorageKind = "localStorage"
+): void => {
+  try {
+    openStorage(kind)?.removeItem(key)
+  } catch {
+    return
+  }
+}
+
+export const readStorageJson = <Value>(
+  key: string,
+  schema: Decoder<Value>
+): Value | undefined => {
+  const raw = readStorageItem(key)
+  if (raw === null) {
+    return undefined
+  }
+  try {
+    const decoded = schema.decode(JSON.parse(raw))
+    return decoded.ok ? decoded.success : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const DEVICE_KEYS = new Set(["theme", "lynvo-theme"])
+
+const isAccountKey = (key: string): boolean =>
+  key.startsWith("lynvo") &&
+  !DEVICE_KEYS.has(key) &&
+  !key.startsWith("lynvo:development:")
+
+export const wipeAccountStorage = (): void => {
+  for (const kind of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const storage = openStorage(kind)
+      const keys = Array.from({ length: storage?.length ?? 0 }, (_, index) =>
+        storage?.key(index)
+      )
+      for (const key of keys) {
+        if (key && isAccountKey(key)) {
+          storage?.removeItem(key)
+        }
+      }
+    } catch {
+      continue
+    }
+  }
+}

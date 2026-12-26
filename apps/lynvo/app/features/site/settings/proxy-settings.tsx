@@ -7,8 +7,8 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { ScrapeDoMark } from "~/components/brand-marks"
 import { FormDialogContent } from "~/components/form-dialog-content"
 import { FormDialogInput } from "~/components/form-dialog-input"
@@ -24,7 +24,6 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Switch } from "~/components/ui/switch"
 import type { ProxyProviderState } from "~/lib/api-contracts"
-import { PLUGIN_SERVER_VERIFICATION_STATUS } from "~/lib/effect/services/plugin-server-verification-status"
 import { isSupportedProxyProvider } from "~/lib/plugin-server-proxy"
 
 import { getPluginServerManifestView } from "./plugin-server-manifest"
@@ -118,7 +117,7 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link prefetch="intent" to="/settings/plugins" />}
+              render={<Link to="/settings/plugins" />}
             >
               Open Plugins
             </Button>
@@ -145,7 +144,6 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
       </div>
       <p className="text-xs leading-normal text-muted-foreground">
         <Link
-          prefetch="intent"
           to="/docs/proxy-keys"
           className="text-foreground underline underline-offset-4"
         >
@@ -175,8 +173,7 @@ const ProxyServerRow = ({
   isToggling,
   onToggleProxy,
 }: ProxyServerRowProps) => {
-  const isDown =
-    pluginServer.verificationStatus === PLUGIN_SERVER_VERIFICATION_STATUS.down
+  const isDown = pluginServer.verificationStatus === "down"
   const isProxyEnabled = hasProxyKey && pluginServer.proxyEnabled
 
   return (

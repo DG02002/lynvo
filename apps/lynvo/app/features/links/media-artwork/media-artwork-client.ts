@@ -1,6 +1,15 @@
 import {
+  list,
+  nonempty,
+  nullable,
+  numeric,
+  optional,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import {
   canonicalizeMediaArtworkTitle,
   MediaArtworkResponseSchema,
+  MediaArtworkResultSchema,
 } from "~shared/api-contracts"
 import type {
   MediaArtworkRequest,
@@ -17,15 +26,18 @@ import {
 } from "~shared/media-artwork-cache"
 
 import { requestSameOrigin } from "~/lib/api/client"
+import { readStorageJson, writeStorageItem } from "~/lib/browser-storage"
 import {
   MEDIA_ARTWORK_API_TIMEOUT_MS,
   MEDIA_ARTWORK_BATCH_SIZE,
-  MEDIA_ARTWORK_CACHE_STORAGE_PREFIX,
+  MEDIA_ARTWORK_CACHE_ENTRY_LIMIT,
+  MEDIA_ARTWORK_CACHE_STORAGE_KEY,
   MEDIA_ARTWORK_CACHE_VERSION,
   MEDIA_ARTWORK_FLUSH_DELAY_MS,
   MEDIA_ARTWORK_FOUND_TTL_MS,
   MEDIA_ARTWORK_NOT_FOUND_TTL_MS,
 } from "~/lib/constants"
+import { whenIdle } from "~/lib/when-idle"
 
 export const getMediaArtworkKey = (request: MediaArtworkRequest): string => {
   const keyParts = [
@@ -44,10 +56,6 @@ export const getMediaArtworkKey = (request: MediaArtworkRequest): string => {
   )
   return keyParts.join("|")
 }
-
-// A transient failure is stored as a marker rather than an absent entry: an
-// absent entry reads as "still loading", which would keep the row on its
-// skeleton until a reload.
 export const MEDIA_ARTWORK_LOOKUP_FAILED = Symbol("media-artwork-lookup-failed")
 
 export type MediaArtworkSnapshot =
@@ -62,115 +70,71 @@ const mediaArtworkResults = new Map<
 >()
 const mediaArtworkListeners = new Map<string, Set<() => void>>()
 const pendingMediaArtworkRequests = new Map<string, MediaArtworkRequest>()
-const storageCheckedMediaArtworkKeys = new Set<string>()
 let mediaArtworkFlushTimer: ReturnType<typeof setTimeout> | undefined
 
-interface CachedMediaArtworkEntry {
-  readonly value: MediaArtworkResult | null
-  readonly expiresAt: number
-  readonly titleMatchVersion?: number
+const cachedMediaArtworkEntrySchema = struct({
+  key: nonempty,
+  value: nullable(MediaArtworkResultSchema),
+  expiresAt: numeric,
+  titleMatchVersion: optional(numeric),
+})
+const mediaArtworkCacheSchema = list(cachedMediaArtworkEntrySchema)
+
+type CachedMediaArtworkEntry = typeof cachedMediaArtworkEntrySchema.Type
+
+let storedMediaArtwork: Map<string, CachedMediaArtworkEntry> | undefined
+let isMediaArtworkWriteScheduled = false
+
+const isUsableEntry = (entry: CachedMediaArtworkEntry): boolean =>
+  entry.expiresAt > Date.now() &&
+  (!isUnresolvedMediaArtworkResult(entry.value) ||
+    isCurrentMediaArtworkTitleMatchVersion(entry.titleMatchVersion))
+
+const openMediaArtworkCache = (): Map<string, CachedMediaArtworkEntry> => {
+  storedMediaArtwork ??= new Map(
+    (
+      readStorageJson(
+        MEDIA_ARTWORK_CACHE_STORAGE_KEY,
+        mediaArtworkCacheSchema
+      ) ?? []
+    )
+      .filter(isUsableEntry)
+      .map((entry) => [entry.key, entry])
+  )
+  return storedMediaArtwork
 }
 
-const toMediaArtworkCacheKey = (key: string): string =>
-  `${MEDIA_ARTWORK_CACHE_STORAGE_PREFIX}${key}`
-
-const sweepExpiredMediaArtworkCache = (): void => {
-  if (globalThis.localStorage === undefined) {
-    return
-  }
-  try {
-    const expiredKeys: Array<string> = []
-    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
-      const storageKey = localStorage.key(index)
-      if (!storageKey?.startsWith(MEDIA_ARTWORK_CACHE_STORAGE_PREFIX)) {
-        continue
-      }
-      const cachedEntry = localStorage.getItem(storageKey)
-      if (cachedEntry === null) {
-        continue
-      }
-      try {
-        // SAFETY: untrusted storage JSON; unreadable entries are swept too
-        const parsedEntry = JSON.parse(cachedEntry) as CachedMediaArtworkEntry
-        if (
-          !parsedEntry ||
-          !Number.isFinite(parsedEntry.expiresAt) ||
-          parsedEntry.expiresAt <= Date.now()
-        ) {
-          expiredKeys.push(storageKey)
-        }
-      } catch {
-        expiredKeys.push(storageKey)
-      }
-    }
-    for (const storageKey of expiredKeys) {
-      localStorage.removeItem(storageKey)
-    }
-  } catch {
-    // Storage access can throw in private modes; the sweep is best-effort.
-  }
-}
-
-sweepExpiredMediaArtworkCache()
-
-const readCachedMediaArtwork = (
-  key: string
-): MediaArtworkResult | null | undefined => {
-  if (globalThis.localStorage === undefined) {
-    return undefined
-  }
-  try {
-    const cachedEntry = localStorage.getItem(toMediaArtworkCacheKey(key))
-    if (cachedEntry === null) {
-      return undefined
-    }
-    // SAFETY: untrusted storage JSON; malformed shapes fall through to the catch below
-    const parsedEntry = JSON.parse(cachedEntry) as CachedMediaArtworkEntry
-    if (
-      !parsedEntry ||
-      !Number.isFinite(parsedEntry.expiresAt) ||
-      parsedEntry.expiresAt <= Date.now()
-    ) {
-      localStorage.removeItem(toMediaArtworkCacheKey(key))
-      return undefined
-    }
-    if (
-      isUnresolvedMediaArtworkResult(parsedEntry.value) &&
-      !isCurrentMediaArtworkTitleMatchVersion(parsedEntry.titleMatchVersion)
-    ) {
-      localStorage.removeItem(toMediaArtworkCacheKey(key))
-      return undefined
-    }
-    return parsedEntry.value ?? null
-  } catch {
-    return undefined
-  }
+const persistMediaArtworkCache = (): void => {
+  isMediaArtworkWriteScheduled = false
+  writeStorageItem(
+    MEDIA_ARTWORK_CACHE_STORAGE_KEY,
+    JSON.stringify(
+      [...openMediaArtworkCache().values()].slice(
+        -MEDIA_ARTWORK_CACHE_ENTRY_LIMIT
+      )
+    )
+  )
 }
 
 const writeCachedMediaArtwork = (
   key: string,
   value: MediaArtworkResult | null
 ): void => {
-  if (globalThis.localStorage === undefined) {
-    return
-  }
-  const hasResolvedArtwork = Boolean(value?.posterPath || value?.stillPath)
-  try {
-    const cacheEntry: CachedMediaArtworkEntry = {
-      value,
-      titleMatchVersion: MEDIA_ARTWORK_TITLE_MATCH_VERSION,
-      expiresAt:
-        Date.now() +
-        (hasResolvedArtwork
-          ? MEDIA_ARTWORK_FOUND_TTL_MS
-          : MEDIA_ARTWORK_NOT_FOUND_TTL_MS),
-    }
-    localStorage.setItem(
-      toMediaArtworkCacheKey(key),
-      JSON.stringify(cacheEntry)
-    )
-  } catch {
-    // Storage quota or private-mode failures must never break lookups
+  const cache = openMediaArtworkCache()
+  cache.delete(key)
+  cache.set(key, {
+    key,
+    value,
+    titleMatchVersion: MEDIA_ARTWORK_TITLE_MATCH_VERSION,
+    expiresAt:
+      Date.now() +
+      (value?.posterPath || value?.stillPath
+        ? MEDIA_ARTWORK_FOUND_TTL_MS
+        : MEDIA_ARTWORK_NOT_FOUND_TTL_MS),
+  })
+  if (!isMediaArtworkWriteScheduled) {
+    isMediaArtworkWriteScheduled = true
+    whenIdle(persistMediaArtworkCache)
   }
 }
 
@@ -195,22 +159,27 @@ export const subscribeToMediaArtwork = (
   }
 }
 
-// Reading the browser cache here, during render, lets a cached poster paint
-// with its card instead of one frame later. Each key is read once.
 export const getMediaArtworkSnapshotForKey = (
   key: string
 ): MediaArtworkSnapshot => {
-  if (
-    !mediaArtworkResults.has(key) &&
-    !storageCheckedMediaArtworkKeys.has(key)
-  ) {
-    storageCheckedMediaArtworkKeys.add(key)
-    const cachedResult = readCachedMediaArtwork(key)
-    if (cachedResult !== undefined) {
-      mediaArtworkResults.set(key, cachedResult)
+  if (!mediaArtworkResults.has(key)) {
+    const cached = openMediaArtworkCache().get(key)
+    if (cached) {
+      mediaArtworkResults.set(key, cached.value)
     }
   }
   return mediaArtworkResults.get(key)
+}
+
+export const seedMediaArtwork = (
+  key: string,
+  value: MediaArtworkResult
+): void => {
+  if (mediaArtworkResults.get(key)) {
+    return
+  }
+  mediaArtworkResults.set(key, value)
+  notifyMediaArtworkListeners(key)
 }
 
 export const getMediaArtworkForKey = (
@@ -234,7 +203,6 @@ export const requestMediaArtwork = (
   key: string,
   request: MediaArtworkRequest
 ): void => {
-  // A consumer asking again (such as a remount) retries a failed lookup.
   if (mediaArtworkResults.get(key) === MEDIA_ARTWORK_LOOKUP_FAILED) {
     mediaArtworkResults.delete(key)
   }
@@ -294,9 +262,6 @@ const flushPendingMediaArtwork = async (): Promise<void> => {
     batchEntries.forEach(([key], index) => {
       const lookupResult = parsed.results[index] ?? null
       if (lookupResult?.failed) {
-        // Provider-transient failures arrive as data with a marker; treat
-        // them like transport failures so the next mount retries instead
-        // of negative-caching a day of missing posters.
         mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
         notifyMediaArtworkListeners(key)
         return
@@ -307,9 +272,6 @@ const flushPendingMediaArtwork = async (): Promise<void> => {
     })
   } catch {
     batchEntries.forEach(([key]) => {
-      // Transient failures are not negative-cached: the marker is not
-      // persisted, so the next mount retries instead of hiding posters for
-      // the whole session.
       mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
       notifyMediaArtworkListeners(key)
     })

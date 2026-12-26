@@ -1,3 +1,5 @@
+import { MoreHorizontalIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import type { ComponentProps } from "react"
 
 import { Button } from "~/components/ui/button"
@@ -60,3 +62,16 @@ export const MenuTriggerButton = ({
     />
   )
 }
+
+export const RowMenuTrigger = ({
+  itemLabel,
+  ...props
+}: { readonly itemLabel: string } & ComponentProps<typeof Button>) => (
+  <MenuTriggerButton
+    {...props}
+    look="media-row"
+    aria-label={`Open menu for ${itemLabel}`}
+  >
+    <HugeiconsIcon icon={MoreHorizontalIcon} />
+  </MenuTriggerButton>
+)

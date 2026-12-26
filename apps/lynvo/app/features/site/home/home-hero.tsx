@@ -2,7 +2,7 @@ import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
-import { HOME_SECTION_PB_CLASS } from "./home-sections"
+import { HOME_SECTION_PB_CLASS } from "./home-section-classes"
 
 // The framed hero capture is 2940 x 1792: the 1470 x 836 viewport at 2x, with
 // the postprocess backdrop and frame baked in (see frameScreenshot in

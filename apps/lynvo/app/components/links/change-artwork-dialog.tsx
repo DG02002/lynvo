@@ -369,7 +369,6 @@ const CandidateGrid = ({
           {candidate.posterPath ? (
             <TmdbImage
               path={candidate.posterPath}
-              variant="card"
               imageType="poster"
               sizes="(min-width: 1024px) 180px, (min-width: 640px) 25vw, 42vw"
               alt=""
@@ -675,7 +674,7 @@ const ArtworkDialog = ({
               <div className="w-24 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
                 <TmdbImage
                   path={state.selectedCandidate.posterPath}
-                  variant="card"
+                  sizes="6rem"
                   imageType="poster"
                   alt=""
                   width={185}

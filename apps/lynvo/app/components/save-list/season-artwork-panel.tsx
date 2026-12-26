@@ -1,7 +1,9 @@
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
+import { Button } from "~/components/ui/button"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
+import type { WatchProgress } from "~/features/links/watch-progress"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
@@ -10,6 +12,9 @@ import { SaveListCardSkeleton } from "./save-list-state"
 interface SeasonArtworkPanelProps {
   readonly displayTitle: string
   readonly artworkRequest: MediaArtworkRequest | undefined
+  readonly progress?: WatchProgress
+  readonly nextEpisodeCode?: string
+  readonly onContinue?: () => void
 }
 
 interface SeasonArtworkImageProps {
@@ -29,7 +34,7 @@ const SeasonArtworkImage = ({
     return (
       <TmdbImage
         path={imagePath}
-        variant="card"
+        isPriority
         imageType={imageType}
         sizes={GALLERY_GROUP_ARTWORK_SIZES}
         alt={`Artwork for ${displayTitle}`}
@@ -55,10 +60,12 @@ const SeasonArtworkImage = ({
 export const SeasonArtworkPanel = ({
   displayTitle,
   artworkRequest,
+  progress,
+  nextEpisodeCode,
+  onContinue,
 }: SeasonArtworkPanelProps) => {
   const lookup = useMediaArtworkLookup(artworkRequest)
   const artwork = lookup.artwork ?? undefined
-  // A franchise collection poster is named for its collection, not the folder.
   const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
   const imagePath = artwork?.stillPath ?? artwork?.posterPath
   const imageType = artwork?.stillPath ? "still" : "poster"
@@ -88,6 +95,18 @@ export const SeasonArtworkPanel = ({
             />
           </div>
         </div>
+        {progress && progress.watchedCount > 0 ? (
+          <div className="flex flex-col items-center gap-2">
+            {progress.next ? (
+              <Button type="button" className="w-full" onClick={onContinue}>
+                {nextEpisodeCode ? `Continue: ${nextEpisodeCode}` : "Continue"}
+              </Button>
+            ) : null}
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {progress.watchedCount} of {progress.totalCount} watched
+            </span>
+          </div>
+        ) : null}
         {genres?.length || displayContentRating ? (
           <div className="mx-auto flex w-full flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
             {displayContentRating ? (

@@ -1,37 +1,55 @@
-import { usePlayerPreferenceIdentity } from "~/context/player-preference-context"
-import { useRemoteControl } from "~/context/remote-control-context"
-import { playableLinkHandoff } from "~/features/links/playable-link-handoff"
+import type { RemotePlaybackIntent } from "~shared/realtime-messages"
+
+import {
+  openPlaybackHere,
+  toPlaybackIntent,
+} from "~/features/links/playable-link-handoff"
 import type { ExtractedLink } from "~/features/links/types"
+import { remotePlay } from "~/lib/remote-play"
 
-export const usePlaybackActions = ({
-  isOpeningRef,
-  setIsOpening,
-  resetOpeningWhenReady,
-}: {
-  isOpeningRef: React.RefObject<boolean>
-  setIsOpening: (value: boolean) => void
-  resetOpeningWhenReady: () => void
-}) => {
-  const { activeSessionId, sendRemotePlayback } = useRemoteControl()
-  const playerPreferenceUserId = usePlayerPreferenceIdentity()
+import { createPlaybackLock } from "./playback-lock"
+import type { PlaybackLock } from "./playback-lock"
 
-  const handleLinkClick = async (target: string | ExtractedLink) => {
-    if (isOpeningRef.current) {
+export interface PlaybackTargets {
+  readonly lock: PlaybackLock
+  readonly isRemote: () => boolean
+  readonly playRemotely: (intent: RemotePlaybackIntent) => Promise<void>
+  readonly playHere: (intent: RemotePlaybackIntent) => PlaybackHandoffResult
+}
+
+export const createPlayLink =
+  ({ lock, isRemote, playRemotely, playHere }: PlaybackTargets) =>
+  async (target: string | ExtractedLink): Promise<PlaybackHandoffResult> => {
+    if (!lock.tryLock()) {
       return { accepted: false }
     }
-    setIsOpening(true)
-
     try {
-      return await playableLinkHandoff.handoff({
-        target,
-        activeSessionId,
-        sendRemotePlayback,
-        playerPreferenceUserId,
-      })
-    } finally {
-      resetOpeningWhenReady()
+      const intent = toPlaybackIntent(target)
+      if (isRemote()) {
+        await playRemotely(intent)
+        lock.release()
+        return { accepted: true }
+      }
+      const result = playHere(intent)
+      if (result.accepted) {
+        lock.holdBriefly()
+      } else {
+        lock.release()
+      }
+      return result
+    } catch (error) {
+      lock.release()
+      throw error
     }
   }
 
-  return { handleLinkClick }
-}
+const lock = createPlaybackLock({ now: () => performance.now() })
+
+export const releasePlaybackLock = lock.release
+
+export const playLink = createPlayLink({
+  lock,
+  isRemote: () => remotePlay.getState().target !== null,
+  playRemotely: remotePlay.play,
+  playHere: openPlaybackHere,
+})

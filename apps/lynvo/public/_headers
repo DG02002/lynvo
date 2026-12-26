@@ -27,3 +27,14 @@
 
 /images/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/lynvo-plugin-server-assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/docs/markdown/*
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/developer/markdown/*
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

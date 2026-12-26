@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { TelegramSupportLink } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -64,7 +63,6 @@ export const PrivacyPolicyContent = () => (
         services that you choose to use with Lynvo. Those services have their
         own policies. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.cookiePolicy}
           className="underline underline-offset-4"
         >
@@ -396,7 +394,6 @@ export const PrivacyPolicyContent = () => (
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.termsOfUse}
           className="underline underline-offset-4"
         >
@@ -404,7 +401,6 @@ export const PrivacyPolicyContent = () => (
         </Link>{" "}
         explain the agreement for using Lynvo. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
           className="underline underline-offset-4"
         >
@@ -412,7 +408,6 @@ export const PrivacyPolicyContent = () => (
         </Link>{" "}
         explains prohibited and restricted uses. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.licenses}
           className="underline underline-offset-4"
         >

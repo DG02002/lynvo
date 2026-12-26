@@ -1,8 +1,10 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./motion.css";
 @import "./typeset.css";
 @import "@fontsource-variable/inter";
+
+@source ".";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -806,15 +808,6 @@
   border-top: 1px solid var(--border);
 }
 
-.docs-content .shiki {
-  background-color: transparent !important;
-}
-
-.docs-content .shiki code {
-  display: flex;
-  flex-direction: column;
-}
-
 .changelog-update-groups ul {
   margin-block: 0;
   padding-inline-start: 1.25em;
@@ -841,29 +834,54 @@
   border-top: 1px solid var(--border);
 }
 
-.dark .docs-content .shiki {
-  color: var(--shiki-dark) !important;
-  background-color: transparent !important;
-
-  span {
-    color: var(--shiki-dark) !important;
-    background-color: transparent !important;
-    font-style: var(--shiki-dark-font-style) !important;
-    font-weight: var(--shiki-dark-font-weight) !important;
-    text-decoration: var(--shiki-dark-text-decoration) !important;
-  }
+::highlight(tok-comment) {
+  color: oklch(0.5 0.02 250);
 }
 
-.docs-content .shiki .line {
-  display: block;
-  min-height: 1.5rem;
+::highlight(tok-string) {
+  color: oklch(0.48 0.13 45);
 }
 
-.docs-content .shiki .line.highlighted {
-  margin-inline: -1rem;
-  border-left: 2px solid var(--foreground);
-  background: color-mix(in oklab, var(--foreground) 7%, transparent);
-  padding-inline: calc(1rem - 2px) 1rem;
+::highlight(tok-number),
+::highlight(tok-constant) {
+  color: oklch(0.48 0.16 15);
+}
+
+::highlight(tok-keyword) {
+  color: oklch(0.48 0.18 305);
+}
+
+::highlight(tok-type) {
+  color: oklch(0.46 0.1 190);
+}
+
+::highlight(tok-function) {
+  color: oklch(0.47 0.16 258);
+}
+
+.dark ::highlight(tok-comment) {
+  color: oklch(0.68 0.02 250);
+}
+
+.dark ::highlight(tok-string) {
+  color: oklch(0.82 0.11 60);
+}
+
+.dark ::highlight(tok-number),
+.dark ::highlight(tok-constant) {
+  color: oklch(0.8 0.13 20);
+}
+
+.dark ::highlight(tok-keyword) {
+  color: oklch(0.8 0.12 305);
+}
+
+.dark ::highlight(tok-type) {
+  color: oklch(0.83 0.1 185);
+}
+
+.dark ::highlight(tok-function) {
+  color: oklch(0.8 0.11 250);
 }
 
 @layer utilities {

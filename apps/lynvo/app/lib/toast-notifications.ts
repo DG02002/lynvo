@@ -1,38 +1,32 @@
-import { toast } from "~/components/ui/toast"
+import type { toast } from "~/components/ui/toast"
+import { whenToasterReady } from "~/lib/toaster"
+
+type ToastInput = Parameters<typeof toast.add>[0]
 
 interface ToastNotificationInput {
-  title: string
-  description?: string
+  readonly title: string
+  readonly description?: string
 }
 
-export const showSuccessToast = ({
-  title,
-  description,
-}: ToastNotificationInput) => {
-  return toast.add({ type: "success", title, description })
+export const showToast = async (input: ToastInput): Promise<void> => {
+  const [module] = await Promise.all([
+    import("~/components/ui/toast"),
+    whenToasterReady(),
+  ])
+  module.toast.add(input)
 }
 
-export const showErrorToast = ({
-  title,
-  description,
-}: ToastNotificationInput) => {
-  return toast.add({ type: "error", title, description, priority: "high" })
-}
+export const showSuccessToast = (input: ToastNotificationInput): void =>
+  void showToast({ type: "success", ...input })
 
-export const showWarningToast = ({
-  title,
-  description,
-}: ToastNotificationInput) => {
-  return toast.add({ type: "warning", title, description })
-}
+export const showErrorToast = (input: ToastNotificationInput): void =>
+  void showToast({ type: "error", priority: "high", ...input })
 
-export const showInfoToast = ({
-  title,
-  description,
-}: ToastNotificationInput) => {
-  return toast.add({ type: "info", title, description })
-}
+export const showWarningToast = (input: ToastNotificationInput): void =>
+  void showToast({ type: "warning", ...input })
 
-export const showLinkCopiedToast = () => {
-  return toast.add({ type: "success", title: "Link copied" })
-}
+export const showInfoToast = (input: ToastNotificationInput): void =>
+  void showToast({ type: "info", ...input })
+
+export const showLinkCopiedToast = (): void =>
+  showSuccessToast({ title: "Link copied" })

@@ -1,209 +1,158 @@
-import { useCallback, useMemo } from "react"
-
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import { getSavedLinkRefreshErrorMessage } from "~/features/links/saved-link-interaction"
 import type { SavedLinkInteractionReporter } from "~/features/links/saved-link-interaction"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkListItem,
-} from "~/features/links/types"
-import type { UpdateLinksOptions } from "~/features/links/use-links"
+import type { ExtractedLink } from "~/features/links/types"
+import { libraryActions, libraryStore } from "~/features/links/use-links"
 import { showErrorToast } from "~/lib/toast-notifications"
 
-import type {
-  OpenSelectionDialogOptions,
-  SoftRefreshOptions,
-} from "./action-types"
+import type { SoftRefreshOptions } from "./action-types"
 import {
   expandFolderLink,
   expandMirrorLinks,
   hardRefreshLink,
   softRefreshLink,
 } from "./refresh-flow"
-import { runAfterSessionIdentity } from "./session-gated-action"
-
-export const useRefreshActions = ({
-  links,
-  updateLinks,
-  appendDebugLog,
-  cacheResolvedMirrors,
+import {
+  isExtractingItem,
   openSelectionDialog,
-  extractingItems,
   runWithExtractingItem,
-  ensureSessionIdentity,
-}: {
-  links: Array<LinkListItem>
-  updateLinks: (
-    url: string,
-    links: Array<ExtractedLink>,
-    options?: UpdateLinksOptions
-  ) => void
-  appendDebugLog: (url: string, debugLogEntry: LinkDebugLogEntry) => void
-  cacheResolvedMirrors: (
-    itemUrl: string,
-    lazyItemUrl: string,
-    mirrors: Array<ExtractedLink>
-  ) => void
-  openSelectionDialog: (options: OpenSelectionDialogOptions) => void
-  extractingItems: Set<string>
-  runWithExtractingItem: <T>(
-    itemKey: string,
-    task: () => Promise<T>
-  ) => Promise<T>
-  ensureSessionIdentity: () => Promise<boolean>
-}) => {
-  const reporter = useMemo<SavedLinkInteractionReporter>(
-    () => ({
-      publish: (outcome) => {
-        if (outcome.kind === "selection-required") {
-          openSelectionDialog(outcome.selection)
-        } else if (outcome.kind === "links-updated") {
-          updateLinks(outcome.itemUrl, outcome.links, {
-            debugLogEntry: outcome.debugLogEntry,
-          })
-        } else if (outcome.kind === "refresh-attempt") {
-          appendDebugLog(outcome.itemUrl, outcome.debugLogEntry)
-        } else if (outcome.kind === "error") {
-          showErrorToast({
-            title: "Couldn’t refresh the link",
-            description: getSavedLinkRefreshErrorMessage(outcome.error),
-          })
-        }
-      },
-    }),
-    [appendDebugLog, openSelectionDialog, updateLinks]
-  )
+} from "./stores"
 
-  const runRefresh = useCallback(
-    (
-      refresh: (options: SoftRefreshOptions) => Promise<void>,
-      itemUrl: string
-    ) =>
-      runWithExtractingItem(itemUrl, () =>
-        runAfterSessionIdentity(ensureSessionIdentity, () =>
-          refresh({ itemUrl, links, reporter })
-        )
-      ),
-    [ensureSessionIdentity, links, reporter, runWithExtractingItem]
-  )
-
-  const handleSoftRefresh = useCallback(
-    (itemUrl: string) => runRefresh(softRefreshLink, itemUrl),
-    [runRefresh]
-  )
-
-  const handleHardRefresh = useCallback(
-    (itemUrl: string) =>
-      runRefresh(
-        (options) => hardRefreshLink({ ...options, askForSelection: true }),
-        itemUrl
-      ),
-    [runRefresh]
-  )
-
-  const handleRetry = useCallback(
-    (itemUrl: string) =>
-      runRefresh(
-        (options) => hardRefreshLink({ ...options, askForSelection: false }),
-        itemUrl
-      ),
-    [runRefresh]
-  )
-
-  const handleShowLinks = useCallback(
-    async (itemUrl: string) => {
-      await handleHardRefresh(itemUrl)
-    },
-    [handleHardRefresh]
-  )
-
-  const handleMirrorExpand = useCallback(
-    async (
-      itemUrl: string,
-      lazyItemUrl: string,
-      options?: { bypassCache?: boolean; throwOnError?: boolean }
-    ): Promise<Array<ExtractedLink> | null> => {
-      if (extractingItems.has(lazyItemUrl)) {
-        return null
-      }
-
-      const item = links.find((linkItem) => linkItem.url === itemUrl)
-      const cachedMirrors =
-        item?.kind === "saved"
-          ? getLinkViewItemMetadata(item).playback.resolvedMirrors?.[
-              lazyItemUrl
-            ]
-          : undefined
-      if (cachedMirrors && !options?.bypassCache) {
-        const freshCachedMirrors = cachedMirrors.filter((mirror) =>
-          isPlayableLinkFresh(mirror)
-        )
-        if (freshCachedMirrors.length > 0) {
-          return freshCachedMirrors
-        }
-      }
-
-      return runWithExtractingItem(lazyItemUrl, () =>
-        runAfterSessionIdentity(ensureSessionIdentity, async () => {
-          const mirrors = await expandMirrorLinks({
-            itemUrl,
-            lazyItemUrl,
-            links,
-            reporter,
-            throwOnError: options?.throwOnError,
-          })
-          if (mirrors) {
-            cacheResolvedMirrors(itemUrl, lazyItemUrl, mirrors)
-          }
-          return mirrors
+const reporter: SavedLinkInteractionReporter = {
+  publish: (outcome) => {
+    switch (outcome.kind) {
+      case "selection-required":
+        openSelectionDialog(outcome.selection)
+        break
+      case "links-updated":
+        libraryActions.updateLinks(outcome.itemUrl, outcome.links, {
+          debugLogEntry: outcome.debugLogEntry,
         })
-      )
-    },
-    [
-      cacheResolvedMirrors,
-      ensureSessionIdentity,
-      extractingItems,
-      links,
-      reporter,
-      runWithExtractingItem,
-    ]
+        break
+      case "refresh-attempt":
+        libraryActions.appendDebugLog(outcome.itemUrl, outcome.debugLogEntry)
+        break
+      case "error":
+        showErrorToast({
+          title: "Couldn’t refresh the link",
+          description: getSavedLinkRefreshErrorMessage(outcome.error),
+        })
+        break
+      default:
+        break
+    }
+  },
+}
+
+const getLinks = () => libraryStore.getState().items
+
+const runRefresh = (
+  refresh: (options: SoftRefreshOptions) => Promise<void>,
+  itemUrl: string
+): Promise<void> =>
+  runWithExtractingItem(itemUrl, () =>
+    refresh({ itemUrl, links: getLinks(), reporter })
   )
 
-  const handleExpandFolder = useCallback(
-    async (itemUrl: string, linkId: string, linkUrl: string) => {
-      if (extractingItems.has(linkUrl)) {
-        return null
-      }
+export const softRefresh = (itemUrl: string): Promise<void> =>
+  runRefresh(softRefreshLink, itemUrl)
 
-      return await runWithExtractingItem(linkUrl, () =>
-        runAfterSessionIdentity(ensureSessionIdentity, () =>
-          expandFolderLink({
-            itemUrl,
-            linkId,
-            linkUrl,
-            links,
-            reporter,
-          })
-        )
-      )
-    },
-    [
-      ensureSessionIdentity,
-      extractingItems,
-      links,
-      reporter,
-      runWithExtractingItem,
-    ]
+export const hardRefresh = (itemUrl: string): Promise<void> =>
+  runRefresh(
+    (options) => hardRefreshLink({ ...options, askForSelection: true }),
+    itemUrl
   )
 
-  return {
-    handleShowLinks,
-    handleExpandFolder,
-    handleSoftRefresh,
-    handleHardRefresh,
-    handleRetry,
-    handleMirrorExpand,
+export const retryExtraction = (itemUrl: string): Promise<void> =>
+  runRefresh(
+    (options) => hardRefreshLink({ ...options, askForSelection: false }),
+    itemUrl
+  )
+
+const getFreshCachedMirrors = (
+  itemUrl: string,
+  lazyItemUrl: string
+): Array<ExtractedLink> => {
+  const item = getLinks().find((link) => link.url === itemUrl)
+  const mirrors = item
+    ? getLinkViewItemMetadata(item).playback.resolvedMirrors?.[lazyItemUrl]
+    : undefined
+  return mirrors?.filter((mirror) => isPlayableLinkFresh(mirror)) ?? []
+}
+
+const pendingMirrors = new Map<string, Promise<Array<ExtractedLink>>>()
+
+const resolveMirrors = (
+  itemUrl: string,
+  lazyItemUrl: string
+): Promise<Array<ExtractedLink>> => {
+  const key = `${itemUrl}\n${lazyItemUrl}`
+  const pending = pendingMirrors.get(key)
+  if (pending) {
+    return pending
+  }
+  const resolution = expandMirrorLinks({
+    itemUrl,
+    lazyItemUrl,
+    links: getLinks(),
+  })
+    .then((mirrors) => {
+      libraryActions.cacheResolvedMirrors(itemUrl, lazyItemUrl, mirrors)
+      return mirrors
+    })
+    .finally(() => pendingMirrors.delete(key))
+  pendingMirrors.set(key, resolution)
+  return resolution
+}
+
+export const expandMirror = async (
+  itemUrl: string,
+  lazyItemUrl: string,
+  options: { bypassCache?: boolean; throwOnError?: boolean } = {}
+): Promise<Array<ExtractedLink> | null> => {
+  const cachedMirrors = options.bypassCache
+    ? []
+    : getFreshCachedMirrors(itemUrl, lazyItemUrl)
+  if (cachedMirrors.length > 0) {
+    return cachedMirrors
+  }
+  try {
+    return await runWithExtractingItem(lazyItemUrl, () =>
+      resolveMirrors(itemUrl, lazyItemUrl)
+    )
+  } catch (error) {
+    if (options.throwOnError) {
+      throw error
+    }
+    console.error(error)
+    showErrorToast({
+      title: "Couldn’t refresh the link",
+      description: error instanceof Error ? error.message : undefined,
+    })
+    return null
   }
 }
+
+export const prefetchMirror = (itemUrl: string, lazyItemUrl: string): void => {
+  if (getFreshCachedMirrors(itemUrl, lazyItemUrl).length === 0) {
+    void resolveMirrors(itemUrl, lazyItemUrl).catch(() => undefined)
+  }
+}
+
+export const expandFolder = async (
+  itemUrl: string,
+  linkId: string,
+  linkUrl: string
+): Promise<Array<ExtractedLink> | null> =>
+  isExtractingItem(linkUrl)
+    ? null
+    : await runWithExtractingItem(linkUrl, () =>
+        expandFolderLink({
+          itemUrl,
+          linkId,
+          linkUrl,
+          links: getLinks(),
+          reporter,
+        })
+      )

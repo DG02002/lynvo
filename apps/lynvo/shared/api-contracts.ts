@@ -130,7 +130,7 @@ export const MediaArtworkRequestSchema = struct({
   ),
 })
 
-const MediaArtworkResultSchema = struct({
+export const MediaArtworkResultSchema = struct({
   posterPath: optional(text),
   stillPath: optional(text),
   // The TMDB collection a collection request resolved to; posterPath is its poster.

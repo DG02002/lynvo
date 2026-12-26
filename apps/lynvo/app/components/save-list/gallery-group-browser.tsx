@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
@@ -16,6 +16,15 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
+import {
+  getEpisodeCode,
+  getWatchProgress,
+} from "~/features/links/watch-progress"
+import {
+  openNavItem,
+  useBackKey,
+  useSpatialNavigation,
+} from "~/hooks/use-spatial-navigation"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
 import {
@@ -142,6 +151,7 @@ const GalleryGroupItemRow = ({
 
   return (
     <MediaListRow
+      navKey={item.url}
       label={rowDisplayTitle}
       icon={
         shouldShowRowArtwork ? (
@@ -216,9 +226,6 @@ interface GalleryItemSeasonPosterSource {
 type GalleryItemArtworkSource =
   | GalleryItemEpisodeStillSource
   | GalleryItemSeasonPosterSource
-
-// Episode rows use their own still. A season folder uses the season request
-// from its label, without borrowing artwork from any extracted child.
 const getItemArtworkSource = (
   itemLabel: string
 ): GalleryItemArtworkSource | undefined => {
@@ -280,9 +287,34 @@ export const GalleryGroupBrowser = ({
           : undefined,
     }))
   }, [group.items, itemLabels, itemArtworkSources])
+  const progress = useMemo(
+    () =>
+      canShowEpisodeNames
+        ? getWatchProgress(
+            sortedItemEntries.map(({ item, itemLabel }) => ({
+              key: item.url,
+              label: itemLabel,
+              isWatched: !getSavedLinkInteractionState(item, currentTimeMs)
+                .isNew,
+            }))
+          )
+        : undefined,
+    [canShowEpisodeNames, currentTimeMs, sortedItemEntries]
+  )
+  const nextEpisode = progress?.next
+  const browserRef = useRef<HTMLElement>(null)
+  useSpatialNavigation({
+    containerRef: browserRef,
+    viewKey: `group\n${group.key}`,
+    initialKey: nextEpisode?.key,
+  })
+  useBackKey(onExit)
 
   return (
-    <section className="flex h-svh flex-col overflow-hidden bg-background">
+    <section
+      ref={browserRef}
+      className="flex h-svh flex-col overflow-hidden bg-background"
+    >
       <ImmersiveBrowserHeader
         onNavigateBack={onExit}
         title={
@@ -323,6 +355,11 @@ export const GalleryGroupBrowser = ({
           <SeasonArtworkPanel
             displayTitle={group.displayTitle}
             artworkRequest={group.artworkRequest}
+            progress={progress}
+            nextEpisodeCode={nextEpisode && getEpisodeCode(nextEpisode.label)}
+            onContinue={() =>
+              nextEpisode && openNavItem(browserRef.current, nextEpisode.key)
+            }
           />
         </SeasonArtworkAside>
         <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">

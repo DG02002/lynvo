@@ -1,3 +1,5 @@
+import { lazy, Suspense, useRef } from "react"
+
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { NewBadge } from "~/components/save-list/new-badge"
@@ -7,6 +9,7 @@ import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-inter
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import type { LinkListItem } from "~/features/links/types"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -19,7 +22,6 @@ import {
   getItemExtractionState,
   isPendingExtractionState,
 } from "./extraction-status-utils"
-import { FinderBrowser } from "./finder-browser"
 import { getSaveListItemAriaLabel } from "./item-aria-label"
 import {
   getSaveListItemFallbackIcon,
@@ -34,7 +36,6 @@ import {
   MEDIA_LIST_ROW_TITLE_CLASS,
   SAVE_LIST_ROW_ENTER_ANIMATION_CLASS,
 } from "./media-list-row-constants"
-import { ResolvableContainerRow } from "./resolvable-container-row"
 import {
   SAVE_LIST_SECTION_STACK_CLASS,
   SaveDateGroupSection,
@@ -42,7 +43,6 @@ import {
 import { getItemTitle } from "./save-list-browser-model"
 import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import { groupSaveListItems } from "./save-list-groups"
-import { SaveListRowPoster } from "./save-list-row-poster"
 import { useSaveListSession } from "./save-list-session"
 import { SaveListEmptyState, SaveListLoadingState } from "./save-list-state"
 
@@ -60,6 +60,22 @@ interface SaveListRootRowIconProps {
   readonly itemTitle: string
   readonly isDirectLinkExpired: boolean
 }
+
+const ResolvableContainerRow = lazy(() =>
+  import("./resolvable-container-row").then((module) => ({
+    default: module.ResolvableContainerRow,
+  }))
+)
+const SaveListRowPoster = lazy(() =>
+  import("./save-list-row-poster").then((module) => ({
+    default: module.SaveListRowPoster,
+  }))
+)
+const FinderBrowser = lazy(() =>
+  import("./finder-browser").then((module) => ({
+    default: module.FinderBrowser,
+  }))
+)
 
 const SaveListRootRowIcon = ({
   item,
@@ -109,11 +125,17 @@ export const SaveListBrowser = ({
     actions,
     extractingItems,
     highlightedId,
-    isHydrating,
+    isLoading,
     shouldShowRowPosters,
   } = useSaveListSession()
   const minuteTimeBucket = useMinuteTimeBucket()
   const selectedItem = items.find((item) => item.url === selectedItemUrl)
+  const listRef = useRef<HTMLElement>(null)
+  useSpatialNavigation({
+    containerRef: listRef,
+    viewKey: "library",
+    isReady: selectedItem === undefined && !isLoading && items.length > 0,
+  })
 
   if (selectedItem?.kind === "saved") {
     return (
@@ -125,7 +147,7 @@ export const SaveListBrowser = ({
     )
   }
 
-  if (isHydrating) {
+  if (isLoading) {
     return <SaveListLoadingState label="Loading saved links…" />
   }
 
@@ -136,7 +158,7 @@ export const SaveListBrowser = ({
   const groupedItems = groupSaveListItems(items, minuteTimeBucket)
 
   return (
-    <section className={SAVE_LIST_SECTION_STACK_CLASS}>
+    <section ref={listRef} className={SAVE_LIST_SECTION_STACK_CLASS}>
       {groupedItems.map((group) => (
         <SaveDateGroupSection key={group.key} label={group.label}>
           <div className="stagger-children flex flex-col divide-y divide-border/70">
@@ -151,9 +173,6 @@ export const SaveListBrowser = ({
                 interactionState
               const isExtracting = extractingItems.has(item.url)
               const extractionState = getItemExtractionState(item, isExtracting)
-              // A failed extraction keeps the previously extracted playable
-              // links, so only the loading states block activation; the row
-              // stays usable with its failed-status actions.
               const isExtractionIncomplete =
                 isPendingExtractionState(extractionState)
               const isRootItemNew =
@@ -169,14 +188,18 @@ export const SaveListBrowser = ({
                 !isExtractionIncomplete
               ) {
                 return (
-                  <ResolvableContainerRow
+                  <Suspense
                     key={itemKey}
-                    item={item}
-                    link={directLink}
-                    actions={actions}
-                    isResolving={extractingItems.has(directLinkTarget)}
-                    onRemove={() => actions.remove(item.url, item.id)}
-                  />
+                    fallback={<div className="min-h-20 md:min-h-24" />}
+                  >
+                    <ResolvableContainerRow
+                      item={item}
+                      link={directLink}
+                      actions={actions}
+                      isResolving={extractingItems.has(directLinkTarget)}
+                      onRemove={() => actions.remove(item.url, item.id)}
+                    />
+                  </Suspense>
                 )
               }
 
@@ -197,6 +220,7 @@ export const SaveListBrowser = ({
                   <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
                     <button
                       type="button"
+                      data-nav-key={item.url}
                       disabled={isExtractionIncomplete}
                       aria-label={getSaveListItemAriaLabel({
                         itemTitle: getItemTitle(item),
@@ -302,9 +326,6 @@ export const SaveListBrowser = ({
                         )}
                       </span>
                       {isRootItemNew && (
-                        // Stays inside the positioned content div: outside
-                        // it, the static badge paints under the activation
-                        // button's opaque hover tint and disappears.
                         <NewBadge className="hidden md:inline-flex" />
                       )}
                     </div>

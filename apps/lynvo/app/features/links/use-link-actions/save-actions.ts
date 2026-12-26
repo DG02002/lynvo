@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
@@ -24,132 +24,82 @@ import type {
   SavedLinkInteractionError,
   SavedLinkInteractionReporter,
 } from "~/features/links/saved-link-interaction"
-import type {
-  ExtractedLink,
-  LinkWriteResult,
-  MetaData,
-  LinkViewItem,
-} from "~/features/links/types"
-import type { UpdateLinksOptions } from "~/features/links/use-links"
+import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { libraryActions } from "~/features/links/use-links"
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
 
-import type { OpenSelectionDialogOptions } from "./action-types"
-import type { SelectionDialogState } from "./interaction-state"
+import type { ExtractionPreview } from "./action-types"
+import { retryExtraction } from "./refresh-actions"
 import {
-  clearHighlightAfterDelay,
-  resetSaveView,
   vibrateSaveFailure,
   vibrateSaveStart,
   vibrateSaveSuccess,
 } from "./save-feedback"
-
-export const useSaveActions = ({
-  url,
-  links,
-  addLink,
-  enqueueLink,
-  updateLinks,
+import {
+  highlightLink,
   openSelectionDialog,
-  setExtractionPreview,
-  closeSelectionDialog,
-  selectionDialogState,
-  setError,
-  setCurrentUrl,
-  setHighlightedId,
-  retryLink,
-}: {
-  url: string
-  links: Array<LinkViewItem>
-  addLink: (
-    url: string,
-    meta?: MetaData,
-    extractedLinks?: Array<ExtractedLink>
-  ) => Promise<LinkWriteResult>
-  enqueueLink: (
-    savedUrl: string,
-    sourceUrl?: string
-  ) => Promise<LinkWriteResult>
-  updateLinks: (
-    url: string,
-    links: Array<ExtractedLink>,
-    options?: UpdateLinksOptions
-  ) => void
-  openSelectionDialog: (options: OpenSelectionDialogOptions) => void
-  setExtractionPreview: (preview: { meta: MetaData } | null) => void
-  closeSelectionDialog: () => void
-  selectionDialogState: SelectionDialogState
-  setError: (error: SavedLinkInteractionError | null) => void
-  setCurrentUrl: (url: string) => void
-  setHighlightedId: (id: string | null) => void
-  retryLink: (url: string) => Promise<void | null>
-}) => {
+  saveInputStore,
+  selectionDialogStore,
+  setSelectionDialogOpen,
+} from "./stores"
+
+export const useSaveActions = (links: Array<LinkViewItem>) => {
   const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<SavedLinkInteractionError | null>(null)
+  const [extractionPreview, setExtractionPreview] =
+    useState<ExtractionPreview | null>(null)
   const [isAddingPluginDomain, setIsAddingPluginDomain] = useState(false)
   const [pluginDomainSuggestion, setPluginDomainSuggestion] =
     useState<PluginDomainSuggestion | null>(null)
-  const initialPendingQueuedLinkIds = useMemo(() => new Set<string>(), [])
-  const pendingQueuedLinkIdsRef = useRef(initialPendingQueuedLinkIds)
-  // The Saved link a "Link already saved" message points at; the message
-  // clears once that link leaves the Library.
+  const pendingQueuedLinkIdsRef = useRef<Set<string>>(new Set())
   const duplicateLinkIdRef = useRef<string | null>(null)
-  const reporter = useMemo<SavedLinkInteractionReporter>(
-    () => ({
-      publish: (outcome) => {
-        switch (outcome.kind) {
-          case "clear-error":
+  const isSavingRef = useRef(false)
+  const reporterRef = useRef<SavedLinkInteractionReporter>({
+    publish: (outcome) => {
+      switch (outcome.kind) {
+        case "clear-error":
+          duplicateLinkIdRef.current = null
+          setError(null)
+          break
+        case "error":
+          if (outcome.error.kind !== "duplicate") {
             duplicateLinkIdRef.current = null
-            setError(null)
-            break
-          case "error":
-            if (outcome.error.kind !== "duplicate") {
-              duplicateLinkIdRef.current = null
-            }
-            setError(outcome.error)
-            break
-          case "clear-preview":
-            setExtractionPreview(null)
-            break
-          case "preview":
-            setExtractionPreview({ meta: outcome.meta })
-            break
-          case "selection-required":
-            openSelectionDialog(outcome.selection)
-            break
-          case "selection-closed":
-            closeSelectionDialog()
-            break
-          case "link-focused":
-            setHighlightedId(outcome.linkId)
-            clearHighlightAfterDelay(setHighlightedId)
-            break
-          case "view-reset":
-            resetSaveView({ setCurrentUrl })
-            break
-          case "links-updated":
-            updateLinks(outcome.itemUrl, outcome.links, {
-              debugLogEntry: outcome.debugLogEntry,
-              selectionFinalized: outcome.selectionFinalized,
-            })
-            break
-          default:
-            break
-        }
-      },
-    }),
-    [
-      closeSelectionDialog,
-      openSelectionDialog,
-      setCurrentUrl,
-      setError,
-      setExtractionPreview,
-      setHighlightedId,
-      updateLinks,
-    ]
-  )
+          }
+          setError(outcome.error)
+          break
+        case "clear-preview":
+          setExtractionPreview(null)
+          break
+        case "preview":
+          setExtractionPreview({ meta: outcome.meta })
+          break
+        case "selection-required":
+          openSelectionDialog(outcome.selection)
+          break
+        case "selection-closed":
+          setSelectionDialogOpen(false)
+          break
+        case "link-focused":
+          highlightLink(outcome.linkId)
+          break
+        case "view-reset":
+          saveInputStore.set("")
+          break
+        case "links-updated":
+          libraryActions.updateLinks(outcome.itemUrl, outcome.links, {
+            debugLogEntry: outcome.debugLogEntry,
+            selectionFinalized: outcome.selectionFinalized,
+          })
+          break
+        default:
+          break
+      }
+    },
+  })
 
   const offerPluginDomainSuggestion = useCallback(
     async (
@@ -164,8 +114,8 @@ export const useSaveActions = ({
           setPluginDomainSuggestion(offeredSuggestion)
           return true
         }
-      } catch (error) {
-        console.error(error)
+      } catch (error_) {
+        console.error(error_)
       }
       return false
     },
@@ -180,7 +130,7 @@ export const useSaveActions = ({
       return
     }
 
-    reporter.publish({
+    reporterRef.current.publish({
       kind: "error",
       error: { kind: "generic", message },
     })
@@ -199,12 +149,7 @@ export const useSaveActions = ({
       }
 
       pendingQueuedLinkIdsRef.current.delete(completedQueuedLinkId)
-
-      // The queue settles asynchronously over realtime, so this moment —
-      // not the enqueue — is the save's outcome. Confirm it with the
-      // vibration, a fresh card highlight, and on failure a toast, so a
-      // queued save can never finish silently.
-      reporter.publish({
+      reporterRef.current.publish({
         kind: "link-focused",
         linkId: completedQueuedLinkId,
       })
@@ -214,10 +159,6 @@ export const useSaveActions = ({
       } else {
         vibrateSaveSuccess()
       }
-      // Manual mode saves through the queue too; the card surfaces a
-      // persistent Choose links action instead of interrupting with a
-      // dialog the moment extraction completes. A failure only offers a
-      // suggestion when its Plugin needs credentials to load the link.
       const suggestion = failed
         ? createCredentialRequiredSuggestion(completedQueuedItem)
         : createPluginDomainSuggestion(
@@ -227,9 +168,6 @@ export const useSaveActions = ({
       const failureDescription =
         completedQueuedItem.extractionStatus?.error ??
         "Extraction failed. Open the link menu to refresh or remove it."
-
-      // The suggestion state is only set after the awaited availability
-      // check inside offerPluginDomainSuggestion, never synchronously.
       void offerPluginDomainSuggestion(
         pluginDomainSuggestion ? undefined : suggestion
       ).then((offered) => {
@@ -242,7 +180,7 @@ export const useSaveActions = ({
         return offered
       })
     }
-  }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion, reporter])
+  }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion])
 
   useEffect(() => {
     const duplicateLinkId = duplicateLinkIdRef.current
@@ -252,46 +190,55 @@ export const useSaveActions = ({
         (linkItem) => (linkItem.id || linkItem.url) === duplicateLinkId
       )
     ) {
-      reporter.publish({ kind: "clear-error" })
+      reporterRef.current.publish({ kind: "clear-error" })
     }
-  }, [links, reporter])
+  }, [links])
 
   const applySaveIntentResult = (
     result: SaveIntentResult
   ): PluginDomainSuggestion | undefined => {
     if ("previewMeta" in result && result.previewMeta) {
-      reporter.publish({ kind: "preview", meta: result.previewMeta })
+      reporterRef.current.publish({ kind: "preview", meta: result.previewMeta })
     }
 
     switch (result.kind) {
       case "error":
         publishSaveIntentError(result.errorKind)
-        reporter.publish({ kind: "clear-preview" })
+        reporterRef.current.publish({ kind: "clear-preview" })
         return undefined
       case "duplicate":
-        reporter.publish({
+        reporterRef.current.publish({
           kind: "error",
           error: { kind: "duplicate" },
         })
         duplicateLinkIdRef.current = result.linkId
-        reporter.publish({ kind: "link-focused", linkId: result.linkId })
+        reporterRef.current.publish({
+          kind: "link-focused",
+          linkId: result.linkId,
+        })
         return undefined
       case "selection-required":
-        reporter.publish({
+        reporterRef.current.publish({
           kind: "selection-required",
           selection: result.selection,
         })
         return result.selection.pluginDomainSuggestion
       case "queued":
         pendingQueuedLinkIdsRef.current.add(result.linkId)
-        reporter.publish({ kind: "link-focused", linkId: result.linkId })
-        reporter.publish({ kind: "view-reset" })
-        reporter.publish({ kind: "clear-preview" })
+        reporterRef.current.publish({
+          kind: "link-focused",
+          linkId: result.linkId,
+        })
+        reporterRef.current.publish({ kind: "view-reset" })
+        reporterRef.current.publish({ kind: "clear-preview" })
         return undefined
       case "saved":
-        reporter.publish({ kind: "link-focused", linkId: result.linkId })
-        reporter.publish({ kind: "view-reset" })
-        reporter.publish({ kind: "clear-preview" })
+        reporterRef.current.publish({
+          kind: "link-focused",
+          linkId: result.linkId,
+        })
+        reporterRef.current.publish({ kind: "view-reset" })
+        reporterRef.current.publish({ kind: "clear-preview" })
         vibrateSaveSuccess()
         return result.pluginDomainSuggestion
     }
@@ -306,19 +253,19 @@ export const useSaveActions = ({
         publishSaveIntentError(result.errorKind)
         return undefined
       case "updated":
-        reporter.publish({
+        reporterRef.current.publish({
           kind: "links-updated",
           itemUrl: result.itemUrl,
           links: result.links,
           selectionFinalized: result.selectionFinalized,
         })
-        reporter.publish({ kind: "selection-closed" })
-        reporter.publish({ kind: "view-reset" })
+        reporterRef.current.publish({ kind: "selection-closed" })
+        reporterRef.current.publish({ kind: "view-reset" })
         vibrateSaveSuccess()
         return result.pluginDomainSuggestion
       case "saved":
-        reporter.publish({ kind: "selection-closed" })
-        reporter.publish({ kind: "view-reset" })
+        reporterRef.current.publish({ kind: "selection-closed" })
+        reporterRef.current.publish({ kind: "view-reset" })
         vibrateSaveSuccess()
         return result.pluginDomainSuggestion
     }
@@ -326,39 +273,39 @@ export const useSaveActions = ({
   }
 
   const handleSave = async (overrideUrl?: string) => {
-    if (isSaving) {
+    if (isSavingRef.current) {
       return
     }
+    isSavingRef.current = true
     setIsSaving(true)
+    const url = saveInputStore.getSnapshot()
 
     try {
       if ((overrideUrl ?? url).trim()) {
         vibrateSaveStart()
       }
-      reporter.publish({ kind: "clear-error" })
-      reporter.publish({ kind: "clear-preview" })
+      reporterRef.current.publish({ kind: "clear-error" })
+      reporterRef.current.publish({ kind: "clear-preview" })
       const result = await resolveSaveIntent({
         overrideUrl,
         currentUrl: url,
         links,
-        addLink,
-        enqueueLink,
+        addLink: libraryActions.add,
+        enqueueLink: libraryActions.enqueue,
       })
-      // The suggestion availability check is a follow-up read, not part of
-      // the save; awaiting it would keep the save button busy for an extra
-      // request. Errors are caught inside offerPluginDomainSuggestion.
       void offerPluginDomainSuggestion(applySaveIntentResult(result))
-    } catch (error) {
-      console.error(error)
-      reporter.publish({ kind: "clear-preview" })
+    } catch (error_) {
+      console.error(error_)
+      reporterRef.current.publish({ kind: "clear-preview" })
       showErrorToast({
         title: "Couldn’t save the link",
         description: getLinkErrorMessage(
-          error,
+          error_,
           "Unable to save link. Try again."
         ),
       })
     } finally {
+      isSavingRef.current = false
       setIsSaving(false)
     }
   }
@@ -371,23 +318,23 @@ export const useSaveActions = ({
         meta,
         existingItemId,
         pluginDomainSuggestion: selectionSuggestion,
-      } = selectionDialogState
+      } = selectionDialogStore.getSnapshot()
 
       const result = await confirmSaveIntent({
         selectedLinks,
         originalUrl,
         meta,
         existingItemId,
-        addLink,
+        addLink: libraryActions.add,
         pluginDomainSuggestion: selectionSuggestion,
       })
       void offerPluginDomainSuggestion(applyConfirmSaveIntentResult(result))
-    } catch (error) {
-      console.error(error)
+    } catch (error_) {
+      console.error(error_)
       showErrorToast({
         title: "Couldn’t save the selected links",
         description: getLinkErrorMessage(
-          error,
+          error_,
           "Unable to save the selected links. Try again."
         ),
       })
@@ -430,13 +377,13 @@ export const useSaveActions = ({
       clearDismissedPluginDomainSuggestion(pluginDomainSuggestion)
       setPluginDomainSuggestion(null)
       if (pluginDomainSuggestion.retryUrl) {
-        void retryLink(pluginDomainSuggestion.retryUrl)
+        void retryExtraction(pluginDomainSuggestion.retryUrl)
       }
-    } catch (error) {
+    } catch (error_) {
       showErrorToast({
         title: "Couldn’t add the plugin domain",
         description: getLinkErrorMessage(
-          error,
+          error_,
           "Unable to add the plugin domain. Try again."
         ),
       })
@@ -447,6 +394,9 @@ export const useSaveActions = ({
 
   return {
     isSaving,
+    error,
+    setError,
+    extractionPreview,
     handleSave,
     confirmSelection,
     pluginDomainDialog: {

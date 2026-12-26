@@ -1,5 +1,4 @@
-import { Link, useRouteLoaderData } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { buttonVariants } from "~/components/ui/button"
 import {
   changelogEntries,
@@ -11,10 +10,10 @@ import {
 } from "~/features/site/pricing/pricing-content"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { authPaths, savePaths, sitePaths } from "~/lib/paths"
-import { useViewTransition } from "~/lib/use-client-profile"
+import { useSignedInHint } from "~/lib/signed-in-hint"
 import { cn } from "~/lib/utils"
 
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
 const HOME_CHANGELOG_ENTRY_COUNT = 3
 
@@ -27,7 +26,6 @@ const CHANGELOG_ROW_CLASS =
   "home-changelog-row overflow-x-auto pl-6 pr-6 scroll-pl-6 lg:pl-8 lg:pr-8 lg:scroll-pl-8 xl:pl-10 xl:pr-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 
 export const HomeChangelogSection = () => {
-  const viewTransition = useViewTransition()
   const latestEntries = changelogEntries.slice(0, HOME_CHANGELOG_ENTRY_COUNT)
 
   return (
@@ -42,12 +40,7 @@ export const HomeChangelogSection = () => {
           <h2 className="text-4xl font-normal text-foreground md:text-5xl">
             Changelog
           </h2>
-          <Link
-            to={sitePaths.changelog}
-            prefetch="intent"
-            viewTransition={viewTransition}
-            className={quietLinkClassName}
-          >
+          <Link to={sitePaths.changelog} className={quietLinkClassName}>
             View all →
           </Link>
         </div>
@@ -68,8 +61,6 @@ export const HomeChangelogSection = () => {
                 />
                 <Link
                   to={getChangelogEntryPath(entry)}
-                  prefetch="intent"
-                  viewTransition={viewTransition}
                   className="group flex flex-col gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <time
@@ -114,8 +105,6 @@ const freePlanFacts = [
 ]
 
 export const HomePricingSection = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
       <div className={cn(PAGE_GUTTER_CLASS, "flex w-full flex-col gap-12")}>
@@ -136,8 +125,6 @@ export const HomePricingSection = () => {
 
         <Link
           to={sitePaths.pricing}
-          prefetch="intent"
-          viewTransition={viewTransition}
           className={cn(quietLinkClassName, "w-fit")}
         >
           Compare plans →
@@ -148,11 +135,7 @@ export const HomePricingSection = () => {
 }
 
 export const HomeClosingSection = () => {
-  const viewTransition = useViewTransition()
-  const rootData = useRouteLoaderData<{ user: { email: string } | null }>(
-    "root"
-  )
-  const isSignedIn = Boolean(rootData?.user)
+  const isSignedIn = useSignedInHint()
 
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
@@ -166,19 +149,12 @@ export const HomeClosingSection = () => {
           Open your links on your TV.
         </h2>
         {isSignedIn ? (
-          <Link
-            to={savePaths.root}
-            prefetch="intent"
-            viewTransition={viewTransition}
-            className={buttonVariants({ size: "lg" })}
-          >
+          <Link to={savePaths.root} className={buttonVariants({ size: "lg" })}>
             Open your Library
           </Link>
         ) : (
           <Link
             to={authPaths.signIn}
-            prefetch="intent"
-            viewTransition={viewTransition}
             className={buttonVariants({ size: "lg" })}
           >
             Continue with Google

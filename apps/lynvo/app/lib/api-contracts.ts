@@ -142,10 +142,6 @@ export const ExtractQuerySchema = struct({
   kind: optional(choices(["source", "node"])),
 })
 
-export const ActivityPayloadSchema = struct({
-  deviceName: text,
-})
-
 const UserSessionSchema = struct({
   id: text,
   deviceName: text,
@@ -179,7 +175,6 @@ export type StorageSettingsSnapshot = typeof StorageSettingsSnapshotSchema.Type
 export type UpdateRetentionResponse = typeof UpdateRetentionResponseSchema.Type
 export type ClearLinksResponse = typeof ClearLinksResponseSchema.Type
 export type ExtractQuery = typeof ExtractQuerySchema.Type
-export type ActivityPayload = typeof ActivityPayloadSchema.Type
 export type DeleteAccountPayload = typeof DeleteAccountPayloadSchema.Type
 export type PluginServerList = typeof PluginServerListSchema.Type
 export type PluginServerUsageList = typeof PluginServerUsageListSchema.Type

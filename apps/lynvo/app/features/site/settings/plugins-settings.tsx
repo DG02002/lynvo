@@ -6,7 +6,6 @@ import {
   PlugSocketIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useForm } from "@tanstack/react-form"
 import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
@@ -26,8 +25,11 @@ import type {
   CustomPluginServer,
   PluginDomain,
 } from "./plugin-settings-interaction"
-import { customPluginServerStandardSchema } from "./plugin-settings-schemas"
-import type { CustomPluginServerFormValues } from "./plugin-settings-schemas"
+import { validateCustomPluginServer } from "./plugin-settings-schemas"
+import type {
+  CustomPluginServerFieldErrors,
+  CustomPluginServerFormValues,
+} from "./plugin-settings-schemas"
 import {
   SettingsPanel,
   SettingsDisclosure,
@@ -53,7 +55,7 @@ export function PluginsSettings({
   lynvoPlugins,
   requestOrigin,
 }: {
-  lynvoPlugins: Array<LynvoPlugin> | null
+  lynvoPlugins: ReadonlyArray<LynvoPlugin>
   requestOrigin: string
 }) {
   const [isAddPluginServerOpen, setIsAddPluginServerOpen] =
@@ -112,7 +114,7 @@ export function PluginsSettings({
           size="base"
         />
         <SettingsList>
-          {lynvoPlugins && lynvoPlugins.length > 0 ? (
+          {lynvoPlugins.length > 0 ? (
             <SettingsDisclosure
               label="Lynvo Plugins"
               contentId="lynvo-plugin-server-plugins"
@@ -229,34 +231,11 @@ export function PluginsSettings({
           ) : (
             <>
               <SettingsRow className="gap-4">{lynvoPluginsHeader}</SettingsRow>
-              {lynvoPlugins === null && (
-                <SettingsDisclosureContent>
-                  <SettingsRow>
-                    <div className="flex flex-col items-start gap-2">
-                      <p className="text-sm text-muted-foreground">
-                        Lynvo Plugin Server details couldn’t be loaded.
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.location.reload()}
-                      >
-                        Reload settings
-                      </Button>
-                    </div>
-                  </SettingsRow>
-                </SettingsDisclosureContent>
-              )}
-              {lynvoPlugins?.length === 0 && (
-                <SettingsDisclosureContent>
-                  <p
-                    className="py-4 text-sm text-muted-foreground"
-                    role="status"
-                  >
-                    No Lynvo Plugins are available.
-                  </p>
-                </SettingsDisclosureContent>
-              )}
+              <SettingsDisclosureContent>
+                <p className="py-4 text-sm text-muted-foreground" role="status">
+                  No Lynvo Plugins are available.
+                </p>
+              </SettingsDisclosureContent>
             </>
           )}
         </SettingsList>
@@ -480,6 +459,11 @@ interface CustomPluginServersSectionProps {
   ) => Promise<void>
 }
 
+const EMPTY_PLUGIN_SERVER_FORM: CustomPluginServerFormValues = {
+  baseUrl: "",
+  apiKey: "",
+}
+
 export const CustomPluginServersSection = ({
   pluginServers,
   requestOrigin,
@@ -493,25 +477,40 @@ export const CustomPluginServersSection = ({
   const [registrationError, setRegistrationError] = React.useState<
     string | null
   >(null)
-  const form = useForm({
-    defaultValues: {
-      baseUrl: "",
-      apiKey: "",
-    },
-    validators: {
-      onSubmit: customPluginServerStandardSchema,
-    },
-    onSubmit: async ({ value }) => {
+  const [values, setValues] = React.useState(EMPTY_PLUGIN_SERVER_FORM)
+  const [fieldErrors, setFieldErrors] =
+    React.useState<CustomPluginServerFieldErrors>({})
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+
+  const changeValue =
+    (field: keyof CustomPluginServerFormValues) =>
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.currentTarget
       setRegistrationError(null)
-      const error = await onAddPluginServer(value)
+      setFieldErrors((current) => ({ ...current, [field]: undefined }))
+      setValues((current) => ({ ...current, [field]: value }))
+    }
+
+  const submitForm = async () => {
+    const problems = validateCustomPluginServer(values)
+    setFieldErrors(problems)
+    setRegistrationError(null)
+    if (problems.baseUrl || problems.apiKey) {
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      const error = await onAddPluginServer(values)
       if (error) {
         setRegistrationError(error)
         return
       }
-      form.reset()
+      setValues(EMPTY_PLUGIN_SERVER_FORM)
       onAddPluginServerOpenChange(false)
-    },
-  })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   return (
     <div
@@ -543,86 +542,60 @@ export const CustomPluginServersSection = ({
           >
             <HugeiconsIcon icon={Add01Icon} className={settingsRowIconClass} />
           </DialogTrigger>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <FormDialogContent
-                title="Add Custom Plugin Server"
-                description="Connect a server using its URL and API key."
-                media={
-                  <HugeiconsIcon
-                    icon={PlugSocketIcon}
-                    className="mx-auto size-16 text-foreground"
-                  />
-                }
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  void form.handleSubmit()
-                }}
-                submitLabel="Add Custom Plugin Server"
-                submitPending={isSubmitting}
-                submitDisabled={isSubmitting}
-                cancelDisabled={isSubmitting}
-                onCancel={() => onAddPluginServerOpenChange(false)}
-                error={
-                  registrationError ? (
-                    <Alert variant="destructive">
-                      <AlertDescription>{registrationError}</AlertDescription>
-                    </Alert>
-                  ) : null
-                }
+          <FormDialogContent
+            title="Add Custom Plugin Server"
+            description="Connect a server using its URL and API key."
+            media={
+              <HugeiconsIcon
+                icon={PlugSocketIcon}
+                className="mx-auto size-16 text-foreground"
+              />
+            }
+            onSubmit={(event) => {
+              event.preventDefault()
+              void submitForm()
+            }}
+            submitLabel="Add Custom Plugin Server"
+            submitPending={isSubmitting}
+            submitDisabled={isSubmitting}
+            cancelDisabled={isSubmitting}
+            onCancel={() => onAddPluginServerOpenChange(false)}
+            error={
+              registrationError ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{registrationError}</AlertDescription>
+                </Alert>
+              ) : null
+            }
+          >
+            <FieldGroup className="gap-4">
+              <Field
+                data-invalid={fieldErrors.baseUrl !== undefined}
+                className="gap-1.5"
               >
-                <FieldGroup className="gap-4">
-                  <form.Field name="baseUrl">
-                    {(field) => {
-                      const isInvalid =
-                        field.state.meta.isTouched && !field.state.meta.isValid
-                      return (
-                        <Field data-invalid={isInvalid} className="gap-1.5">
-                          <FormDialogInput
-                            id="custom-plugin-server-base-url"
-                            label="Server URL"
-                            value={field.state.value}
-                            onBlur={field.handleBlur}
-                            onChange={(event) => {
-                              setRegistrationError(null)
-                              field.handleChange(event.target.value)
-                            }}
-                          />
-                          {isInvalid ? (
-                            <FieldError errors={field.state.meta.errors} />
-                          ) : null}
-                        </Field>
-                      )
-                    }}
-                  </form.Field>
-                  <form.Field name="apiKey">
-                    {(field) => {
-                      const isInvalid =
-                        field.state.meta.isTouched && !field.state.meta.isValid
-                      return (
-                        <Field data-invalid={isInvalid} className="gap-1.5">
-                          <FormDialogInput
-                            id="custom-plugin-server-api-key"
-                            label="API key"
-                            value={field.state.value}
-                            onBlur={field.handleBlur}
-                            onChange={(event) => {
-                              setRegistrationError(null)
-                              field.handleChange(event.target.value)
-                            }}
-                            type="password"
-                          />
-                          {isInvalid ? (
-                            <FieldError errors={field.state.meta.errors} />
-                          ) : null}
-                        </Field>
-                      )
-                    }}
-                  </form.Field>
-                </FieldGroup>
-              </FormDialogContent>
-            )}
-          </form.Subscribe>
+                <FormDialogInput
+                  id="custom-plugin-server-base-url"
+                  label="Server URL"
+                  value={values.baseUrl}
+                  onChange={changeValue("baseUrl")}
+                />
+                <FieldError>{fieldErrors.baseUrl}</FieldError>
+              </Field>
+              <Field
+                data-invalid={fieldErrors.apiKey !== undefined}
+                className="gap-1.5"
+              >
+                <FormDialogInput
+                  id="custom-plugin-server-api-key"
+                  label="API key"
+                  value={values.apiKey}
+                  onChange={changeValue("apiKey")}
+                  type="password"
+                />
+                <FieldError>{fieldErrors.apiKey}</FieldError>
+              </Field>
+            </FieldGroup>
+          </FormDialogContent>
         </Dialog>
       </div>
       {pluginServers.length > 0 && (

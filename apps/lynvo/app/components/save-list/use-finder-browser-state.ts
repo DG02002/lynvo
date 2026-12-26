@@ -1,3 +1,5 @@
+import { useBlocker, useRouter } from "@tanstack/react-router"
+import type { ShouldBlockFn } from "@tanstack/react-router"
 import {
   useCallback,
   useEffect,
@@ -7,14 +9,6 @@ import {
   useRef,
   useState,
 } from "react"
-import {
-  useBlocker,
-  useLocation,
-  useNavigate,
-  useNavigationType,
-  NavigationType,
-} from "react-router"
-import type { BlockerFunction } from "react-router"
 
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { toLinkViewModel } from "~/features/links/link-view-models"
@@ -25,6 +19,11 @@ import {
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import {
+  getNavigationType,
+  useAppLocation,
+  useAppNavigate,
+} from "~/lib/navigation"
 import { savePaths } from "~/lib/paths"
 
 import { createFolderPathSearch, parseFolderPath } from "./folder-path-url"
@@ -61,11 +60,6 @@ const isFolderPathResolutionPending = (
   itemRootLinks.length === 0 &&
   (item.extractionStatus?.state === "queued" ||
     item.extractionStatus?.state === "running")
-
-// Saved links are often wrappers ("New" > "Show S01" > episodes): descend
-// through single-folder levels so the view opens on real content. A node
-// qualifies through canExpand (folder with loaded children); mirror-classified
-// resolvables with children are still navigable content.
 const getSingleFolderDescendPath = (
   links: Array<ExtractedLink>
 ): Array<FolderLevel> => {
@@ -84,10 +78,6 @@ const getSingleFolderDescendPath = (
   }
   return descendedPath
 }
-
-// The entry view auto-descends through single-folder wrappers, so leaving it
-// must not surface them again one level at a time: when a step up would land
-// strictly inside the auto-descended chain, back leaves the saved link.
 const isAutoDescendedWrapperLevel = (
   path: ReadonlyArray<FolderLevel>,
   autoDescendPath: ReadonlyArray<FolderLevel>
@@ -104,11 +94,10 @@ export const useFinderBrowserState = ({
     () => toLinkViewModel(item).extractedLinks,
     [item]
   )
-  const location = useLocation()
-  const navigate = useNavigate()
-  const navigationType = useNavigationType()
-  // Folder navigation can run after awaits (unresolved item expansion), when the
-  // creating render's location is stale. Read the latest committed location.
+  const router = useRouter()
+  const location = useAppLocation()
+  const navigate = useAppNavigate()
+  const navigationType = getNavigationType()
   const locationRef = useRef(location)
   const itemRef = useRef(item)
   useLayoutEffect(() => {
@@ -190,23 +179,14 @@ export const useFinderBrowserState = ({
       return
     }
     void navigate(
-      {
-        pathname: currentLocation.pathname,
-        search: nextSearch,
-        hash: currentLocation.hash,
-      },
-      // Keeping the state carries the library scroll position and the
-      // folder's return target across folder-path navigations.
+      `${currentLocation.pathname}${nextSearch}${currentLocation.hash}`,
       {
         preventScrollReset: true,
         replace,
-        state,
+        state: state && typeof state === "object" ? state : undefined,
       }
     )
   }
-
-  // Effect-only wrapper: delegates through the effect-event ref. User-event
-  // paths call applyFolderNavigation directly.
   const navigateToFolderPath = useEffectEvent(
     (nextFolderPath: Array<FolderLevel>, replace: boolean) =>
       applyFolderNavigation(nextFolderPath, replace)
@@ -236,8 +216,8 @@ export const useFinderBrowserState = ({
     }
     try {
       window.sessionStorage.removeItem(getLegacyFolderPathStorageKey(item.id))
-    } catch {
-      // A blocked browser cache should not affect navigation.
+    } catch (error) {
+      console.warn("Unable to remove the old folder path", error)
     }
   }, [item.id])
 
@@ -286,28 +266,32 @@ export const useFinderBrowserState = ({
       areFolderIdsEqual(previousFolderIds, parentFolderIds)
     ) {
       beginFolderNavigation()
-      void navigate(-1)
+      router.history.back()
       return
     }
 
     navigateToFallbackParent(visibleFolderPath)
   }
 
-  const shouldBlockFolderExit = useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation, historyAction }) =>
-      historyAction === NavigationType.Pop &&
+  const shouldBlockFolderExit = useCallback<ShouldBlockFn>(
+    ({ current, next, action }) =>
+      (action === "BACK" || action === "GO") &&
       visibleFolderPath.length > 0 &&
       !isAutoDescendedWrapperLevel(
         visibleFolderPath.slice(0, -1),
         autoDescendPath
       ) &&
-      currentLocation.pathname.startsWith(savePaths.folderPrefix) &&
-      !nextLocation.pathname.startsWith(savePaths.folderPrefix),
+      current.pathname.startsWith(savePaths.folderPrefix) &&
+      !next.pathname.startsWith(savePaths.folderPrefix),
     [visibleFolderPath, autoDescendPath]
   )
-  const folderExitBlocker = useBlocker(shouldBlockFolderExit)
+  const folderExitBlocker = useBlocker({
+    shouldBlockFn: shouldBlockFolderExit,
+    enableBeforeUnload: false,
+    withResolver: true,
+  })
   const handleBlockedFolderExit = useEffectEvent(() => {
-    if (folderExitBlocker.state !== "blocked") {
+    if (folderExitBlocker.status !== "blocked") {
       return
     }
     folderExitBlocker.reset()
@@ -315,7 +299,7 @@ export const useFinderBrowserState = ({
   })
 
   useEffect(() => {
-    if (folderExitBlocker.state === "blocked") {
+    if (folderExitBlocker.status === "blocked") {
       let active = true
       queueMicrotask(() => {
         if (active) {
@@ -327,7 +311,7 @@ export const useFinderBrowserState = ({
       }
     }
     return undefined
-  }, [folderExitBlocker.state])
+  }, [folderExitBlocker.status])
 
   const hasBrowserFolderForward =
     hasBrowserForwardEntry && visibleFolderPath.length > 0
@@ -335,13 +319,13 @@ export const useFinderBrowserState = ({
   const navigateToNextFolder = () => {
     if (historyForwardFolderIds) {
       resetFolderNavigation()
-      void navigate(1)
+      router.history.forward()
       return
     }
 
     if (hasBrowserFolderForward) {
       resetFolderNavigation()
-      void navigate(1)
+      router.history.forward()
       return
     }
 
@@ -436,19 +420,6 @@ export const useFinderBrowserState = ({
       shouldPropagateError: true,
     })
   }
-
-  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented) {
-      return
-    }
-    event.preventDefault()
-    navigateToParentFolder()
-  })
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleEscape)
-    return () => window.removeEventListener("keydown", handleEscape)
-  }, [])
 
   return {
     rootLinks,

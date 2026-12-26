@@ -3,9 +3,12 @@
   "version": "0.3.1",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin-details": "./src/plugin-details.ts"
+  },
   "scripts": {
     "build": "pnpm run prepare:protocol && cf build",
-    "dev": "pnpm run prepare:protocol && cf dev --mode local",
+    "dev": "pnpm run prepare:protocol && cf dev",
     "deploy": "pnpm run images:optimize && pnpm run check && pnpm run test && node scripts/deploy.mjs",
     "images:optimize": "node ../../scripts/optimize-images.mjs public/icons/sources",
     "cf-typegen": "cf workers types",

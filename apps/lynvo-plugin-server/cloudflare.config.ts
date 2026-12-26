@@ -5,7 +5,7 @@ const entrypoint = await import("./src/index.ts", {
 })
 
 export default defineConfig(({ mode }) => {
-  const local = mode === "local" || mode === "development"
+  const local = mode === "development"
   const name = local ? "lynvo-plugin-server-local" : "lynvo-plugin-server"
   return {
     worker: {
@@ -31,8 +31,12 @@ export default defineConfig(({ mode }) => {
             ? "http://localhost:5173/lynvo-plugin-server-assets"
             : "https://lynvo.dg02002.workers.dev/lynvo-plugin-server-assets"
         ),
-        DOCS_SEED_PROXY_FIXTURE: bindings.text("false"),
-        PLUGIN_SERVER_DISPLAY_NAME: bindings.text(""),
+        DOCS_SEED_PROXY_FIXTURE: bindings.text(
+          (local && process.env.DOCS_SEED_PROXY_FIXTURE) || "false"
+        ),
+        PLUGIN_SERVER_DISPLAY_NAME: bindings.text(
+          (local && process.env.PLUGIN_SERVER_DISPLAY_NAME) || ""
+        ),
         PLUGIN_SERVER_AUTH_KEY: bindings.secret(),
         TMDB_API_READ_ACCESS_TOKEN: bindings.secret(),
         CF_VERSION_METADATA: bindings.versionMetadata(),

@@ -2,17 +2,20 @@
   "extends": "./tsconfig.json",
   "include": [
     "vite.config.ts",
+    "vite.prerender.config.ts",
+    "scripts/**/*.ts",
     "app/features/site/docs/docs-frontmatter.ts",
-    "app/lib/shiki-theme-names.ts"
+    "app/features/site/docs/docs-heading.ts",
+    "app/global.ts"
   ],
   "compilerOptions": {
-    "composite": true,
     "strict": true,
     "types": ["node"],
-    "lib": ["ESNext"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true
-  }
+  },
+  "exclude": ["scripts/prerender.ts"]
 }

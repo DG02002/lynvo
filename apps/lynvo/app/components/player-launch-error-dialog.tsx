@@ -1,41 +1,25 @@
-import { struct, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import { useEffect, useState } from "react"
-
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { PluginIcon } from "~/components/plugin-icon"
-import { PLAYER_LAUNCH_ERROR_EVENT } from "~/lib/player-launch-events"
 import type { PlayerLaunchErrorDetail } from "~/lib/player-launch-events"
+import { openInAnyPlayer } from "~/lib/player-utils"
 
-const playerLaunchErrorDetailSchema = struct({
-  playerName: text,
-  playerIconUrl: text,
-})
+interface PlayerLaunchErrorDialogProps {
+  readonly error: PlayerLaunchErrorDetail | null
+  readonly isOpen: boolean
+  readonly onClose: () => void
+}
 
-export function PlayerLaunchErrorDialog() {
-  const [error, setError] = useState<PlayerLaunchErrorDetail | null>(null)
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const handleLaunchError = (event: Event) => {
-      if ("detail" in event) {
-        const detail = playerLaunchErrorDetailSchema.decode(event.detail)
-        if (!detail.ok) {
-          return
-        }
-        setError(detail.success)
-        setOpen(true)
-      }
-    }
-
-    window.addEventListener(PLAYER_LAUNCH_ERROR_EVENT, handleLaunchError)
-    return () =>
-      window.removeEventListener(PLAYER_LAUNCH_ERROR_EVENT, handleLaunchError)
-  }, [])
+const PlayerLaunchErrorDialog = ({
+  error,
+  isOpen,
+  onClose,
+}: PlayerLaunchErrorDialogProps) => {
+  const media = error?.media
 
   return (
     <ConfirmationAlertDialog
-      open={open}
-      onOpenChange={setOpen}
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
       media={
         <PluginIcon
           iconUrl={error?.playerIconUrl}
@@ -44,9 +28,16 @@ export function PlayerLaunchErrorDialog() {
       }
       title={<>Couldn’t open {error?.playerName}</>}
       description="Make sure the player is installed on your Android device, then try again."
-      confirmLabel="Close"
-      cancelLabel={null}
-      onConfirm={() => setOpen(false)}
+      confirmLabel={media ? "Choose another app" : "Close"}
+      cancelLabel={media ? "Close" : null}
+      onConfirm={() => {
+        onClose()
+        if (media) {
+          openInAnyPlayer(media)
+        }
+      }}
     />
   )
 }
+
+export default PlayerLaunchErrorDialog

@@ -50,25 +50,30 @@ export default defineConfig(({ mode }) => {
         CF_VERSION_METADATA: bindings.versionMetadata(),
         RL_AUTH: bindings.rateLimit({
           namespace: "3001",
-          simple: { limit: 5, period: 60 },
+          simple: { limit: isDev ? 1000 : 5, period: 60 },
         }),
         RL_MUTATION: bindings.rateLimit({
           namespace: "3002",
-          simple: { limit: 60, period: 60 },
+          simple: { limit: isDev ? 1000 : 60, period: 60 },
         }),
         RL_EXTRACT: bindings.rateLimit({
           namespace: "3003",
-          simple: { limit: 30, period: 60 },
+          simple: { limit: isDev ? 1000 : 30, period: 60 },
         }),
         RL_ARTWORK: bindings.rateLimit({
           namespace: "3004",
-          simple: { limit: 30, period: 60 },
+          simple: { limit: isDev ? 1000 : 30, period: 60 },
         }),
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         PLUGIN_CREDENTIAL_ENCRYPTION_KEY: bindings.secret(),
         MANAGED_PLUGIN_SERVER_API_KEY: bindings.secret(),
-        SESSION_SIGNING_KEY: bindings.secret(),
+        SESSION_SIGNING_KEY: isDev
+          ? bindings.text(
+              process.env.SESSION_SIGNING_KEY ??
+                "lynvo-local-session-signing-key"
+            )
+          : bindings.secret(),
         ENVIRONMENT: bindings.text(isDev ? "development" : "production"),
         SERVICE_VERSION: bindings.text(
           process.env.SERVICE_VERSION ?? pkg.version

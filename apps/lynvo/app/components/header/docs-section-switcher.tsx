@@ -2,10 +2,10 @@ import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useEffect, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
-import { useNavigate } from "react-router"
 
 import { getDocumentationSection } from "~/features/site/docs/docs-sections"
 import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
+import { useAppNavigate } from "~/lib/navigation"
 import { cn } from "~/lib/utils"
 
 const moveDocsSectionMenuFocus = (
@@ -45,7 +45,7 @@ export const DocsSectionSwitcher = ({
 }: {
   sectionKey: DocumentationSectionKey
 }) => {
-  const navigate = useNavigate()
+  const navigate = useAppNavigate()
   const [sectionListOpen, setSectionListOpen] = useState(false)
   const sectionSwitcherRef = useRef<HTMLButtonElement>(null)
   const sectionMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([])

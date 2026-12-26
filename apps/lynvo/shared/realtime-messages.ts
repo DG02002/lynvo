@@ -5,6 +5,7 @@ import {
   list,
   literal,
   nonempty,
+  nullable,
   numeric,
   optional,
   struct,
@@ -21,6 +22,7 @@ export const receiverSchema = struct({
   sessionId: nonempty,
   deviceName: text,
   lastActiveAt: numeric,
+  controls: optional(nonempty),
 })
 
 export const settingsScopeSchema = choices([
@@ -61,6 +63,7 @@ const remotePlaybackIntentSchema = struct({
   rangeRequest: choices(["supported", "unsupported", "unknown"]).fallback(
     () => "unknown"
   ),
+  title: optional(text),
 })
 
 const remotePlaySchema = struct({
@@ -123,6 +126,11 @@ export const serverMessageSchema = union([
 export const clientMessageSchema = union([
   struct({ type: literal("sync.resync") }),
   struct({
+    type: literal("remote.control"),
+    targetId: nullable(nonempty),
+  }),
+  struct({ type: literal("remote.release") }),
+  struct({
     type: literal("remote.ack"),
     commandId: nonempty,
     ok: flag,
@@ -135,5 +143,6 @@ export type SettingsScope = typeof settingsScopeSchema.Type
 export type SyncOp = typeof syncOpSchema.Type
 export type SyncState = typeof syncStateSchema.Type
 export type RemotePlaybackIntent = typeof remotePlaybackIntentSchema.Type
+export type RemotePlayRequest = typeof remotePlayRequestSchema.Type
 export type ServerMessage = typeof serverMessageSchema.Type
 export type ClientMessage = typeof clientMessageSchema.Type

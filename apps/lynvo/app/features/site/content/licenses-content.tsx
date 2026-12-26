@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { SupportChannelLinks } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -87,7 +86,6 @@ export const LicensesContent = () => (
         service, account data, privacy practices, service availability, Lynvo
         trademarks, and third-party services. See the{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.termsOfUse}
           className="underline underline-offset-4"
         >
@@ -95,7 +93,6 @@ export const LicensesContent = () => (
         </Link>{" "}
         and{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
           className="underline underline-offset-4"
         >

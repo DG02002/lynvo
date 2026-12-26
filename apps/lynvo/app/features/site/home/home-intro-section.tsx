@@ -6,7 +6,7 @@ import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
 import type { PlayerId } from "~/lib/player-utils"
 import { cn } from "~/lib/utils"
 
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
 const INTRO_STATEMENT_LEAD = "A link library, not a catalogue."
 const INTRO_STATEMENT_REST =

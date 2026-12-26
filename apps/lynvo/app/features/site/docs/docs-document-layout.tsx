@@ -1,14 +1,13 @@
 import { ArrowRight01Icon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { ReactNode } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
-import { useDocsBreadcrumb } from "./docs-breadcrumb"
 import { docsCatalog } from "./docs-catalog"
 import { DocsPageActions } from "./docs-page-actions"
 import type { DocumentationSectionKey } from "./docs-sections"
@@ -64,7 +63,6 @@ const PageNavigation = ({
 }) => (
   <Link
     to={page.url}
-    prefetch="intent"
     onFocus={page.preloadContent}
     onMouseEnter={page.preloadContent}
     className={`group flex min-w-0 flex-col gap-1 text-sm tracking-tight transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
@@ -103,8 +101,6 @@ export const DocsDocumentLayout = ({
   headings: ReadonlyArray<DocumentationHeading>
   lastModified?: string
 }) => {
-  const breadcrumb = useDocsBreadcrumb()
-
   return (
     <DocsShell section={context.section} currentSlug={context.page.slug}>
       <MobilePageOutline
@@ -123,28 +119,26 @@ export const DocsDocumentLayout = ({
             id="docs-page-introduction"
             className="mx-auto flex max-w-3xl flex-col gap-5"
           >
-            {breadcrumb && (
-              <nav
-                aria-label="Breadcrumb"
-                className="flex min-w-0 items-center gap-2 text-sm"
+            <nav
+              aria-label="Breadcrumb"
+              className="flex min-w-0 items-center gap-2 text-sm"
+            >
+              <span className="shrink-0 text-muted-foreground">
+                {context.group}
+              </span>
+              <HugeiconsIcon
+                icon={ChevronRightIcon}
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+                strokeWidth={1.5}
+              />
+              <span
+                aria-current="page"
+                className="truncate font-medium text-foreground"
               >
-                <span className="shrink-0 text-muted-foreground">
-                  {breadcrumb.group}
-                </span>
-                <HugeiconsIcon
-                  icon={ChevronRightIcon}
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <span
-                  aria-current="page"
-                  className="truncate font-medium text-foreground"
-                >
-                  {breadcrumb.pageLabel}
-                </span>
-              </nav>
-            )}
+                {context.page.navLabel}
+              </span>
+            </nav>
             <h1 className="min-w-0 text-docs-title font-semibold text-balance md:text-docs-title-lg">
               {context.page.title}
             </h1>

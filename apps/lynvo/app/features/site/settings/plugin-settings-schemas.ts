@@ -7,7 +7,7 @@ export interface CustomPluginServerFormValues {
 }
 
 const isSecurePluginServerUrl = (value: string): boolean => {
-  const url = URL.parse(value)
+  const url = URL.canParse(value) ? new URL(value) : undefined
   return url?.protocol === "https:" || url?.hostname === "localhost"
 }
 
@@ -23,15 +23,18 @@ const findBaseUrlProblem = (baseUrl: string): string | undefined => {
     : "Plugin server base URL must use HTTPS."
 }
 
-export const validateCustomPluginServer = ({
-  value,
-}: {
-  readonly value: CustomPluginServerFormValues
-}) => {
-  const baseUrl = findBaseUrlProblem(value.baseUrl.trim())
-  const apiKey =
-    value.apiKey.length > PLUGIN_SERVER_API_KEY_MAX_LENGTH
-      ? "API key is too long."
-      : undefined
-  return baseUrl || apiKey ? { fields: { baseUrl, apiKey } } : undefined
+export interface CustomPluginServerFieldErrors {
+  readonly baseUrl?: string
+  readonly apiKey?: string
 }
+
+export const validateCustomPluginServer = ({
+  baseUrl,
+  apiKey,
+}: CustomPluginServerFormValues): CustomPluginServerFieldErrors => ({
+  baseUrl: findBaseUrlProblem(baseUrl.trim()),
+  apiKey:
+    apiKey.length > PLUGIN_SERVER_API_KEY_MAX_LENGTH
+      ? "API key is too long."
+      : undefined,
+})

@@ -4,12 +4,13 @@ import {
   struct,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
-import { NavigationType } from "react-router"
+
+import type { NavigationType } from "~/lib/navigation"
 
 const BROWSER_HISTORY_OFFSET_KEY = "__lynvoHistoryOffset"
 
 const browserHistoryStateSchema = struct({
-  idx: optional(numeric),
+  __TSR_index: optional(numeric),
   [BROWSER_HISTORY_OFFSET_KEY]: optional(numeric),
 })
 
@@ -35,15 +36,13 @@ const getBrowserHistoryState = () => {
   if (globalThis.window === undefined) {
     return undefined
   }
-  // `idx` is React Router's browser-history position; this is best-effort
-  // metadata that may need revisiting if that implementation changes.
   const state = browserHistoryStateSchema.decode(window.history.state)
   return !state.ok ? undefined : state.success
 }
 
 const syncBrowserHistoryOffset = () => {
   const state = getBrowserHistoryState()
-  const { idx, [BROWSER_HISTORY_OFFSET_KEY]: offset } = state ?? {}
+  const { __TSR_index: idx, [BROWSER_HISTORY_OFFSET_KEY]: offset } = state ?? {}
   if (idx === undefined) {
     return
   }
@@ -65,8 +64,10 @@ const syncBrowserHistoryOffset = () => {
 
 const readBrowserForwardEntry = (): boolean => {
   const state = getBrowserHistoryState()
-  const { idx: historyIndex, [BROWSER_HISTORY_OFFSET_KEY]: historyOffset } =
-    state ?? {}
+  const {
+    __TSR_index: historyIndex,
+    [BROWSER_HISTORY_OFFSET_KEY]: historyOffset,
+  } = state ?? {}
   if (historyIndex === undefined || historyOffset === undefined) {
     return false
   }
@@ -108,12 +109,12 @@ export const useFinderFolderHistory = ({
         (entry) => entry.key === previousHistoryKey
       )
 
-      if (navigationType === NavigationType.Push) {
+      if (navigationType === "push") {
         const nextEntries = currentEntries.slice(0, previousIndex + 1)
         nextEntries.push(currentEntry)
         return nextEntries
       }
-      if (navigationType === NavigationType.Replace) {
+      if (navigationType === "replace") {
         if (previousIndex === -1) {
           return [currentEntry]
         }

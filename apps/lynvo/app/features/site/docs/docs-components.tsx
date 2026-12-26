@@ -27,8 +27,8 @@ import {
   useSyncExternalStore,
 } from "react"
 import type { ComponentProps, ReactNode } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import {
   Accordion,
   AccordionContent,
@@ -543,7 +543,7 @@ const DocsLink = ({
   ...props
 }: ComponentProps<"a">) =>
   href?.startsWith("/") ? (
-    <Link to={href} prefetch="intent" className={className}>
+    <Link to={href} className={className}>
       {children}
     </Link>
   ) : (

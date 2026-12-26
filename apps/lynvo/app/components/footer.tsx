@@ -1,9 +1,9 @@
 import { useId } from "react"
-import { Link, useLocation } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { useAppLocation } from "~/lib/navigation"
 import { policyPaths, savePaths, sitePaths } from "~/lib/paths"
-import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 interface FooterLink {
@@ -77,7 +77,6 @@ const FooterLinkGroup = ({
   heading: string
   links: ReadonlyArray<FooterLink>
 }) => {
-  const viewTransition = useViewTransition()
   const headingId = useId()
 
   return (
@@ -91,12 +90,7 @@ const FooterLinkGroup = ({
       <ul className="flex flex-col items-start gap-3">
         {links.map((link) => (
           <li key={link.to}>
-            <Link
-              to={link.to}
-              prefetch="intent"
-              viewTransition={viewTransition}
-              className={footerLinkClassName}
-            >
+            <Link to={link.to} className={footerLinkClassName}>
               {link.label}
             </Link>
           </li>
@@ -107,7 +101,7 @@ const FooterLinkGroup = ({
 }
 
 export function Footer() {
-  const { pathname } = useLocation()
+  const { pathname } = useAppLocation()
   const normalizedPathname = pathname.replace(/\/+$/, "") || "/"
   const showLinkGroups = !(
     normalizedPathname === "/save" ||

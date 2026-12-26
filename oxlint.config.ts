@@ -23,7 +23,8 @@ export default defineConfig({
     ".roo/**",
     ".windsurf/**",
     "apps/lynvo/app/components/ui/**",
-    "**/worker-configuration.d.ts",
+    "apps/lynvo/app/lib/cn-tables.ts",
+    "apps/lynvo/app/routeTree.gen.ts",
     "**/.cloudflare/**",
     "**/dist/**",
     "**/build/**",
@@ -67,8 +68,24 @@ export default defineConfig({
 
         "typescript/only-throw-error": [
           "error",
-          { allow: ["Response", "DataWithResponseInit"] },
+          { allow: ["Response", "Redirect", "NotFoundError"] },
         ],
+      },
+    },
+    {
+      files: ["apps/lynvo/sw.js"],
+      globals: { __PRECACHE__: "readonly" },
+    },
+    {
+      files: ["apps/lynvo/scripts/**"],
+      rules: {
+        "shadcn/no-unknown-classes": "off",
+      },
+    },
+    {
+      files: ["apps/lynvo/scripts/prerender.ts"],
+      rules: {
+        "typescript/no-unsafe-assignment": "off",
       },
     },
     {
@@ -79,7 +96,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/lynvo/tests/**"],
+      files: ["apps/lynvo/tests/**", "apps/lynvo/app/routes/**"],
       rules: {
         "no-restricted-imports": "off",
       },
@@ -90,12 +107,6 @@ export default defineConfig({
       ],
       rules: {
         "max-statements": "off",
-      },
-    },
-    {
-      files: ["apps/lynvo/app/entry.server.tsx"],
-      rules: {
-        "max-params": "off",
       },
     },
     {
@@ -243,7 +254,7 @@ export default defineConfig({
     "no-underscore-dangle": [
       "warn",
       {
-        allow: ["_tag", "__BUILD_TIME__"],
+        allow: ["_tag", "__BUILD_TIME__", "__TSR_key", "_notFound", "_splat"],
       },
     ],
     "@typescript-eslint/no-unused-vars": [

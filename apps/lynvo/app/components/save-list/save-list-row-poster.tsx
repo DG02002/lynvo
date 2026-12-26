@@ -55,9 +55,10 @@ export const SaveListRowPoster = ({
         {imagePath ? (
           <TmdbImage
             path={imagePath}
-            variant="card"
             sizes="(min-width: 768px) 3.5rem, 2.5rem"
             alt=""
+            width={154}
+            height={231}
           />
         ) : (
           fallbackIcon

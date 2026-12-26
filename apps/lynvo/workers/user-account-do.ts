@@ -115,6 +115,7 @@ interface SocketIdentity {
   readonly receiverId: string
   readonly deviceName: string
   readonly connectedAt: number
+  readonly controls?: string
 }
 
 interface RemoteCommandRow {
@@ -282,11 +283,11 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     userId: string,
     sessionId: string,
     url: string
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     if (!(await this.isSessionActive(userId, sessionId))) {
-      return false
+      return null
     }
-    await this.saveLink({
+    const { result } = await this.saveLink({
       operationId: crypto.randomUUID(),
       url,
       metaJson: JSON.stringify(
@@ -294,7 +295,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       ),
       queued: true,
     })
-    return true
+    return result.id
   }
 
   async refreshPluginServer(
@@ -383,9 +384,48 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       return
     }
     const identity = this.readIdentity(socket)
-    if (identity) {
-      this.acknowledgeRemotePlay(identity, message)
+    if (!identity) {
+      return
     }
+    switch (message.type) {
+      case "remote.control":
+        this.controlReceiver(socket, identity, message.targetId)
+        break
+      case "remote.release":
+        this.releaseControllers(identity)
+        break
+      default:
+        this.acknowledgeRemotePlay(identity, message)
+    }
+  }
+
+  private controlReceiver = (
+    socket: WebSocket,
+    { controls: _previous, ...identity }: SocketIdentity,
+    targetId: string | null
+  ): void => {
+    const isPresent =
+      targetId !== null &&
+      this.receivers().some((receiver) => receiver.id === targetId)
+    socket.serializeAttachment(
+      isPresent ? { ...identity, controls: targetId } : identity
+    )
+    this.announcePresence()
+  }
+
+  private releaseControllers = (receiver: SocketIdentity): void => {
+    const receiverId = createRemoteTargetId(
+      receiver.sessionId,
+      receiver.receiverId
+    )
+    for (const socket of this.ctx.getWebSockets()) {
+      const identity = this.readIdentity(socket)
+      if (identity?.controls === receiverId) {
+        const { controls: _released, ...rest } = identity
+        socket.serializeAttachment(rest)
+      }
+    }
+    this.announcePresence()
   }
 
   override webSocketClose(): void {
@@ -882,6 +922,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           sessionId: identity.sessionId,
           deviceName: identity.deviceName,
           lastActiveAt: identity.connectedAt,
+          controls: identity.controls,
         })
       }
     }

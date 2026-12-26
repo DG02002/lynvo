@@ -27,8 +27,7 @@ export interface LinkItemActions {
     lazyItemUrl: string,
     options?: { bypassCache?: boolean; throwOnError?: boolean }
   ) => Promise<Array<ExtractedLink> | null>
-  /** Opens the link selection dialog to re-choose which links to keep. */
+  prefetchMirror?: (itemUrl: string, lazyItemUrl: string) => void
   chooseLinks?: (item: LinkViewItem) => void
-  /** Stores the authoritative artwork identity for a saved link. */
   setArtwork?: (itemUrl: string, identity: MediaArtworkIdentity) => void
 }

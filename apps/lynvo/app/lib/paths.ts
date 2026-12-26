@@ -25,6 +25,10 @@ export const isDocsRoutePathname = (pathname: string): boolean =>
   isPathnameAtOrBelow(pathname, sitePaths.docs) ||
   isDeveloperDocsRoutePathname(pathname)
 
+export const isAppRoutePathname = (pathname: string): boolean =>
+  isPathnameAtOrBelow(pathname, "/save") ||
+  isPathnameAtOrBelow(pathname, sitePaths.settings)
+
 export const policyPaths = {
   cookiePolicy: "/policies/cookie-policy",
   licenses: "/policies/licenses",
@@ -48,8 +52,4 @@ export const hasSaveGroupSearchParam = (search: string): boolean =>
 export const savePaths = {
   root: `/${saveRouteSegment}`,
   folderPrefix: `/${saveFolderRouteSegment}/`,
-  /** Matches /save and every /save/folder/<id> as one route, so internal
-      navigations reuse the loaded snapshot without a loader round trip or a
-      remount mid-transition. */
-  splatRoute: `${saveRouteSegment}/*?`,
 } as const

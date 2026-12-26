@@ -7,7 +7,11 @@ import {
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
-import { getCookieValue, normalizeReturnTo } from "~/lib/auth-cookie"
+import {
+  getCookieValue,
+  normalizeReturnTo,
+  SIGNED_IN_COOKIE_NAME,
+} from "~/lib/auth-cookie"
 import { getBrowserDeviceName } from "~/lib/device-name"
 
 import { fromBase64Url, randomId, signingKey, toBase64Url } from "./crypto"
@@ -60,8 +64,24 @@ const sessionCookie = (
     `Max-Age=${maxAgeSeconds}`,
   ].join("; ")
 
-export const clearedSessionCookie = (request: Request): string =>
-  sessionCookie(request, "", 0)
+export const clearedSessionCookies = (
+  request: Request
+): ReadonlyArray<string> => [
+  sessionCookie(request, "", 0),
+  signedInHintCookie(request, 0),
+]
+
+export const signedInHintCookie = (
+  request: Request,
+  maxAgeSeconds = SESSION_TTL_MS / 1000
+): string =>
+  [
+    `${SIGNED_IN_COOKIE_NAME}=1`,
+    ...(isLocalHttp(request) ? [] : ["Secure"]),
+    "SameSite=Lax",
+    "Path=/",
+    `Max-Age=${maxAgeSeconds}`,
+  ].join("; ")
 
 export const signSession = async (
   env: Pick<Env, "SESSION_SIGNING_KEY">,
@@ -199,7 +219,10 @@ export const startSession = async (
     readonly sessionId?: string
     readonly deviceName?: string
   }
-): Promise<{ readonly token: SessionToken; readonly cookie: string }> => {
+): Promise<{
+  readonly token: SessionToken
+  readonly cookies: ReadonlyArray<string>
+}> => {
   const now = Date.now()
   const userAgent = request.headers.get("User-Agent")
   const token = {
@@ -213,7 +236,13 @@ export const startSession = async (
     userAgent,
     deviceName: input.deviceName ?? getBrowserDeviceName(userAgent ?? "", null),
   }).run()
-  return { token, cookie: await createSessionCookie(request, env, token) }
+  return {
+    token,
+    cookies: [
+      await createSessionCookie(request, env, token),
+      signedInHintCookie(request),
+    ],
+  }
 }
 
 const stateSchema = struct({
@@ -453,6 +482,6 @@ export const finishGoogleSignIn = async (
     return signInAgain("invalid_token")
   }
   const userId = await findOrCreateUser(env.DB, profile)
-  const { cookie } = await startSession(request, env, { userId })
-  return redirect(normalizeReturnTo(saved.returnTo), [clearState, cookie])
+  const { cookies } = await startSession(request, env, { userId })
+  return redirect(normalizeReturnTo(saved.returnTo), [clearState, ...cookies])
 }

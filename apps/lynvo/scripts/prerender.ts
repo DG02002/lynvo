@@ -1,0 +1,247 @@
+import { createHash } from "node:crypto"
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+
+import type { Manifest, ManifestChunk } from "vite"
+
+import type { PrerenderEntry } from "../app/entry.prerender.tsx"
+
+const APP_DIRECTORY = path.resolve(import.meta.dirname, "..")
+const OUTPUT_DIRECTORY = path.join(
+  APP_DIRECTORY,
+  ".cloudflare/output/v1/workers/default/assets"
+)
+const ROUTES_DIRECTORY = path.join(APP_DIRECTORY, "app/routes")
+const ENTRY_MODULES = ["index.html", "app/app-client.tsx"]
+const APP_SHELL_MODULES = ["app/app-runtime.ts"]
+const LATIN_FONT = /inter-(?:latin-wght-normal|core)-[^/]*\.woff2$/
+const HOISTED_TAG = /^(?:<title>[\s\S]*?<\/title>|<(?:meta|link)\b[^>]*?\/?>)/
+
+const importPrerenderModule = async (): Promise<PrerenderEntry> => {
+  const module: { entry: PrerenderEntry } = await import(
+    pathToFileURL(
+      path.join(APP_DIRECTORY, ".cache/prerender/entry.prerender.js")
+    ).href
+  )
+  return module.entry
+}
+
+const readManifest = async (): Promise<Manifest> => {
+  const manifest: Manifest = JSON.parse(
+    await readFile(path.join(OUTPUT_DIRECTORY, ".vite/manifest.json"), "utf8")
+  )
+  return manifest
+}
+
+const toRouteId = (file: string): string => {
+  const name = file.replace(/\.tsx$/, "")
+  const id = `/${name.replaceAll(".", "/")}`.replace(/\/index$/, "/")
+  return name === "__root" ? "__root__" : id
+}
+
+const readRouteFiles = async (): Promise<ReadonlyMap<string, string>> => {
+  const files = await readdir(ROUTES_DIRECTORY, { recursive: true })
+  return new Map(
+    files
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => [toRouteId(file), `app/routes/${file}`])
+  )
+}
+
+const collectChunks = (
+  manifest: Manifest,
+  roots: ReadonlyArray<string>
+): ReadonlyArray<ManifestChunk> => {
+  const chunks = new Map<string, ManifestChunk>()
+  const visit = (key: string): void => {
+    const chunk = manifest[key]
+    if (!chunk || chunks.has(key)) {
+      return
+    }
+    chunks.set(key, chunk)
+    for (const imported of chunk.imports ?? []) {
+      visit(imported)
+    }
+  }
+  for (const root of roots) {
+    visit(root)
+  }
+  return [...chunks.values()]
+}
+
+const unique = (values: ReadonlyArray<string>): ReadonlyArray<string> => [
+  ...new Set(values),
+]
+
+interface PageAssets {
+  readonly scripts: ReadonlyArray<string>
+  readonly styles: ReadonlyArray<string>
+}
+
+const splitHoistedTags = (markup: string) => {
+  let body = markup
+  const tags: Array<string> = []
+  for (;;) {
+    const tag = HOISTED_TAG.exec(body)?.[0]
+    if (!tag) {
+      return { head: tags.join("\n    "), body }
+    }
+    tags.push(tag)
+    body = body.slice(tag.length)
+  }
+}
+
+const toOutputFile = (pagePath: string): string =>
+  pagePath === "/" ? "index.html" : `${pagePath.slice(1)}.html`
+
+const writeOutput = async (file: string, content: string): Promise<void> => {
+  const target = path.join(OUTPUT_DIRECTORY, file)
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeFile(target, content)
+}
+
+const main = async (): Promise<void> => {
+  const [app, manifest, routeFiles, template] = await Promise.all([
+    importPrerenderModule(),
+    readManifest(),
+    readRouteFiles(),
+    readFile(path.join(OUTPUT_DIRECTORY, "index.html"), "utf8"),
+  ])
+  const fontFile = Object.values(manifest)
+    .flatMap((chunk) => chunk.assets ?? [])
+    .find((file) => LATIN_FONT.test(file))
+  if (!fontFile) {
+    throw new Error("The Latin font is missing from the client build.")
+  }
+
+  const findAssets = (
+    routeIds: ReadonlyArray<string>,
+    modules: ReadonlyArray<string>
+  ): PageAssets => {
+    const routeModules = routeIds.flatMap((routeId) => {
+      const file = routeFiles.get(routeId)
+      if (!file) {
+        throw new Error(`No route file matches ${routeId}`)
+      }
+      return Object.keys(manifest).filter((key) =>
+        key.startsWith(`${file}?tsr-split=component`)
+      )
+    })
+    const chunks = collectChunks(manifest, [
+      ...ENTRY_MODULES,
+      ...routeModules,
+      ...modules,
+    ])
+    return {
+      scripts: unique(chunks.map((chunk) => `/${chunk.file}`)),
+      styles: unique(
+        chunks.flatMap((chunk) => (chunk.css ?? []).map((file) => `/${file}`))
+      ),
+    }
+  }
+
+  const renderDocument = async (
+    pagePath: string,
+    kind: "page" | "shell"
+  ): Promise<{ html: string; assets: PageAssets; isFound: boolean }> => {
+    const { markup, routeIds, modules, isFound } =
+      await app.renderPage(pagePath)
+    if (/<script\b/i.test(markup)) {
+      throw new Error(`${pagePath} rendered an inline script.`)
+    }
+    const { head, body } = splitHoistedTags(markup)
+    const isApp = routeIds.includes("/_app")
+    const assets = findAssets(routeIds, [
+      ...modules,
+      ...(isApp ? APP_SHELL_MODULES : []),
+    ])
+    const preload = [
+      `<link rel="preload" href="/${fontFile}" as="font" type="font/woff2" crossorigin />`,
+      ...(isApp
+        ? ['<link rel="preconnect" href="https://image.tmdb.org" />']
+        : []),
+      ...assets.styles
+        .filter((href) => !template.includes(href))
+        .map((href) => `<link rel="stylesheet" crossorigin href="${href}" />`),
+      ...assets.scripts
+        .filter((href) => !template.includes(href))
+        .map(
+          (href) => `<link rel="modulepreload" crossorigin href="${href}" />`
+        ),
+    ].join("\n    ")
+    const html = template
+      .replace("<!--page-head-->", () => head)
+      .replace("<!--page-preload-->", () => preload)
+      .replace("<!--page-body-->", () => body)
+      .replace('<div id="root"', `<div id="root" data-prerendered="${kind}"`)
+    return { html, assets, isFound }
+  }
+
+  await Promise.all(
+    app.publicPaths.map(async (pagePath) => {
+      const { html, isFound } = await renderDocument(pagePath, "page")
+      if (!isFound) {
+        throw new Error(`${pagePath} did not render.`)
+      }
+      await writeOutput(toOutputFile(pagePath), html)
+    })
+  )
+  const notFound = await renderDocument(app.notFoundPath, "page")
+  await writeOutput("404.html", notFound.html)
+
+  const shells = await Promise.all(
+    app.shellPaths.map(async (shellPath) => {
+      const rendered = await renderDocument(shellPath, "shell")
+      await writeOutput(toOutputFile(shellPath), rendered.html)
+      return { shellPath, ...rendered }
+    })
+  )
+
+  const precacheShells = shells.filter(
+    ({ shellPath }) => shellPath === "/save" || shellPath === "/settings"
+  )
+  const entryStyles = [
+    ...template.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g),
+  ].map(([, href]) => href)
+  const precache = unique([
+    ...precacheShells.map(({ shellPath }) => shellPath),
+    "/init.js",
+    `/${fontFile}`,
+    ...entryStyles,
+    ...precacheShells.flatMap(({ assets }) => [
+      ...assets.scripts,
+      ...assets.styles,
+    ]),
+  ])
+  const buildId = createHash("sha256")
+    .update(precacheShells.map(({ html }) => html).join("\n"))
+    .digest("hex")
+    .slice(0, 16)
+  const workerTemplate = await readFile(
+    path.join(APP_DIRECTORY, "sw.js"),
+    "utf8"
+  )
+  await Promise.all([
+    writeOutput(
+      "sw.js",
+      workerTemplate
+        .replace("__BUILD_ID__", buildId)
+        .replace("__PRECACHE__", () => JSON.stringify(precache, null, 2))
+    ),
+    writeOutput("sitemap.xml", app.sitemapXml),
+    writeOutput("llms.txt", app.llmsText),
+    ...app.markdownFiles.map((file) =>
+      writeOutput(file.path.slice(1), file.content)
+    ),
+  ])
+  await rm(path.join(OUTPUT_DIRECTORY, ".vite"), {
+    recursive: true,
+    force: true,
+  })
+  process.stdout.write(
+    `Prerendered ${app.publicPaths.length} pages, ${shells.length} shells and ${app.markdownFiles.length} Markdown files.\n`
+  )
+}
+
+await main()

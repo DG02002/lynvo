@@ -1,10 +1,7 @@
 import { SavedLinkCommandError } from "~/features/links/saved-link-command-failure"
 import type { SavedLinkCommandFailure } from "~/features/links/saved-link-command-failure"
 import { presentExtractionFailure } from "~/lib/extraction/errors"
-import {
-  csrfExpiredMessage,
-  getUserFacingErrorMessage,
-} from "~/lib/user-facing-error"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 const unreachable = (value: never): never => {
   throw new Error(`Unhandled saved-link failure case: ${String(value)}`)
@@ -28,8 +25,6 @@ export const presentSavedLinkCommandFailure = (
       return presentExtractionFailure(failure)
     case "session-changed":
       return "The signed-in account changed. Try again from the current account."
-    case "csrf-expired":
-      return csrfExpiredMessage
     case "validation":
       return failure.message
     case "temporarily-unavailable":

@@ -349,6 +349,7 @@ export class Library {
           meta_json: JSON.stringify(metadata),
           updated_at: now,
           ...(operation.kind === "setArtwork" && { artwork_json: null }),
+          ...(operation.kind === "markOpened" && { opened_at: now }),
           ...(operation.kind === "replaceExtraction" && {
             extraction_state: "complete" as const,
             extraction_error: null,

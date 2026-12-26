@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import "./home-views.css"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
 type HomeViewName = "gallery" | "list"
 
@@ -80,7 +80,6 @@ export const HomeViewsSection = () => {
           to compare them. You can change the view in Settings &gt; General.
         </p>
         <Link
-          prefetch="intent"
           to="/docs/library-views"
           className="inline-flex w-fit items-center rounded-sm text-base text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >

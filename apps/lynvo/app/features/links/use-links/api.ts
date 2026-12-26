@@ -1,15 +1,15 @@
-import { Result, Schema } from "effect"
+import {
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { SavedLinkListResponseSchema } from "~shared/api-contracts"
 import type {
-  SavedLinkApiRecord,
   SavedLinkListResponse,
   DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
 
-import { parseLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { toLinkViewItem } from "~/features/links/link-view-models"
-import type { SavedLink } from "~/features/links/link-view-models"
-import type { LinkExtractionStatus } from "~/features/links/types"
 import { client, requestSameOrigin } from "~/lib/api/client"
 import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
@@ -36,51 +36,24 @@ export type SavedLinkResponseBody =
   | SavedLinkMutationResponse
   | DeleteSavedLinksByIdsResponse
 
-const toSavedLink = (record: SavedLinkApiRecord): SavedLink => ({
-  id: record.id,
-  url: record.url,
-  title: record.title ?? undefined,
-  createdAt: record.createdAt,
-  updatedAt: record.updatedAt,
-  metadata: parseLinkMetadata(record.metaJson),
-})
-
-export const savedLinkApiRecordToViewItem = (record: SavedLinkApiRecord) => {
-  try {
-    const extractionStatus: LinkExtractionStatus = {
-      state: record.extractionState ?? "complete",
-    }
-    if (record.extractionError) {
-      extractionStatus.error = record.extractionError
-    }
-    return {
-      ...toLinkViewItem(toSavedLink(record)),
-      extractionStatus,
-    }
-  } catch (error) {
-    console.error("Unable to hydrate saved link", { linkId: record.id, error })
-    return undefined
-  }
-}
-
-const failureBodySchema = Schema.Struct({
-  failure: Schema.Struct({
-    kind: Schema.String,
-    message: Schema.optional(Schema.String),
-    usedBytes: Schema.optional(Schema.Number),
-    sizeBytes: Schema.optional(Schema.Number),
-    limitBytes: Schema.optional(Schema.Number),
-    reference: Schema.optional(Schema.String),
+const failureBodySchema = struct({
+  failure: struct({
+    kind: text,
+    message: optional(text),
+    usedBytes: optional(numeric),
+    sizeBytes: optional(numeric),
+    limitBytes: optional(numeric),
+    reference: optional(text),
   }),
 })
 
 const toCommandError = async (
   httpResponse: globalThis.Response
 ): Promise<SavedLinkCommandError> => {
-  const parsed = Schema.decodeUnknownResult(failureBodySchema)(
+  const parsed = failureBodySchema.decode(
     await httpResponse.json().catch(() => null)
   )
-  if (Result.isFailure(parsed)) {
+  if (!parsed.ok) {
     return new SavedLinkCommandError({
       failure: {
         kind: "temporarily-unavailable",
@@ -114,7 +87,6 @@ const toCommandError = async (
       break
     case "session-expired":
     case "session-changed":
-    case "csrf-expired":
       return new SavedLinkCommandError({ failure: { kind: failure.kind } })
     case "validation":
       return new SavedLinkCommandError({
@@ -175,12 +147,6 @@ export interface CreateOrUpdateSavedLinkInput {
   readonly extractionState?: "queued"
 }
 
-export interface UpdateSavedLinkMetaInput {
-  readonly operationId: string
-  readonly id: string
-  readonly meta: string
-}
-
 export interface ApplyMetadataOperationInput {
   readonly operationId: string
   readonly id: string
@@ -225,9 +191,7 @@ export type SavedLinkApiMetadataOperation =
 export const linksDataApi = {
   listSavedLinks: async (): Promise<SavedLinkListResponse> => {
     const httpResponse = await sendDataRequest("/api/data/links")
-    const body = Schema.decodeUnknownSync(SavedLinkListResponseSchema)(
-      await httpResponse.json()
-    )
+    const body = SavedLinkListResponseSchema.parse(await httpResponse.json())
     return {
       links: body.links,
       dataVersion: Number(
@@ -242,29 +206,12 @@ export const linksDataApi = {
       method: "POST",
       payload: input,
     }),
-  updateMeta: (
-    input: UpdateSavedLinkMetaInput
-  ): Promise<SavedLinkMutationResponse> =>
-    requestDataJson("/api/data/links/update-meta", {
-      method: "POST",
-      payload: input,
-    }),
   applyMetadataOperation: (
     input: ApplyMetadataOperationInput
   ): Promise<SavedLinkMutationResponse> =>
     requestDataJson("/api/data/links/apply-metadata-operation", {
       method: "POST",
       payload: input,
-    }),
-  deleteById: (input: {
-    readonly id: string
-  }): Promise<SavedLinkMutationResponse> =>
-    requestDataJson("/api/data/links/delete", {
-      method: "POST",
-      payload: {
-        operationId: crypto.randomUUID(),
-        id: input.id,
-      },
     }),
   deleteByIds: (input: {
     readonly ids: ReadonlyArray<string>
@@ -273,7 +220,7 @@ export const linksDataApi = {
       timeoutMs: DATA_API_TIMEOUT_MS,
       payload: {
         operationId: crypto.randomUUID(),
-        ids: input.ids,
+        ids: [...input.ids],
       },
     }),
 }

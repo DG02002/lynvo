@@ -61,7 +61,8 @@ import {
   useHomeDemoCursorPosition,
   useHomeDemoScript,
 } from "./home-demo-shared"
-import { HOME_SECTION_PY_CLASS, LearnMoreLink } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
+import { LearnMoreLink } from "./home-sections"
 
 import "./home-library-demo.css"
 import { useAnimationActivity } from "./use-animation-activity"

@@ -137,6 +137,7 @@ interface MediaListRowNewBadge {
 }
 
 interface MediaListRowProps {
+  readonly navKey?: string
   readonly label?: string
   readonly icon: ReactNode
   readonly title: MediaListRowTitleText
@@ -155,6 +156,7 @@ interface MediaListRowProps {
 }
 
 export const MediaListRow = ({
+  navKey,
   label,
   icon,
   title,
@@ -182,6 +184,7 @@ export const MediaListRow = ({
   >
     <button
       type="button"
+      data-nav-key={navKey}
       aria-label={buildItemAriaLabel({
         label,
         isOpened,

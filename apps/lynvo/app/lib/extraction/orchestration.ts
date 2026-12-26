@@ -21,27 +21,16 @@ declare global {
       pluginId?: string
       kind?: "source" | "node"
     }) => Promise<{ links: Array<ExtractedLink>; meta?: MetaData }>
-    getMetadata: (request: {
-      url: string
-      pluginServerId?: string
-      pluginId?: string
-    }) => Promise<MetaData>
   }
 
   interface PrepareExtractionOptions {
     targetUrl: string
-    links: Array<LinkViewItem>
-    sourceMetadata?: MetaData
+    links: ReadonlyArray<LinkViewItem>
     existingMeta?: MetaData
   }
 
   interface ExtractionOrchestration {
-    getSourceMetadata: (
-      targetUrl: string,
-      links: Array<LinkViewItem>
-    ) => Promise<MetaData>
     prepareSource: (options: PrepareExtractionOptions) => Promise<{
-      metadata: MetaData
       mergedMeta: MetaData
       presentation: ReturnType<typeof decideSavePresentation>
     }>
@@ -72,20 +61,6 @@ const getSavedSourceId = (item: LinkViewItem | undefined) =>
 export const createExtractionOrchestration = (
   transport: ExtractionTransport
 ): ExtractionOrchestration => {
-  const getSourceMetadata = async (
-    targetUrl: string,
-    links: Array<LinkViewItem>
-  ) => {
-    const existingItem = links.find((item) => item.url === targetUrl)
-    const pluginServerId = getSavedPluginServerId(existingItem)
-    const pluginId = getSavedSourceId(existingItem)
-    const metadata = await transport.getMetadata({
-      url: targetUrl,
-      pluginServerId,
-      pluginId,
-    })
-    return mergeDefinedMeta(metadata, { pluginServerId, pluginId })
-  }
   const extractSavedItemNode = async (
     item: LinkViewItem | undefined,
     url: string
@@ -113,53 +88,20 @@ export const createExtractionOrchestration = (
     ).links
 
   return {
-    getSourceMetadata,
-    prepareSource: async ({
-      targetUrl,
-      links,
-      sourceMetadata,
-      existingMeta,
-    }) => {
+    prepareSource: async ({ targetUrl, links, existingMeta }) => {
       const existingItem = links.find((item) => item.url === targetUrl)
-      const savedPluginServerId = getSavedPluginServerId(existingItem)
-      const savedPluginId = getSavedSourceId(existingItem)
-      const metadataPromise: Promise<MetaData> =
-        sourceMetadata !== undefined
-          ? Promise.resolve(sourceMetadata)
-          : getSourceMetadata(targetUrl, links)
-      // When the saved item already routes the extraction to its Plugin
-      // Server, metadata is only merged afterwards, so both requests run in
-      // parallel instead of waiting for metadata before extracting.
-      const canRouteFromSavedItem =
-        savedPluginServerId !== undefined && savedPluginId !== undefined
-      const extractionPromise = canRouteFromSavedItem
-        ? transport.extract({
-            url: targetUrl,
-            pluginServerId: savedPluginServerId,
-            pluginId: savedPluginId,
-          })
-        : metadataPromise.then((metadata) =>
-            transport.extract({
-              url: targetUrl,
-              pluginServerId: savedPluginServerId ?? metadata.pluginServerId,
-              pluginId: savedPluginId ?? metadata.pluginId,
-            })
-          )
-      const [metadata, extraction] = await Promise.all([
-        metadataPromise,
-        extractionPromise,
-      ])
-      const metadataWithRoute = mergeDefinedMeta(metadata, {
-        pluginServerId: savedPluginServerId ?? metadata.pluginServerId,
-        pluginId: savedPluginId ?? metadata.pluginId,
+      const pluginServerId = getSavedPluginServerId(existingItem)
+      const pluginId = getSavedSourceId(existingItem)
+      const extraction = await transport.extract({
+        url: targetUrl,
+        pluginServerId,
+        pluginId,
       })
-      const mergedMeta = mergeDefinedMeta(
-        mergeDefinedMeta(metadataWithRoute, existingMeta),
-        extraction.meta
-      )
       return {
-        metadata: metadataWithRoute,
-        mergedMeta,
+        mergedMeta: mergeDefinedMeta(
+          mergeDefinedMeta({ pluginServerId, pluginId }, existingMeta),
+          extraction.meta
+        ),
         presentation: decideSavePresentation(extraction.links),
       }
     },

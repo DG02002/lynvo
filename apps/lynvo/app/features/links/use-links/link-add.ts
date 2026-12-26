@@ -10,9 +10,8 @@ import type {
 import { showErrorToast } from "~/lib/toast-notifications"
 
 import { createLinkViewItem } from "./link-items"
-import { fetchMetaInternal } from "./link-server"
 
-export const buildLinkViewItem = async ({
+export const buildLinkViewItem = ({
   targetUrl,
   meta,
   extractedLinks,
@@ -23,9 +22,7 @@ export const buildLinkViewItem = async ({
   extractedLinks?: Array<ExtractedLink>
   extractionStatus?: LinkExtractionStatus
 }) => {
-  const resolvedMeta = meta ?? (await fetchMetaInternal(targetUrl))
-  // The Worker stores the final name of an untitled folder and numbers it
-  // against the Library, so this title only shows until the snapshot refetch.
+  const resolvedMeta = meta ?? { title: getFilenameFromUrl(targetUrl) }
   const title = getLinkTitle(targetUrl, resolvedMeta, extractedLinks)
   const metadata = createLinkMetadata({
     meta: resolvedMeta,
@@ -44,7 +41,7 @@ export const buildLinkViewItem = async ({
   }
 }
 
-export const buildQueuedLinkViewItem = async (targetUrl: string) =>
+export const buildQueuedLinkViewItem = (targetUrl: string) =>
   buildLinkViewItem({
     targetUrl,
     meta: { title: getFilenameFromUrl(targetUrl) },

@@ -1,373 +1,357 @@
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkViewItem,
-} from "~/features/links/types"
+import type { SavedLinkApiRecord } from "~shared/api-contracts"
+import type { SyncOp, SyncState } from "~shared/realtime-messages"
 
-export interface LinksSnapshotStore {
-  getSnapshot: () => Array<LinkViewItem>
-  getVersion: () => number
-  shouldFetchVersion: (expectedVersion?: number, force?: boolean) => boolean
-  hasServerSnapshot: () => boolean
-  subscribe: (listener: () => void) => () => void
-  applyServerSnapshot: (items: Array<LinkViewItem>, version: number) => boolean
-  beginAdd: (item: LinkViewItem) => LinkViewItem & { readonly id: string }
-  settleAdd: (temporaryId: string, serverId: string, version: number) => void
-  discardPendingAdd: (temporaryId: string) => void
-  findVisibleItemByUrl: (
-    itemUrl: string,
-    itemId?: string
-  ) => LinkViewItem | undefined
-  beginUpdate: (
-    linkId: string,
-    updateItem: (item: LinkViewItem) => LinkViewItem | undefined
-  ) => LinkViewItem | undefined
-  beginRemove: (linkId: string) => boolean
-  beginRemoveMany: (linkIds: ReadonlyArray<string>) => Array<string>
-  settleRemove: (
-    linkIds: ReadonlyArray<string>,
-    settledAtVersion: number
-  ) => void
-  cancelRemove: (linkIds: ReadonlyArray<string>) => void
-  beginClear: () => void
-  resetOverlayToServerSnapshot: () => void
+import type { LinkViewItem } from "~/features/links/types"
+
+import { savedLinkApiRecordToViewItem } from "./link-record"
+
+export interface LinksState {
+  readonly items: ReadonlyArray<LinkViewItem>
+  readonly version: number
+  readonly isLoaded: boolean
 }
 
-declare global {
-  interface LinkMetadataOperation {
-    kind:
-      | "markOpened"
-      | "cacheMirrors"
-      | "removeExtractedLink"
-      | "replaceExtraction"
-      | "appendDebugLog"
-      | "setArtwork"
-    linkUrl?: string
-    linkKey?: string
-    lazyItemUrl?: string
-    mirrors?: Array<ExtractedLink>
-    expectedExtraction?: Array<ExtractedLink>
-    extractedLinks?: Array<ExtractedLink>
-    debugLogEntry?: LinkDebugLogEntry
-    selectionFinalized?: boolean
-    providerId?: number
-    title?: string
-    year?: number
-    mediaKind?: "movie" | "tv"
-  }
+export interface LinksSnapshot {
+  readonly version: number
+  readonly links: ReadonlyArray<SavedLinkApiRecord>
 }
 
-interface PendingEntry {
-  kind: "add" | "update" | "remove"
-  settledAtVersion: number
-  item?: LinkViewItem
+export interface SyncDelta {
+  readonly fromVersion: number
+  readonly version: number
+  readonly ops: ReadonlyArray<SyncOp>
+}
+
+type UpdateItem = (item: LinkViewItem) => LinkViewItem
+
+interface PendingUpdate {
+  readonly token: string
+  readonly update: UpdateItem
+  settledAt: number
+}
+
+interface PendingAdd {
+  readonly item: LinkViewItem
+  serverId?: string
+  settledAt: number
 }
 
 const TEMPORARY_ID_PREFIX = "temp:"
-
-export const shouldFetchLinksVersion = (
-  currentVersion: number,
-  expectedVersion?: number,
-  force = false
-): boolean =>
-  force || (expectedVersion !== undefined && expectedVersion > currentVersion)
-
-const haveSameServerItems = (
-  currentItems: Array<LinkViewItem>,
-  nextItems: Array<LinkViewItem>
-): boolean =>
-  currentItems.length === nextItems.length &&
-  currentItems.every((currentItem, index) => {
-    const nextItem = nextItems[index]
-    if (!nextItem) {
-      return false
-    }
-    return (
-      currentItem.id === nextItem.id &&
-      currentItem.url === nextItem.url &&
-      currentItem.timestamp === nextItem.timestamp &&
-      currentItem.updatedAt === nextItem.updatedAt &&
-      currentItem.title === nextItem.title
-    )
-  })
-
-const createTemporaryLinkId = (): string =>
-  `${TEMPORARY_ID_PREFIX}${crypto.randomUUID()}`
+const UNSETTLED = Number.POSITIVE_INFINITY
+const EMPTY_STATE: LinksState = { items: [], version: 0, isLoaded: false }
 
 export const isTemporaryLinkId = (linkId: string | undefined): boolean =>
   Boolean(linkId?.startsWith(TEMPORARY_ID_PREFIX))
 
-export const createLinksSnapshotStore = (
-  initialItems?: Array<LinkViewItem>,
-  initialVersion = 0
-): LinksSnapshotStore => {
-  let version = initialVersion
-  let hasServerSnapshot = initialItems !== undefined
-  let settledItems = (initialItems ?? []).filter((item) => Boolean(item.id))
-  let clearedFromVersion: number | null = null
-  const pendingEntries = new Map<string, PendingEntry>()
-  const pendingAddOrder: Array<string> = []
+const isSameRecord = (
+  left: SavedLinkApiRecord,
+  right: SavedLinkApiRecord
+): boolean =>
+  left.updatedAt === right.updatedAt &&
+  left.createdAt === right.createdAt &&
+  left.title === right.title &&
+  left.url === right.url &&
+  left.extractionState === right.extractionState &&
+  left.extractionError === right.extractionError &&
+  left.metaJson === right.metaJson &&
+  JSON.stringify(left.artwork) === JSON.stringify(right.artwork)
+
+const byNewest = (left: SavedLinkApiRecord, right: SavedLinkApiRecord) =>
+  right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+
+export const createLinksStore = () => {
+  let records = new Map<string, SavedLinkApiRecord>()
+  let version = 0
+  let isLoaded = false
+  let state = EMPTY_STATE
+  let clearedAt: number | null = null
+  const views = new WeakMap<SavedLinkApiRecord, LinkViewItem>()
+  const updates = new Map<string, Array<PendingUpdate>>()
+  const removals = new Map<string, number>()
+  const adds = new Map<string, PendingAdd>()
   const listeners = new Set<() => void>()
 
-  const publish = () => {
-    listeners.forEach((listener) => listener())
-  }
-
-  const deriveBaseItems = (): Array<LinkViewItem> => {
-    if (clearedFromVersion !== null) {
-      return []
+  const viewOf = (record: SavedLinkApiRecord): LinkViewItem | undefined => {
+    const cached = views.get(record)
+    if (cached) {
+      return cached
     }
-    return settledItems.flatMap((item) => {
-      if (!item.id) {
-        return []
-      }
-      const entry = pendingEntries.get(item.id)
-      if (entry?.kind === "remove") {
-        return []
-      }
-      if (entry?.kind === "update" && entry.item) {
-        return [{ ...entry.item, id: item.id }]
-      }
-      return [item]
-    })
+    const view = savedLinkApiRecordToViewItem(record)
+    if (view) {
+      views.set(record, view)
+    }
+    return view
   }
 
-  const deriveVisibleItems = (): Array<LinkViewItem> => {
-    const baseItems = deriveBaseItems()
-    const baseUrls = new Set(baseItems.map((item) => item.url))
-    const temporaryItems = pendingAddOrder.flatMap((temporaryId) => {
-      const entry = pendingEntries.get(temporaryId)
-      if (entry?.kind !== "add" || !entry.item) {
-        return []
+  const visibleItems = (): Array<LinkViewItem> => {
+    const items: Array<LinkViewItem> = []
+    if (clearedAt === null) {
+      for (const record of [...records.values()].toSorted(byNewest)) {
+        const view = removals.has(record.id) ? undefined : viewOf(record)
+        if (view) {
+          items.push(
+            (updates.get(record.id) ?? []).reduce(
+              (item, pending) => pending.update(item),
+              view
+            )
+          )
+        }
       }
-      if (baseUrls.has(entry.item.url)) {
-        return []
-      }
-      return [entry.item]
-    })
-    return [...temporaryItems, ...baseItems]
+    }
+    const savedUrls = new Set(items.map((item) => item.url))
+    const pendingItems = [...adds.values()].flatMap((add) =>
+      savedUrls.has(add.item.url)
+        ? []
+        : [
+            add.serverId
+              ? Object.assign({}, add.item, { id: add.serverId })
+              : add.item,
+          ]
+    )
+    return [...pendingItems.toReversed(), ...items]
   }
 
-  let visibleItems = deriveVisibleItems()
+  const publish = (): void => {
+    const next = visibleItems()
+    const isUnchanged =
+      next.length === state.items.length &&
+      next.every((item, index) => item === state.items[index])
+    if (
+      isUnchanged &&
+      version === state.version &&
+      isLoaded === state.isLoaded
+    ) {
+      return
+    }
+    state = { items: isUnchanged ? state.items : next, version, isLoaded }
+    for (const listener of listeners) {
+      listener()
+    }
+  }
 
-  const republish = () => {
-    visibleItems = deriveVisibleItems()
+  const dropSettled = (): void => {
+    for (const [linkId, pending] of updates) {
+      const waiting = pending.filter((update) => update.settledAt > version)
+      if (waiting.length === 0) {
+        updates.delete(linkId)
+      } else if (waiting.length < pending.length) {
+        updates.set(linkId, waiting)
+      }
+    }
+    for (const [linkId, settledAt] of removals) {
+      if (settledAt <= version) {
+        removals.delete(linkId)
+      }
+    }
+    for (const [temporaryId, add] of adds) {
+      if (add.settledAt <= version) {
+        adds.delete(temporaryId)
+      }
+    }
+    if (clearedAt !== null && clearedAt <= version) {
+      clearedAt = null
+    }
+  }
+
+  const upsert = (record: SavedLinkApiRecord): void => {
+    const current = records.get(record.id)
+    records.set(
+      record.id,
+      current && isSameRecord(current, record) ? current : record
+    )
+  }
+
+  const applyOp = (op: SyncOp): boolean => {
+    switch (op.kind) {
+      case "links":
+        for (const linkId of op.remove) {
+          records.delete(linkId)
+        }
+        op.upsert.forEach(upsert)
+        return true
+      case "clear":
+        records = new Map()
+        return true
+      case "settings":
+        return true
+      default:
+        return false
+    }
+  }
+
+  const applySnapshot = (snapshot: LinksSnapshot): boolean => {
+    if (isLoaded && snapshot.version < version) {
+      return false
+    }
+    const previous = records
+    records = new Map()
+    for (const link of snapshot.links) {
+      const current = previous.get(link.id)
+      records.set(
+        link.id,
+        current && isSameRecord(current, link) ? current : link
+      )
+    }
+    ;({ version } = snapshot)
+    isLoaded = true
+    dropSettled()
+    publish()
+    return true
+  }
+
+  const applyDelta = ({
+    fromVersion,
+    version: nextVersion,
+    ops,
+  }: SyncDelta): "applied" | "stale" | "gap" => {
+    if (isLoaded && nextVersion <= version) {
+      return "stale"
+    }
+    if (!isLoaded || fromVersion !== version) {
+      return "gap"
+    }
+    const previous = new Map(records)
+    if (!ops.every(applyOp)) {
+      records = previous
+      return "gap"
+    }
+    version = nextVersion
+    dropSettled()
+    publish()
+    return "applied"
+  }
+
+  const settle = (
+    settledAt: number,
+    assign: (settledAt: number) => void
+  ): void => {
+    assign(settledAt)
+    dropSettled()
     publish()
   }
 
-  const forgetEntry = (entryId: string, entry: PendingEntry) => {
-    pendingEntries.delete(entryId)
-    if (entry.kind === "add") {
-      const orderIndex = pendingAddOrder.indexOf(entryId)
-      if (orderIndex !== -1) {
-        pendingAddOrder.splice(orderIndex, 1)
-      }
-    }
-  }
-
-  const dropSettledEntries = () => {
-    for (const [entryId, entry] of pendingEntries) {
-      if (version >= entry.settledAtVersion) {
-        forgetEntry(entryId, entry)
-      }
-    }
-    if (clearedFromVersion !== null && version >= clearedFromVersion + 1) {
-      clearedFromVersion = null
-    }
-  }
-
   return {
-    getSnapshot: () => visibleItems,
-    getVersion: () => version,
-    shouldFetchVersion: (expectedVersion, force) =>
-      shouldFetchLinksVersion(version, expectedVersion, force),
-    hasServerSnapshot: () => hasServerSnapshot,
-    subscribe: (listener) => {
+    getState: () => state,
+    subscribe: (listener: () => void) => {
       listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    applyServerSnapshot: (items, snapshotVersion) => {
-      if (snapshotVersion < version) {
-        return false
+      return () => {
+        listeners.delete(listener)
       }
-      hasServerSnapshot = true
-      const nextSettledItems = items.filter((item) => Boolean(item.id))
-      if (
-        snapshotVersion === version &&
-        haveSameServerItems(settledItems, nextSettledItems)
-      ) {
-        return true
-      }
-      version = snapshotVersion
-      settledItems = nextSettledItems
-      dropSettledEntries()
-      republish()
-      return true
     },
-    beginAdd: (item) => {
-      const temporaryId = createTemporaryLinkId()
-      const temporaryItem = { ...item, id: temporaryId }
-      pendingEntries.set(temporaryId, {
-        kind: "add",
-        settledAtVersion: version + 1,
-        item: temporaryItem,
+    getSnapshotToPersist: (): LinksSnapshot => ({
+      version,
+      links: [...records.values()],
+    }),
+    applySnapshot,
+    applyDelta,
+    applySync: (sync: SyncState): boolean => {
+      if (sync.kind === "snapshot") {
+        return applySnapshot(sync)
+      }
+      if (sync.kind === "delta") {
+        return applyDelta(sync) !== "gap"
+      }
+      return isLoaded && sync.version === version
+    },
+    reset: () => {
+      records = new Map()
+      version = 0
+      isLoaded = false
+      clearedAt = null
+      updates.clear()
+      removals.clear()
+      adds.clear()
+      publish()
+    },
+    find: (url: string, linkId?: string): LinkViewItem | undefined =>
+      state.items.find(
+        (item) =>
+          item.url === url && (linkId === undefined || item.id === linkId)
+      ) ?? state.items.find((item) => item.url === url),
+    beginAdd: (item: LinkViewItem): string => {
+      const temporaryId = `${TEMPORARY_ID_PREFIX}${crypto.randomUUID()}`
+      adds.set(temporaryId, {
+        item: { ...item, id: temporaryId },
+        settledAt: UNSETTLED,
       })
-      pendingAddOrder.push(temporaryId)
-      republish()
-      return temporaryItem
+      publish()
+      return temporaryId
     },
-    settleAdd: (temporaryId, serverId, responseVersion) => {
-      const entry = pendingEntries.get(temporaryId)
-      if (entry?.kind !== "add" || !entry.item) {
-        return
-      }
-      pendingEntries.delete(temporaryId)
-      const orderIndex = pendingAddOrder.indexOf(temporaryId)
-      if (orderIndex !== -1) {
-        pendingAddOrder.splice(orderIndex, 1)
-      }
-      const settledItem = { ...entry.item, id: serverId }
-      if (!settledItems.some((item) => item.id === serverId)) {
-        settledItems = [settledItem, ...settledItems]
-      }
-      pendingEntries.set(serverId, {
-        kind: "update",
-        settledAtVersion: Math.max(responseVersion, version),
-        item: settledItem,
-      })
-      republish()
+    settleAdd: (
+      temporaryId: string,
+      serverId: string,
+      settledAt: number
+    ): void =>
+      settle(settledAt, () => {
+        const add = adds.get(temporaryId)
+        if (add) {
+          add.serverId = serverId
+          add.settledAt = settledAt
+        }
+      }),
+    cancelAdd: (temporaryId: string): void => {
+      adds.delete(temporaryId)
+      publish()
     },
-    discardPendingAdd: (temporaryId) => {
-      const entry = pendingEntries.get(temporaryId)
-      if (entry) {
-        forgetEntry(temporaryId, entry)
-        republish()
-      }
+    beginUpdate: (linkId: string, update: UpdateItem): string => {
+      const token = crypto.randomUUID()
+      updates.set(linkId, [
+        ...(updates.get(linkId) ?? []),
+        { token, update, settledAt: UNSETTLED },
+      ])
+      publish()
+      return token
     },
-    findVisibleItemByUrl: (itemUrl, itemId) => {
-      const candidates = visibleItems.filter((item) => item.url === itemUrl)
-      const matchedCandidate = candidates.find((candidate) =>
-        itemId ? candidate.id === itemId : Boolean(candidate.id)
+    settleUpdate: (linkId: string, token: string, settledAt: number): void =>
+      settle(settledAt, () => {
+        for (const pending of updates.get(linkId) ?? []) {
+          if (pending.token === token) {
+            pending.settledAt = settledAt
+          }
+        }
+      }),
+    cancelUpdate: (linkId: string, token: string): void => {
+      const waiting = (updates.get(linkId) ?? []).filter(
+        (pending) => pending.token !== token
       )
-      return matchedCandidate ?? candidates[0]
+      updates.set(linkId, waiting)
+      dropSettled()
+      if (waiting.length === 0) {
+        updates.delete(linkId)
+      }
+      publish()
     },
-    beginUpdate: (linkId, updateItem) => {
-      const currentItem = visibleItems.find((item) => item.id === linkId)
-      if (!currentItem) {
-        return undefined
-      }
-      const updatedItem = updateItem(currentItem)
-      if (!updatedItem) {
-        return undefined
-      }
-      pendingEntries.set(linkId, {
-        kind: "update",
-        settledAtVersion: version + 1,
-        item: updatedItem,
-      })
-      republish()
-      return updatedItem
-    },
-    beginRemove: (linkId) => {
-      if (!visibleItems.some((item) => item.id === linkId)) {
-        return false
-      }
-      pendingEntries.set(linkId, {
-        kind: "remove",
-        settledAtVersion: version + 1,
-      })
-      republish()
-      return true
-    },
-    beginRemoveMany: (linkIds) => {
-      const hiddenIds = linkIds.filter((linkId) =>
-        visibleItems.some((item) => item.id === linkId)
-      )
-      for (const linkId of hiddenIds) {
-        pendingEntries.set(linkId, {
-          kind: "remove",
-          settledAtVersion: Number.POSITIVE_INFINITY,
-        })
-      }
-      if (hiddenIds.length > 0) {
-        republish()
-      }
-      return hiddenIds
-    },
-    settleRemove: (linkIds, settledAtVersion) => {
-      let forgotEntry = false
+    beginRemove: (linkIds: ReadonlyArray<string>): void => {
       for (const linkId of linkIds) {
-        const entry = pendingEntries.get(linkId)
-        if (entry?.kind !== "remove") {
-          continue
-        }
-        if (version >= settledAtVersion) {
-          forgetEntry(linkId, entry)
-          forgotEntry = true
-        } else {
-          entry.settledAtVersion = settledAtVersion
-        }
+        removals.set(linkId, UNSETTLED)
       }
-      if (forgotEntry) {
-        republish()
-      }
+      publish()
     },
-    cancelRemove: (linkIds) => {
-      let cancelled = false
+    settleRemove: (linkIds: ReadonlyArray<string>, settledAt: number): void =>
+      settle(settledAt, () => {
+        for (const linkId of linkIds) {
+          removals.set(linkId, settledAt)
+        }
+      }),
+    cancelRemove: (linkIds: ReadonlyArray<string>): void => {
       for (const linkId of linkIds) {
-        const entry = pendingEntries.get(linkId)
-        if (entry?.kind === "remove") {
-          forgetEntry(linkId, entry)
-          cancelled = true
-        }
+        removals.delete(linkId)
       }
-      if (cancelled) {
-        republish()
-      }
+      publish()
     },
-    beginClear: () => {
-      pendingEntries.clear()
-      pendingAddOrder.splice(0)
-      clearedFromVersion = version
-      republish()
+    beginClear: (): void => {
+      clearedAt = UNSETTLED
+      publish()
     },
-    resetOverlayToServerSnapshot: () => {
-      if (pendingEntries.size === 0 && clearedFromVersion === null) {
-        return
-      }
-      pendingEntries.clear()
-      pendingAddOrder.splice(0)
-      clearedFromVersion = null
-      republish()
+    settleClear: (settledAt: number): void =>
+      settle(settledAt, () => {
+        clearedAt = settledAt
+      }),
+    cancelClear: (): void => {
+      clearedAt = null
+      publish()
     },
   }
 }
 
-const clientLinksSnapshotStores = new Map<string, LinksSnapshotStore>()
-
-export const getLinksSnapshotStore = (
-  userId: string,
-  initialItems?: Array<LinkViewItem>,
-  initialVersion = 0
-): LinksSnapshotStore => {
-  if (!globalThis.window) {
-    return createLinksSnapshotStore(initialItems, initialVersion)
-  }
-
-  const existingStore = clientLinksSnapshotStores.get(userId)
-  if (existingStore) {
-    return existingStore
-  }
-
-  const store = createLinksSnapshotStore(initialItems, initialVersion)
-  clientLinksSnapshotStores.set(userId, store)
-  return store
-}
-
-export const clearLinksSnapshotStores = (userId?: string): void => {
-  if (userId) {
-    clientLinksSnapshotStores.delete(userId)
-    return
-  }
-  clientLinksSnapshotStores.clear()
-}
+export type LinksStore = ReturnType<typeof createLinksStore>

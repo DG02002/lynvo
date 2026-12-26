@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import {
   Accordion,
   AccordionContent,
@@ -60,7 +60,6 @@ export const DocsSidebarContents = ({
                     <li key={page.slug}>
                       <Link
                         to={page.url}
-                        prefetch="intent"
                         onFocus={page.preloadContent}
                         onMouseEnter={page.preloadContent}
                         aria-current={isCurrentPage ? "page" : undefined}

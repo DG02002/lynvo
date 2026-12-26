@@ -5,7 +5,6 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   PluginServerManifest,
-  PluginServerMatcher,
   PluginMetadata,
   ExtractSuccessResponse,
   ExtractRequest,
@@ -15,19 +14,17 @@ import type {
 
 import {
   BHADOO_SOURCE_ID,
-  BHADOO_SOURCE_IMPLEMENTATION_VERSION,
-  BHADOO_FALLBACK_PATH,
   DIRECT_MEDIA_SOURCE_ID,
   PLUGIN_SERVER_ID,
   PLUGIN_SERVER_NAME,
   GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID,
   ONEDRIVE_SOURCE_ID,
-  SOURCE_IMPLEMENTATION_VERSION,
 } from "./constants"
 import type {
   LynvoPluginDefinition,
   SourceRequestContext,
 } from "./plugin-adapter"
+import { PLUGIN_DETAILS } from "./plugin-details"
 import { extractBhadooGoogleDriveIndex } from "./sources/bhadoo-google-drive-index"
 import { extractDirectMedia } from "./sources/direct-media"
 import { DEFAULT_SOURCE_RETRY_POLICY } from "./sources/fetch-with-retries"
@@ -44,79 +41,26 @@ const ONEDRIVE_INDEX_REPOSITORY_URL =
 const isProbePlugin = (plugin: LynvoPluginDefinition): boolean =>
   plugin.matchStrategy === "probe"
 
-const bhadooMatchers: Array<PluginServerMatcher> = [
-  {
-    hosts: ["drive.example.invalid"],
-    hostPatterns: ["*"],
-    pathPatterns: ["/0:/**", BHADOO_FALLBACK_PATH],
-    schemes: ["https"],
-  },
-]
+const extractors = {
+  [BHADOO_SOURCE_ID]: extractBhadooGoogleDriveIndex,
+  [GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID]: extractGoogleDrivePublicLink,
+  [DIRECT_MEDIA_SOURCE_ID]: extractDirectMedia,
+  [ONEDRIVE_SOURCE_ID]: extractOneDriveIndex,
+} satisfies Record<
+  (typeof PLUGIN_DETAILS)[number]["id"],
+  LynvoPluginDefinition["extract"]
+>
 
-const googleDrivePublicFileMatchers: Array<PluginServerMatcher> = [
-  {
-    hosts: ["drive.google.com"],
-    pathPatterns: ["/file/d/**", "/drive/folders/**"],
-    schemes: ["https"],
-  },
-]
+const toPluginDefinition = (
+  details: (typeof PLUGIN_DETAILS)[number]
+): LynvoPluginDefinition => ({
+  ...details,
+  retry: DEFAULT_SOURCE_RETRY_POLICY,
+  extract: extractors[details.id],
+})
 
-export const LYNVO_PLUGIN_CATALOG: Array<LynvoPluginDefinition> = [
-  {
-    id: BHADOO_SOURCE_ID,
-    displayName: "Bhadoo’s Google Drive Index",
-    description:
-      "Extracts playable files and unresolved items from Bhadoo Google Drive Index deployments.",
-    homepage: "https://gitlab.com/GoogleDriveIndex/Google-Drive-Index",
-    iconPath: "/icons/sources/bhadoo-cloud.svg",
-    status: "active",
-    version: BHADOO_SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchers: bhadooMatchers,
-    credential: { kind: "http-basic", scope: "domain", required: false },
-    discovery: { confidence: "pattern" },
-    extract: extractBhadooGoogleDriveIndex,
-  },
-  {
-    id: GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID,
-    displayName: "Google Drive Public Folders & Files",
-    description:
-      "Extracts public Google Drive files and folders shared with anyone who has the link.",
-    homepage: "https://drive.google.com",
-    iconPath: "/icons/sources/google-drive-public-files.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchers: googleDrivePublicFileMatchers,
-    extract: extractGoogleDrivePublicLink,
-  },
-  {
-    id: DIRECT_MEDIA_SOURCE_ID,
-    displayName: "Direct Media",
-    description: "Validates and opens direct audio and video URLs.",
-    homepage: "https://lynvo.dg02002.workers.dev",
-    iconPath: "/icons/sources/direct-media.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchStrategy: "probe",
-    extract: extractDirectMedia,
-  },
-  {
-    id: ONEDRIVE_SOURCE_ID,
-    displayName: "Spencerwooo’s OneDrive Vercel Index",
-    description:
-      "Extracts playable files and unresolved items from OneDrive Vercel Index deployments.",
-    homepage: "https://github.com/spencerwooo/onedrive-vercel-index",
-    iconPath: "/icons/sources/onedrive-index.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchStrategy: "probe",
-    credential: { kind: "domain-password", scope: "domain", required: false },
-    extract: extractOneDriveIndex,
-  },
-]
+export const LYNVO_PLUGIN_CATALOG: ReadonlyArray<LynvoPluginDefinition> =
+  PLUGIN_DETAILS.map(toPluginDefinition)
 
 const DOCS_SEED_PROXY_PLUGIN_IDS = new Set([
   BHADOO_SOURCE_ID,

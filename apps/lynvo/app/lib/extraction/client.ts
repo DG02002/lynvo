@@ -44,11 +44,11 @@ const usageLimitErrorSchema = struct({
   retryAfterSeconds: numeric,
 })
 
-const EXTRACTION_REQUEST_TIMEOUT_MS = 20_000
+const EXTRACTION_REQUEST_TIMEOUT_MS = 50_000
 const EXTRACTION_MAX_RETRIES = 2
 const EXTRACTION_RETRY_BASE_DELAY_MS = 250
 const EXTRACTION_RETRY_JITTER_MS = 250
-const EXTRACTION_MAX_RETRY_AFTER_MS = EXTRACTION_REQUEST_TIMEOUT_MS
+const EXTRACTION_MAX_RETRY_AFTER_MS = 20_000
 
 type RetryableExtractionFailure =
   | {
@@ -219,13 +219,13 @@ const resolveClientMetadataIconUrls = (metadata: MetaData) =>
     : resolveMetadataIconUrls(metadata, window.location.href)
 
 export const defaultExtractionClient: ExtractionTransport = {
-  extract: async (query) => {
+  extract: async (payload) => {
     const headers = createExtractionRequestHeaders()
     const result = await runWithExtractionResilience(() =>
       runWithExtractionTimeout((signal) =>
         requestJson(
           "/api/extract",
-          { query, headers, signal },
+          { method: "POST", payload, headers, signal },
           extractionResultSchema
         )
       )
@@ -234,14 +234,5 @@ export const defaultExtractionClient: ExtractionTransport = {
     return result.meta
       ? { links, meta: resolveClientMetadataIconUrls(result.meta) }
       : { links }
-  },
-  getMetadata: async (query) => {
-    const headers = createExtractionRequestHeaders()
-    const metadata = await runWithExtractionResilience(() =>
-      runWithExtractionTimeout((signal) =>
-        requestJson("/api/meta", { query, headers, signal }, metadataSchema)
-      )
-    )
-    return resolveClientMetadataIconUrls(metadata)
   },
 }

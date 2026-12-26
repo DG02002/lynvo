@@ -93,10 +93,11 @@ const FinderArtworkImage = ({
     return (
       <TmdbImage
         path={imagePath}
-        variant="wide-card"
         imageType={imageType}
         sizes={MEDIA_LIST_EPISODE_STILL_SIZES}
         alt=""
+        width={780}
+        height={439}
       />
     )
   }
@@ -121,9 +122,6 @@ const FinderArtworkImage = ({
 
   return fallbackIcon
 }
-
-// A still never falls back to the show or season poster: the same poster
-// repeated down an episode list reads as a broken still.
 export const useFinderArtwork = (
   artworkRequest: MediaArtworkRequest | undefined,
   preferredImageType: "poster" | "still"
@@ -132,8 +130,6 @@ export const useFinderArtwork = (
   const artwork = lookup.artwork ?? undefined
   const imagePath =
     preferredImageType === "poster" ? artwork?.posterPath : artwork?.stillPath
-  // A failed or settled-empty lookup is no longer loading: the row shows its
-  // fallback instead of a skeleton that would never resolve.
   const isLookupPending =
     artworkRequest !== undefined &&
     lookup.artwork === undefined &&
@@ -143,7 +139,6 @@ export const useFinderArtwork = (
     imagePath,
     imageType: preferredImageType,
     isLookupPending,
-    // Candidates-only and failed results carry no identity; a resolved show does.
     isResolved: artwork?.identity !== undefined,
     episodeTitle: artwork?.episodeTitle,
   }
@@ -172,18 +167,12 @@ export const useFinderEpisodeStill = (
     imagePath: artwork.imagePath,
     imageType: artwork.imageType,
     isLookupPending: artwork.isLookupPending,
-    // Only a request with a season and an episode makes the server look up
-    // this episode. The server reports an episode title only when it found the
-    // episode, so a resolved show whose episode is missing keeps the fallback
-    // icon instead of claiming the episode has no image.
     hasNoEpisodeStill:
       artworkRequest?.seasonNumber !== undefined &&
       artworkRequest.episodeNumber !== undefined &&
       artwork.isResolved &&
       artwork.episodeTitle !== undefined &&
       artwork.imagePath === undefined,
-    // The cleaned-up name is a guess for when TMDB has no episode title; until
-    // TMDB answers, the real filename is the honest label.
     episodeDisplayTitle: artwork.isLookupPending
       ? label
       : getMediaEpisodeDisplayTitle(
@@ -241,8 +230,6 @@ export const FinderArtworkDisplay = ({
         />
       </span>
       {isResolving && (
-        // The scrim freezes the stale still while the row re-resolves; the
-        // row's shimmering title carries the "working" signal.
         <span
           aria-label={`Loading ${label}…`}
           className="absolute inset-0 rounded-xl bg-background/60"
@@ -252,8 +239,6 @@ export const FinderArtworkDisplay = ({
     </span>
   )
 }
-
-// Resolution changes the action, not the episode's responsive presentation.
 export const EpisodeStillSlot = ({
   stackOnMobile,
   children,

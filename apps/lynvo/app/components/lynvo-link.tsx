@@ -1,19 +1,13 @@
-import { Link } from "react-router"
-
-import { useViewTransition } from "~/lib/use-client-profile"
+import { Link } from "~/components/app-link"
 
 type LynvoLinkProps = {
   className?: string
 }
 
 export function LynvoLink({ className }: LynvoLinkProps) {
-  const viewTransition = useViewTransition()
-
   return (
     <Link
       to="/"
-      prefetch="intent"
-      viewTransition={viewTransition}
       aria-label="Lynvo home"
       className={
         className ??

@@ -3,13 +3,15 @@ import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-inter
 import type { ExtractedLink } from "~/features/links/types"
 import { markAfterAcceptedHandoff } from "~/lib/opened-confirmation-events"
 
+type OpenPlayer = () => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
+
 export interface OpenInPlayerOptions {
   readonly itemLabel: string
   readonly markOpened: () => void
 }
 
 const openInPlayerAndMarkOpened = async (
-  open: () => Promise<PlaybackHandoffResult>,
+  open: OpenPlayer,
   { itemLabel, markOpened }: OpenInPlayerOptions
 ): Promise<void> => {
   const result = await open()
@@ -17,7 +19,7 @@ const openInPlayerAndMarkOpened = async (
 }
 
 export const openInPlayerAndLogError = (
-  open: () => Promise<PlaybackHandoffResult>,
+  open: OpenPlayer,
   options: OpenInPlayerOptions
 ): Promise<void> =>
   openInPlayerAndMarkOpened(open, options).catch(console.error)
@@ -26,7 +28,7 @@ interface OpenPlayableAndMarkOpenedOptions {
   readonly actions: LinkItemActions
   readonly itemUrl: string
   readonly playableLink: ExtractedLink
-  readonly open: () => Promise<PlaybackHandoffResult>
+  readonly open: OpenPlayer
   readonly markOpenedLink?: ExtractedLink
   readonly shouldPropagateError?: boolean
 }

@@ -16,8 +16,6 @@ const unreachable = (value: never): never => {
   throw new Error(`Unhandled user-facing error case: ${String(value)}`)
 }
 
-export const csrfExpiredMessage =
-  "The security session expired. Refresh the page, then try again."
 export const extractionErrorMessage =
   "Links couldn’t be loaded from this address. Check the link, then try again."
 export const unsupportedLinkMessage = "The link is not supported."
@@ -59,8 +57,6 @@ const taggedErrorMessage = (cause: unknown): string | undefined => {
   switch (parsed.success._tag) {
     case "UnauthorizedError":
       return sessionExpiredCopy.retry
-    case "CsrfError":
-      return csrfExpiredMessage
     case "ValidationError":
     case "NotFoundError":
     case "UsageLimitError":

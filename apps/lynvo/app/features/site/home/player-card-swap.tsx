@@ -1,16 +1,9 @@
 import { useEffect, useRef } from "react"
 
-import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
 import type { CSSVariableStyle } from "~/lib/style"
 
+import { HOME_PLAYERS } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
-
-const PLAYER_PREVIEWS = {
-  just: "/images/player-previews/just-player.webp",
-  vlc: "/images/player-previews/vlc-player.webp",
-  mpv: "/images/player-previews/mpv-player.webp",
-  mx: "/images/player-previews/mx-player.webp",
-} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
 
 // The initial slot placement travels through custom properties so the
 // .player-card-swap__card class owns the real declarations.
@@ -21,7 +14,7 @@ type PlayerCardSlotStyle = CSSVariableStyle<
   | "--card-depth-opacity"
 >
 
-const INITIAL_PLAYER_ORDER = PLAYER_DEFINITIONS.map((_, index) => index)
+const INITIAL_PLAYER_ORDER = HOME_PLAYERS.map((_, index) => index)
 
 type Slot = {
   depth: number
@@ -76,7 +69,7 @@ const makeSlot = (index: number, layout: CardLayout): Slot => ({
   x: index * layout.cardDistance,
   y: index * -layout.verticalDistance,
   z: index * layout.cardDistance * -1.5,
-  zIndex: PLAYER_DEFINITIONS.length - index,
+  zIndex: HOME_PLAYERS.length - index,
 })
 
 const transformForSlot = (slot: Slot, layout: CardLayout) =>
@@ -112,7 +105,7 @@ const createFrontCardDropAnimation = (
   layout: CardLayout
 ): FrontCardDropAnimation => {
   const frontSlot = makeSlot(0, layout)
-  const backSlot = makeSlot(PLAYER_DEFINITIONS.length - 1, layout)
+  const backSlot = makeSlot(HOME_PLAYERS.length - 1, layout)
   const timing: KeyframeAnimationOptions = { duration: 1900, fill: "forwards" }
   const animations = [
     frontCard.animate(
@@ -368,8 +361,7 @@ export const PlayerCardSwap = () => {
       onPointerEnter={pause}
       onPointerLeave={resume}
     >
-      {PLAYER_DEFINITIONS.map((player, index) => {
-        const preview = PLAYER_PREVIEWS[player.id]
+      {HOME_PLAYERS.map((player, index) => {
         const initialSlot = makeSlot(index, DEFAULT_LAYOUT)
         const slotStyle: PlayerCardSlotStyle = {
           "--card-transform": transformForSlot(initialSlot, DEFAULT_LAYOUT),
@@ -389,12 +381,13 @@ export const PlayerCardSwap = () => {
           >
             <div className="player-card-swap__preview">
               <img
-                src={preview}
+                src={`${player.preview}.webp`}
+                loading="lazy"
                 alt={`${player.name} interface preview`}
                 className="size-full bg-black object-contain"
               />
               <img
-                src={preview}
+                src={`${player.preview}.webp`}
                 alt=""
                 aria-hidden="true"
                 loading="lazy"

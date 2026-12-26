@@ -2,8 +2,8 @@ import type { ReactNode } from "react"
 
 import { cn } from "~/lib/utils"
 
+import { ImmersiveBackButton } from "./immersive-back-button"
 import { MEDIA_LIST_HEADER_MENU_CELL_CLASS } from "./media-list-row-constants"
-import { SaveListBackButton } from "./save-list-header-controls"
 import {
   SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS,
   SEASON_ARTWORK_ASIDE_CLASS,
@@ -25,7 +25,9 @@ export const ImmersiveBrowserHeader = ({
   menuCellClassName = MEDIA_LIST_HEADER_MENU_CELL_CLASS,
 }: ImmersiveBrowserHeaderProps) => (
   <header className={SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS}>
-    <SaveListBackButton onNavigateBack={onNavigateBack} />
+    <div className="contents md:block md:h-full md:border-r">
+      <ImmersiveBackButton onNavigateBack={onNavigateBack} />
+    </div>
     {title}
     {center}
     <div className={menuCellClassName}>{menu}</div>

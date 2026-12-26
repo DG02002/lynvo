@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { SupportChannelLinks } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -18,7 +17,6 @@ export const UsagePolicyContent = () => (
       Responsible use is shared. You are responsible for the links, content,
       credentials, and Plugin Servers you use. These rules supplement the{" "}
       <Link
-        prefetch="intent"
         to={policyPaths.termsOfUse}
         className="underline underline-offset-4"
       >
@@ -159,7 +157,6 @@ export const UsagePolicyContent = () => (
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
           className="underline underline-offset-4"
         >

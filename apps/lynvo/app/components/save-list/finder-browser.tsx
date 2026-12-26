@@ -1,11 +1,11 @@
 import { Copy01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
-import { LinkActionsDotMenu } from "~/components/links/link-actions-context-menu"
+import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { Button } from "~/components/ui/button"
@@ -30,8 +30,17 @@ import {
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import {
+  getEpisodeCode,
+  getWatchProgress,
+} from "~/features/links/watch-progress"
+import {
+  openNavItem,
+  useBackKey,
+  useSpatialNavigation,
+} from "~/hooks/use-spatial-navigation"
 import { copyLinkWithFeedback } from "~/lib/clipboard-events"
-import { openInSpecificPlayerForHandoff } from "~/lib/player-utils"
+import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
@@ -80,7 +89,7 @@ interface FinderBrowserProps {
 interface FinderEmptyStateProps {
   item: LinkViewItem
   actions: LinkItemActions
-  extractingItems: Set<string>
+  extractingItems: ReadonlySet<string>
   onExit: () => void
   contentRef: RefObject<HTMLDivElement | null>
 }
@@ -255,7 +264,7 @@ interface FinderBrowserLinkRowProps {
   readonly link: ExtractedLink
   readonly linkKey: string
   readonly actions: LinkItemActions
-  readonly extractingItems: Set<string>
+  readonly extractingItems: ReadonlySet<string>
   readonly parentFolderName?: string
   readonly showYear?: number
   readonly isEpisodeListing: boolean
@@ -399,13 +408,14 @@ const FinderBrowserLinkRow = ({
       actions,
       itemUrl: item.url,
       playableLink: link,
-      open: () => openInSpecificPlayerForHandoff(linkTarget, player),
+      open: () =>
+        openInSpecificPlayer({ url: linkTarget, title: link.label }, player),
     })
   }
 
   return (
     <MediaListRow
-      key={linkKey}
+      navKey={linkKey}
       label={rowDisplayTitle}
       icon={rowIcon}
       title={{ value: rowDisplayTitle }}
@@ -470,22 +480,23 @@ const FinderBrowserLinkRow = ({
   )
 }
 
-export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
-  const { actions, extractingItems, shouldShowRowPosters } =
-    useSaveListSession()
-  const [isMobileFolderTreeOpen, setIsMobileFolderTreeOpen] = useState(false)
-  const {
-    rootLinks,
-    folderPath,
-    currentLinks,
-    contentRef,
-    openFolder,
-    openLink,
-    refreshFolder,
-    navigateToParentFolder,
-    selectRoot,
-  } = useFinderBrowserState({ item, actions, onExit })
-  const currentFolderLabel = folderPath.at(-1)?.label ?? getItemTitle(item)
+interface FinderListingOptions {
+  readonly item: LinkViewItem
+  readonly currentLinks: ReturnType<
+    typeof useFinderBrowserState
+  >["currentLinks"]
+  readonly currentFolderLabel: string
+  readonly folderPath: ReturnType<typeof useFinderBrowserState>["folderPath"]
+  readonly shouldShowRowPosters: boolean
+}
+
+const useFinderListing = ({
+  item,
+  currentLinks,
+  currentFolderLabel,
+  folderPath,
+  shouldShowRowPosters,
+}: FinderListingOptions) => {
   const parentFolderName =
     folderPath.map((folderLevel) => folderLevel.label).join(" ") || undefined
   const episodeListingLabels = getEpisodeListingLabels(
@@ -534,15 +545,10 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
   })
   const folderArtworkRequest =
     showFolderArtworkRequest ?? collectionArtworkRequest
-  const shouldShowArtworkPanel =
-    (isEpisodeListing && sharedSeasonIdentity !== undefined) ||
-    folderArtworkRequest !== undefined
   const seasonArtworkRequest = useMemo<MediaArtworkRequest | undefined>(() => {
     if (!sharedSeasonIdentity) {
       return undefined
     }
-    // A stored pick is authoritative: resolve by immutable id instead of
-    // matching the season title again.
     const storedArtwork = getLinkViewItemMetadata(item).artwork
     if (storedArtwork) {
       return {
@@ -559,6 +565,47 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       seasonNumber: sharedSeasonIdentity.seasonNumber,
     }
   }, [item, sharedSeasonIdentity])
+  return {
+    parentFolderName,
+    isEpisodeListing,
+    sharedSeasonIdentity,
+    seasonArtworkRequest,
+    folderArtworkRequest,
+  }
+}
+
+export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
+  const { actions, extractingItems, shouldShowRowPosters } =
+    useSaveListSession()
+  const [isMobileFolderTreeOpen, setIsMobileFolderTreeOpen] = useState(false)
+  const {
+    rootLinks,
+    folderPath,
+    currentLinks,
+    contentRef,
+    openFolder,
+    openLink,
+    refreshFolder,
+    navigateToParentFolder,
+    selectRoot,
+  } = useFinderBrowserState({ item, actions, onExit })
+  const currentFolderLabel = folderPath.at(-1)?.label ?? getItemTitle(item)
+  const {
+    parentFolderName,
+    isEpisodeListing,
+    sharedSeasonIdentity,
+    seasonArtworkRequest,
+    folderArtworkRequest,
+  } = useFinderListing({
+    item,
+    currentLinks,
+    currentFolderLabel,
+    folderPath,
+    shouldShowRowPosters,
+  })
+  const shouldShowArtworkPanel =
+    (isEpisodeListing && sharedSeasonIdentity !== undefined) ||
+    folderArtworkRequest !== undefined
   const sortedCurrentLinks = useMemo(
     () => sortMediaNodes(currentLinks),
     [currentLinks]
@@ -567,6 +614,28 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     shouldShowRowPosters ? "episode" : "filename"
   )
   const currentTitleDisplay = isEpisodeListing ? titleDisplay : "filename"
+  const progress = useMemo(
+    () =>
+      isEpisodeListing
+        ? getWatchProgress(
+            sortedCurrentLinks.map((link) => ({
+              key: getMediaNodeKey(link),
+              label: link.label,
+              isWatched: link.opened === true,
+            }))
+          )
+        : undefined,
+    [isEpisodeListing, sortedCurrentLinks]
+  )
+  const nextEpisode = progress?.next
+  const browserRef = useRef<HTMLElement>(null)
+  useSpatialNavigation({
+    containerRef: browserRef,
+    viewKey: [item.url, ...folderPath.map((folder) => folder.id)].join("\n"),
+    initialKey: nextEpisode?.key,
+    isReady: rootLinks.length > 0,
+  })
+  useBackKey(navigateToParentFolder)
 
   if (rootLinks.length === 0) {
     return (
@@ -584,6 +653,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
 
   return (
     <section
+      ref={browserRef}
       className={cn(
         SAVE_LIST_BROWSER_LAYOUT_CLASS,
         "flex h-svh flex-col overflow-hidden bg-background"
@@ -644,6 +714,14 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 sharedSeasonIdentity
                   ? seasonArtworkRequest
                   : folderArtworkRequest
+              }
+              progress={progress}
+              nextEpisodeCode={
+                nextEpisode &&
+                getEpisodeCode(nextEpisode.label, parentFolderName)
+              }
+              onContinue={() =>
+                nextEpisode && openNavItem(browserRef.current, nextEpisode.key)
               }
             />
           </SeasonArtworkAside>

@@ -1,36 +1,63 @@
-import React from "react"
+import { useSyncExternalStore } from "react"
 import { DAY_MS } from "~shared/constants"
 
 export const MINUTE_MS = 60 * 1000
 
-const getTimeBucket = (timestamp: number, intervalMs: number) =>
-  Math.floor(timestamp / intervalMs) * intervalMs
+const getTimeBucket = (intervalMs: number): number =>
+  Math.floor(Date.now() / intervalMs) * intervalMs
 
-const useCoarseTimeBucket = (intervalMs: number) => {
-  const [timeBucket, setTimeBucket] = React.useState(() =>
-    getTimeBucket(Date.now(), intervalMs)
-  )
+const createTimeBucketStore = (intervalMs: number) => {
+  const listeners = new Set<() => void>()
+  let bucket = getTimeBucket(intervalMs)
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  React.useEffect(() => {
-    const now = Date.now()
-    const nextBoundary =
-      Math.max(timeBucket, getTimeBucket(now, intervalMs)) + intervalMs
-    const timeout = window.setTimeout(() => {
-      setTimeBucket(getTimeBucket(Date.now(), intervalMs))
-    }, nextBoundary - now)
-    return () => window.clearTimeout(timeout)
-  }, [
-    intervalMs,
-    // The bucket change schedules the next boundary after each tick.
-    timeBucket,
-  ])
+  const scheduleTick = (): void => {
+    timer = setTimeout(
+      () => {
+        bucket = getTimeBucket(intervalMs)
+        scheduleTick()
+        for (const listener of listeners) {
+          listener()
+        }
+      },
+      getTimeBucket(intervalMs) + intervalMs - Date.now()
+    )
+  }
 
-  return timeBucket
+  return {
+    getSnapshot: () => bucket,
+    subscribe: (listener: () => void) => {
+      if (listeners.size === 0) {
+        bucket = getTimeBucket(intervalMs)
+        scheduleTick()
+      }
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) {
+          clearTimeout(timer)
+        }
+      }
+    },
+  }
 }
 
-export const useDailyTimeBucket = () => useCoarseTimeBucket(DAY_MS)
+const minuteStore = createTimeBucketStore(MINUTE_MS)
+const dayStore = createTimeBucketStore(DAY_MS)
 
-export const useMinuteTimeBucket = () => useCoarseTimeBucket(MINUTE_MS)
+export const useDailyTimeBucket = () =>
+  useSyncExternalStore(
+    dayStore.subscribe,
+    dayStore.getSnapshot,
+    dayStore.getSnapshot
+  )
+
+export const useMinuteTimeBucket = () =>
+  useSyncExternalStore(
+    minuteStore.subscribe,
+    minuteStore.getSnapshot,
+    minuteStore.getSnapshot
+  )
 
 export const useCurrentTimeMs = (currentTimeMs?: number): number => {
   const minuteTimeBucket = useMinuteTimeBucket()

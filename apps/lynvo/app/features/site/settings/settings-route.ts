@@ -1,4 +1,4 @@
-import { useOutletContext } from "react-router"
+import { useSessionUser } from "~/lib/session-store"
 
 const SETTINGS_TAB_VALUES = [
   "general",
@@ -13,21 +13,26 @@ const SETTINGS_TAB_VALUES = [
 
 export type SettingsTab = (typeof SETTINGS_TAB_VALUES)[number]
 
-export interface SettingsOutletContext {
-  readonly user: {
-    readonly id: string
-    readonly email: string
-    readonly name?: string | null
-    readonly sid: string
-  }
-  readonly requestOrigin: string
+export interface SettingsUser {
+  readonly id: string
+  readonly email: string
+  readonly name?: string | null
+  readonly sid: string
 }
 
-export const useSettingsUser = () =>
-  useOutletContext<SettingsOutletContext>().user
+const SIGNED_OUT_USER: SettingsUser = { id: "", email: "", sid: "" }
 
-export const useSettingsRequestOrigin = () =>
-  useOutletContext<SettingsOutletContext>().requestOrigin
+export const useSettingsUser = (): SettingsUser => {
+  const user = useSessionUser()
+  return user
+    ? {
+        id: user.userId,
+        email: user.email,
+        name: user.displayName,
+        sid: user.sessionId,
+      }
+    : SIGNED_OUT_USER
+}
 
 export interface SettingsRoute {
   activeTab: SettingsTab

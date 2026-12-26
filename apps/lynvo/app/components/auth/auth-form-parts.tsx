@@ -1,8 +1,6 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { policyPaths } from "~/lib/paths"
-import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 interface AuthFormAlertProps {
@@ -36,26 +34,20 @@ export const AuthDivider = ({ className }: AuthDividerProps) => (
 )
 
 export const AuthPolicyLinks = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <div
       data-auth-form-policies
       className="mt-3 space-x-1 text-center text-xs text-muted-foreground"
     >
       <Link
-        prefetch="intent"
         to={policyPaths.termsOfUse}
-        viewTransition={viewTransition}
         className="underline underline-offset-4"
       >
         Terms of use
       </Link>
       <span> | </span>
       <Link
-        prefetch="intent"
         to={policyPaths.privacyPolicy}
-        viewTransition={viewTransition}
         className="underline underline-offset-4"
       >
         Privacy policy

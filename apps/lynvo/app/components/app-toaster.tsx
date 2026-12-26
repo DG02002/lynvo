@@ -6,6 +6,7 @@ import {
   MultiplicationSignCircleIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useEffect } from "react"
 import type { ReactNode } from "react"
 
 import {
@@ -21,6 +22,7 @@ import {
   useToastManager,
 } from "~/components/ui/toast"
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "~/lib/constants"
+import { announceToaster } from "~/lib/toaster"
 import { cn } from "~/lib/utils"
 
 const CenteredToast = ({ className, ...props }: ToastPrimitive.Root.Props) => {
@@ -129,6 +131,8 @@ const CenteredToastList = () => {
 }
 
 export const AppToaster = ({ ...props }: ToastPrimitive.Provider.Props) => {
+  useEffect(announceToaster, [])
+
   return (
     <ToastProvider
       toastManager={toast}

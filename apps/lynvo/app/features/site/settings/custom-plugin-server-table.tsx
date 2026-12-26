@@ -19,10 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Switch } from "~/components/ui/switch"
-import {
-  isPluginServerUsable,
-  PLUGIN_SERVER_VERIFICATION_STATUS,
-} from "~/lib/effect/services/plugin-server-verification-status"
 import { sourceStatusVariant } from "~/lib/source-status-variant"
 
 import { PluginInfoPopover } from "./plugin-info-popover"
@@ -61,9 +57,9 @@ const CustomPluginServerRow = ({
     requestOrigin
   )
   const sourceListId = `custom-plugin-server-sources-${pluginServer.id}`
-  const isDown =
-    pluginServer.verificationStatus === PLUGIN_SERVER_VERIFICATION_STATUS.down
-  const isUsable = isPluginServerUsable(pluginServer)
+  const isDown = pluginServer.verificationStatus === "down"
+  const isUsable =
+    pluginServer.enabled && pluginServer.verificationStatus === "verified"
 
   return (
     <>

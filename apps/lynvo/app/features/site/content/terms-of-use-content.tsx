@@ -1,12 +1,10 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import {
   SupportChannelLinks,
   TelegramSupportLink,
 } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
-import { useViewTransition } from "~/lib/use-client-profile"
 
 const TMDB_API_TERMS_URL = "https://www.themoviedb.org/api-terms-of-use"
 
@@ -115,8 +113,6 @@ const TermsOfUseLimitsContent = () => (
 )
 
 const TermsOfUseLinksContent = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <>
       <p>
@@ -140,9 +136,7 @@ const TermsOfUseLinksContent = () => {
       <p>
         You must use Lynvo lawfully and follow the{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Usage policy
@@ -191,16 +185,12 @@ const TermsOfUsePluginsContent = () => (
 )
 
 const TermsOfUsePrivacyContent = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <>
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Privacy policy
@@ -211,18 +201,14 @@ const TermsOfUsePrivacyContent = () => {
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.cookiePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Cookie policy
         </Link>{" "}
         explains Lynvo&apos;s cookies and browser storage. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Usage policy
@@ -232,9 +218,7 @@ const TermsOfUsePrivacyContent = () => {
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.licenses}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Open-source licenses

@@ -1,4 +1,3 @@
-import { useTheme } from "next-themes"
 import { useId } from "react"
 
 import {
@@ -8,11 +7,11 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
-import { useHasHydrated } from "~/hooks/use-has-hydrated"
 import {
   setShouldAskBeforeMarkingAsWatched,
   useShouldAskBeforeMarkingAsWatched,
 } from "~/lib/settings/opened-confirmation-preference"
+import { setThemePreference, useThemePreference } from "~/lib/theme"
 
 import {
   setShouldAutoSaveAllLinks,
@@ -36,11 +35,7 @@ const appearanceOptions = [
 ] as const
 
 export const GeneralSettings = () => {
-  const { theme: storedTheme, setTheme } = useTheme()
-  // next-themes reads the stored choice from localStorage, which the server
-  // cannot see, so show "System" until hydration to keep both renders equal.
-  const isHydrated = useHasHydrated()
-  const theme = (isHydrated ? storedTheme : undefined) ?? "system"
+  const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const shouldAskBeforeMarkingAsWatched = useShouldAskBeforeMarkingAsWatched()
   const mediaView = useMediaView()
@@ -48,10 +43,10 @@ export const GeneralSettings = () => {
   const watchedConfirmationLabelId = useId()
 
   const handleAppearanceChange = (value: string | null) => {
-    if (!value) {
-      return
+    const option = appearanceOptions.find((entry) => entry.value === value)
+    if (option) {
+      setThemePreference(option.value)
     }
-    setTheme(value)
   }
 
   const selectedOption = appearanceOptions.find(

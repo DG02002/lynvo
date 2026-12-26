@@ -3,7 +3,10 @@ import { useLayoutEffect, useRef, useState } from "react"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
-import { getMediaNodeTarget } from "~/features/links/media-node-interaction"
+import {
+  getMediaNodeInteractionState,
+  getMediaNodeTarget,
+} from "~/features/links/media-node-interaction"
 import type {
   ExtractedLink,
   LinkMetadata,
@@ -15,6 +18,7 @@ interface UseResolvableContainerStateOptions {
   link: ExtractedLink
   actions: LinkItemActions
   isResolving: boolean
+  onSingleMirror: (mirror: ExtractedLink) => void
 }
 
 const getResolvableContainerState = (
@@ -40,18 +44,39 @@ const getResolvableContainerState = (
 export const isMirrorAvailable = (mirror: ExtractedLink): boolean =>
   mirror.status !== "down" && isPlayableLinkFresh(mirror)
 
+export const isPlayableHttpLink = (link: ExtractedLink): boolean =>
+  getMediaNodeInteractionState(link).kind === "playable" &&
+  link.url !== undefined &&
+  /^https?:\/\//i.test(link.url)
+
+export const getSinglePlayableMirror = (
+  mirrors: ReadonlyArray<ExtractedLink>
+): ExtractedLink | undefined =>
+  mirrors.length === 1 && isPlayableHttpLink(mirrors[0])
+    ? mirrors[0]
+    : undefined
+
 const EMPTY_MIRRORS: Array<ExtractedLink> = []
+
+const useLatestRef = <Value>(value: Value) => {
+  const ref = useRef(value)
+  useLayoutEffect(() => {
+    ref.current = value
+  }, [value])
+  return ref
+}
 
 export const useResolvableContainerState = ({
   item,
   link,
   actions,
   isResolving: isExternallyResolving,
+  onSingleMirror,
 }: UseResolvableContainerStateOptions) => {
-  const linkTarget = getMediaNodeTarget(link)
   const metadata = getLinkViewItemMetadata(item)
   const savedMirrors =
-    metadata.playback.resolvedMirrors?.[linkTarget] ?? EMPTY_MIRRORS
+    metadata.playback.resolvedMirrors?.[getMediaNodeTarget(link)] ??
+    EMPTY_MIRRORS
   const [mirrorOverride, setMirrorOverride] = useState<{
     savedMirrorsAtCapture: Array<ExtractedLink>
     mirrors: Array<ExtractedLink>
@@ -65,12 +90,8 @@ export const useResolvableContainerState = ({
     useState<LinkMetadata | null>(null)
   const [isResolving, setIsResolving] = useState(false)
   const localResolveInFlight = useRef(false)
-  const currentMetadata = useRef(metadata)
-  useLayoutEffect(() => {
-    currentMetadata.current = metadata
-  }, [metadata])
+  const currentMetadata = useLatestRef(metadata)
   const didResolutionFail = resolutionFailureMetadata === metadata
-  const displaySize = link.size
   const isResolveInFlight = () =>
     isExternallyResolving || localResolveInFlight.current
 
@@ -83,7 +104,30 @@ export const useResolvableContainerState = ({
     setResolutionFailureMetadata(metadata)
   }
 
-  const resolveLink = async (bypassCache = false) => {
+  const applyMirrors = (
+    availableMirrors: Array<ExtractedLink>,
+    shouldPlay: boolean
+  ) => {
+    if (currentMetadata.current !== metadata) {
+      return
+    }
+    setMirrorOverride({
+      savedMirrorsAtCapture: savedMirrors,
+      mirrors: availableMirrors,
+    })
+    if (!availableMirrors.length) {
+      markResolutionFailed()
+    }
+    const singleMirror = getSinglePlayableMirror(availableMirrors)
+    if (singleMirror && shouldPlay) {
+      onSingleMirror(singleMirror)
+    }
+  }
+
+  const resolveLink = async ({
+    bypassCache = false,
+    shouldPlay = false,
+  } = {}) => {
     if (isResolveInFlight()) {
       return
     }
@@ -93,20 +137,15 @@ export const useResolvableContainerState = ({
     setIsExpanded(true)
     setIsResolving(true)
     try {
-      const resolvedLinks = await actions.expandMirror(item.url, linkTarget, {
-        bypassCache,
-      })
+      const resolvedLinks = await actions.expandMirror(
+        item.url,
+        getMediaNodeTarget(link),
+        {
+          bypassCache,
+        }
+      )
       const availableMirrors = resolvedLinks?.filter(isMirrorAvailable) ?? []
-      if (currentMetadata.current !== metadata) {
-        return
-      }
-      setMirrorOverride({
-        savedMirrorsAtCapture: savedMirrors,
-        mirrors: availableMirrors,
-      })
-      if (!availableMirrors.length) {
-        markResolutionFailed()
-      }
+      applyMirrors(availableMirrors, shouldPlay)
     } catch (error) {
       console.error("Failed to resolve playable links", error)
       markResolutionFailed()
@@ -117,20 +156,24 @@ export const useResolvableContainerState = ({
   }
 
   const openLink = () => {
+    const singleMirror = getSinglePlayableMirror(mirrors)
+    if (singleMirror) {
+      setIsExpanded(true)
+      onSingleMirror(singleMirror)
+      return
+    }
     if (mirrors.length) {
       setIsExpanded((currentValue) => !currentValue)
       return
     }
-    void resolveLink()
+    void resolveLink({ shouldPlay: true })
   }
 
   const refreshLink = () => {
-    if (isResolveInFlight()) {
-      return
+    if (!isResolveInFlight()) {
+      setMirrorOverride({ savedMirrorsAtCapture: savedMirrors, mirrors: [] })
+      void resolveLink({ bypassCache: true })
     }
-
-    setMirrorOverride({ savedMirrorsAtCapture: savedMirrors, mirrors: [] })
-    void resolveLink(true)
   }
 
   return {
@@ -138,7 +181,7 @@ export const useResolvableContainerState = ({
     isExpanded,
     didResolutionFail,
     isResolving,
-    displaySize,
+    displaySize: link.size,
     resolutionState: getResolvableContainerState(
       didResolutionFail,
       mirrors.length > 0,

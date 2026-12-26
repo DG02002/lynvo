@@ -1,21 +1,14 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PluginIcon } from "~/components/plugin-icon"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 import { PlayerCardSwap } from "./player-card-swap"
 import { PlayerEdgeCarousel } from "./player-edge-carousel"
 
 const FOCUS_RING_CLASS =
   "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-
-// The vertical rhythm for home content sections. Each section pads both
-// edges with it, so the gap between two sections is the bottom padding of the
-// upper one plus the top padding of the lower one. The hero is the exception:
-// its top clears the fixed header, so it takes only the bottom half.
-export const HOME_SECTION_PB_CLASS = "pb-16 md:pb-24"
-export const HOME_SECTION_PY_CLASS = cn("pt-16 md:pt-24", HOME_SECTION_PB_CLASS)
 
 // Two columns from lg: the intro and Plugins visual on the left, the feature
 // list on the right. Below lg the columns stack in DOM order.
@@ -89,7 +82,6 @@ const HomeThemeImage = ({
 
 export const LearnMoreLink = ({ to, label }: { to: string; label: string }) => (
   <Link
-    prefetch="intent"
     to={to}
     className={cn(
       "inline-flex min-h-11 w-fit items-center text-base text-foreground underline-offset-4 hover:underline",

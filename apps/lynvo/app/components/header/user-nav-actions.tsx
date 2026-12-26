@@ -1,13 +1,33 @@
 import { Bookmark01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
+import { lazy } from "react"
 
-import { RemotePlayButton } from "~/components/remote-play-button"
+import { Link } from "~/components/app-link"
+import { LazyWhen } from "~/components/lazy-when"
 import { buttonVariants } from "~/components/ui/button"
-import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import { UserMenu } from "./user-menu"
+
+const RemotePlayDialog = lazy(() =>
+  import("~/components/remote-play/remote-play-dialog").then((module) => ({
+    default: module.RemotePlayDialog,
+  }))
+)
+
+export const SavedLibraryLink = () => (
+  <Link
+    to="/save"
+    aria-label="Save"
+    className={cn(
+      buttonVariants({ variant: "ghost" }),
+      "gap-2 px-2 sm:px-4 text-foreground rounded-full"
+    )}
+  >
+    <HugeiconsIcon icon={Bookmark01Icon} className="size-4" strokeWidth={2} />
+    <span className="hidden text-base font-normal sm:inline">Save</span>
+  </Link>
+)
 
 export const UserNavActions = ({
   name,
@@ -24,35 +44,16 @@ export const UserNavActions = ({
   onRemotePlayOpenChange: (open: boolean) => void
   onLogoutDialogOpen: () => void
 }) => {
-  const viewTransition = useViewTransition()
-
   return (
     <>
-      {showSaveAction && (
-        <Link
-          to="/save"
-          prefetch="intent"
-          viewTransition={viewTransition}
-          aria-label="Save"
-          className={cn(
-            buttonVariants({ variant: "ghost" }),
-            "gap-2 px-2 sm:px-4 text-foreground rounded-full"
-          )}
-        >
-          <HugeiconsIcon
-            icon={Bookmark01Icon}
-            className="size-4"
-            strokeWidth={2}
-          />
-          <span className="hidden text-base font-normal sm:inline">Save</span>
-        </Link>
-      )}
+      {showSaveAction && <SavedLibraryLink />}
 
-      <RemotePlayButton
-        open={remotePlayOpen}
-        onOpenChange={onRemotePlayOpenChange}
-        trigger={null}
-      />
+      <LazyWhen isNeeded={remotePlayOpen}>
+        <RemotePlayDialog
+          open={remotePlayOpen}
+          onOpenChange={onRemotePlayOpenChange}
+        />
+      </LazyWhen>
 
       <UserMenu
         name={name}

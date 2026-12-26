@@ -1,3 +1,5 @@
+export const SIGNED_IN_COOKIE_NAME = "lynvo_signed_in"
+
 export const getCookieValueFromHeader = (
   cookieHeader: string | null,
   cookieName: string

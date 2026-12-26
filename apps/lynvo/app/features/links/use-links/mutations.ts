@@ -16,7 +16,7 @@ import type {
 } from "~/features/links/types"
 import { showErrorToast } from "~/lib/toast-notifications"
 
-import type { UpdateLinksOptions } from "./actions"
+import type { LinksActions, UpdateLinksOptions } from "./actions"
 import { linksDataApi } from "./api"
 import type { SavedLinkApiMetadataOperation } from "./api"
 import {
@@ -31,7 +31,22 @@ import {
 } from "./link-items"
 import { createOpenedLinkItem } from "./link-playback"
 import { isTemporaryLinkId } from "./links-store"
-import type { LinksSnapshotStore } from "./links-store"
+import type { LinksStore } from "./links-store"
+
+interface LinkMetadataOperation {
+  readonly kind: SavedLinkApiMetadataOperation["kind"]
+  readonly linkUrl?: string
+  readonly providerId?: number
+  readonly title?: string
+  readonly year?: number
+  readonly mediaKind?: "movie" | "tv"
+  readonly lazyItemUrl?: string
+  readonly mirrors?: ReadonlyArray<ExtractedLink>
+  readonly linkKey?: string
+  readonly extractedLinks?: ReadonlyArray<ExtractedLink>
+  readonly debugLogEntry?: MetaData
+  readonly selectionFinalized?: boolean
+}
 
 const toJsonMetadata = (metadata: LinkMetadata): LinkMetadata =>
   linkMetadataSchema.parse(structuredClone(metadata))
@@ -94,11 +109,11 @@ const toApiOperation = (
 }
 
 export interface LinksMutationTargets {
-  readonly store: LinksSnapshotStore
+  readonly store: LinksStore
   readonly runExclusive: <Result>(
     operation: () => Promise<Result>
   ) => Promise<Result>
-  readonly onSettled: (dataVersion?: number) => void
+  readonly onUnsynced: () => void
 }
 
 const chunkIds = (
@@ -120,10 +135,46 @@ const failWrite = (cause: unknown): LinkWriteResult => {
 export const createLinksMutations = ({
   store,
   runExclusive,
-  onSettled,
-}: LinksMutationTargets) => {
-  const settleAndRefetch = (dataVersion?: number) => {
-    onSettled(dataVersion)
+  onUnsynced,
+}: LinksMutationTargets): LinksActions => {
+  const removeLinks = async (
+    items: ReadonlyArray<SavedLinkRemovalTarget>
+  ): Promise<void> => {
+    const ids = new Set<string>()
+    for (const { url, id } of items) {
+      const itemId = store.find(url, id)?.id
+      if (itemId && isTemporaryLinkId(itemId)) {
+        store.cancelAdd(itemId)
+      } else if (itemId) {
+        ids.add(itemId)
+      }
+    }
+    const chunks = chunkIds([...ids], SAVED_LINK_BULK_DELETE_LIMIT)
+    store.beginRemove([...ids])
+    await runExclusive(async () => {
+      const deleteFrom = async (index: number): Promise<void> => {
+        const chunk = chunks[index]
+        if (!chunk) {
+          return
+        }
+        try {
+          const result = await linksDataApi.deleteByIds({ ids: chunk })
+          if (!result.success) {
+            throw new Error("Bulk delete did not complete")
+          }
+          store.settleRemove(chunk, result.dataVersion)
+        } catch (error) {
+          store.cancelRemove(chunks.slice(index).flat())
+          throw error
+        }
+        await deleteFrom(index + 1)
+      }
+      try {
+        await deleteFrom(0)
+      } finally {
+        onUnsynced()
+      }
+    })
   }
 
   const remove = async (
@@ -132,26 +183,7 @@ export const createLinksMutations = ({
     silent = false
   ): Promise<void> => {
     try {
-      await runExclusive(async () => {
-        const item = store.findVisibleItemByUrl(itemUrl, itemId)
-        if (!item?.id) {
-          return
-        }
-        if (isTemporaryLinkId(item.id)) {
-          store.discardPendingAdd(item.id)
-          return
-        }
-        if (!store.beginRemove(item.id)) {
-          return
-        }
-        try {
-          const result = await linksDataApi.deleteById({ id: item.id })
-          settleAndRefetch(result.dataVersion)
-        } catch (error) {
-          settleAndRefetch()
-          throw error
-        }
-      })
+      await removeLinks([{ url: itemUrl, id: itemId }])
     } catch {
       if (!silent) {
         showErrorToast({
@@ -162,53 +194,11 @@ export const createLinksMutations = ({
     }
   }
 
-  // Hides every item before the request queue is entered, so a group disappears
-  // at once instead of one item per serial round trip.
   const removeMany = async (
     items: ReadonlyArray<SavedLinkRemovalTarget>
   ): Promise<void> => {
-    const candidateIds = new Set<string>()
-    for (const { url, id } of items) {
-      const item = store.findVisibleItemByUrl(url, id)
-      if (!item?.id) {
-        continue
-      }
-      if (isTemporaryLinkId(item.id)) {
-        store.discardPendingAdd(item.id)
-        continue
-      }
-      candidateIds.add(item.id)
-    }
-    const hiddenIds = store.beginRemoveMany([...candidateIds])
-    const chunks = chunkIds(hiddenIds, SAVED_LINK_BULK_DELETE_LIMIT)
-    if (chunks.length === 0) {
-      return
-    }
     try {
-      await runExclusive(async () => {
-        let lastVersion: number | undefined
-        async function deleteChunk(chunkIndex: number): Promise<void> {
-          const chunk = chunks[chunkIndex]
-          if (!chunk) {
-            return
-          }
-          try {
-            const result = await linksDataApi.deleteByIds({ ids: chunk })
-            if (!result.success) {
-              throw new Error("Bulk delete did not complete")
-            }
-            store.settleRemove(chunk, result.dataVersion)
-            lastVersion = result.dataVersion
-          } catch (error) {
-            store.cancelRemove(chunks.slice(chunkIndex).flat())
-            settleAndRefetch()
-            throw error
-          }
-          return deleteChunk(chunkIndex + 1)
-        }
-        await deleteChunk(0)
-        settleAndRefetch(lastVersion)
-      })
+      await removeLinks(items)
     } catch {
       showErrorToast({
         title: "Couldn’t remove the links",
@@ -222,37 +212,26 @@ export const createLinksMutations = ({
     item: LinkViewItem,
     sourceUrl = targetUrl
   ): Promise<LinkWriteResult> => {
+    const temporaryId = store.beginAdd(item)
     try {
       return await runExclusive(async () => {
-        const temporaryItem = store.beginAdd(item)
-        try {
-          const result = await linksDataApi.createOrUpdate({
-            operationId: crypto.randomUUID(),
-            url: sourceUrl,
-            title: temporaryItem.title ?? targetUrl,
-            meta: JSON.stringify(toJsonMetadata(temporaryItem.metadata)),
-            extractionState:
-              temporaryItem.extractionStatus?.state === "queued"
-                ? "queued"
-                : undefined,
-          })
-          if (!result.id) {
-            store.discardPendingAdd(temporaryItem.id)
-            settleAndRefetch(result.dataVersion)
-            return failWrite(
-              new Error("The save response did not include an ID.")
-            )
-          }
-          store.settleAdd(temporaryItem.id, result.id, result.dataVersion)
-          settleAndRefetch(result.dataVersion)
-          return { kind: "saved", id: result.id }
-        } catch (error) {
-          store.discardPendingAdd(temporaryItem.id)
-          settleAndRefetch()
-          throw error
+        const result = await linksDataApi.createOrUpdate({
+          operationId: crypto.randomUUID(),
+          url: sourceUrl,
+          title: item.title ?? targetUrl,
+          meta: JSON.stringify(toJsonMetadata(item.metadata)),
+          extractionState:
+            item.extractionStatus?.state === "queued" ? "queued" : undefined,
+        })
+        if (!result.id) {
+          throw new Error("The save response did not include an ID.")
         }
+        store.settleAdd(temporaryId, result.id, result.dataVersion)
+        onUnsynced()
+        return { kind: "saved", id: result.id }
       })
     } catch (error) {
+      store.cancelAdd(temporaryId)
       return failWrite(error)
     }
   }
@@ -262,28 +241,16 @@ export const createLinksMutations = ({
     meta?: MetaData,
     extractedLinks?: Array<ExtractedLink>
   ): Promise<LinkWriteResult> => {
-    try {
-      const { item } = await buildLinkViewItem({
-        targetUrl,
-        meta,
-        extractedLinks,
-      })
-      return await persistLink(targetUrl, item)
-    } catch (error) {
-      return failWrite(error)
-    }
+    const { item } = buildLinkViewItem({ targetUrl, meta, extractedLinks })
+    return await persistLink(targetUrl, item)
   }
 
   const enqueueLink = async (
     targetUrl: string,
     sourceUrl = targetUrl
   ): Promise<LinkWriteResult> => {
-    try {
-      const { item } = await buildQueuedLinkViewItem(targetUrl)
-      return await persistLink(targetUrl, item, sourceUrl)
-    } catch (error) {
-      return failWrite(error)
-    }
+    const { item } = buildQueuedLinkViewItem(targetUrl)
+    return await persistLink(targetUrl, item, sourceUrl)
   }
 
   const runMetadataUpdate = async (
@@ -291,36 +258,36 @@ export const createLinksMutations = ({
     metadataOperation: LinkMetadataOperation,
     updateVisibleItem: (item: LinkViewItem) => LinkViewItem
   ): Promise<void> => {
-    await runExclusive(async () => {
-      const currentItem = store.findVisibleItemByUrl(itemUrl)
-      if (!currentItem?.id || isTemporaryLinkId(currentItem.id)) {
-        return
-      }
-      const expectedExtraction =
-        metadataOperation.kind === "replaceExtraction"
-          ? currentItem.metadata.extraction.extractedLinks
-          : undefined
-      const updatedItem = store.beginUpdate(currentItem.id, updateVisibleItem)
-      if (!updatedItem) {
-        return
-      }
-      const apiOperation = toApiOperation(metadataOperation, expectedExtraction)
-      if (!apiOperation) {
-        settleAndRefetch()
-        return
-      }
-      try {
+    const item = store.find(itemUrl)
+    if (!item?.id || isTemporaryLinkId(item.id)) {
+      return
+    }
+    const { id } = item
+    const operation = toApiOperation(
+      metadataOperation,
+      metadataOperation.kind === "replaceExtraction"
+        ? item.metadata.extraction.extractedLinks
+        : undefined
+    )
+    if (!operation) {
+      return
+    }
+    const token = store.beginUpdate(id, updateVisibleItem)
+    try {
+      await runExclusive(async () => {
         const result = await linksDataApi.applyMetadataOperation({
           operationId: crypto.randomUUID(),
-          id: currentItem.id,
-          operation: apiOperation,
+          id,
+          operation,
         })
-        settleAndRefetch(result.dataVersion)
-      } catch (error) {
-        settleAndRefetch()
-        throw error
-      }
-    }).catch((error: unknown) => console.error(error))
+        store.settleUpdate(id, token, result.dataVersion)
+      })
+    } catch (error) {
+      store.cancelUpdate(id, token)
+      console.error(error)
+    } finally {
+      onUnsynced()
+    }
   }
 
   const updateLinks = (
@@ -430,11 +397,11 @@ export const createLinksMutations = ({
   return {
     remove,
     removeMany,
-    addLink,
-    enqueueLink,
+    add: addLink,
+    enqueue: enqueueLink,
     updateLinks,
     appendDebugLog,
-    markLinkAsOpened,
+    markOpened: markLinkAsOpened,
     cacheResolvedMirrors,
     setArtwork,
     removeLink,

@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { SupportChannelLinks } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -79,7 +78,6 @@ export const CookiePolicyContent = () => (
       This Cookie Policy explains what cookies and similar technologies Lynvo
       uses, why Lynvo uses them, and how you can manage them. Read it with the{" "}
       <Link
-        prefetch="intent"
         to={policyPaths.privacyPolicy}
         className="underline underline-offset-4"
       >

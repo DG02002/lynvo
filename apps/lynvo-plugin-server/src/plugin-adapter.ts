@@ -1,12 +1,11 @@
 import type {
   MediaNode,
-  PluginServerMatcher,
-  PluginCredential,
   ExtractSuccessResponse,
   ExtractRequest,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import { PLUGIN_SERVER_ID, PLUGIN_SERVER_NAME } from "./constants"
+import type { PluginDetails } from "./plugin-details"
 
 export interface PluginRetryPolicy {
   readonly maxRetries: number
@@ -28,20 +27,11 @@ export interface PluginAdapterOptions {
   sourceRequestContext?: SourceRequestContext | undefined
 }
 
-export interface LynvoPluginDefinition {
-  id: string
-  displayName: string
-  description: string
-  homepage: string
-  iconPath?: string
-  status: "active" | "maintenance" | "degraded" | "down"
-  version: string
-  matchStrategy?: "static" | "probe"
-  matchers?: Array<PluginServerMatcher>
-  credential?: PluginCredential
-  discovery?: { confidence: "pattern" | "verified" }
-  retry?: PluginRetryPolicy | undefined
-  extract: (options: PluginAdapterOptions) => Promise<ExtractSuccessResponse>
+export interface LynvoPluginDefinition extends PluginDetails {
+  readonly retry?: PluginRetryPolicy | undefined
+  readonly extract: (
+    options: PluginAdapterOptions
+  ) => Promise<ExtractSuccessResponse>
 }
 
 export const getSourceRequestContext = (

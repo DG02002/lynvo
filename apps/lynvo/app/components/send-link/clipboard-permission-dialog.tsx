@@ -3,10 +3,11 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { HOME_DEMO_CLIPBOARD_URL } from "~/features/site/home/home-demo-constants"
 import { cn } from "~/lib/utils"
 
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
+
+const EXAMPLE_CLIPBOARD_URL = "https://example.com/films/open-road.mkv"
 
 interface ClipboardPermissionDialogProps {
   open: boolean
@@ -75,7 +76,7 @@ export function ClipboardPermissionDialog({
             <div className="min-h-0 overflow-hidden">
               <div className="w-full rounded-md px-1 py-2 text-left">
                 <span className="shimmer shimmer-color-blue-500/60 shimmer-duration-3000 shimmer-spread-24 block max-w-full truncate text-base font-normal text-primary">
-                  {HOME_DEMO_CLIPBOARD_URL}
+                  {EXAMPLE_CLIPBOARD_URL}
                 </span>
               </div>
             </div>

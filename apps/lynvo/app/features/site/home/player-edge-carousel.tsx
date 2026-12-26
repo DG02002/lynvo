@@ -1,15 +1,7 @@
 import { useEffect, useRef } from "react"
 
-import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
-
+import { HOME_PLAYERS } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
-
-const PLAYER_PREVIEWS = {
-  just: "/images/player-previews/just-player.webp",
-  vlc: "/images/player-previews/vlc-player.webp",
-  mpv: "/images/player-previews/mpv-player.webp",
-  mx: "/images/player-previews/mx-player.webp",
-} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
 
 const STORAGE_KEY = "lynvo-player-carousel-track-start"
 const LOOP_DURATION = 36_000
@@ -91,8 +83,8 @@ export const PlayerEdgeCarousel = () => {
           const items = event.currentTarget.querySelectorAll<HTMLElement>(
             ".player-edge-carousel__item"
           )
-          const loopDistance = items[PLAYER_DEFINITIONS.length]
-            ? items[PLAYER_DEFINITIONS.length].offsetLeft - items[0].offsetLeft
+          const loopDistance = items[HOME_PLAYERS.length]
+            ? items[HOME_PLAYERS.length].offsetLeft - items[0].offsetLeft
             : 0
 
           if (!animation || loopDistance <= 0) {
@@ -123,9 +115,7 @@ export const PlayerEdgeCarousel = () => {
       >
         <ul className="player-edge-carousel__track">
           {[0, 1, 2].flatMap((setIndex) =>
-            PLAYER_DEFINITIONS.map((player) => {
-              const preview = PLAYER_PREVIEWS[player.id]
-
+            HOME_PLAYERS.map((player) => {
               return (
                 <li
                   key={`${setIndex}-${player.id}`}
@@ -135,7 +125,8 @@ export const PlayerEdgeCarousel = () => {
                   <div className="player-edge-carousel__card">
                     <span className="player-edge-carousel__preview">
                       <img
-                        src={preview}
+                        src={`${player.preview}.webp`}
+                        loading="lazy"
                         alt={`${player.name} interface preview`}
                         className="size-full bg-black object-contain"
                         draggable={false}

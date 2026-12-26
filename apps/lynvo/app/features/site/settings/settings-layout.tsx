@@ -1,15 +1,14 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
-import { Link } from "react-router"
-import type { LinkProps } from "react-router"
 
+import { Link } from "~/components/app-link"
+import type { LinkProps } from "~/components/app-link"
 import { SelectTrigger as LynvoSelectTrigger } from "~/components/select-trigger"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
 import { SelectContent } from "~/components/ui/select"
 import { Skeleton } from "~/components/ui/skeleton"
-import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import {
@@ -194,21 +193,11 @@ type SettingsActionRowProps =
   | ({ as: "div" } & React.ComponentProps<"div">)
 
 export function SettingsActionRow(props: SettingsActionRowProps) {
-  const clientViewTransition = useViewTransition()
-
   if (props.as === "link") {
-    const {
-      as: _as,
-      className,
-      viewTransition = true,
-      prefetch = "intent",
-      ...linkProps
-    } = props
+    const { as: _as, className, ...linkProps } = props
     return (
       <Link
         {...linkProps}
-        prefetch={prefetch}
-        viewTransition={clientViewTransition && viewTransition}
         className={cn(
           settingsActionRowClass,
           "cursor-pointer select-none",

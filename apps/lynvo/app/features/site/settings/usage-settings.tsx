@@ -6,7 +6,6 @@ import {
   PluginIcon,
   PluginServerAvatar,
 } from "~/components/plugin-icon"
-import { Button } from "~/components/ui/button"
 import { useAsyncResource } from "~/hooks/use-async-resource"
 import { DIRECT_MEDIA_ICON } from "~/lib/plugin-icons"
 import { clampPercentage } from "~/lib/usage/usage-read"
@@ -188,19 +187,18 @@ export const UsageSettings = ({
   lynvoPlugins,
   userId,
 }: {
-  lynvoPlugins: Array<LynvoPlugin> | null
+  lynvoPlugins: ReadonlyArray<LynvoPlugin>
   userId?: string
 }) => {
   const timeBucket = useDailyTimeBucket()
-  const availablePlugins = lynvoPlugins ?? []
-  const pluginCacheKey = availablePlugins.map((plugin) => plugin.id).join(",")
+  const pluginCacheKey = lynvoPlugins.map((plugin) => plugin.id).join(",")
   const {
     data: snapshot,
     error,
     isLoading,
     retry,
   } = useAsyncResource(
-    () => readUsageSnapshot({ lynvoPlugins: availablePlugins }),
+    () => readUsageSnapshot({ lynvoPlugins }),
     [timeBucket, pluginCacheKey],
     {
       cacheKey: userId
@@ -248,25 +246,6 @@ export const UsageSettings = ({
               />
             }
           >
-            {lynvoPlugins === null && (
-              <SettingsList>
-                <SettingsRow>
-                  <div className="flex flex-col items-start gap-2">
-                    <p className="text-sm text-muted-foreground">
-                      Lynvo Plugin Server details couldn’t be loaded. Plugin
-                      names and icons may be unavailable.
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.location.reload()}
-                    >
-                      Reload settings
-                    </Button>
-                  </div>
-                </SettingsRow>
-              </SettingsList>
-            )}
             <UsageSummary
               label="Lynvo Plugin Server"
               usedPercent={usedPercentOfTotal(snapshot.lynvo.total)}
