@@ -32,7 +32,7 @@ const createApprovedCode = async (userId: string) => {
   const outcome = await authorizeDeviceCode(env.DB, {
     code: created.code,
     userId,
-    now: NOW + 1_000,
+    now: NOW + 1000,
   })
   expect(outcome.kind).toBe("authorized")
   return created
@@ -78,7 +78,7 @@ describe("d1 device auth state machine", () => {
     const secondOutcome = await authorizeDeviceCode(env.DB, {
       code: created.code,
       userId: user.id,
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     expect(secondOutcome).toEqual({ kind: "usedOrExpired" })
   })
@@ -91,7 +91,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(claim).toMatchObject({
       kind: "claimed",
@@ -104,7 +104,7 @@ describe("d1 device auth state machine", () => {
     const session = await findActiveSessionById(
       env.DB,
       claim.sessionId,
-      NOW + 4_000
+      NOW + 4000
     )
     expect(session?.userId).toBe(user.id)
     expect(session?.deviceName).toBe("Living room TV")
@@ -124,7 +124,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: "wrong-secret",
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(claim).toEqual({ kind: "notApproved" })
   })
@@ -137,7 +137,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 5,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(firstClaim.kind).toBe("claimed")
     const staleClaim = await claimAuthorizedCode(env.DB, {
@@ -145,7 +145,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 4,
-      now: NOW + 4_000,
+      now: NOW + 4000,
     })
     expect(staleClaim).toEqual({ kind: "notApproved" })
   })
@@ -158,14 +158,14 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const retryClaim = await claimAuthorizedCode(env.DB, {
       code: created.code,
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 2,
-      now: NOW + 4_000,
+      now: NOW + 4000,
     })
     expect(retryClaim.kind).toBe("claimed")
     if (firstClaim.kind === "claimed" && retryClaim.kind === "claimed") {
@@ -181,7 +181,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(firstClaim.kind).toBe("claimed")
     if (firstClaim.kind !== "claimed") {
@@ -192,7 +192,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-2",
       generation: 1,
-      now: NOW + 3_000 + 61_000,
+      now: NOW + 3000 + 61_000,
     })
     expect(takeoverClaim.kind).toBe("claimed")
     if (takeoverClaim.kind !== "claimed") {
@@ -215,7 +215,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     if (claim.kind !== "claimed") {
       expect.unreachable("claim should succeed")
@@ -255,7 +255,7 @@ describe("d1 device auth state machine", () => {
       pollSecret: created.pollSecret,
       attemptId: "attempt-1",
       generation: 1,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     if (claim.kind !== "claimed") {
       expect.unreachable("claim should succeed")
@@ -273,4 +273,4 @@ describe("d1 device auth state machine", () => {
   })
 })
 
-const DEVICE_TTL_BUFFER_MS = 11 * 60 * 1_000
+const DEVICE_TTL_BUFFER_MS = 11 * 60 * 1000

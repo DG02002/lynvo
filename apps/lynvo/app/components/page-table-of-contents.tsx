@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { RefObject } from "react"
 
 import { DOCS_SCROLL_OFFSET_PX } from "~/lib/constants"
 import { cn } from "~/lib/utils"
@@ -7,14 +8,16 @@ import {
   useActiveHeadingTracker,
   useDocumentHeadings,
   useHeadingClickHandler,
-  type PageHeading,
 } from "./page-heading-navigation"
+import type { PageHeading } from "./page-heading-navigation"
 import {
   buildOutlineRail,
   getScrollAdjustment,
   OUTLINE_RAIL_X_PX,
-  type OutlineRailPaths,
-  type OutlineRailRow,
+} from "./page-table-of-contents-utils"
+import type {
+  OutlineRailPaths,
+  OutlineRailRow,
 } from "./page-table-of-contents-utils"
 
 const OUTLINE_RAIL_WIDTH_PX = OUTLINE_RAIL_X_PX * 2 + 2
@@ -58,7 +61,7 @@ const useOutlineRailGeometry = ({
   variant,
 }: {
   activeHeadingId: string
-  headings: readonly PageHeading[]
+  headings: ReadonlyArray<PageHeading>
   listRef: RefObject<HTMLUListElement | null>
   variant: "docs" | "policy"
 }) => {
@@ -72,10 +75,8 @@ const useOutlineRailGeometry = ({
 
     const measureRail = () => {
       // The rail SVG is also a child of the list, so measure the list items.
-      const items = Array.from(list.children).filter(
-        (child): child is HTMLLIElement => child instanceof HTMLLIElement
-      )
-      const rows: OutlineRailRow[] = headings.map((_, index) => {
+      const items = list.querySelectorAll<HTMLLIElement>(":scope > li")
+      const rows: Array<OutlineRailRow> = headings.map((_, index) => {
         const item = items[index]
         const top = item?.offsetTop ?? 0
         return {
@@ -95,10 +96,8 @@ const useOutlineRailGeometry = ({
     measureRail()
     const observer = new ResizeObserver(measureRail)
     observer.observe(list)
-    for (const item of Array.from(list.children)) {
-      if (item instanceof HTMLElement) {
-        observer.observe(item)
-      }
+    for (const item of list.querySelectorAll(":scope > li")) {
+      observer.observe(item)
     }
     return () => observer.disconnect()
   }, [activeHeadingId, headings, listRef, variant])
@@ -141,7 +140,7 @@ export function PageTableOfContents({
   variant = "docs",
 }: {
   className?: string
-  headings?: readonly PageHeading[]
+  headings?: ReadonlyArray<PageHeading>
   targetId?: string
   variant?: "docs" | "policy"
 }) {
@@ -161,6 +160,9 @@ export function PageTableOfContents({
   })
 
   useEffect(() => {
+    if (!activeHeadingId) {
+      return
+    }
     const navigation = navigationRef.current
     const scrollContainer = navigation?.parentElement
     const activeLink = navigation?.querySelector<HTMLElement>(
@@ -181,7 +183,6 @@ export function PageTableOfContents({
   }, [
     // The active heading changes aria-current and the link position in the
     // DOM, so the scroll adjustment must run when it changes.
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     activeHeadingId,
   ])
 

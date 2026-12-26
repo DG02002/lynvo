@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest"
 import {
   PROTOCOL_ERROR_STATUS,
   parseExtractSuccessContract,
@@ -6,6 +5,8 @@ import {
   validatePluginServerManifestContract,
   validateVerifyErrorContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import { describe, expect, it } from "vitest"
+
 import app, { manifest } from "../src/index.js"
 
 const environment = {

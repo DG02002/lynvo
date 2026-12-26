@@ -5,11 +5,8 @@ import {
 } from "../constants"
 import { executeOwnedWrite, getDataVersion } from "./data-version"
 import { createOpaqueId } from "./ids"
-import {
-  profileStorageDocument,
-  USER_COLUMNS,
-  type ProfileUserRow,
-} from "./rows"
+import { profileStorageDocument, USER_COLUMNS } from "./rows"
+import type { ProfileUserRow } from "./rows"
 import {
   applyStorageMutation,
   byteLength,

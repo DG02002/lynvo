@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { NavigationType } from "react-router"
 
 const BROWSER_HISTORY_OFFSET_KEY = "__lynvoHistoryOffset"
@@ -11,16 +11,19 @@ const browserHistoryStateSchema = Schema.Struct({
 
 interface FolderHistoryEntry {
   key: string
-  folderIds: string[]
+  folderIds: Array<string>
 }
 
 export interface FinderFolderHistoryOptions {
   locationKey: string
   navigationType: NavigationType
-  folderIds: string[]
+  folderIds: Array<string>
 }
 
-export const areFolderIdsEqual = (firstIds: string[], secondIds: string[]) =>
+export const areFolderIdsEqual = (
+  firstIds: Array<string>,
+  secondIds: Array<string>
+) =>
   firstIds.length === secondIds.length &&
   firstIds.every((id, index) => id === secondIds[index])
 
@@ -68,27 +71,37 @@ const readBrowserForwardEntry = (): boolean => {
   return historyIndex < window.history.length - historyOffset - 1
 }
 
+const subscribeHistory = (notify: () => void) => {
+  window.addEventListener("popstate", notify)
+  return () => window.removeEventListener("popstate", notify)
+}
+
 export const useFinderFolderHistory = ({
   locationKey,
   navigationType,
   folderIds,
 }: FinderFolderHistoryOptions) => {
-  const currentHistoryKeyRef = useRef(locationKey)
-  const [entries, setEntries] = useState<FolderHistoryEntry[]>([
-    { key: locationKey, folderIds },
-  ])
-  const [browserForwardEntry, setBrowserForwardEntry] = useState(false)
-
-  useEffect(() => {
-    syncBrowserHistoryOffset()
-    const nextBrowserForwardEntry = readBrowserForwardEntry()
-    // Reads the browser history external system on each navigation; there
-    // is no render-time source for it.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setBrowserForwardEntry(nextBrowserForwardEntry)
+  const [history, setHistory] = useState({
+    key: locationKey,
+    entries: [{ key: locationKey, folderIds }],
+  })
+  const browserForwardEntry = useSyncExternalStore(
+    subscribeHistory,
+    readBrowserForwardEntry,
+    () => false
+  )
+  useEffect(syncBrowserHistoryOffset, [locationKey])
+  const { entries } = history
+  if (
+    history.key !== locationKey ||
+    !areFolderIdsEqual(
+      entries.find((entry) => entry.key === locationKey)?.folderIds ?? [],
+      folderIds
+    )
+  ) {
     const currentEntry = { key: locationKey, folderIds }
-    const previousHistoryKey = currentHistoryKeyRef.current
-    setEntries((currentEntries) => {
+    const previousHistoryKey = history.key
+    const updateEntries = (currentEntries: Array<FolderHistoryEntry>) => {
       const previousIndex = currentEntries.findIndex(
         (entry) => entry.key === previousHistoryKey
       )
@@ -109,9 +122,9 @@ export const useFinderFolderHistory = ({
       return currentEntries.some((entry) => entry.key === locationKey)
         ? currentEntries.slice()
         : [currentEntry]
-    })
-    currentHistoryKeyRef.current = locationKey
-  }, [folderIds, locationKey, navigationType])
+    }
+    setHistory({ key: locationKey, entries: updateEntries(entries) })
+  }
 
   return useMemo(() => {
     const currentIndex = entries.findIndex((entry) => entry.key === locationKey)

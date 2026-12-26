@@ -12,7 +12,7 @@ import {
   writeSpawnedWorkerExitNotice,
 } from "../scripts/start-local-dev.mjs"
 
-const runDevLauncher = (arguments_: readonly string[]) => {
+const runDevLauncher = (arguments_: ReadonlyArray<string>) => {
   const environment = { ...process.env }
   delete environment.LYNVO_SEED_ORIGIN
   return spawnSync("node", ["scripts/start-local-dev.mjs", ...arguments_], {
@@ -121,7 +121,7 @@ describe("readiness wait", () => {
 
 describe("spawned Worker exit notice", () => {
   it("reports the confirmed race when another Lynvo Plugin Server serves the port", async () => {
-    const messages: string[] = []
+    const messages: Array<string> = []
 
     await writeSpawnedWorkerExitNotice(
       { exitCode: 1, signalCode: null },
@@ -139,7 +139,7 @@ describe("spawned Worker exit notice", () => {
   })
 
   it("reports the plain exit when the port no longer serves the manifest", async () => {
-    const messages: string[] = []
+    const messages: Array<string> = []
 
     await writeSpawnedWorkerExitNotice(
       { exitCode: null, signalCode: "SIGTERM" },
@@ -157,7 +157,7 @@ describe("spawned Worker exit notice", () => {
   })
 
   it("reports the plain exit when the re-probe itself fails", async () => {
-    const messages: string[] = []
+    const messages: Array<string> = []
 
     await writeSpawnedWorkerExitNotice(
       { exitCode: 1, signalCode: null },
@@ -177,7 +177,7 @@ describe("spawned Worker exit notice", () => {
   })
 
   it("writes nothing while the spawned Worker is still running", async () => {
-    const messages: string[] = []
+    const messages: Array<string> = []
 
     await writeSpawnedWorkerExitNotice(
       { exitCode: null, signalCode: null },
@@ -200,9 +200,14 @@ describe("docs seed launcher orchestration", () => {
     port,
   })
 
+  type Fixture = ReturnType<typeof createSpawnedWorker>
+  interface Startup {
+    fixtureWorker: { url: string }
+    onSpawnedWorker: (worker: Fixture) => void
+  }
   it("starts fixture Workers sequentially and reports their ports", async () => {
-    const events: string[] = []
-    const messages: string[] = []
+    const events: Array<string> = []
+    const messages: Array<string> = []
 
     await seedLocalDevelopmentEnvironment(
       new URL("http://localhost:5173"),
@@ -211,13 +216,16 @@ describe("docs seed launcher orchestration", () => {
         waitForApp: async () => {
           events.push("app-ready")
         },
-        startFixtureWorker: async ({ fixtureWorker, onSpawnedWorker }) => {
+        startFixtureWorker: async ({
+          fixtureWorker,
+          onSpawnedWorker,
+        }: Startup) => {
           const { port } = new URL(fixtureWorker.url)
           events.push(`start:${port}`)
           const worker = createSpawnedWorker(port)
           onSpawnedWorker(worker)
           events.push(`ready:${port}`)
-          return worker
+          return undefined
         },
         runSeed: async () => {
           events.push("seed")
@@ -244,7 +252,7 @@ describe("docs seed launcher orchestration", () => {
   })
 
   it("stops every spawned Worker when seeding fails", async () => {
-    const stoppedWorkers: string[] = []
+    const stoppedWorkers: Array<string> = []
 
     await expect(
       seedLocalDevelopmentEnvironment(
@@ -252,14 +260,17 @@ describe("docs seed launcher orchestration", () => {
         new EventEmitter(),
         {
           waitForApp: async () => {},
-          startFixtureWorker: async ({ fixtureWorker, onSpawnedWorker }) => {
+          startFixtureWorker: async ({
+            fixtureWorker,
+            onSpawnedWorker,
+          }: Startup) => {
             const { port } = new URL(fixtureWorker.url)
             const worker = createSpawnedWorker(port)
             onSpawnedWorker(worker)
-            return worker
+            return undefined
           },
           runSeed: async () => ({ exitCode: 1, signal: null }),
-          stopWorkers: async (workers) => {
+          stopWorkers: async (workers: Array<Fixture>) => {
             stoppedWorkers.push(...workers.map((worker) => worker.port))
           },
         }
@@ -270,7 +281,7 @@ describe("docs seed launcher orchestration", () => {
   })
 
   it("tracks a Worker before waiting for its readiness probe", async () => {
-    const stoppedWorkers: string[] = []
+    const stoppedWorkers: Array<string> = []
     const worker = createSpawnedWorker("8788")
 
     await expect(
@@ -279,11 +290,11 @@ describe("docs seed launcher orchestration", () => {
         new EventEmitter(),
         {
           waitForApp: async () => {},
-          startFixtureWorker: async ({ onSpawnedWorker }) => {
+          startFixtureWorker: async ({ onSpawnedWorker }: Startup) => {
             onSpawnedWorker(worker)
             throw new Error("Worker readiness failed")
           },
-          stopWorkers: async (workers) => {
+          stopWorkers: async (workers: Array<Fixture>) => {
             stoppedWorkers.push(...workers.map((spawned) => spawned.port))
           },
         }

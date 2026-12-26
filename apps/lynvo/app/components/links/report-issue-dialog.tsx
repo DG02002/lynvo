@@ -103,7 +103,6 @@ const ReportIssueDialog = ({
         <div className="flex w-full flex-col gap-3">
           <AlertDialogAction
             variant="outline"
-            // oxlint-disable-next-line shadcn/no-restyle -- Keep the neutral fill while removing the report action border.
             className="h-13.5 w-full border-0"
             disabled={!telegramUrl}
             onClick={() => {
@@ -117,7 +116,6 @@ const ReportIssueDialog = ({
           </AlertDialogAction>
           <AlertDialogAction
             variant="outline"
-            // oxlint-disable-next-line shadcn/no-restyle -- Keep the neutral fill while removing the report action border.
             className="h-13.5 w-full border-0"
             disabled={!githubUrl}
             onClick={() => {

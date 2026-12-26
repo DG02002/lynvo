@@ -8,12 +8,10 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
-import {
-  MenuTriggerButton,
-  type MenuTriggerLook,
-} from "~/components/menu-trigger-button"
+import { MenuTriggerButton } from "~/components/menu-trigger-button"
+import type { MenuTriggerLook } from "~/components/menu-trigger-button"
 import { PlayerOption } from "~/components/player-option"
 import { Spinner } from "~/components/spinner"
 import {
@@ -165,7 +163,7 @@ export const LinkItemMenu = ({
         <DropdownMenuContent align={menuAlign} className="w-48">
           <>
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={handleCopyLink}>
+              <DropdownMenuItem onClick={() => void handleCopyLink()}>
                 <HugeiconsIcon icon={Copy01Icon} />
                 Copy Source link
               </DropdownMenuItem>

@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect"
 import type { AuditableLogger } from "evlog"
-import { evlog, type EvlogHonoOptions } from "evlog/hono"
+import { evlog } from "evlog/hono"
+import type { EvlogHonoOptions } from "evlog/hono"
 import type { Context, MiddlewareHandler } from "hono"
 
 import type { RateLimitResult } from "./authentication-rate-limit"
@@ -56,14 +57,14 @@ const readErrorResponse = async (
 }
 
 export const addRequestContext = (
-  context: Context<RequestLoggingEnvironment>,
+  context: Pick<Context<RequestLoggingEnvironment>, "get">,
   fields: RequestContextFields
 ): void => {
   context.get("log")?.set(fields)
 }
 
 export const recordRateLimitResult = (
-  context: Context<RequestLoggingEnvironment>,
+  context: Pick<Context<RequestLoggingEnvironment>, "get">,
   result: RateLimitResult,
   retryAfterSeconds?: number
 ): void => {

@@ -29,9 +29,9 @@ export interface ChangelogEntry {
   category: "Product" | "Plugin Server"
   image?: ChangelogImage
   coverImage?: ChangelogImage
-  description: readonly string[]
-  sections: readonly ChangelogSection[]
-  updates: readonly ChangelogUpdateGroup[]
+  description: ReadonlyArray<string>
+  sections: ReadonlyArray<ChangelogSection>
+  updates: ReadonlyArray<ChangelogUpdateGroup>
 }
 
 export interface ChangelogImage {
@@ -43,7 +43,7 @@ export interface ChangelogImage {
 
 interface ChangelogSection {
   title: string
-  paragraphs: readonly ChangelogParagraph[]
+  paragraphs: ReadonlyArray<ChangelogParagraph>
   image?: ChangelogImage
 }
 
@@ -61,10 +61,12 @@ interface ChangelogInlineLink {
 export type ChangelogParagraphSegment =
   | ChangelogInlineText
   | ChangelogInlineLink
-export type ChangelogParagraph = string | readonly ChangelogParagraphSegment[]
+export type ChangelogParagraph =
+  | string
+  | ReadonlyArray<ChangelogParagraphSegment>
 export interface ChangelogUpdateGroup {
   category: "Features" | "Improvements" | "Fixes" | "API"
-  items: readonly ChangelogUpdateItem[]
+  items: ReadonlyArray<ChangelogUpdateItem>
 }
 
 export interface ChangelogUpdateItem {
@@ -87,7 +89,7 @@ export interface ChangelogUpdateItem {
 export type ChangelogType = "general" | "plugin-server"
 
 // Newest first. The home changelog section reads the leading entries.
-export const changelogEntries: ChangelogEntry[] = [
+export const changelogEntries: Array<ChangelogEntry> = [
   {
     slug: "2026-12-08-gallery-view-generally-available",
     type: "general",

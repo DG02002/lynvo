@@ -10,8 +10,8 @@ import {
 import {
   createPluginResponseMetadata,
   getSourceRequestContext,
-  type PluginAdapterOptions,
 } from "../plugin-adapter"
+import type { PluginAdapterOptions } from "../plugin-adapter"
 import { cancelUpstreamResponseBody } from "../upstream-response"
 import { decodeUrlComponent } from "../url-policy"
 import {

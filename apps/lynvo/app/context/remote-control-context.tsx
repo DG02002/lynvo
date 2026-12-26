@@ -6,10 +6,8 @@ import React, {
   useSyncExternalStore,
 } from "react"
 
-import {
-  useRealtime,
-  type RealtimeContextValue,
-} from "~/context/realtime-context"
+import { useRealtime } from "~/context/realtime-context"
+import type { RealtimeContextValue } from "~/context/realtime-context"
 import {
   showErrorToast,
   showInfoToast,
@@ -35,7 +33,7 @@ declare global {
     failCommand: (commandId: string, message?: string) => Promise<void>
     controlledBy: string | null
     controllingDeviceName: string | null
-    controllingDevices: readonly RemoteDevice[]
+    controllingDevices: ReadonlyArray<RemoteDevice>
     handleReceiverDisconnect: () => Promise<void>
   }
 }
@@ -196,7 +194,8 @@ export const RemoteControlProviderContent = ({
       sendRemotePlayback: machine.sendRemotePlayback,
       connectedDeviceName: state.connectedDeviceName,
       lastCommand: state.lastCommand,
-      acknowledgeCommand: machine.acknowledgeCommand,
+      acknowledgeCommand: (commandId) =>
+        void machine.acknowledgeCommand(commandId),
       markCommandApplied: machine.markCommandApplied,
       failCommand: machine.failCommand,
       controlledBy: state.controlledBy,

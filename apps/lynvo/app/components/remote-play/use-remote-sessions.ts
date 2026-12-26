@@ -31,7 +31,9 @@ const remoteSessionsResponseSchema = Schema.Struct({
 })
 
 export const loadRemoteSessions = async (
-  listSessions: () => Promise<readonly RemoteSessionContract[]> = async () => {
+  listSessions: () => Promise<
+    ReadonlyArray<RemoteSessionContract>
+  > = async () => {
     const response = await requestNoStoreSameOriginWithSessionIdentity(
       "/api/remote/receivers"
     )
@@ -48,7 +50,7 @@ export const loadRemoteSessions = async (
       (receiver) => receiver.receiverId !== undefined
     )
   }
-): Promise<RemoteSession[]> => {
+): Promise<Array<RemoteSession>> => {
   const sessions = await listSessions()
   const currentReceiverId = getRemoteReceiverId()
   return sessions.flatMap((session) =>
@@ -66,7 +68,7 @@ export const loadRemoteSessions = async (
 
 interface RemoteSessionState {
   readonly userId: string | undefined
-  readonly sessions: RemoteSession[]
+  readonly sessions: Array<RemoteSession>
   readonly loading: boolean
   readonly hasError: boolean
 }
@@ -74,7 +76,7 @@ interface RemoteSessionState {
 // Keep this snapshot scoped to one account so reopening the dialog never
 // flashes receivers from a different signed-in user.
 let lastKnownSessions:
-  | { readonly userId: string; readonly sessions: readonly RemoteSession[] }
+  | { readonly userId: string; readonly sessions: ReadonlyArray<RemoteSession> }
   | undefined
 
 const createRemoteSessionState = (

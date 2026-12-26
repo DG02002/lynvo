@@ -14,7 +14,7 @@ import { createLinkItemActions } from "../support/link-item-actions"
 import { SaveListSessionTestProvider } from "../support/save-list-session-provider"
 
 interface GallerySaveGridHarnessProps {
-  readonly groups: readonly GalleryGroup[]
+  readonly groups: ReadonlyArray<GalleryGroup>
   readonly actions: LinkItemActions
   readonly extractingItems: Set<string>
   readonly isHydrating: boolean
@@ -195,7 +195,9 @@ describe("GallerySaveGrid", () => {
 
     const posterSkeleton = queuedItem.querySelector(".loading-skeleton-pulse")
     expect(posterSkeleton).toBeInTheDocument()
-    expect(posterSkeleton?.closest(".aspect-2\\/3")).toBeInTheDocument()
+    expect(
+      posterSkeleton?.closest(String.raw`.aspect-2\/3`)
+    ).toBeInTheDocument()
 
     const queuedTitle = screen.getByText("Waiting to load…")
     expect(queuedTitle).toHaveClass("shimmer")
@@ -308,7 +310,7 @@ describe("GallerySaveGrid", () => {
     expect(onOpenGroup).toHaveBeenCalledWith("movie:sample feature:2017")
 
     const movieElement = screen.getByTestId("gallery-save-item")
-    expect(movieElement.querySelector(".aspect-2\\/3")).toHaveClass(
+    expect(movieElement.querySelector(String.raw`.aspect-2\/3`)).toHaveClass(
       "rounded-xl",
       "sm:rounded-2xl"
     )

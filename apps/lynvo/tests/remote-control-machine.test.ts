@@ -11,10 +11,10 @@ const createHarness = ({
 } = {}) => {
   let now = 1_000_000
   let pollResponse: RemotePollResponse = {}
-  let intervalCallback = () => undefined
+  let intervalCallback: () => void = () => undefined
   let nextTimeoutId = 1
   const timeoutCallbacks = new Map<number, () => void>()
-  const timeoutDelays: number[] = []
+  const timeoutDelays: Array<number> = []
   const transport = {
     send: vi.fn(async () => undefined),
     poll: vi.fn(async () => pollResponse),
@@ -153,7 +153,7 @@ describe("remote-control machine", () => {
   it("backs off poll failures and reports one sustained outage", async () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0.5)
     const harness = createHarness({ storedSessionId: "tv-1" })
-    const outcomes: RemoteControlOutcome[] = []
+    const outcomes: Array<RemoteControlOutcome> = []
     harness.machine.subscribeOutcomes((outcome) => outcomes.push(outcome))
     harness.transport.poll.mockRejectedValue(new Error("unavailable"))
     harness.machine.start()
@@ -163,7 +163,7 @@ describe("remote-control machine", () => {
     )
     expect(outcomes).toEqual([])
     await vi.waitFor(() => expect(harness.hasScheduledRetry()).toBe(true))
-    expect(harness.timeoutDelays).toEqual([1_000])
+    expect(harness.timeoutDelays).toEqual([1000])
 
     harness.runTimeout()
     await vi.waitFor(() =>
@@ -171,7 +171,7 @@ describe("remote-control machine", () => {
     )
     expect(outcomes).toEqual([])
     await vi.waitFor(() => expect(harness.hasScheduledRetry()).toBe(true))
-    expect(harness.timeoutDelays).toEqual([1_000, 2_000])
+    expect(harness.timeoutDelays).toEqual([1000, 2000])
 
     harness.runTimeout()
     await vi.waitFor(() =>
@@ -179,7 +179,7 @@ describe("remote-control machine", () => {
     )
     expect(outcomes).toEqual([])
     await vi.waitFor(() => expect(harness.hasScheduledRetry()).toBe(true))
-    expect(harness.timeoutDelays).toEqual([1_000, 2_000, 4_000])
+    expect(harness.timeoutDelays).toEqual([1000, 2000, 4000])
 
     harness.setNow(1_060_001)
     harness.runTimeout()
@@ -203,7 +203,7 @@ describe("remote-control machine", () => {
 
   it("preserves actionable messages for failed Remote Play sends", async () => {
     const harness = createHarness({ storedSessionId: "tv-1" })
-    const outcomes: RemoteControlOutcome[] = []
+    const outcomes: Array<RemoteControlOutcome> = []
     harness.machine.subscribeOutcomes((outcome) => outcomes.push(outcome))
     const error = {
       _tag: "ValidationError",
@@ -239,7 +239,7 @@ describe("remote-control machine", () => {
       rangeRequest: "unknown",
     })
     harness.machine.markCommandApplied(firstCommand!.id)
-    harness.machine.acknowledgeCommand(firstCommand!.id)
+    await harness.machine.acknowledgeCommand(firstCommand!.id)
     harness.machine.receiveCommand({
       command: "play",
       payload: { url: "https://example.com/one", rangeRequest: "unknown" },
@@ -278,7 +278,7 @@ describe("remote-control machine", () => {
       "receiver-session"
     )
     harness.machine.markCommandApplied("command-1")
-    harness.machine.acknowledgeCommand("command-1")
+    await harness.machine.acknowledgeCommand("command-1")
     harness.setPollResponse({
       commands: [
         {
@@ -360,7 +360,7 @@ describe("remote-control machine", () => {
 
   it("reports invalid playback intents without acknowledging them", async () => {
     const harness = createHarness()
-    const outcomes: RemoteControlOutcome[] = []
+    const outcomes: Array<RemoteControlOutcome> = []
     harness.machine.subscribeOutcomes((outcome) => outcomes.push(outcome))
     harness.setPollResponse({
       commands: [

@@ -3,6 +3,9 @@ import { getShouldAskBeforeMarkingAsWatched } from "~/lib/settings/opened-confir
 export const OPENED_CONFIRMATION_EVENT = "lynvo:opened-confirmation"
 
 declare global {
+  interface WindowEventMap {
+    [OPENED_CONFIRMATION_EVENT]: CustomEvent<OpenedConfirmationDetail>
+  }
   interface OpenedConfirmationDetail {
     readonly itemLabel: string
     readonly markOpened: () => void

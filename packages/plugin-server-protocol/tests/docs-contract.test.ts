@@ -22,7 +22,7 @@ type DocumentationAssertion =
 
 const documentationExpectations = new Map<
   URL,
-  readonly DocumentationAssertion[]
+  ReadonlyArray<DocumentationAssertion>
 >([
   [
     new URL("../docs/spec.md", import.meta.url),
@@ -64,10 +64,10 @@ const documentationExpectations = new Map<
 
 const documentationUrls = [...documentationExpectations.keys()]
 
-const documentationUrlsFor = (assertion: DocumentationAssertion): URL[] =>
-  [...documentationExpectations.entries()]
-    .filter(([, assertions]) => assertions.includes(assertion))
-    .map(([documentationUrl]) => documentationUrl)
+const documentationUrlsFor = (assertion: DocumentationAssertion): Array<URL> =>
+  [...documentationExpectations.entries()].flatMap(([url, assertions]) =>
+    assertions.includes(assertion) ? [url] : []
+  )
 
 const documentationUrlFor = (assertion: DocumentationAssertion): URL => {
   const urls = documentationUrlsFor(assertion)

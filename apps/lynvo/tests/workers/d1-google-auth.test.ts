@@ -99,7 +99,7 @@ describe("google id token validation", () => {
   const baseClaims = {
     iss: "https://accounts.google.com",
     aud: CLIENT_ID,
-    exp: NOW / 1000 + 3_600,
+    exp: NOW / 1000 + 3600,
     sub: "google-subject-1",
     email: "user@example.com",
     email_verified: true,

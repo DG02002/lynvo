@@ -1,8 +1,8 @@
-import {
-  createPlayableNode,
-  type PlayableNode,
-  type MediaNode,
-  type RangeRequestCapability,
+import { createPlayableNode } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PlayableNode,
+  MediaNode,
+  RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 interface SourcePlayableNodeOptions {
@@ -68,8 +68,8 @@ export const createSourcePlayableNode = ({
 }
 
 export const createSourceFolderNodes = (
-  items: readonly SourceFolderNodeInput[]
-): MediaNode[] =>
+  items: ReadonlyArray<SourceFolderNodeInput>
+): Array<MediaNode> =>
   items.map((item): MediaNode => {
     if (item.kind === "folder") {
       return {

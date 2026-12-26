@@ -7,7 +7,7 @@ export interface GalleryGroup {
   readonly displayTitle: string
   readonly artworkRequest?: MediaArtworkRequest
   readonly lastAddedAt: number
-  readonly items: readonly LinkListItem[]
+  readonly items: ReadonlyArray<LinkListItem>
 }
 
 declare global {

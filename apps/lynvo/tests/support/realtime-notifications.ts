@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 
 import { dataChangedRequestSchema } from "../../shared/realtime-messages"
+import { testBindings } from "./bindings"
 
 export interface DataChangedDelivery {
   readonly userId: string
@@ -8,13 +9,15 @@ export interface DataChangedDelivery {
 }
 
 export const createDataChangedRecorder = () => {
-  const deliveries: DataChangedDelivery[] = []
+  const deliveries: Array<DataChangedDelivery> = []
   // SAFETY: The owned-write tests use only getByName(...).fetch(...) to record data-changed notifications.
   const realtime = {
     getByName: (userId: string) => ({
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         const request =
-          input instanceof Request ? input : new Request(input, init)
+          typeof input !== "string" && "url" in input
+            ? input
+            : new Request(input, init)
         const body = Schema.decodeUnknownSync(dataChangedRequestSchema)(
           await request.json()
         )
@@ -22,6 +25,9 @@ export const createDataChangedRecorder = () => {
         return Response.json({ deliveredSocketCount: 1 })
       },
     }),
-  } as DurableObjectNamespace
-  return { realtime, deliveries }
+  }
+  return {
+    realtime: testBindings({ USER_REALTIME_ROOM: realtime }).USER_REALTIME_ROOM,
+    deliveries,
+  }
 }

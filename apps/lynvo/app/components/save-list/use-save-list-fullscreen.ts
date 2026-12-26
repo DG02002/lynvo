@@ -9,10 +9,19 @@ interface SaveListLocationState {
 }
 
 export const getSaveListScrollPosition = (
-  state: SaveListLocationState | null | undefined
+  state: unknown
 ): number | undefined => {
-  const scrollPosition = state?.lynvoSaveListScrollPosition
-  return Number.isFinite(scrollPosition) ? scrollPosition : undefined
+  if (
+    !state ||
+    typeof state !== "object" ||
+    !("lynvoSaveListScrollPosition" in state)
+  ) {
+    return undefined
+  }
+  const scrollPosition = state.lynvoSaveListScrollPosition
+  return typeof scrollPosition === "number" && Number.isFinite(scrollPosition)
+    ? scrollPosition
+    : undefined
 }
 
 export const createSaveListScrollLocationState = (
@@ -22,13 +31,13 @@ export const createSaveListScrollLocationState = (
 })
 
 /** The saved-list page a folder was opened from, so Back returns there. */
-export const getSaveListReturnTo = (
-  state: SaveListLocationState | null | undefined
-): string | undefined => {
+export const getSaveListReturnTo = (state: unknown): string | undefined => {
   // SAFETY: history state is untrusted navigation input, decoded here at its
   // boundary like every other external value.
   const decoded = Schema.decodeUnknownResult(Schema.String)(
-    state?.lynvoSaveListReturnTo
+    state && typeof state === "object" && "lynvoSaveListReturnTo" in state
+      ? state.lynvoSaveListReturnTo
+      : undefined
   )
   if (Result.isFailure(decoded)) {
     return undefined

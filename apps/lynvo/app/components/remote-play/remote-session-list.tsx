@@ -28,7 +28,7 @@ export const RemoteSessionList = ({
   onSelect,
   onSearchAgain,
 }: {
-  sessions: RemoteSession[]
+  sessions: Array<RemoteSession>
   loading: boolean
   hasError: boolean
   activeSessionId: string | null

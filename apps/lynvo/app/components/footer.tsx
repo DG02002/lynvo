@@ -11,10 +11,10 @@ interface FooterLink {
   to: string
 }
 
-const footerColumns: readonly {
+const footerColumns: ReadonlyArray<{
   heading: string
-  links: readonly FooterLink[]
-}[] = [
+  links: ReadonlyArray<FooterLink>
+}> = [
   {
     heading: "Product",
     links: [
@@ -75,7 +75,7 @@ const FooterLinkGroup = ({
   links,
 }: {
   heading: string
-  links: readonly FooterLink[]
+  links: ReadonlyArray<FooterLink>
 }) => {
   const viewTransition = useViewTransition()
   const headingId = useId()

@@ -13,8 +13,8 @@ import {
   useNavigate,
   useNavigationType,
   NavigationType,
-  type BlockerFunction,
 } from "react-router"
+import type { BlockerFunction } from "react-router"
 
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { toLinkViewModel } from "~/features/links/link-view-models"
@@ -31,8 +31,8 @@ import { createFolderPathSearch, parseFolderPath } from "./folder-path-url"
 import {
   getLinksAtFolderPath,
   resolveFolderPath,
-  type FolderLevel,
 } from "./save-list-browser-model"
+import type { FolderLevel } from "./save-list-browser-model"
 import {
   areFolderIdsEqual,
   useFinderFolderHistory,
@@ -52,21 +52,10 @@ const getFolderScrollStorageKey = (savedLinkId: string) =>
 const getLegacyFolderPathStorageKey = (savedLinkId: string) =>
   `lynvo:save-folder-path:${savedLinkId}`
 
-const areFolderPathsEqual = (
-  firstPath: FolderLevel[],
-  secondPath: FolderLevel[]
-) =>
-  firstPath.length === secondPath.length &&
-  firstPath.every(
-    (folder, index) =>
-      folder.id === secondPath[index]?.id &&
-      folder.label === secondPath[index]?.label
-  )
-
 const isFolderPathResolutionPending = (
   item: LinkViewItem,
-  itemRootLinks: ExtractedLink[],
-  folderIds: string[]
+  itemRootLinks: Array<ExtractedLink>,
+  folderIds: Array<string>
 ) =>
   folderIds.length > 0 &&
   itemRootLinks.length === 0 &&
@@ -77,8 +66,10 @@ const isFolderPathResolutionPending = (
 // through single-folder levels so the view opens on real content. A node
 // qualifies through canExpand (folder with loaded children); mirror-classified
 // resolvables with children are still navigable content.
-const getSingleFolderDescendPath = (links: ExtractedLink[]): FolderLevel[] => {
-  const descendedPath: FolderLevel[] = []
+const getSingleFolderDescendPath = (
+  links: Array<ExtractedLink>
+): Array<FolderLevel> => {
+  const descendedPath: Array<FolderLevel> = []
   let currentLinks = links
   while (currentLinks.length === 1) {
     const [onlyLink] = currentLinks
@@ -98,8 +89,8 @@ const getSingleFolderDescendPath = (links: ExtractedLink[]): FolderLevel[] => {
 // must not surface them again one level at a time: when a step up would land
 // strictly inside the auto-descended chain, back leaves the saved link.
 const isAutoDescendedWrapperLevel = (
-  path: readonly FolderLevel[],
-  autoDescendPath: readonly FolderLevel[]
+  path: ReadonlyArray<FolderLevel>,
+  autoDescendPath: ReadonlyArray<FolderLevel>
 ) =>
   path.length < autoDescendPath.length &&
   path.every((folder, index) => folder.id === autoDescendPath[index]?.id)
@@ -132,26 +123,29 @@ export const useFinderBrowserState = ({
     () => parseFolderPath(location.search),
     [location.search]
   )
-  const [rootLinks, setRootLinks] = useState(() => itemRootLinks)
+  const [tree, setTree] = useState({
+    source: itemRootLinks,
+    links: itemRootLinks,
+    initialKey: location.key,
+  })
+  if (tree.source !== itemRootLinks) {
+    setTree({
+      source: itemRootLinks,
+      links: itemRootLinks,
+      initialKey: location.key,
+    })
+  }
+  const rootLinks = tree.links
+  const setRootLinks = (links: Array<ExtractedLink>) =>
+    setTree((current) => ({ ...current, links }))
   const autoDescendPath = useMemo(
     () => getSingleFolderDescendPath(rootLinks),
     [rootLinks]
   )
-  const initialFolderPath = useMemo(
-    () =>
-      parsedFolderPath.hasSearchParam
-        ? resolveFolderPath(itemRootLinks, parsedFolderPath.ids)
-        : getSingleFolderDescendPath(itemRootLinks),
-    [itemRootLinks, parsedFolderPath]
-  )
-  const [folderPath, setFolderPath] = useState<FolderLevel[]>(initialFolderPath)
-  const [forwardFolderPaths, setForwardFolderPaths] = useState<FolderLevel[][]>(
-    []
-  )
+  const [forwardFolderPaths, setForwardFolderPaths] = useState<
+    Array<Array<FolderLevel>>
+  >([])
   const contentRef = useRef<HTMLDivElement>(null)
-  const shouldAutoDescendRef = useRef(
-    !parsedFolderPath.hasSearchParam && initialFolderPath.length > 0
-  )
   const {
     previousFolderIds,
     forwardFolderIds: historyForwardFolderIds,
@@ -166,9 +160,10 @@ export const useFinderBrowserState = ({
     () => resolveFolderPath(rootLinks, parsedFolderPath.ids),
     [parsedFolderPath.ids, rootLinks]
   )
-  const visibleFolderPath = parsedFolderPath.hasSearchParam
-    ? urlFolderPath
-    : folderPath
+  const visibleFolderPath =
+    !parsedFolderPath.hasSearchParam && tree.initialKey === location.key
+      ? autoDescendPath
+      : urlFolderPath
   const currentLinks = useMemo(
     () => getLinksAtFolderPath(rootLinks, visibleFolderPath),
     [rootLinks, visibleFolderPath]
@@ -182,11 +177,11 @@ export const useFinderBrowserState = ({
   })
 
   const applyFolderNavigation = (
-    nextFolderPath: FolderLevel[],
+    nextFolderPath: Array<FolderLevel>,
     replace: boolean
   ) => {
     const currentLocation = locationRef.current
-    setFolderPath(nextFolderPath)
+    const state: unknown = currentLocation.state
     const nextSearch = createFolderPathSearch(
       currentLocation.search,
       nextFolderPath
@@ -205,7 +200,7 @@ export const useFinderBrowserState = ({
       {
         preventScrollReset: true,
         replace,
-        state: currentLocation.state,
+        state,
       }
     )
   }
@@ -213,81 +208,20 @@ export const useFinderBrowserState = ({
   // Effect-only wrapper: delegates through the effect-event ref. User-event
   // paths call applyFolderNavigation directly.
   const navigateToFolderPath = useEffectEvent(
-    (nextFolderPath: FolderLevel[], replace: boolean) =>
+    (nextFolderPath: Array<FolderLevel>, replace: boolean) =>
       applyFolderNavigation(nextFolderPath, replace)
   )
 
-  // The URL is authoritative for a deep link and for browser POP navigations.
-  // The local state only covers the initial auto-descended view before its
-  // replace navigation has committed.
   useEffect(() => {
-    if (parsedFolderPath.hasSearchParam) {
-      if (
-        isFolderPathResolutionPending(item, itemRootLinks, parsedFolderPath.ids)
-      ) {
-        return
-      }
-      // The router can change the folder independently of local navigation.
-      // oxlint-disable-next-line react/set-state-in-effect
-      setFolderPath((currentFolderPath) =>
-        areFolderPathsEqual(currentFolderPath, urlFolderPath)
-          ? currentFolderPath
-          : urlFolderPath
-      )
+    if (
+      isFolderPathResolutionPending(item, itemRootLinks, parsedFolderPath.ids)
+    ) {
       return
     }
-
-    if (shouldAutoDescendRef.current) {
-      return
+    if (parsedFolderPath.hasSearchParam || visibleFolderPath.length > 0) {
+      navigateToFolderPath(visibleFolderPath, true)
     }
-
-    setFolderPath((currentFolderPath) =>
-      currentFolderPath.length === 0 ? currentFolderPath : []
-    )
-  }, [item, itemRootLinks, parsedFolderPath, urlFolderPath])
-
-  useEffect(() => {
-    if (!parsedFolderPath.hasSearchParam && !shouldAutoDescendRef.current) {
-      const descendedPath = getSingleFolderDescendPath(itemRootLinks)
-      if (descendedPath.length > 0) {
-        shouldAutoDescendRef.current = true
-        // Keep the incoming Saved link and its initial folder in sync.
-        // oxlint-disable-next-line react/set-state-in-effect
-        setFolderPath((currentFolderPath) => {
-          if (currentFolderPath.length > 0) {
-            return currentFolderPath
-          }
-          return descendedPath
-        })
-      }
-    }
-    setRootLinks(itemRootLinks)
-    // Deliberately tracks only itemRootLinks: re-running when the URL folder
-    // param appears or disappears would reset rootLinks to the initial items
-    // and discard links resolved by unresolved item expansion.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
-  }, [itemRootLinks])
-
-  useEffect(() => {
-    if (parsedFolderPath.hasSearchParam) {
-      if (
-        isFolderPathResolutionPending(item, itemRootLinks, parsedFolderPath.ids)
-      ) {
-        return
-      }
-
-      // Canonicalizing a deep link updates local navigation and the router.
-      // oxlint-disable-next-line react/set-state-in-effect
-      navigateToFolderPath(urlFolderPath, true)
-      return
-    }
-
-    if (!shouldAutoDescendRef.current || folderPath.length === 0) {
-      return
-    }
-    shouldAutoDescendRef.current = false
-    navigateToFolderPath(folderPath, true)
-  }, [folderPath, item, itemRootLinks, parsedFolderPath, urlFolderPath])
+  }, [item, itemRootLinks, parsedFolderPath, visibleFolderPath])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -309,7 +243,6 @@ export const useFinderBrowserState = ({
 
   const beginFolderNavigation = () => {
     rememberScrollPosition()
-    shouldAutoDescendRef.current = false
   }
 
   const resetFolderNavigation = () => {
@@ -317,7 +250,7 @@ export const useFinderBrowserState = ({
     beginFolderNavigation()
   }
 
-  const queueForwardFolderPath = (folderPathToQueue: FolderLevel[]) => {
+  const queueForwardFolderPath = (folderPathToQueue: Array<FolderLevel>) => {
     setForwardFolderPaths((currentForwardFolderPaths) => [
       folderPathToQueue,
       ...currentForwardFolderPaths,
@@ -331,7 +264,7 @@ export const useFinderBrowserState = ({
     )
   }
 
-  const navigateToFallbackParent = (currentFolderPath: FolderLevel[]) => {
+  const navigateToFallbackParent = (currentFolderPath: Array<FolderLevel>) => {
     beginFolderNavigation()
     queueForwardFolderPath(currentFolderPath)
     applyFolderNavigation(currentFolderPath.slice(0, -1), true)
@@ -353,7 +286,6 @@ export const useFinderBrowserState = ({
       areFolderIdsEqual(previousFolderIds, parentFolderIds)
     ) {
       beginFolderNavigation()
-      setFolderPath(parentFolderPath)
       void navigate(-1)
       return
     }
@@ -384,10 +316,17 @@ export const useFinderBrowserState = ({
 
   useEffect(() => {
     if (folderExitBlocker.state === "blocked") {
-      // The router reports a blocked POP after the user initiates it.
-      // oxlint-disable-next-line react/set-state-in-effect
-      handleBlockedFolderExit()
+      let active = true
+      queueMicrotask(() => {
+        if (active) {
+          handleBlockedFolderExit()
+        }
+      })
+      return () => {
+        active = false
+      }
     }
+    return undefined
   }, [folderExitBlocker.state])
 
   const hasBrowserFolderForward =
@@ -396,13 +335,6 @@ export const useFinderBrowserState = ({
   const navigateToNextFolder = () => {
     if (historyForwardFolderIds) {
       resetFolderNavigation()
-      const nextFolderPath = resolveFolderPath(
-        rootLinks,
-        historyForwardFolderIds
-      )
-      if (nextFolderPath.length === historyForwardFolderIds.length) {
-        setFolderPath(nextFolderPath)
-      }
       void navigate(1)
       return
     }
@@ -431,7 +363,10 @@ export const useFinderBrowserState = ({
     navigateToNextFolder,
   })
 
-  const openFolder = async (link: ExtractedLink, targetPath: FolderLevel[]) => {
+  const openFolder = async (
+    link: ExtractedLink,
+    targetPath: Array<FolderLevel>
+  ) => {
     const folderOpenRequest = ++folderOpenRequestRef.current
     const openedFromLocationKey = locationRef.current.key
     resetHorizontalGesture()

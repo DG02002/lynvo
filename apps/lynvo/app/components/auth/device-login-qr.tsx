@@ -1,6 +1,6 @@
 import { Refresh01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { Button } from "~/components/ui/button"
 import { useAsyncResource } from "~/hooks/use-async-resource"
@@ -13,8 +13,8 @@ import {
   claimDeviceExchange,
   finalizeDeviceExchangeOverHttp,
   readDeviceCodeStatus,
-  type DeviceCodeStatus,
 } from "./device-auth-http"
+import type { DeviceCodeStatus } from "./device-auth-http"
 import { createDeviceCode } from "./device-code"
 import { deviceAuthCopy } from "./device-copy"
 import { QrCode } from "./qr-code"
@@ -66,7 +66,6 @@ const INITIAL_DEVICE_LOGIN_STATE: DeviceLoginState = {
   hasSignedIn: false,
 }
 
-// oxlint-disable-next-line typescript/consistent-return -- The switch is exhaustive over DeviceLoginAction; strictNullChecks (TS2366) proves the fall-through is unreachable, so no path implicitly returns undefined.
 const reduceDeviceLoginState = (
   state: DeviceLoginState,
   action: DeviceLoginAction
@@ -103,6 +102,8 @@ const reduceDeviceLoginState = (
         isGenerating: false,
         hasSignedIn: false,
       }
+    default:
+      throw new Error("Unexpected dialog action")
   }
 }
 

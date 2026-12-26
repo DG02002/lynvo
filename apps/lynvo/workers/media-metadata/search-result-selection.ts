@@ -47,7 +47,7 @@ const tokenMatches = (queryToken: string, candidateToken: string): boolean =>
 
 const scoreSearchResultTitleText = (
   normalizedQuery: string,
-  queryTokens: readonly string[],
+  queryTokens: ReadonlyArray<string>,
   title: string
 ): number => {
   const normalizedTitle = normalizeMediaTitle(title)
@@ -76,15 +76,15 @@ const scoreSearchResultTitleText = (
 
 const scoreSearchResult = (
   normalizedQuery: string,
-  queryTokens: readonly string[],
+  queryTokens: ReadonlyArray<string>,
   result: TmdbSearchResult
 ): number =>
   Math.max(
-    ...[result.title, result.originalTitle]
-      .filter((title): title is string => Boolean(title))
-      .map((title) =>
-        scoreSearchResultTitleText(normalizedQuery, queryTokens, title)
-      )
+    ...[result.title, result.originalTitle].flatMap((title) =>
+      title
+        ? [scoreSearchResultTitleText(normalizedQuery, queryTokens, title)]
+        : []
+    )
   )
 
 /**
@@ -115,7 +115,7 @@ export const scoreSearchResultTitle = (
  */
 export const selectBestSearchResult = (
   query: string,
-  results: readonly TmdbSearchResult[],
+  results: ReadonlyArray<TmdbSearchResult>,
   options: { readonly requireExactTitleMatch?: boolean } = {}
 ): TmdbSearchResult | undefined => {
   const normalizedQuery = normalizeMediaTitle(query)
@@ -124,7 +124,7 @@ export const selectBestSearchResult = (
     return undefined
   }
   let bestScore = 0
-  let topResults: readonly TmdbSearchResult[] = []
+  let topResults: ReadonlyArray<TmdbSearchResult> = []
   for (const result of results) {
     const score = scoreSearchResult(normalizedQuery, queryTokens, result)
     if (score > bestScore && (!options.requireExactTitleMatch || score === 1)) {
@@ -155,12 +155,12 @@ export const selectBestSearchResult = (
   return topResultsWithYears[0] ?? topResults[0]
 }
 
-const toTokenList = (value: string): readonly string[] =>
+const toTokenList = (value: string): ReadonlyArray<string> =>
   normalizeMediaTitle(value).split(" ").filter(Boolean)
 
 const doAllTokensMatch = (
-  leftTokens: readonly string[],
-  rightTokens: readonly string[]
+  leftTokens: ReadonlyArray<string>,
+  rightTokens: ReadonlyArray<string>
 ): boolean =>
   leftTokens.length > 0 &&
   leftTokens.every((leftToken) =>
@@ -175,7 +175,7 @@ const doAllTokensMatch = (
  */
 export const selectLeadingTitleMatch = (
   query: string,
-  results: readonly TmdbSearchResult[]
+  results: ReadonlyArray<TmdbSearchResult>
 ): TmdbSearchResult | undefined => {
   const queryTokens = toTokenList(query)
   let bestResult: TmdbSearchResult | undefined
@@ -231,7 +231,7 @@ const GENERIC_EPISODE_LABEL_WORDS = new Set([
  * Digits are dropped from each word first, so "Ep3" reads as the generic
  * label "Ep" rather than a distinctive word.
  */
-const distinctiveWords = (normalizedTitle: string): readonly string[] =>
+const distinctiveWords = (normalizedTitle: string): ReadonlyArray<string> =>
   normalizedTitle
     .split(" ")
     .map((word) => word.replaceAll(/\d/g, ""))
@@ -266,7 +266,7 @@ export const selectEpisodeByTitle = <
   Episode extends { readonly title: string },
 >(
   episodeTitle: string,
-  episodes: readonly Episode[]
+  episodes: ReadonlyArray<Episode>
 ): Episode | undefined => {
   if (!canSearchEpisodesByTitle(episodeTitle)) {
     return undefined

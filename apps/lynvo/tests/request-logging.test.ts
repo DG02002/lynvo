@@ -1,4 +1,5 @@
-import { initLogger, type DrainContext } from "evlog"
+import { initLogger } from "evlog"
+import type { DrainContext } from "evlog"
 import { Hono } from "hono"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -6,12 +7,13 @@ import {
   addRequestContext,
   recordRateLimitResult,
   requestLogging,
-  type RequestLoggingEnvironment,
 } from "../workers/request-logging"
+import type { RequestLoggingEnvironment } from "../workers/request-logging"
 import { responseSecurityHeaders } from "../workers/response-security-headers"
+import { testBindings } from "./support/bindings"
 
 // SAFETY: Request logging only reads the release and environment fields supplied here.
-const environment = {
+const environment = testBindings({
   ENVIRONMENT: "test",
   SERVICE_VERSION: "1.2.3",
   COMMIT_HASH: "abc123",
@@ -20,7 +22,7 @@ const environment = {
     tag: "",
     timestamp: "2026-07-11T00:00:00.000Z",
   },
-} as Env
+})
 
 beforeAll(() => {
   initLogger({ env: { service: "lynvo" }, silent: true })
@@ -28,7 +30,7 @@ beforeAll(() => {
 
 describe("request logging", () => {
   it("emits one context-rich evlog event and preserves request IDs", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<RequestLoggingEnvironment>()
     app.use(
       "*",
@@ -72,7 +74,7 @@ describe("request logging", () => {
   })
 
   it("emits a WebSocket upgrade without reusing the sealed logger", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
 
     try {
@@ -121,12 +123,14 @@ describe("request logging", () => {
   })
 
   it("completes expected failures with canonical diagnostic fields", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<RequestLoggingEnvironment>()
     app.use(
       "*",
       requestLogging({
-        drain: (context) => drained.push(context),
+        drain: (context) => {
+          drained.push(context)
+        },
       })
     )
     app.get("/limited", (context) =>
@@ -166,18 +170,20 @@ describe("request logging", () => {
   })
 
   it("records the retry-after duration for limited requests", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<RequestLoggingEnvironment>()
     app.use(
       "*",
       requestLogging({
-        drain: (context) => drained.push(context),
+        drain: (context) => {
+          drained.push(context)
+        },
       })
     )
     app.get("/limited", (context) => {
       recordRateLimitResult(
         context,
-        { status: "limited", expiresAt: Date.now() + 7_000 },
+        { status: "limited", expiresAt: Date.now() + 7000 },
         7
       )
       return context.text("Too many requests", 429)
@@ -195,9 +201,16 @@ describe("request logging", () => {
   })
 
   it("redacts secrets and raw user content before adding domain fields", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<RequestLoggingEnvironment>()
-    app.use("*", requestLogging({ drain: (context) => drained.push(context) }))
+    app.use(
+      "*",
+      requestLogging({
+        drain: (context) => {
+          drained.push(context)
+        },
+      })
+    )
     app.post("/safe-event", (context) => {
       addRequestContext(context, {
         operation: "redaction_check",
@@ -251,12 +264,14 @@ describe("request logging", () => {
   })
 
   it("finalizes route exceptions handled as failure responses", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<RequestLoggingEnvironment>()
     app.use(
       "*",
       requestLogging({
-        drain: (context) => drained.push(context),
+        drain: (context) => {
+          drained.push(context)
+        },
       })
     )
     app.get("/throws", () => {

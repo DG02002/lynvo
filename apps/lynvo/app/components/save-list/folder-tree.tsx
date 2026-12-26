@@ -17,18 +17,18 @@ import type { ExtractedLink } from "~/features/links/types"
 import { cn } from "~/lib/utils"
 
 import { SaveListRowIcon } from "./media-list-row"
-import {
-  getFolderIcon,
-  getFolderVisualState,
-  type FolderLevel,
-} from "./save-list-browser-model"
+import { getFolderIcon, getFolderVisualState } from "./save-list-browser-model"
+import type { FolderLevel } from "./save-list-browser-model"
 
 interface FolderTreeProps {
   readonly rootLabel: string
-  readonly folderPath: readonly FolderLevel[]
-  readonly links: readonly ExtractedLink[]
+  readonly folderPath: ReadonlyArray<FolderLevel>
+  readonly links: ReadonlyArray<ExtractedLink>
   readonly onSelectRoot: () => void
-  readonly onSelectFolder: (link: ExtractedLink, path: FolderLevel[]) => void
+  readonly onSelectFolder: (
+    link: ExtractedLink,
+    path: Array<FolderLevel>
+  ) => void
 }
 
 interface MobileFolderTreeToggleProps {
@@ -79,8 +79,8 @@ export const FolderTree = ({
   onSelectFolder,
 }: FolderTreeProps) => {
   const renderFolders = (
-    folderLinks: readonly ExtractedLink[],
-    parentPath: FolderLevel[]
+    folderLinks: ReadonlyArray<ExtractedLink>,
+    parentPath: Array<FolderLevel>
   ) => {
     const visibleFolderLinks =
       sortMediaNodes(folderLinks).filter(isVisibleTreeFolder)

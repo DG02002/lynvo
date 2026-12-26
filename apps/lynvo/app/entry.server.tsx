@@ -1,10 +1,7 @@
 import { isbot } from "isbot"
 import { renderToReadableStream } from "react-dom/server"
-import {
-  ServerRouter,
-  type EntryContext,
-  type RouterContextProvider,
-} from "react-router"
+import { ServerRouter } from "react-router"
+import type { EntryContext, RouterContextProvider } from "react-router"
 
 import { CLIENT_PROFILE_BOOTSTRAP_SCRIPT } from "~/lib/client-profile"
 import { createContentSecurityPolicy } from "~/lib/content-security-policy"

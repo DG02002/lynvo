@@ -1,5 +1,6 @@
 import { ModernTvIcon, SmartPhone02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 import { useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
@@ -47,7 +48,7 @@ export interface UserSession {
 }
 
 interface ActiveSessionsViewProps {
-  sessions: readonly UserSession[]
+  sessions: ReadonlyArray<UserSession>
   busy: string | null
   onRevokeSession: (sessionId: string) => Promise<void>
   onRevokeAllSessions: () => void
@@ -84,7 +85,7 @@ const formatSessionDate = (lastActiveAt: number) =>
     })
     .replace(",", " at")
 
-const orderSessions = (sessions: readonly UserSession[]) =>
+const orderSessions = (sessions: ReadonlyArray<UserSession>) =>
   sessions.toSorted(
     (left, right) =>
       Number(Boolean(right.isCurrent)) - Number(Boolean(left.isCurrent)) ||

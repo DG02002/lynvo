@@ -14,7 +14,7 @@ export interface ExtractedLink {
   id?: string
   badge?: string
   type?: "file" | "folder"
-  children?: ExtractedLink[]
+  children?: Array<ExtractedLink>
   childrenResolved?: boolean
   rangeRequest?: RangeRequestCapability
   expiry?: number // Timestamp when the link expires
@@ -60,7 +60,7 @@ export interface LinkMetadata {
   schemaVersion: 3
   source: Record<string, JsonValue>
   extraction: {
-    extractedLinks: ExtractedLink[]
+    extractedLinks: Array<ExtractedLink>
     extractedAt?: number
     /** Set when the user confirms a manual link selection. Refreshes and
         later server extraction updates preserve it; the item menu can reopen
@@ -68,11 +68,11 @@ export interface LinkMetadata {
     selectionFinalized?: boolean
   }
   playback: {
-    openedUrls: string[]
-    resolvedMirrors?: Record<string, ExtractedLink[]> // unresolved item URL → mirrors
+    openedUrls: Array<string>
+    resolvedMirrors?: Record<string, Array<ExtractedLink>> // unresolved item URL → mirrors
   }
   /** Bounded, newest-last record of Plugin Server communication. */
-  debugLog?: LinkDebugLogEntry[]
+  debugLog?: Array<LinkDebugLogEntry>
   /** Authoritative artwork identity; by-id lookups never re-guess. */
   artwork?: MediaArtworkIdentity
 }

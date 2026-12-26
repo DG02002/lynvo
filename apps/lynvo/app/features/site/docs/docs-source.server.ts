@@ -9,8 +9,8 @@ import type { DocsLoaderData, DocsRouteParams } from "./docs-section-routes"
 import {
   getDeveloperDocsRedirectSlugForSection,
   getDocumentationContentPath,
-  type DocumentationSectionKey,
 } from "./docs-sections"
+import type { DocumentationSectionKey } from "./docs-sections"
 
 const rawContentModules = import.meta.glob<string>("./**/*.mdx", {
   eager: true,
@@ -43,7 +43,7 @@ const getRawContent = (path: string) => {
 interface DocumentationPageSource {
   sourcePath: string
   content: string
-  headings: readonly DocumentationHeading[]
+  headings: ReadonlyArray<DocumentationHeading>
 }
 
 const resolveLinkTarget = (destinationPath: string) =>
@@ -87,7 +87,7 @@ const getDocumentationPageSource = (
 const validateDocumentationLink = (
   destination: string,
   source: DocumentationPageSource,
-  headingsByPage: ReadonlyMap<string, readonly DocumentationHeading[]>
+  headingsByPage: ReadonlyMap<string, ReadonlyArray<DocumentationHeading>>
 ) => {
   if (
     !destination.startsWith("/docs") &&
@@ -104,7 +104,7 @@ const validateDocumentationLink = (
   const isHeadingLink = destinationPath.length === 0
   const targetSection = resolveLinkTarget(destinationPath)
   const destinationSlug = destinationPath.split("/").at(-1)
-  let targetHeadings: readonly DocumentationHeading[] | undefined
+  let targetHeadings: ReadonlyArray<DocumentationHeading> | undefined
 
   if (!isSectionHome) {
     if (isHeadingLink) {
@@ -140,8 +140,8 @@ const validateDocumentationLink = (
 }
 
 const validateDocumentationSources = () => {
-  const headingsByPage = new Map<string, readonly DocumentationHeading[]>()
-  const pageSources: DocumentationPageSource[] = []
+  const headingsByPage = new Map<string, ReadonlyArray<DocumentationHeading>>()
+  const pageSources: Array<DocumentationPageSource> = []
 
   for (const section of docsCatalog.sections) {
     const pages = docsCatalog
@@ -208,7 +208,7 @@ export const withDocumentationLastModified = async (
   parameters: DocsRouteParams
 ) => {
   const loaderData = await loader(parameters)
-  if (loaderData instanceof Response || !loaderData.slug) {
+  if (!("slug" in loaderData) || !loaderData.slug) {
     return loaderData
   }
 

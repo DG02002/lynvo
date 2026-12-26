@@ -2,10 +2,10 @@ import type {
   MediaNode,
   ExtractSuccessResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import * as cheerio from "cheerio"
+import { load } from "cheerio"
 
 export const decodeExtractionText = (value: string): string =>
-  cheerio.load(value, undefined, false).text()
+  load(value, undefined, false).text()
 
 const normalizeNodeText = (node: MediaNode): MediaNode => {
   const normalized = { ...node, label: decodeExtractionText(node.label) }

@@ -18,7 +18,7 @@ const file = (label: string, size?: string): ExtractedLink => ({
 
 const folder = (
   label: string,
-  children: ExtractedLink[] = [],
+  children: Array<ExtractedLink> = [],
   size?: string
 ): ExtractedLink => ({
   id: `folder-${label}`,
@@ -31,7 +31,7 @@ const folder = (
   size,
 })
 
-const labelsOf = (links: readonly ExtractedLink[]) =>
+const labelsOf = (links: ReadonlyArray<ExtractedLink>) =>
   links.map((link) => link.label)
 
 describe("sortMediaNodes", () => {

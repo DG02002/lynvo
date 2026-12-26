@@ -10,8 +10,8 @@ import {
 } from "../workers/constants"
 
 const storageSettingsSnapshot = () => ({
-  enforcedBytes: 1_024,
-  linkBytes: 1_024,
+  enforcedBytes: 1024,
+  linkBytes: 1024,
   pluginServerBytes: 0,
   pluginDomainBytes: 0,
   profileBytes: 0,
@@ -19,7 +19,7 @@ const storageSettingsSnapshot = () => ({
   averageLinkBytes: 512,
   storageLimitBytes: USER_STORAGE_LIMIT_BYTES,
   storageWarningBytes: USER_STORAGE_WARNING_BYTES,
-  linkLimitBytes: 4_096,
+  linkLimitBytes: 4096,
   retentionDays: 30,
   retentionDayOptions: [7, 15, 30],
   defaultRetentionDays: 30,
@@ -27,10 +27,10 @@ const storageSettingsSnapshot = () => ({
 })
 
 const getRequestUrl = (input: RequestInfo | URL) => {
-  if (input instanceof Request) {
+  if (typeof input !== "string" && "url" in input) {
     return input.url
   }
-  return input instanceof URL ? input.href : input
+  return typeof input !== "string" ? input.href : input
 }
 
 describe("Storage settings browser data", () => {
@@ -109,7 +109,8 @@ describe("Storage settings browser data", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = input instanceof Request ? input : undefined
+        const request =
+          typeof input !== "string" && "url" in input ? input : undefined
         const url = new URL(getRequestUrl(input), "https://lynvo.test")
         const method = init?.method ?? request?.method ?? "GET"
         requestedOperations.push(`${method} ${url.pathname}`)

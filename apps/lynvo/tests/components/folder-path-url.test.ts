@@ -55,7 +55,7 @@ describe("folder path URL helpers", () => {
   })
 
   it("resolves only the valid prefix of a stale path", () => {
-    const links: ExtractedLink[] = [
+    const links: Array<ExtractedLink> = [
       {
         id: "folder-one",
         url: "https://media.example/folder-one",

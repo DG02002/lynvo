@@ -1,6 +1,7 @@
 import { Context, Effect } from "effect"
 import { initLogger } from "evlog"
-import { Hono, type MiddlewareHandler } from "hono"
+import { Hono } from "hono"
+import type { MiddlewareHandler } from "hono"
 import { createRequestHandler, RouterContextProvider } from "react-router"
 
 import { handler as apiHandler } from "../app/lib/effect/api/server"
@@ -52,8 +53,8 @@ import {
   addRequestContext,
   recordRateLimitResult,
   requestLogging,
-  type RequestLoggingEnvironment,
 } from "./request-logging"
+import type { RequestLoggingEnvironment } from "./request-logging"
 import {
   applyResponseSecurityHeaders,
   responseSecurityHeaders,
@@ -115,7 +116,7 @@ const effectMutationRateLimit =
     })
     const retryAfterSeconds =
       result.status === "limited" && result.expiresAt !== undefined
-        ? Math.max(1, Math.ceil((result.expiresAt - Date.now()) / 1_000))
+        ? Math.max(1, Math.ceil((result.expiresAt - Date.now()) / 1000))
         : undefined
     recordRateLimitResult(context, result, retryAfterSeconds)
 
@@ -210,7 +211,7 @@ app.post("/api/auth/device/code", async (context) => {
     )
   }
   const deviceName = await readDeviceCodeRequestName(context)
-  if (deviceName instanceof Response) {
+  if (typeof deviceName !== "string") {
     return deviceName
   }
   const rateLimitResult = await checkAuthenticationRateLimit({
@@ -546,6 +547,6 @@ app.all("*", async (context) => {
 })
 
 export default {
-  fetch: (request, env, context) => app.fetch(request, env, context),
+  fetch: (request: Request, env, context) => app.fetch(request, env, context),
   scheduled,
 } satisfies ExportedHandler<Env>

@@ -50,9 +50,9 @@ export const mergeDefinedMeta = (
 
 export const createLinkMetadata = (input: {
   meta?: MetaData
-  extractedLinks?: ExtractedLink[]
+  extractedLinks?: Array<ExtractedLink>
   previous?: LinkMetadata
-  debugLog?: LinkDebugLogEntry[]
+  debugLog?: Array<LinkDebugLogEntry>
   selectionFinalized?: boolean
 }): LinkMetadata => {
   const metadata: LinkMetadata = {

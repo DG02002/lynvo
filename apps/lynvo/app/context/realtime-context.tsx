@@ -8,7 +8,8 @@ import React, {
   useRef,
 } from "react"
 
-import { realtimeReducer, type RealtimeStatus } from "./realtime/reducer"
+import { realtimeReducer } from "./realtime/reducer"
+import type { RealtimeStatus } from "./realtime/reducer"
 import { openRealtimeSocket } from "./realtime/socket"
 
 export interface RealtimeContextValue {
@@ -32,12 +33,13 @@ export function RealtimeProvider({
   children: React.ReactNode
   user: { id: string; sessionId?: string } | null
   onSessionRevoked?: (userId: string) => void
-  onConnectionOpen?: () => void
-  onConnectionFailed?: () => void
+  onConnectionOpen?: () => void | Promise<boolean>
+  onConnectionFailed?: () => void | Promise<boolean>
   openSocket?: typeof openRealtimeSocket
 }) {
   const userId = user?.id
   const sessionId = user?.sessionId
+  const identity = useMemo(() => ({ userId, sessionId }), [userId, sessionId])
   const [state, dispatch] = useReducer(realtimeReducer, {
     status: userId ? "connecting" : "disabled",
   })
@@ -58,7 +60,8 @@ export function RealtimeProvider({
   )
 
   useEffect(() => {
-    if (!userId || globalThis.window === undefined) {
+    const accountId = identity.userId
+    if (!accountId || globalThis.window === undefined) {
       dispatch({ type: "SET_STATUS", status: "disabled" })
       return undefined
     }
@@ -68,13 +71,13 @@ export function RealtimeProvider({
       receiveMessage,
       onOpen: () => {
         incrementConnectionGeneration()
-        onConnectionOpen?.()
+        void onConnectionOpen?.()
       },
       onSessionRevoked: () => {
-        onSessionRevoked?.(userId)
+        onSessionRevoked?.(accountId)
       },
       onConnectFailed: () => {
-        onConnectionFailed?.()
+        void onConnectionFailed?.()
       },
     })
     return () => {
@@ -88,9 +91,7 @@ export function RealtimeProvider({
     receiveMessage,
     // Reopen the socket when the server rotates the session identity, even
     // though the socket callbacks only need the account identity.
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-    sessionId,
-    userId,
+    identity,
   ])
 
   const value = useMemo(

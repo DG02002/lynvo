@@ -14,7 +14,6 @@ describe("media node interaction", () => {
     const group = mapNodeToExtractedLink({
       kind: "group",
       label: "Season",
-      mediaNodeKind: "group",
       selectable: false,
       children: [],
     })
@@ -52,6 +51,7 @@ describe("media node interaction", () => {
     const group = mapNodeToExtractedLink({
       kind: "group",
       label: "Season",
+      selectable: false,
       children: [
         { kind: "group", label: "Episodes", children: [] },
         { kind: "group", label: "Episodes", children: [] },
@@ -95,6 +95,7 @@ describe("media node interaction", () => {
     const group = mapNodeToExtractedLink({
       kind: "group",
       label: "Season",
+      selectable: false,
       children: [],
     })
     expect(getMediaNodeTargetOrUndefined(group)).toBeUndefined()

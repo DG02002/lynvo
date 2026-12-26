@@ -20,17 +20,16 @@ const getNavigationLinkStateClassName = (isCurrentPage: boolean) =>
 
 export type DocsSidebarGroup = {
   readonly group: string
-  readonly pages: readonly Pick<
-    DocumentationPage,
-    "slug" | "url" | "navLabel" | "preloadContent"
-  >[]
+  readonly pages: ReadonlyArray<
+    Pick<DocumentationPage, "slug" | "url" | "navLabel" | "preloadContent">
+  >
 }
 
 export const DocsSidebarContents = ({
   groups,
   currentSlug,
 }: {
-  groups: readonly DocsSidebarGroup[]
+  groups: ReadonlyArray<DocsSidebarGroup>
   currentSlug?: string
 }) => {
   const currentGroup = currentSlug

@@ -31,7 +31,7 @@ export const createD1OwnershipReadPause = (
         return statement
       }
       const decoratedStatement = {
-        bind(...values: unknown[]) {
+        bind(...values: Array<unknown>) {
           const bound = statement.bind(...values)
           if (values[input.bindingIndex ?? 0] !== input.rowId) {
             return bound
@@ -47,29 +47,43 @@ export const createD1OwnershipReadPause = (
             }
             return result
           }
-          const pausedStatement =
-            input.readMethod === "all"
-              ? {
-                  async all() {
-                    return await pauseRead(() => bound.all())
-                  },
-                }
-              : {
-                  async first() {
-                    return await pauseRead(() => bound.first())
-                  },
-                }
-          // SAFETY: The selected read method matches the targeted operation.
-          return pausedStatement as D1PreparedStatement
+          return new Proxy(bound, {
+            get(target, key) {
+              if (key === "all" && input.readMethod === "all") {
+                return () => pauseRead(() => target.all())
+              }
+              if (key === "first" && input.readMethod !== "all") {
+                return () => pauseRead(() => target.first())
+              }
+              throw new Error("Unexpected paused read")
+            },
+          })
         },
       }
       // SAFETY: the test wrapper only decorates prepare().bind().
-      return decoratedStatement as D1PreparedStatement
+      return new Proxy(statement, {
+        get(_target, key) {
+          if (key === "bind") {
+            return decoratedStatement.bind.bind(decoratedStatement)
+          }
+          throw new Error("Expected bind")
+        },
+      })
     },
     batch: database.batch.bind(database),
   }
   // SAFETY: public operations under test only use prepare() and batch().
-  const pausedD1 = pausedDatabase as D1Database
+  const pausedD1 = new Proxy(database, {
+    get(_target, key) {
+      if (key === "prepare") {
+        return pausedDatabase.prepare.bind(pausedDatabase)
+      }
+      if (key === "batch") {
+        return pausedDatabase.batch
+      }
+      throw new Error("Unexpected D1 method")
+    },
+  })
   return {
     database: pausedD1,
     waitForRead: async (originalPromise: Promise<unknown>): Promise<void> => {

@@ -11,6 +11,7 @@ import {
 } from "~/lib/effect/services/proxy-provider-key"
 
 import { DOCS_SEED_PROXY_KEY } from "../shared/docs-seed-constants"
+import { testBindings } from "./support/bindings"
 import { createFakeD1Database } from "./support/fake-d1"
 
 const accountResponse = (body: string, status = 200) =>
@@ -38,14 +39,14 @@ const proxyProviderRow = {
   token_algorithm: "AES-256-GCM",
   token_version: 1,
   balance_remaining: 973,
-  balance_limit: 1_000,
+  balance_limit: 1000,
   balance_checked_at: 1,
   created_at: 1,
   updated_at: 1,
 }
 
 const createVault = (ciphertextResponse: () => Response) => {
-  const vaultNames: string[] = []
+  const vaultNames: Array<string> = []
   return {
     vaultNames,
     vault: {
@@ -148,7 +149,7 @@ describe("readProxyProviderState", () => {
       provider: "scrape-do",
       hasKey: true,
       balanceRemaining: 973,
-      balanceLimit: 1_000,
+      balanceLimit: 1000,
       balanceCheckedAt: 1,
     })
   })
@@ -199,10 +200,10 @@ describe("loadRegisteredPluginServers", () => {
       Response.json({ apiKey: "legacy-proxy-token" })
     )
     // SAFETY: The extraction-context test only needs the database and credential-vault bindings.
-    const environment = {
+    const environment = testBindings({
       DB: database,
       PLUGIN_SERVER_CREDENTIAL_VAULT: vault,
-    } as Env
+    })
 
     const context = await Effect.runPromise(
       loadRegisteredPluginServers(environment, "user-1")
@@ -222,7 +223,7 @@ describe("saveProxyProviderKey", () => {
   })
 
   it("uses the docs fixture balance in no-auth development mode", async () => {
-    let insertArgs: unknown[] | undefined
+    let insertArgs: Array<unknown> | undefined
     const database = createFakeD1Database((sql, args) => {
       if (sql.includes("INSERT INTO user_proxy_providers")) {
         insertArgs = args
@@ -240,12 +241,12 @@ describe("saveProxyProviderKey", () => {
       })
     )
     // SAFETY: This test enables only the development bypass and mocks the database and credential vault.
-    const environment = {
+    const environment = testBindings({
       DB: database,
       ENVIRONMENT: "development",
       LYNVO_NO_AUTH: "true",
       PLUGIN_SERVER_CREDENTIAL_VAULT: vault,
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       saveProxyProviderKey({
@@ -259,8 +260,8 @@ describe("saveProxyProviderKey", () => {
     )
 
     expect(result).toEqual({
-      remaining: 4_210,
-      limit: 5_000,
+      remaining: 4210,
+      limit: 5000,
       dataVersion: 2,
     })
     expect(insertArgs?.slice(0, 8)).toEqual([
@@ -270,15 +271,15 @@ describe("saveProxyProviderKey", () => {
       "proxy-nonce",
       "AES-256-GCM",
       1,
-      4_210,
-      5_000,
+      4210,
+      5000,
     ])
     expect(fetchMock).not.toHaveBeenCalled()
     expect(vaultNames).toEqual(["user-1:proxy-provider:scrape-do"])
   })
 
   it("validates other tokens against Scrape.do in no-auth development mode", async () => {
-    let insertArgs: unknown[] | undefined
+    let insertArgs: Array<unknown> | undefined
     const database = createFakeD1Database((sql, args) => {
       if (sql.includes("INSERT INTO user_proxy_providers")) {
         insertArgs = args
@@ -289,7 +290,7 @@ describe("saveProxyProviderKey", () => {
       Response.json({
         IsActive: true,
         RemainingMonthlyRequest: 901,
-        MaxMonthlyRequest: 1_000,
+        MaxMonthlyRequest: 1000,
       })
     )
     vi.stubGlobal("fetch", fetchMock)
@@ -302,12 +303,12 @@ describe("saveProxyProviderKey", () => {
       })
     )
     // SAFETY: This test enables only the development bypass and mocks the database and credential vault.
-    const environment = {
+    const environment = testBindings({
       DB: database,
       ENVIRONMENT: "development",
       LYNVO_NO_AUTH: "true",
       PLUGIN_SERVER_CREDENTIAL_VAULT: vault,
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       saveProxyProviderKey({
@@ -322,7 +323,7 @@ describe("saveProxyProviderKey", () => {
 
     expect(result).toEqual({
       remaining: 901,
-      limit: 1_000,
+      limit: 1000,
       dataVersion: 2,
     })
     expect(fetchMock).toHaveBeenCalledWith(
@@ -340,12 +341,12 @@ describe("saveProxyProviderKey", () => {
       "AES-256-GCM",
       1,
       901,
-      1_000,
+      1000,
     ])
   })
 
   it("deletes the saved key when given an empty token", async () => {
-    let deleteArgs: unknown[] | undefined
+    let deleteArgs: Array<unknown> | undefined
     const database = createFakeD1Database((sql, args) => {
       if (sql.includes("DELETE FROM user_proxy_providers")) {
         deleteArgs = args
@@ -401,8 +402,8 @@ describe("refreshProxyProviderBalance", () => {
   })
 
   it("revalidates the stored account token and saves the balance", async () => {
-    let balanceUpdateArgs: unknown[] | undefined
-    let providerLookupArgs: unknown[] | undefined
+    let balanceUpdateArgs: Array<unknown> | undefined
+    let providerLookupArgs: Array<unknown> | undefined
     const database = createFakeD1Database((sql, args) => {
       if (sql.includes("FROM user_proxy_providers")) {
         providerLookupArgs = args
@@ -417,7 +418,7 @@ describe("refreshProxyProviderBalance", () => {
       Response.json({
         IsActive: true,
         RemainingMonthlyRequest: 901,
-        MaxMonthlyRequest: 1_000,
+        MaxMonthlyRequest: 1000,
       })
     )
     vi.stubGlobal("fetch", fetchMock)
@@ -425,10 +426,10 @@ describe("refreshProxyProviderBalance", () => {
       Response.json({ apiKey: "stored-proxy-token" })
     )
     // SAFETY: The refresh test only needs the database and credential-vault bindings.
-    const environment = {
+    const environment = testBindings({
       DB: database,
       PLUGIN_SERVER_CREDENTIAL_VAULT: vault,
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       refreshProxyProviderBalance({ user: { id: "user-1" } }).pipe(
@@ -441,7 +442,7 @@ describe("refreshProxyProviderBalance", () => {
     expect(result).toMatchObject({
       success: true,
       remaining: 901,
-      limit: 1_000,
+      limit: 1000,
       dataVersion: 2,
     })
     expect(providerLookupArgs).toEqual(["user-1", "scrape-do"])
@@ -453,7 +454,7 @@ describe("refreshProxyProviderBalance", () => {
       "user-1",
       "scrape-do",
       901,
-      1_000,
+      1000,
     ])
     expect(vaultNames).toEqual(["user-1:proxy-provider:scrape-do"])
   })
@@ -475,7 +476,7 @@ describe("refreshProxyProviderBalance", () => {
       Response.json({
         IsActive: true,
         RemainingMonthlyRequest: 901,
-        MaxMonthlyRequest: 1_000,
+        MaxMonthlyRequest: 1000,
       })
     )
     vi.stubGlobal("fetch", fetchMock)
@@ -483,10 +484,10 @@ describe("refreshProxyProviderBalance", () => {
       Response.json({ apiKey: "legacy-proxy-token" })
     )
     // SAFETY: The refresh test only needs the database and credential-vault bindings.
-    const environment = {
+    const environment = testBindings({
       DB: database,
       PLUGIN_SERVER_CREDENTIAL_VAULT: vault,
-    } as Env
+    })
 
     await Effect.runPromise(
       refreshProxyProviderBalance({ user: { id: "user-1" } }).pipe(

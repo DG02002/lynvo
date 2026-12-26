@@ -7,7 +7,7 @@ describe("root error boundary", () => {
   it("describes unexpected failures honestly and offers useful recovery", () => {
     render(
       <MemoryRouter>
-        <ErrorBoundary error={new Error("failed")} />
+        <ErrorBoundary params={{}} error={new Error("failed")} />
       </MemoryRouter>
     )
     expect(
@@ -22,6 +22,7 @@ describe("root error boundary", () => {
     render(
       <MemoryRouter>
         <ErrorBoundary
+          params={{}}
           error={{
             status: 404,
             statusText: "Not Found",

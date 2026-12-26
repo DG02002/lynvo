@@ -1,9 +1,7 @@
 import { Schema } from "effect"
 
-import {
-  extractionCommandFailureSchema,
-  type ExtractionCommandFailure,
-} from "~/lib/extraction/errors"
+import { extractionCommandFailureSchema } from "~/lib/extraction/errors"
+import type { ExtractionCommandFailure } from "~/lib/extraction/errors"
 
 export type SavedLinkCommandFailure =
   | {

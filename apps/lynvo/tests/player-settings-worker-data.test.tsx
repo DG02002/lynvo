@@ -13,7 +13,8 @@ import { PlayerPreferenceProvider } from "~/context/player-preference-context"
 import { PlayerSettings } from "~/features/site/settings/player-settings"
 import { useRangePlayerPreferences } from "~/features/site/settings/use-range-player-preferences"
 import { clearAsyncResourceCache } from "~/hooks/use-async-resource"
-import { getPlayerPreferences, type PlayerId } from "~/lib/player-utils"
+import { getPlayerPreferences } from "~/lib/player-utils"
+import type { PlayerId } from "~/lib/player-utils"
 import { AccountSettingsSynchronization } from "~/root/account-settings-synchronization"
 
 import { createMemoryStorage } from "./memory-storage"
@@ -115,7 +116,11 @@ describe("Player settings browser data", () => {
           playerPreferenceIdentity: "test-user",
           updateCloudPreferences,
         }),
-      { initialProps: { cloudPreferences: undefined } }
+      {
+        initialProps: {
+          cloudPreferences: undefined as CloudPreferences | undefined,
+        },
+      }
     )
 
     await act(async () => {

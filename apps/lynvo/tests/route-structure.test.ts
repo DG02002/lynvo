@@ -5,20 +5,20 @@ import routes, { createRoutes } from "~/routes"
 type RouteEntry = ReturnType<typeof createRoutes>[number]
 
 const flattenRouteEntries = (
-  entries: readonly RouteEntry[]
-): readonly RouteEntry[] =>
+  entries: ReadonlyArray<RouteEntry>
+): ReadonlyArray<RouteEntry> =>
   entries.flatMap((entry) => [
     entry,
     ...(entry.children === undefined
       ? []
       : // SAFETY: react-router route configs nest children of the same shape.
-        flattenRouteEntries(entry.children as readonly RouteEntry[])),
+        flattenRouteEntries(entry.children as ReadonlyArray<RouteEntry>)),
   ])
 
-const flattenRoutePaths = (entries: readonly RouteEntry[]): string[] =>
+const flattenRoutePaths = (entries: ReadonlyArray<RouteEntry>): Array<string> =>
   entries.flatMap((entry) => (entry.path === undefined ? [] : [entry.path]))
 
-const findRouteByFile = (entries: readonly RouteEntry[], suffix: string) =>
+const findRouteByFile = (entries: ReadonlyArray<RouteEntry>, suffix: string) =>
   flattenRouteEntries(entries).find((entry) => entry.file?.endsWith(suffix))
 
 describe("route structure", () => {

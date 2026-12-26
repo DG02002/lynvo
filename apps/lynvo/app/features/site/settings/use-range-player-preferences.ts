@@ -1,12 +1,12 @@
-import * as React from "react"
+import React from "react"
 
 import {
   getPlayerPreferences,
   normalizePlayerPreferences,
   setRangeSupportedPlayer,
   setRangeUnsupportedPlayer,
-  type PlayerId,
 } from "~/lib/player-utils"
+import type { PlayerId } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 
 import { createPlayerPreferenceWriteQueue } from "./player-preference-write-queue"

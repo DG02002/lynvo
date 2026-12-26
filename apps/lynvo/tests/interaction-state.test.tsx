@@ -84,7 +84,7 @@ describe("useOpeningState", () => {
 
     startOpeningReset(result.current)
     void act(() => vi.advanceTimersByTime(OPENING_RESET_DELAY_MS / 2))
-    void act(() => result.current.resetOpeningWhenReady())
+    act(() => result.current.resetOpeningWhenReady())
 
     const firstVisibilityListener = readVisibilityListener()
     expect(vi.getTimerCount()).toBe(1)

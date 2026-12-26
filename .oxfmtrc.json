@@ -18,7 +18,6 @@
     ".roo/**",
     ".windsurf/**",
     "apps/lynvo/app/components/ui/**",
-    "tools/oxlint/anti-slop/**",
     "**/worker-configuration.d.ts"
   ],
   "tailwindStylesheet": "app/app.css",

@@ -1,7 +1,5 @@
-import {
-  MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT,
-  type MediaArtworkCollectionMember,
-} from "~shared/api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT } from "~shared/api-contracts"
+import type { MediaArtworkCollectionMember } from "~shared/api-contracts"
 import { getReleaseTitleText } from "~shared/media-filename-parser"
 import { normalizeMediaTitle } from "~shared/media-title"
 
@@ -80,7 +78,7 @@ const LEADING_ARTICLE_WORDS = new Set(["a", "an", "the"])
 const MINIMUM_SINGLE_WORD_LENGTH = 4
 const PURE_NUMBER_PATTERN = /^\d+$/
 
-const isSearchableWords = (words: readonly string[]): boolean => {
+const isSearchableWords = (words: ReadonlyArray<string>): boolean => {
   const [firstWord = ""] = words
   if (
     words.length === 0 ||
@@ -93,10 +91,12 @@ const isSearchableWords = (words: readonly string[]): boolean => {
   )
 }
 
-const toWords = (title: string): readonly string[] =>
+const toWords = (title: string): ReadonlyArray<string> =>
   normalizeMediaTitle(title).split(" ").filter(Boolean)
 
-const dropLeadingArticle = (words: readonly string[]): readonly string[] => {
+const dropLeadingArticle = (
+  words: ReadonlyArray<string>
+): ReadonlyArray<string> => {
   const [firstWord = ""] = words
   return words.length > 1 && LEADING_ARTICLE_WORDS.has(firstWord)
     ? words.slice(1)
@@ -120,14 +120,14 @@ const getFolderLabelQuery = (folderLabel: string): string | undefined => {
 }
 
 const getCommonLeadingTitleQuery = (
-  titles: readonly string[]
+  titles: ReadonlyArray<string>
 ): string | undefined => {
   const wordLists = titles.map((title) => dropLeadingArticle(toWords(title)))
   const [firstWords = []] = wordLists
   if (wordLists.length < 2) {
     return undefined
   }
-  const commonWords: string[] = []
+  const commonWords: Array<string> = []
   for (const [index, word] of firstWords.entries()) {
     if (!wordLists.every((words) => words[index] === word)) {
       break
@@ -151,8 +151,8 @@ const getCommonLeadingTitleQuery = (
  */
 export const getCollectionSearchQueries = (
   folderLabel: string,
-  members: readonly MediaArtworkCollectionMember[]
-): readonly string[] => {
+  members: ReadonlyArray<MediaArtworkCollectionMember>
+): ReadonlyArray<string> => {
   const normalizedLabel = folderLabel
     .replaceAll(/[._]+/g, " ")
     .replaceAll(/\s+/g, " ")

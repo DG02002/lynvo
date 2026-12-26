@@ -42,7 +42,7 @@ describe("Content-Disposition metadata", () => {
   it("parses quoted filenames containing semicolons and escaped quotes", () => {
     expect(
       parseContentDispositionFilename(
-        'attachment; filename="The; 50%off \\"final\\" cut.mp4"'
+        String.raw`attachment; filename="The; 50%off \"final\" cut.mp4"`
       )
     ).toBe('The; 50%off "final" cut.mp4')
   })

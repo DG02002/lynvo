@@ -14,7 +14,9 @@ export const saveRouteMeta = (_: Route.MetaArgs) => [
   },
 ]
 
-export const toInitialSaveItems = (savedLinks: readonly SavedLinkApiRecord[]) =>
+export const toInitialSaveItems = (
+  savedLinks: ReadonlyArray<SavedLinkApiRecord>
+) =>
   savedLinks.flatMap((record) => {
     const item = savedLinkApiRecordToViewItem(record)
     return item ? [item] : []
@@ -23,7 +25,7 @@ export const toInitialSaveItems = (savedLinks: readonly SavedLinkApiRecord[]) =>
 // The group and folder-path params only change which part of the snapshot is
 // on screen, so they must not re-run the loader. Realtime version comparison
 // keeps the reused snapshot fresh.
-const searchWithout = (url: URL, ...keys: string[]): string => {
+const searchWithout = (url: URL, ...keys: Array<string>): string => {
   const searchParams = new URLSearchParams(url.search)
   for (const key of keys) {
     searchParams.delete(key)

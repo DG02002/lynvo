@@ -1,5 +1,6 @@
 import { ThemeProvider } from "next-themes"
-import { useCallback, useEffect, useRef, type ReactNode } from "react"
+import { useCallback, useEffect, useRef } from "react"
+import type { ReactNode } from "react"
 import { Outlet } from "react-router"
 
 import { AppToaster } from "~/components/app-toaster"

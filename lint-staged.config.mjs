@@ -13,7 +13,7 @@ const getExistingFilePaths = (filePaths, filePattern) =>
   )
 
 const quoteShellArgument = (filePath) =>
-  `'${filePath.replaceAll("'", "'\\''")}'`
+  `'${filePath.replaceAll("'", String.raw`'\''`)}'`
 
 const getFileArguments = (filePaths) =>
   filePaths.map(quoteShellArgument).join(" ")

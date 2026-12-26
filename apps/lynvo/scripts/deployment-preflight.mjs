@@ -54,9 +54,9 @@ const bindingChecks = [
   ],
   ["User realtime room binding", /"name"\s*:\s*"USER_REALTIME_ROOM"/g],
 ]
-const failures = requiredLynvoChecks
-  .filter(([, pattern]) => !pattern.test(lynvoConfig))
-  .map(([description]) => `missing ${description}`)
+const failures = requiredLynvoChecks.flatMap(([description, pattern]) =>
+  pattern.test(lynvoConfig) ? [] : [`missing ${description}`]
+)
 
 if (hasPlaceholder(lynvoConfig)) {
   failures.push("contains a placeholder production binding")

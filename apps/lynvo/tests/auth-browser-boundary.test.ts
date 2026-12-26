@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
-const collectBrowserSources = (directory: string): string[] =>
+const collectBrowserSources = (directory: string): Array<string> =>
   readdirSync(directory).flatMap((entry) => {
     const path = join(directory, entry)
     if (statSync(path).isDirectory()) {

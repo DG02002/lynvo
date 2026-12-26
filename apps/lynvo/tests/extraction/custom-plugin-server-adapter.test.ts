@@ -14,7 +14,10 @@ interface UndefinedPathVisit {
   readonly value: unknown
 }
 
-const findUndefinedPaths = ({ path, value }: UndefinedPathVisit): string[] => {
+const findUndefinedPaths = ({
+  path,
+  value,
+}: UndefinedPathVisit): Array<string> => {
   if (Array.isArray(value)) {
     return value.flatMap((entry, index) =>
       findUndefinedPaths({ path: `${path}.${index}`, value: entry })
@@ -91,7 +94,7 @@ const createProxyPluginServer = (proxyEnabled: boolean) => ({
 
 describe("extractFromCustomPluginServer", () => {
   it("forwards structured Basic Auth only to plugin servers that declare support", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_request: Request) =>
       Response.json({
         plugin: {
           pluginServerId: "dev.example.plugin-server",
@@ -154,7 +157,7 @@ describe("extractFromCustomPluginServer", () => {
   })
 
   it("omits the proxy request field when proxy use is disabled", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_request: Request) =>
       Response.json({
         plugin: {
           pluginServerId: "dev.example.plugin-server",
@@ -181,7 +184,7 @@ describe("extractFromCustomPluginServer", () => {
   })
 
   it("forwards the enabled proxy key with its declared provider", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_request: Request) =>
       Response.json({
         plugin: {
           pluginServerId: "dev.example.plugin-server",

@@ -5,8 +5,8 @@ export const assertLocalHttpOrigin = (value, errorMessage) => {
   let origin
   try {
     origin = new URL(value)
-  } catch (cause) {
-    throw new Error(errorMessage, { cause })
+  } catch (error) {
+    throw new Error(errorMessage, { cause: error })
   }
 
   if (

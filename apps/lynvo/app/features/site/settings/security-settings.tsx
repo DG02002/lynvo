@@ -1,6 +1,6 @@
 import { Alert01Icon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { useAsyncResource } from "~/hooks/use-async-resource"
@@ -189,7 +189,7 @@ export function SecuritySettings({
         confirmEmail={deleteConfirmEmail}
         onOpenChange={setDeleteDialogOpen}
         onConfirmEmailChange={setDeleteConfirmEmail}
-        onDeleteAccount={handleDeleteAccount}
+        onDeleteAccount={(event) => void handleDeleteAccount(event)}
       />
     </>
   )

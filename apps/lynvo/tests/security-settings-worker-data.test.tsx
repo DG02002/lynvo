@@ -14,7 +14,9 @@ describe("Security settings browser data", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(
-          input instanceof Request ? input.url : String(input),
+          typeof input !== "string" && "url" in input
+            ? input.url
+            : String(input),
           "https://lynvo.test"
         )
         requestedPaths.push(url.pathname)

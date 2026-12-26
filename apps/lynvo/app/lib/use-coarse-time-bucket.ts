@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 import { DAY_MS } from "~shared/constants"
 
 export const MINUTE_MS = 60 * 1000
@@ -13,7 +13,8 @@ const useCoarseTimeBucket = (intervalMs: number) => {
 
   React.useEffect(() => {
     const now = Date.now()
-    const nextBoundary = getTimeBucket(now, intervalMs) + intervalMs
+    const nextBoundary =
+      Math.max(timeBucket, getTimeBucket(now, intervalMs)) + intervalMs
     const timeout = window.setTimeout(() => {
       setTimeBucket(getTimeBucket(Date.now(), intervalMs))
     }, nextBoundary - now)
@@ -21,7 +22,6 @@ const useCoarseTimeBucket = (intervalMs: number) => {
   }, [
     intervalMs,
     // The bucket change schedules the next boundary after each tick.
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
     timeBucket,
   ])
 

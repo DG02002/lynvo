@@ -63,9 +63,12 @@ describe("docs seed setup", () => {
       { id: "tv-session", deviceName: "Android TV", isCurrent: false },
       { id: "phone-session", deviceName: "Phone browser", isCurrent: false },
     ]
-    const requests: URL[] = []
+    const requests: Array<URL> = []
     const fetchFunction: typeof fetch = async (input) => {
-      const requestUrl = input instanceof Request ? input.url : input.toString()
+      const requestUrl =
+        typeof input !== "string" && "url" in input
+          ? input.url
+          : input.toString()
       requests.push(new URL(requestUrl))
       return new Response(JSON.stringify(existingSessions), {
         headers: { "Content-Type": "application/json" },
@@ -90,11 +93,14 @@ describe("docs seed setup", () => {
       ...initialSessions,
       { id: "phone-session", deviceName: "Phone browser", isCurrent: false },
     ]
-    const requests: string[] = []
-    const requestedDeviceNames: string[] = []
+    const requests: Array<string> = []
+    const requestedDeviceNames: Array<string> = []
     let sessionListRequests = 0
     const fetchFunction: typeof fetch = async (input, init) => {
-      const requestUrl = input instanceof Request ? input.url : input.toString()
+      const requestUrl =
+        typeof input !== "string" && "url" in input
+          ? input.url
+          : input.toString()
       const url = new URL(requestUrl)
       const method = init?.method ?? "GET"
       requests.push(`${method} ${url.pathname}`)

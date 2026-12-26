@@ -39,7 +39,7 @@ const validLynvoConfig = lynvoConfig.replace(
   '"database_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"'
 )
 const generatedLynvoConfig = validLynvoConfig.replace(
-  /\n\t"env": \{[\s\S]*?\n\t\},\n\t"observability"/,
+  /\n[ \t]+"env": \{[\s\S]*?\n[ \t]+\},\n[ \t]+"observability"/,
   '\n\t"observability"'
 )
 

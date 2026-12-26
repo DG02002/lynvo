@@ -1,7 +1,8 @@
 import { csrfCookie } from "../../app/lib/csrf"
 import { D1_SESSION_COOKIE_NAME } from "../../workers/constants"
 import { USER_COLUMNS } from "../../workers/d1/rows"
-import { createFakeD1Database, type FakeD1QueryHandler } from "./fake-d1"
+import { createFakeD1Database } from "./fake-d1"
+import type { FakeD1QueryHandler } from "./fake-d1"
 
 const DEFAULT_USER_ID = "user-1"
 const DEFAULT_SESSION_ID = "session-1"
@@ -147,7 +148,4 @@ export const createWorkerEnvironment = ({
   return testEnvironment as Env
 }
 
-export const createWorkerExecutionContext = (): ExecutionContext => {
-  // SAFETY: The Worker only calls waitUntil on this execution context.
-  return { waitUntil: () => undefined } as ExecutionContext
-}
+export { createExecutionContext as createWorkerExecutionContext } from "cloudflare:test"

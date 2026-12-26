@@ -9,10 +9,8 @@ import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { ChangeArtworkDialog } from "~/components/links/change-artwork-dialog"
-import {
-  MenuTriggerButton,
-  type MenuTriggerLook,
-} from "~/components/menu-trigger-button"
+import { MenuTriggerButton } from "~/components/menu-trigger-button"
+import type { MenuTriggerLook } from "~/components/menu-trigger-button"
 import {
   DropdownMenu,
   DropdownMenuContent,

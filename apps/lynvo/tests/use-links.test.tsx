@@ -87,7 +87,7 @@ const serverRecord = (
   updatedAt: overrides.updatedAt ?? 100,
 })
 
-const createGroupItems = (count: number): LinkViewItem[] =>
+const createGroupItems = (count: number): Array<LinkViewItem> =>
   Array.from({ length: count }, (_, index) => ({
     id: `group-link-${index}`,
     url: `https://example.com/group-link-${index}`,
@@ -215,7 +215,7 @@ describe("useLinks", () => {
       metadata: metadata("next-file"),
     }
     const { result, rerender } = renderHook(
-      ({ items }: { items: LinkViewItem[] }) =>
+      ({ items }: { items: Array<LinkViewItem> }) =>
         useLinksWithRuntime(
           {
             initialItems: items,
@@ -308,14 +308,14 @@ describe("useLinks", () => {
       throw new Error(`Unexpected request: ${path}`)
     })
     const setIntervalSpy = vi
-      .spyOn(window, "setInterval")
+      .spyOn(window as Window, "setInterval")
       .mockImplementation((handler: TimerHandler) => {
         // SAFETY: this hook registers a function callback, never a string timer.
         offlinePoll = handler as () => void
         return 1
       })
     const setTimeoutSpy = vi
-      .spyOn(window, "setTimeout")
+      .spyOn(window as Window, "setTimeout")
       .mockImplementation((handler: TimerHandler) => {
         // SAFETY: this hook registers a function callback, never a string timer.
         scheduledRefresh = handler as () => void
@@ -601,8 +601,8 @@ describe("useLinks", () => {
 
   it("hides a whole group at once and deletes it in chunks of 50", async () => {
     const groupItems = createGroupItems(51)
-    const deletedChunks: string[][] = []
-    const deleteRequests: Request[] = []
+    const deletedChunks: Array<Array<string>> = []
+    const deleteRequests: Array<Request> = []
     document.head.innerHTML = `
       <meta name="csrf-token" content="csrf-token">
       <meta name="lynvo-user-id" content="user-1">
@@ -615,7 +615,15 @@ describe("useLinks", () => {
           deleteRequests.push(
             new Request(new URL(requestUrl(input), "http://localhost"), init)
           )
-          const { ids } = readJsonInitBody(init)
+          const body = readJsonInitBody(init)
+          if (
+            !("ids" in body) ||
+            !Array.isArray(body.ids) ||
+            !body.ids.every((id: unknown) => typeof id === "string")
+          ) {
+            throw new Error("Expected link IDs")
+          }
+          const ids: Array<string> = body.ids
           deletedChunks.push(ids)
           return new Response(
             JSON.stringify({

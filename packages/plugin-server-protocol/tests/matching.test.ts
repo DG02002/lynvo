@@ -8,7 +8,7 @@ describe("Plugin Server URL matching", () => {
       matchPluginServerUrl("https://source.example/media123", [
         {
           hosts: ["source.example"],
-          pathPatterns: ["/media\\d+"],
+          pathPatterns: [String.raw`/media\d+`],
         },
       ])
     ).toBe(false)

@@ -1,7 +1,3 @@
-/* Keep selectors rooted at html[data-lynvo-client-profile="tvbro-android-tv"]
- * and prefix global keyframe names with tvbro-.
- */
-
 html[data-lynvo-client-profile="tvbro-android-tv"]
   [data-slot="alert-dialog-overlay"],
 html[data-lynvo-client-profile="tvbro-android-tv"]
@@ -20,7 +16,6 @@ html[data-lynvo-client-profile="tvbro-android-tv"]
   }
 }
 
-/* Keep TVBro enters limited to opacity, vertical translation, and scale. */
 @keyframes tvbro-enter {
   from {
     opacity: var(--tw-enter-opacity, 1);

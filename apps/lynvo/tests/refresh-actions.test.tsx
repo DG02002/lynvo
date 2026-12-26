@@ -240,6 +240,8 @@ describe("link refresh actions", () => {
     const lazyItemUrl = "https://resolver.example/playable-item-one"
     const mirrors = [
       {
+        id: "playable-item-one",
+        mediaNodeKind: "playable" as const,
         url: "https://cdn.example/playable-item-one.mp4",
         label: "Play playable-item one",
         type: "file" as const,
@@ -258,9 +260,14 @@ describe("link refresh actions", () => {
         },
       },
     }
-    const runWithExtractingItem = vi.fn(
-      async <Value,>(_itemKey: string, task: () => Promise<Value>) => task()
-    )
+    const recordExtraction = vi.fn()
+    const runWithExtractingItem = async <Value,>(
+      itemKey: string,
+      task: () => Promise<Value>
+    ) => {
+      recordExtraction(itemKey)
+      return task()
+    }
     const cacheResolvedMirrors = vi.fn()
     const { result } = renderHook(() =>
       useRefreshActions({
@@ -281,7 +288,7 @@ describe("link refresh actions", () => {
     })
 
     expect(resolved).toEqual(mirrors)
-    expect(runWithExtractingItem).not.toHaveBeenCalled()
+    expect(recordExtraction).not.toHaveBeenCalled()
     expect(cacheResolvedMirrors).not.toHaveBeenCalled()
   })
 
@@ -289,6 +296,8 @@ describe("link refresh actions", () => {
     const lazyItemUrl = "https://resolver.example/playable-item-one"
     const cachedMirrors = [
       {
+        id: "cached",
+        mediaNodeKind: "playable" as const,
         url: "https://cdn.example/cached.mp4",
         label: "Cached mirror",
         type: "file" as const,

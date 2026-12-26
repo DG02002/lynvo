@@ -2,9 +2,11 @@ import {
   getLynvoManifestExtension,
   getMatchedPlugin,
   parsePluginServerManifestContract,
-  type PluginMetadata,
-  type HttpBasicAuth,
-  type ProxyCredential,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PluginMetadata,
+  HttpBasicAuth,
+  ProxyCredential,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Effect } from "effect"
 
@@ -37,8 +39,7 @@ import { isPluginServerUsable } from "./plugin-server-verification-status"
 const createCustomPluginServerClient = (pluginServer: RegisteredPluginServer) =>
   new PluginServerClient(new HttpPluginServerTransport(pluginServer.baseUrl))
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- I/O boundary parser: input is the arbitrary manifest JSON stored in D1, and anti-slop/no-unknown-parameters (error) bans spelling that parameter as `unknown`.
-const parseStoredPluginServerManifest = <Value>(value: Value) => {
+const parseStoredPluginServerManifest = (value: unknown) => {
   const parsed = parsePluginServerManifestContract(value)
   return parsed.ok ? parsed.value : undefined
 }
@@ -74,13 +75,14 @@ export const getCustomPluginServerUsage = Effect.fn(
 const decodePluginServerManifest = Effect.fn(
   "CustomPluginServerAdapter.decodePluginServerManifest"
 )(function* (value: string) {
-  const json = yield* Effect.try(() => JSON.parse(value)).pipe(
-    Effect.catch(() => Effect.succeed(undefined))
-  )
+  const json = yield* Effect.try(() => {
+    const parsed: unknown = JSON.parse(value)
+    return parseStoredPluginServerManifest(parsed)
+  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
   if (json === undefined) {
     return undefined
   }
-  return parseStoredPluginServerManifest(json)
+  return json
 })
 
 export const selectCustomPluginServer = Effect.fn(

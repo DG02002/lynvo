@@ -15,20 +15,20 @@ import {
   getExtractTarget,
   getMatchedPlugin,
 } from "./matching.js"
-import {
-  describeExtractTarget,
-  type DiscoverResponse,
-  type ExtractProtocolError,
-  type ExtractRequest,
-  type ExtractSuccessResponse,
-  type ExtractTarget,
-  type PluginServerManifest,
-  type PluginServerManifestFactory,
-  type PluginServerRuntime,
-  type PluginServerRuntimeManifest,
-  type PluginServerRuntimeOptions,
-  type UsageResponse,
-  type VerifySuccessResponse,
+import { describeExtractTarget } from "./models.js"
+import type {
+  DiscoverResponse,
+  ExtractProtocolError,
+  ExtractRequest,
+  ExtractSuccessResponse,
+  ExtractTarget,
+  PluginServerManifest,
+  PluginServerManifestFactory,
+  PluginServerRuntime,
+  PluginServerRuntimeManifest,
+  PluginServerRuntimeOptions,
+  UsageResponse,
+  VerifySuccessResponse,
 } from "./models.js"
 import { createProtocolError } from "./requests.js"
 import {

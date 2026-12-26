@@ -64,7 +64,7 @@ interface RecordedRequest {
 }
 
 const stubPluginServerHttp = (discovery: DiscoverResponse) => {
-  const requests: RecordedRequest[] = []
+  const requests: Array<RecordedRequest> = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const request = new Request(input)
     const path = new URL(request.url).pathname

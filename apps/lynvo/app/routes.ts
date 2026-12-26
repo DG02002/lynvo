@@ -1,9 +1,5 @@
-import {
-  type RouteConfig,
-  route,
-  layout,
-  index,
-} from "@react-router/dev/routes"
+import { route, layout, index } from "@react-router/dev/routes"
+import type { RouteConfig } from "@react-router/dev/routes"
 
 import { savePaths } from "./lib/paths"
 

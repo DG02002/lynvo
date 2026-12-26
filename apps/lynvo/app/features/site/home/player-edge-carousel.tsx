@@ -1,14 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
-import type { CSSVariableStyle } from "~/lib/style"
 
 import { useAnimationActivity } from "./use-animation-activity"
-
-// The measured loop start offset travels through a custom property so the
-// .player-edge-carousel__motion class owns the animation-delay declaration.
-type PlayerCarouselMotionStyle =
-  CSSVariableStyle<"--player-carousel-start-delay">
 
 const PLAYER_PREVIEWS = {
   just: "/images/player-previews/just-player.webp",
@@ -22,8 +16,7 @@ const LOOP_DURATION = 36_000
 
 export const PlayerEdgeCarousel = () => {
   const { animationContainerRef, isAnimationActive } =
-    useAnimationActivity<HTMLDivElement>()
-  const [animationDelay, setAnimationDelay] = useState<number | null>(null)
+    useAnimationActivity<HTMLElement>()
   const motionRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{
     animation: Animation
@@ -50,8 +43,11 @@ export const PlayerEdgeCarousel = () => {
     const elapsed = (Date.now() - trackStartedAt) % LOOP_DURATION
     // Mount-only animation seed persisted in localStorage; computing it
     // during render would break server rendering.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setAnimationDelay(-elapsed)
+    const track = motionRef.current
+    if (track) {
+      track.style.setProperty("--player-carousel-start-delay", `${-elapsed}ms`)
+      track.dataset.ready = "true"
+    }
   }, [])
 
   const finishDrag = (pointerId: number) => {
@@ -75,25 +71,17 @@ export const PlayerEdgeCarousel = () => {
     }
   }
 
-  const motionStyle: PlayerCarouselMotionStyle | undefined =
-    animationDelay === null
-      ? undefined
-      : { "--player-carousel-start-delay": `${animationDelay}ms` }
-
   return (
-    <div
+    <section
       ref={animationContainerRef}
       className="player-edge-carousel"
-      role="region"
       aria-roledescription="carousel"
       aria-label="Android player previews"
     >
       <div
         ref={motionRef}
         className="player-edge-carousel__motion"
-        data-ready={animationDelay !== null || undefined}
         data-animation-active={isAnimationActive || undefined}
-        style={motionStyle}
         onPointerDown={(event) => {
           if (event.button !== 0) {
             return
@@ -170,6 +158,6 @@ export const PlayerEdgeCarousel = () => {
           )}
         </ul>
       </div>
-    </div>
+    </section>
   )
 }

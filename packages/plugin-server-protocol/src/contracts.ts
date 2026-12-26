@@ -29,7 +29,7 @@ const issue = (path: string, message: string): ContractIssue => ({
 const formatPathSegment = (
   segment: PropertyKey | { readonly key: PropertyKey }
 ): string =>
-  segment instanceof Object ? segment.key.toString() : segment.toString()
+  typeof segment === "object" ? segment.key.toString() : segment.toString()
 
 const isSupportedIconUrl = (url: string): boolean =>
   url.endsWith(".webp") || url.endsWith(".svg") || url.endsWith(".png")
@@ -39,7 +39,7 @@ const formatStandardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 const mapSchemaIssues = (
   schemaIssue: SchemaIssue.Issue,
   fallbackPath: string
-): ContractIssue[] => {
+): Array<ContractIssue> => {
   const result = formatStandardIssues(schemaIssue)
   return result.issues.map((standardIssue) =>
     issue(
@@ -55,7 +55,7 @@ const validateParsedPluginServerManifestContract = (
   didDeclareUsage: boolean,
   manifest: PluginServerManifest
 ): ContractValidationResult => {
-  const issues: ContractIssue[] = []
+  const issues: Array<ContractIssue> = []
   const pluginIds = new Set<string>()
   const extension = getLynvoManifestExtension(manifest)
 
@@ -147,11 +147,8 @@ const usageDeclarationSchema = Schema.Struct({
   usage: Schema.Unknown,
 })
 
-// Contract entry points accept arbitrary wire values. Their generic input is
-// required because anti-slop/no-unknown-parameters rejects unknown parameters.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export const parsePluginServerManifestContract = <Value>(
-  value: Value
+export const parsePluginServerManifestContract = (
+  value: unknown
 ): ContractParseResult<PluginServerManifest> => {
   const didDeclareUsage = Result.isSuccess(
     Schema.decodeUnknownResult(usageDeclarationSchema)(value)
@@ -171,9 +168,8 @@ export const parsePluginServerManifestContract = <Value>(
   return validation.ok ? { ...validation, value: manifestData } : validation
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validatePluginServerManifestContract = <Value>(
-  value: Value
+export const validatePluginServerManifestContract = (
+  value: unknown
 ): ContractValidationResult => {
   const parsed = parsePluginServerManifestContract(value)
   return { ok: parsed.ok, issues: parsed.issues }
@@ -182,7 +178,7 @@ export const validatePluginServerManifestContract = <Value>(
 const validateParsedExtractSuccessContract = (
   result: ExtractSuccessResponse
 ): ContractValidationResult => {
-  const issues: ContractIssue[] = []
+  const issues: Array<ContractIssue> = []
 
   if (
     result.plugin.pluginIconUrl &&
@@ -202,9 +198,8 @@ const validateParsedExtractSuccessContract = (
   }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const parseExtractSuccessContract = <Value>(
-  value: Value
+export const parseExtractSuccessContract = (
+  value: unknown
 ): ContractParseResult<ExtractSuccessResponse> => {
   const result = Schema.decodeUnknownResult(extractSuccessSchema)(value)
   if (Result.isFailure(result)) {
@@ -218,9 +213,8 @@ export const parseExtractSuccessContract = <Value>(
   return validation.ok ? { ...validation, value: extractData } : validation
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateExtractSuccessContract = <Value>(
-  value: Value
+export const validateExtractSuccessContract = (
+  value: unknown
 ): ContractValidationResult => {
   const parsed = parseExtractSuccessContract(value)
   return { ok: parsed.ok, issues: parsed.issues }
@@ -230,7 +224,7 @@ const validateParsedUsageContract = (
   usage: UsageResponse
 ): ContractValidationResult => {
   const metricIds = new Set<string>()
-  const issues: ContractIssue[] = []
+  const issues: Array<ContractIssue> = []
   usage.metrics.forEach((metric, index) => {
     if (metric.used > metric.limit) {
       issues.push(
@@ -248,9 +242,8 @@ const validateParsedUsageContract = (
   return { ok: issues.length === 0, issues }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const parseUsageResponseContract = <Value>(
-  value: Value
+export const parseUsageResponseContract = (
+  value: unknown
 ): ContractParseResult<UsageResponse> => {
   const result = Schema.decodeUnknownResult(usageResponseSchema)(value)
   if (Result.isFailure(result)) {
@@ -264,17 +257,15 @@ export const parseUsageResponseContract = <Value>(
   return validation.ok ? { ...validation, value: usageData } : validation
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateUsageContract = <Value>(
-  value: Value
+export const validateUsageContract = (
+  value: unknown
 ): ContractValidationResult => {
   const parsed = parseUsageResponseContract(value)
   return { ok: parsed.ok, issues: parsed.issues }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateVerifyErrorContract = <Value>(
-  value: Value
+export const validateVerifyErrorContract = (
+  value: unknown
 ): ContractValidationResult => {
   const result = Schema.decodeUnknownResult(verifyErrorSchema)(value)
   return Result.isSuccess(result)

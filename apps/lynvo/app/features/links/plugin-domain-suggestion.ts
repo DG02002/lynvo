@@ -1,10 +1,10 @@
 import { isLynvoPluginServerId } from "~shared/constants"
 import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
 
-import {
-  parsePluginDomainCandidate,
-  type PluginDomainCandidate,
-  type PluginDomainSuggestion,
+import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
+import type {
+  PluginDomainCandidate,
+  PluginDomainSuggestion,
 } from "~/lib/plugin-domain"
 
 import {

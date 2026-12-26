@@ -9,7 +9,7 @@ type PendingAnimation = {
   finished: Promise<void>
 }
 
-const pendingAnimations: PendingAnimation[] = []
+const pendingAnimations: Array<PendingAnimation> = []
 const originalAnimateDescriptor = Object.getOwnPropertyDescriptor(
   HTMLElement.prototype,
   "animate"
@@ -22,10 +22,10 @@ const originalDecodeDescriptor = Object.getOwnPropertyDescriptor(
 const installAnimationMock = () => {
   const animate = vi.fn(
     (
-      _keyframes: Keyframe[] | PropertyIndexedKeyframes,
+      _keyframes: Array<Keyframe> | PropertyIndexedKeyframes,
       _options?: KeyframeAnimationOptions
     ) => {
-      let resolveFinished = () => undefined
+      let resolveFinished: () => void = () => undefined
       const finished = new Promise<void>((resolve) => {
         resolveFinished = resolve
       })
@@ -36,7 +36,7 @@ const installAnimationMock = () => {
       }
       pendingAnimations.push(animation)
       // SAFETY: the component only calls cancel() and awaits finished on this test double.
-      return animation as Animation
+      return animation
     }
   )
   Object.defineProperty(HTMLElement.prototype, "animate", {

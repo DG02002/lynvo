@@ -330,14 +330,22 @@ pnpm build
 pnpm check:plugin-server-release
 ```
 
+Run `pnpm lint:boundaries` after moving modules. It checks the app, managed
+Plugin Server, protocol, and template with explicit source paths. The app
+baseline lists 33 imports from the current server-rendered app into Workers.
+Remove entries as those imports move. A new deep import must fail the check.
+
+`pnpm check:styles` checks CSS tokens and declarations. `pnpm lint` runs
+type-aware Oxlint and enforces the per-file comment limits. Files without an
+entry in the comment budget start at zero.
+
 The checks cover formatting, lint, unused-code detection in both default and
 production modes (knip), type generation and typechecking, browser tests,
 Worker tests, builds, and the standalone generated Plugin Server smoke test.
 `pnpm build` produces dry-run artifacts; it does not deploy them.
 
 Knip scans generated shadcn UI files for unused files while ignoring export
-noise inside them. Vendored code stays outside its scope: `.repos/**` and
-`tools/oxlint/anti-slop/**` belong to no Knip project. Resolve a finding in
+noise inside them. Resolve a finding in
 vendored code by excluding it in configuration, never by editing the file.
 
 Oxlint follows semver, but new rules arrive in minor versions, and warnings
@@ -345,7 +353,7 @@ fail by configuration. A dependency bump can therefore turn CI red with
 findings the previous version could not see — treat that as stronger
 analysis, not a broken upgrade, and fix the new findings in the bump PR.
 Three surfaces Oxlint explicitly exempts from semver entirely are in use
-here: JS plugins (the anti-slop rules), type-aware linting, and nursery
+here: JS plugins, type-aware linting, and nursery
 rules if ever enabled; their behavior may change in any release.
 
 For a docs-only change, check changed repository links and run the affected

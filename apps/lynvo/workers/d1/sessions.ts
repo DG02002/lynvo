@@ -8,7 +8,8 @@ import {
   SESSION_SWEEP_BATCH_SIZE,
 } from "../constants"
 import { createOpaqueId } from "./ids"
-import { getOrCreateGoogleUser, type UserRecord } from "./users"
+import { getOrCreateGoogleUser } from "./users"
+import type { UserRecord } from "./users"
 
 export interface SessionRecord {
   id: string
@@ -221,7 +222,7 @@ export const listSessionsForUser = async ({
   userId,
   currentSessionId,
   now,
-}: ListSessionsForUserInput): Promise<AccountSessionEntry[]> => {
+}: ListSessionsForUserInput): Promise<Array<AccountSessionEntry>> => {
   const { results } = await database
     .prepare(
       `SELECT ${SESSION_COLUMNS} FROM sessions WHERE user_id = ?1 AND revoked_at IS NULL AND expires_at > ?2 ORDER BY last_seen_at DESC LIMIT 50`

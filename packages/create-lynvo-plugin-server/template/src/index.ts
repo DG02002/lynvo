@@ -1,12 +1,13 @@
-import { Hono } from "hono"
 import {
   createPluginServerRuntime,
   ProtocolError,
   validPluginServerManifestFixture,
   validUsageResponseFixture,
   validateBearerCredential,
-  type PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
+import { Hono } from "hono"
+
 import { extractExampleSource } from "./plugins/example.js"
 
 export interface Env {

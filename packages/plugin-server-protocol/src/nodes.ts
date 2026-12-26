@@ -44,7 +44,7 @@ export const createResolvableNode = (
 
 export interface GroupNodeInput {
   readonly label: string
-  readonly children: readonly MediaNode[]
+  readonly children: ReadonlyArray<MediaNode>
   readonly selectable?: boolean
   readonly id?: string
   readonly badge?: string

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 
 import {
   responseWithSession,
@@ -124,11 +124,9 @@ describe("requireGuestOrRedirect", () => {
         authenticatedSession,
         new Request("https://lynvo.test/auth/log-in?redirect=%2Fsave")
       )
-    } catch (response) {
-      if (!(response instanceof Response)) {
-        throw response
-      }
-      expect(response.headers.get("Location")).toBe("/save")
+    } catch (error) {
+      assert.instanceOf(error, Response)
+      expect(error.headers.get("Location")).toBe("/save")
     }
   })
 
@@ -140,11 +138,9 @@ describe("requireGuestOrRedirect", () => {
           "https://lynvo.test/auth/log-in?redirect=https%3A%2F%2Fattacker.test"
         )
       )
-    } catch (response) {
-      if (!(response instanceof Response)) {
-        throw response
-      }
-      expect(response.headers.get("Location")).toBe("/save")
+    } catch (error) {
+      assert.instanceOf(error, Response)
+      expect(error.headers.get("Location")).toBe("/save")
     }
   })
 

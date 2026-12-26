@@ -1,8 +1,8 @@
 import { Result, Schema } from "effect"
-import {
-  DeleteSavedLinksByIdsResponseSchema,
-  type DeleteSavedLinksByIdsPayload,
-  type DeleteSavedLinksByIdsResponse,
+import { DeleteSavedLinksByIdsResponseSchema } from "~shared/api-contracts"
+import type {
+  DeleteSavedLinksByIdsPayload,
+  DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
 
 import {
@@ -17,35 +17,37 @@ import {
   SetProxyKeyResponseSchema,
   UserSessionListSchema,
   VersionedMutationBodySchema,
-  type ActivityPayload,
-  type CreatePluginDomainPayload,
-  type CreatePluginServerPayload,
-  type DeleteAccountPayload,
-  type ExtractQuery,
-  type MetadataQuery,
-  type MutationResult,
-  type PlayerPreferences,
-  type PluginDomainList,
-  type PluginServerList,
-  type PluginServerUsageList,
-  type ProxyProviderState,
-  type RefreshProxyBalanceResponse,
-  type RemotePollResponse,
-  type RemotePollQuery,
-  type RemoteResultPayload,
-  type RemoteSendPayload,
-  type SetCredentialPayload,
-  type SetProxyKeyPayload,
-  type SetProxyKeyResponse,
-  type TogglePluginServerPayload,
-  type UserSessionList,
-  type VersionedMutationBody,
+} from "../api-contracts"
+import type {
+  ActivityPayload,
+  CreatePluginDomainPayload,
+  CreatePluginServerPayload,
+  DeleteAccountPayload,
+  ExtractQuery,
+  MetadataQuery,
+  MutationResult,
+  PlayerPreferences,
+  PluginDomainList,
+  PluginServerList,
+  PluginServerUsageList,
+  ProxyProviderState,
+  RefreshProxyBalanceResponse,
+  RemotePollResponse,
+  RemotePollQuery,
+  RemoteResultPayload,
+  RemoteSendPayload,
+  SetCredentialPayload,
+  SetProxyKeyPayload,
+  SetProxyKeyResponse,
+  TogglePluginServerPayload,
+  UserSessionList,
+  VersionedMutationBody,
 } from "../api-contracts"
 import {
   bindSessionIdentityToUrl,
   sessionIdentityHeaders,
-  type SessionIdentity,
 } from "../session-identity"
+import type { SessionIdentity } from "../session-identity"
 import { getCsrfToken } from "../utils"
 
 interface ApiRequestOptions {

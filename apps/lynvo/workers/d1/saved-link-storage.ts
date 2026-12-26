@@ -3,10 +3,8 @@ import type { OwnedWriteGuard } from "./data-version"
 import { LinkNotFoundError } from "./errors"
 import { requireOwnedRow } from "./owned-row"
 import type { LinkRow } from "./rows"
-import {
-  SAVED_LINK_META_APPLIED_OPERATION_LINK_SQL,
-  type SavedLinkMetaAppliedLink,
-} from "./saved-link-meta-applied"
+import { SAVED_LINK_META_APPLIED_OPERATION_LINK_SQL } from "./saved-link-meta-applied"
+import type { SavedLinkMetaAppliedLink } from "./saved-link-meta-applied"
 
 const SAVED_LINK_OPERATION_RESERVED_STATE = "reserved"
 const SAVED_LINK_OPERATION_COMPLETED_STATE = "completed"

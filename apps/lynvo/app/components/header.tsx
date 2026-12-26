@@ -1,8 +1,9 @@
-import { Component, lazy, Suspense, type ReactNode } from "react"
+import { Component, lazy, Suspense } from "react"
+import type { ReactNode } from "react"
 import { useLocation } from "react-router"
 
 import { LogoLink } from "~/components/logo"
-import { type DocumentationSectionKey } from "~/features/site/docs/docs-sections"
+import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { isDeveloperDocsRoutePathname, isDocsRoutePathname } from "~/lib/paths"
 import { cn } from "~/lib/utils"

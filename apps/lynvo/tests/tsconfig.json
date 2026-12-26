@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.cloudflare.json",
+  "compilerOptions": {
+    "composite": false,
+    "types": ["node", "vite/client", "vitest/globals", "mdx"]
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../.react-router/types/**/*",
+    "../worker-configuration.d.ts",
+    "../app/**/*.d.ts"
+  ]
+}

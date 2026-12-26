@@ -1,3 +1,4 @@
+import { testBindings } from "./bindings"
 export interface TestRateLimiterCall {
   readonly key: string
   readonly input: string
@@ -8,7 +9,7 @@ export interface TestRateLimiterCall {
 export const createTestRateLimiter = (
   handler: (call: TestRateLimiterCall) => Response | Promise<Response>
 ) => {
-  const calls: TestRateLimiterCall[] = []
+  const calls: Array<TestRateLimiterCall> = []
   const attemptsByKey = new Map<string, number>()
   // SAFETY: This namespace implements the getByName and fetch methods exercised by Worker tests.
   const namespace = {
@@ -23,6 +24,9 @@ export const createTestRateLimiter = (
         },
       }
     },
-  } as DurableObjectNamespace
-  return { calls, namespace }
+  }
+  return {
+    calls,
+    namespace: testBindings({ AUTH_RATE_LIMITER: namespace }).AUTH_RATE_LIMITER,
+  }
 }

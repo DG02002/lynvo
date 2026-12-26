@@ -135,7 +135,7 @@ const publishUpdatedLinks = ({
   reporter: SoftRefreshOptions["reporter"]
   itemUrl: string
   item: LinkViewItem | undefined
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   meta?: MetaData
   startedAt: number
 }): void => {
@@ -311,7 +311,7 @@ export const expandMirrorLinks = async ({
   links,
   reporter,
   throwOnError,
-}: MirrorExpandOptions): Promise<ExtractedLink[] | null> => {
+}: MirrorExpandOptions): Promise<Array<ExtractedLink> | null> => {
   try {
     const item = links.find((linkItem) => linkItem.url === itemUrl)
     return await extractionOrchestration.resolveMirror(item, lazyItemUrl)

@@ -10,7 +10,6 @@ import type { LinkViewItem } from "~/features/links/types"
 const createItem = (
   debugLog: LinkViewItem["metadata"]["debugLog"]
 ): LinkViewItem => ({
-  kind: "saved",
   id: "report-item",
   url: "https://media.example/report-item",
   timestamp: Date.now(),

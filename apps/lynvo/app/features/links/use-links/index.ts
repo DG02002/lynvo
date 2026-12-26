@@ -9,10 +9,8 @@ import {
 import { useRouteLoaderData } from "react-router"
 import type { SavedLinkApiRecord } from "~shared/api-contracts"
 
-import {
-  useOptionalRealtime,
-  type RealtimeContextValue,
-} from "~/context/realtime-context"
+import { useOptionalRealtime } from "~/context/realtime-context"
+import type { RealtimeContextValue } from "~/context/realtime-context"
 import type { LinkViewItem, SavedLinkListItem } from "~/features/links/types"
 import { useHasHydrated } from "~/hooks/use-has-hydrated"
 import {
@@ -23,14 +21,11 @@ import type { loader as rootLoader } from "~/root"
 
 import type { LinksActions } from "./actions"
 import { linksDataApi, savedLinkApiRecordToViewItem } from "./api"
-import {
-  createLinksSnapshotStore,
-  getLinksSnapshotStore,
-  type LinksSnapshotStore,
-} from "./links-store"
+import { createLinksSnapshotStore, getLinksSnapshotStore } from "./links-store"
+import type { LinksSnapshotStore } from "./links-store"
 import { createLinksMutations } from "./mutations"
 
-const EMPTY_LINKS: LinkViewItem[] = []
+const EMPTY_LINKS: Array<LinkViewItem> = []
 
 export interface InitialSnapshotMeta {
   readonly hasRouteSnapshot?: boolean
@@ -39,7 +34,7 @@ export interface InitialSnapshotMeta {
 
 declare global {
   interface UseLinksOptions {
-    readonly initialItems?: LinkViewItem[]
+    readonly initialItems?: Array<LinkViewItem>
     readonly initialSnapshotMeta?: InitialSnapshotMeta
   }
 
@@ -76,7 +71,7 @@ interface UseInitialLinksLoadOptions {
 
 interface UseInitialServerSnapshotOptions {
   initialSnapshotMeta: InitialSnapshotMeta
-  initialItems: LinkViewItem[] | undefined
+  initialItems: Array<LinkViewItem> | undefined
   store: LinksSnapshotStore
   userId: string | undefined
 }
@@ -110,7 +105,7 @@ interface UseLinksSnapshotOptions {
 }
 
 interface UseLinksSnapshotResult {
-  links: SavedLinkListItem[]
+  links: Array<SavedLinkListItem>
   dataVersion: number
 }
 
@@ -121,7 +116,7 @@ const toSavedLinkListItem = (item: LinkViewItem): SavedLinkListItem => ({
 
 const getLinksStoreForUser = (
   userId: string | undefined,
-  initialItems: LinkViewItem[] | undefined,
+  initialItems: Array<LinkViewItem> | undefined,
   initialVersion: number | undefined
 ): LinksSnapshotStore =>
   userId
@@ -132,7 +127,9 @@ const refreshLinksSafely = (
   applyFetchedSnapshot: () => Promise<void>,
   message: string
 ): void => {
-  void applyFetchedSnapshot().catch((error) => console.error(message, error))
+  void applyFetchedSnapshot().catch((error: unknown) =>
+    console.error(message, error)
+  )
 }
 
 const useInitialLinksLoad = ({
@@ -142,9 +139,7 @@ const useInitialLinksLoad = ({
   store,
   applyFetchedSnapshot,
 }: UseInitialLinksLoadOptions): boolean => {
-  const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(() =>
-    store.hasServerSnapshot()
-  )
+  const [completedStore, setCompletedStore] = useState<typeof store>()
   useEffect(() => {
     if (!userId) {
       return undefined
@@ -155,10 +150,6 @@ const useInitialLinksLoad = ({
       initialSnapshotMeta.dataVersion !== undefined &&
       store.getVersion() === initialSnapshotMeta.dataVersion
     if (hasSnapshot) {
-      // A server snapshot from the external store completes this branch
-      // immediately. The fetch branch below tracks its asynchronous request.
-      // oxlint-disable-next-line react/set-state-in-effect
-      setIsInitialLoadComplete(true)
       if (
         realtime?.status === "connected" ||
         initialSnapshotMeta.hasRouteSnapshot ||
@@ -166,19 +157,20 @@ const useInitialLinksLoad = ({
       ) {
         return undefined
       }
-      void applyFetchedSnapshot().catch((error) =>
+      void applyFetchedSnapshot().catch((error: unknown) =>
         console.error("Unable to revalidate saved links", error)
       )
       return undefined
     }
 
     let didCancel = false
-    setIsInitialLoadComplete(false)
     applyFetchedSnapshot()
-      .catch((error) => console.error("Unable to load saved links", error))
+      .catch((error: unknown) =>
+        console.error("Unable to load saved links", error)
+      )
       .finally(() => {
         if (!didCancel) {
-          setIsInitialLoadComplete(true)
+          setCompletedStore(store)
         }
       })
     return () => {
@@ -193,7 +185,9 @@ const useInitialLinksLoad = ({
   ])
   // A signed-out runtime never completes an initial load; deriving this
   // avoids resetting state inside an effect.
-  return userId ? isInitialLoadComplete : false
+  return Boolean(
+    userId && (store.hasServerSnapshot() || completedStore === store)
+  )
 }
 
 const useInitialServerSnapshot = ({
@@ -313,7 +307,7 @@ const useLinksRefetchTimer = ({
         forceRefetchRef.current = false
         inFlightRef.current = true
         void applyFetchedSnapshot()
-          .catch((error) =>
+          .catch((error: unknown) =>
             console.error("Unable to refresh saved links", error)
           )
           .finally(() => {
@@ -404,21 +398,16 @@ const useLinksMutationActions = ({
   scheduleRefetch,
   store,
 }: UseLinksMutationActionsOptions): LinksActions => {
-  const initialMutationChain = useMemo(() => Promise.resolve(), [])
-  const mutationChainRef = useRef<Promise<unknown>>(initialMutationChain)
-  const runExclusive = useCallback(
-    <Result>(operation: () => Promise<Result>): Promise<Result> => {
-      const execution = mutationChainRef.current.then(operation, operation)
-      mutationChainRef.current = execution.catch(() => undefined)
+  const runExclusive = useMemo(() => {
+    let chain: Promise<unknown> = Promise.resolve()
+    return <Result>(operation: () => Promise<Result>): Promise<Result> => {
+      const execution = chain.then(operation, operation)
+      chain = execution.catch(() => undefined)
       return execution
-    },
-    []
-  )
+    }
+  }, [])
   const mutations = useMemo(
     () =>
-      // The memoized mutation factory closes over runExclusive, whose
-      // mutationChainRef intentionally persists across renders.
-      // oxlint-disable-next-line react/refs
       createLinksMutations({
         store,
         runExclusive,

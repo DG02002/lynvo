@@ -31,14 +31,6 @@ const savedWorkerItem = (): LinkViewItem => ({
     },
     playback: { openedUrls: [] },
   },
-  extractedLinks: [
-    {
-      id: "folder-1",
-      url: "https://pluginServer.example/folder/1",
-      label: "Folder",
-      type: "folder",
-    },
-  ],
 })
 
 const createTransport = () => ({
@@ -214,7 +206,7 @@ describe("extraction orchestration", () => {
 
   it("routes refresh, mirror, and folder operations through the saved pluginServer", async () => {
     const item = savedWorkerItem()
-    const resolved: ExtractedLink[] = [
+    const resolved: Array<ExtractedLink> = [
       {
         url: "https://cdn.example/resolved.mp4",
         label: "Resolved",

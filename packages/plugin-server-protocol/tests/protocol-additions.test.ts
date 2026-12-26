@@ -163,8 +163,8 @@ describe("deferred extraction", () => {
 
 describe("runtime lifecycle hooks", () => {
   it("observes accepted requests and decoded results without re-parsing", async () => {
-    const accepted: string[] = []
-    const results: string[] = []
+    const accepted: Array<string> = []
+    const results: Array<string> = []
     const runtime = createPluginServerRuntime({
       manifest: validPluginServerManifestFixture,
       auth: { validate: () => true },
@@ -182,7 +182,7 @@ describe("runtime lifecycle hooks", () => {
       },
       onExtractResult: (context) => {
         results.push(
-          context.result.ok === false ? context.result.error.code : "success"
+          "error" in context.result ? context.result.error.code : "success"
         )
       },
     })

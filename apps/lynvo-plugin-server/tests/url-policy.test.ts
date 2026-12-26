@@ -7,8 +7,8 @@ const expectUnsupportedUrl = (value: string): void => {
   let error: unknown
   try {
     assertSafeUpstreamUrl(value)
-  } catch (cause) {
-    error = cause
+  } catch (error_) {
+    error = error_
   }
 
   expect(error).toBeInstanceOf(ProtocolError)

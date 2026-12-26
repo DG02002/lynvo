@@ -18,14 +18,14 @@ export interface LinksActions {
   add: (
     url: string,
     meta?: MetaData,
-    extractedLinks?: ExtractedLink[]
+    extractedLinks?: Array<ExtractedLink>
   ) => Promise<LinkWriteResult>
   enqueue: (url: string) => Promise<LinkWriteResult>
   remove: (url: string, id?: string, silent?: boolean) => Promise<void>
-  removeMany: (items: readonly SavedLinkRemovalTarget[]) => Promise<void>
+  removeMany: (items: ReadonlyArray<SavedLinkRemovalTarget>) => Promise<void>
   updateLinks: (
     url: string,
-    links: ExtractedLink[],
+    links: Array<ExtractedLink>,
     options?: UpdateLinksOptions
   ) => void
   appendDebugLog: (url: string, debugLogEntry: LinkDebugLogEntry) => void
@@ -33,7 +33,7 @@ export interface LinksActions {
   cacheResolvedMirrors: (
     itemUrl: string,
     lazyItemUrl: string,
-    mirrors: ExtractedLink[]
+    mirrors: Array<ExtractedLink>
   ) => void
   removeLink: (itemUrl: string, linkKey: string, linkUrl: string) => void
   setArtwork: (itemUrl: string, identity: MediaArtworkIdentity) => void

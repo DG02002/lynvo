@@ -1,13 +1,13 @@
 export interface PluginServerMatcher {
-  readonly hosts: readonly string[]
-  readonly hostPatterns?: readonly string[]
-  readonly pathPatterns?: readonly string[]
-  readonly schemes?: readonly string[]
+  readonly hosts: ReadonlyArray<string>
+  readonly hostPatterns?: ReadonlyArray<string>
+  readonly pathPatterns?: ReadonlyArray<string>
+  readonly schemes?: ReadonlyArray<string>
 }
 
 export type JsonPrimitive = boolean | null | number | string
 
-export type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject
+export type JsonValue = JsonPrimitive | ReadonlyArray<JsonValue> | JsonObject
 
 export interface JsonObject {
   readonly [property: string]: JsonValue
@@ -24,7 +24,7 @@ export interface PluginServerManifest {
   readonly usage: {
     readonly endpoint: "/usage"
   }
-  readonly matchers: readonly PluginServerMatcher[]
+  readonly matchers: ReadonlyArray<PluginServerMatcher>
   readonly features: {
     readonly password: boolean
     readonly lazyNodes: boolean
@@ -46,7 +46,7 @@ export interface UsageMetric {
 }
 
 export interface UsageResponse {
-  readonly metrics: readonly UsageMetric[]
+  readonly metrics: ReadonlyArray<UsageMetric>
 }
 
 export type RangeRequestCapability = "supported" | "unsupported" | "unknown"
@@ -62,7 +62,7 @@ export interface GroupNode {
   readonly size?: string
   readonly sourceName?: string
   readonly selectable?: boolean
-  readonly children: readonly MediaNode[]
+  readonly children: ReadonlyArray<MediaNode>
 }
 
 export interface NodeIdentity {
@@ -197,7 +197,7 @@ export interface ExtractSuccessResponse {
     readonly pageTitle?: string
     readonly audio?: string
   }
-  readonly nodes: readonly MediaNode[]
+  readonly nodes: ReadonlyArray<MediaNode>
   readonly extensions: object
   /**
    * Present when extraction was accepted but cannot finish within this
@@ -209,7 +209,7 @@ export interface ExtractSuccessResponse {
    * Optional per-extraction usage accounting, so clients can show current
    * allowance without polling /usage. Ids match the /usage metric ids.
    */
-  readonly usageDelta?: readonly ExtractUsageDelta[]
+  readonly usageDelta?: ReadonlyArray<ExtractUsageDelta>
 }
 
 export interface ExtractProtocolError {
@@ -260,8 +260,8 @@ export interface PluginMetadata {
   readonly matchStrategy?: "static" | "probe"
   readonly usageMultiplier?: number
   readonly proxyCreditUsage?: string
-  readonly hosts: readonly string[]
-  readonly matchers?: readonly PluginServerMatcher[]
+  readonly hosts: ReadonlyArray<string>
+  readonly matchers?: ReadonlyArray<PluginServerMatcher>
   readonly credential?: PluginCredential
 }
 
@@ -272,7 +272,7 @@ export interface PluginCredential {
 }
 
 export interface LynvoManifestExtension {
-  readonly plugins?: readonly PluginMetadata[]
+  readonly plugins?: ReadonlyArray<PluginMetadata>
   readonly proxyProvider?: "scrape-do"
 }
 
@@ -283,7 +283,7 @@ export interface ContractIssue {
 
 export interface ContractValidationResult {
   readonly ok: boolean
-  readonly issues: readonly ContractIssue[]
+  readonly issues: ReadonlyArray<ContractIssue>
 }
 
 export interface ContractParseResult<Value> extends ContractValidationResult {

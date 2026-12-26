@@ -2,10 +2,8 @@ import { useCallback, useMemo } from "react"
 
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
-import {
-  getSavedLinkRefreshErrorMessage,
-  type SavedLinkInteractionReporter,
-} from "~/features/links/saved-link-interaction"
+import { getSavedLinkRefreshErrorMessage } from "~/features/links/saved-link-interaction"
+import type { SavedLinkInteractionReporter } from "~/features/links/saved-link-interaction"
 import type {
   ExtractedLink,
   LinkDebugLogEntry,
@@ -36,17 +34,17 @@ export const useRefreshActions = ({
   runWithExtractingItem,
   ensureSessionIdentity,
 }: {
-  links: LinkListItem[]
+  links: Array<LinkListItem>
   updateLinks: (
     url: string,
-    links: ExtractedLink[],
+    links: Array<ExtractedLink>,
     options?: UpdateLinksOptions
   ) => void
   appendDebugLog: (url: string, debugLogEntry: LinkDebugLogEntry) => void
   cacheResolvedMirrors: (
     itemUrl: string,
     lazyItemUrl: string,
-    mirrors: ExtractedLink[]
+    mirrors: Array<ExtractedLink>
   ) => void
   openSelectionDialog: (options: OpenSelectionDialogOptions) => void
   extractingItems: Set<string>
@@ -126,7 +124,7 @@ export const useRefreshActions = ({
       itemUrl: string,
       lazyItemUrl: string,
       options?: { bypassCache?: boolean; throwOnError?: boolean }
-    ): Promise<ExtractedLink[] | null> => {
+    ): Promise<Array<ExtractedLink> | null> => {
       if (extractingItems.has(lazyItemUrl)) {
         return null
       }

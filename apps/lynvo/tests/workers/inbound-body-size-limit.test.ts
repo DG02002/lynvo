@@ -2,16 +2,16 @@ import { env } from "cloudflare:workers"
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 
-import app from "../../workers/app"
 import { MAX_INBOUND_API_BODY_BYTES } from "../../workers/constants"
 import { createInboundApiBodyLimitMiddleware } from "../../workers/inbound-api-body-limit"
 import type { RequestLoggingEnvironment } from "../../workers/request-logging"
+import { dispatchRequest } from "./request"
 
 describe("inbound API body size limit", () => {
   it("returns 413 before parsing an oversized JSON request", async () => {
     const body = "x".repeat(MAX_INBOUND_API_BODY_BYTES + 1)
     const contentLength = new TextEncoder().encode(body).byteLength
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/auth/device/code", {
         method: "POST",
         headers: {
@@ -58,7 +58,7 @@ describe("inbound API body size limit", () => {
     })
 
     expect(request.headers.has("Content-Length")).toBe(false)
-    const response = await app.fetch(request, env)
+    const response = await dispatchRequest(request, env)
 
     expect(response.status).toBe(413)
     expect(chunksPulled).toBe(2)
@@ -80,12 +80,10 @@ describe("inbound API body size limit", () => {
       context.json({ success: true })
     )
     let sentChunk = false
-    let chunksPulled = 0
     let cancelled = false
     const body = new ReadableStream<Uint8Array>(
       {
         pull(controller) {
-          chunksPulled += 1
           if (!sentChunk) {
             sentChunk = true
             controller.enqueue(new Uint8Array([123]))
@@ -117,12 +115,12 @@ describe("inbound API body size limit", () => {
       retryable: true,
     })
     expect(cancelled).toBe(true)
-  }, 5_000)
+  }, 5000)
 
   it("allows a normal-sized JSON mutation payload", async () => {
     const body = JSON.stringify({ deviceName: "Living room TV" })
     const contentLength = new TextEncoder().encode(body).byteLength
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/auth/device/code", {
         method: "POST",
         headers: {

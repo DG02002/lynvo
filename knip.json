@@ -32,12 +32,17 @@
     },
     "packages/create-lynvo-plugin-server": {
       "entry": ["bin/*.mjs", "scripts/*.mjs", "tests/*.mjs"],
-      "project": ["bin/**"]
+      "project": ["bin/**"],
+      "ignoreDependencies": [
+        "@dg02002/lynvo-plugin-server-protocol",
+        "hono",
+        "vitest"
+      ]
     },
     "packages/create-lynvo-plugin-server/template": {
       "entry": ["scripts/*.mjs"],
       "project": ["src/**/*.{ts,tsx}!", "*.ts"],
-      "ignoreBinaries": ["vitest", "wrangler"],
+      "ignoreBinaries": ["wrangler"],
       "ignoreDependencies": ["wrangler"]
     }
   }

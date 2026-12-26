@@ -69,7 +69,7 @@ const pageIconsBySlug = new Map<string, IconSvgElement>([
   ["agent-prompt", StarsIcon],
 ])
 
-export const assertDocumentationPageIcons = (slugs: readonly string[]) => {
+export const assertDocumentationPageIcons = (slugs: ReadonlyArray<string>) => {
   const pageSlugs = new Set(slugs)
   const missingSlugs = [...pageSlugs].filter(
     (slug) => !pageIconsBySlug.has(slug)

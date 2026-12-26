@@ -1,3 +1,4 @@
+import { createExecutionContext } from "cloudflare:test"
 import { describe, expect, it } from "vitest"
 
 import { createTestRateLimiter } from "../support/rate-limiter"
@@ -17,7 +18,7 @@ describe("public Extraction abuse control", () => {
       AUTH_RATE_LIMITER: limiter.namespace,
     } as Env
     // SAFETY: The route only calls waitUntil on this execution context.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const response = await worker.fetch(
       new Request(`https://lynvo.test${path}`, {
         headers: { "CF-Connecting-IP": "192.0.2.10" },

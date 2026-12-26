@@ -1,10 +1,10 @@
 import { SAVE_FOLDER_PATH_SEARCH_PARAM } from "~/lib/paths"
 
-import { type FolderLevel } from "./save-list-browser-model"
+import type { FolderLevel } from "./save-list-browser-model"
 
 export interface ParsedFolderPath {
   hasSearchParam: boolean
-  ids: string[]
+  ids: Array<string>
 }
 
 // React Router re-serializes the query before server rendering, so a raw "/"
@@ -38,7 +38,7 @@ export const parseFolderPath = (search: string): ParsedFolderPath => {
     return { hasSearchParam: true, ids: [] }
   }
 
-  const ids: string[] = []
+  const ids: Array<string> = []
   for (const segment of folderPathValue.split("/")) {
     if (!segment) {
       return { hasSearchParam: true, ids: [] }
@@ -50,14 +50,14 @@ export const parseFolderPath = (search: string): ParsedFolderPath => {
 
 // The value is URI-encoded once so that URLSearchParams decodes it back to the
 // escaped path; the "/" separators stay readable in the URL.
-export const encodeFolderPath = (folderPath: FolderLevel[]): string =>
+export const encodeFolderPath = (folderPath: Array<FolderLevel>): string =>
   folderPath
     .map((folder) => encodeURIComponent(escapeFolderId(folder.id)))
     .join("/")
 
 export const createFolderPathSearch = (
   currentSearch: string,
-  folderPath: FolderLevel[]
+  folderPath: Array<FolderLevel>
 ): string => {
   const searchParams = new URLSearchParams(currentSearch)
   searchParams.delete(SAVE_FOLDER_PATH_SEARCH_PARAM)

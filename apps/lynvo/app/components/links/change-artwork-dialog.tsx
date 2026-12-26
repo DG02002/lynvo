@@ -6,8 +6,8 @@ import {
   useEffectEvent,
   useReducer,
   useRef,
-  type ReactNode,
 } from "react"
+import type { ReactNode } from "react"
 import type {
   MediaArtworkCandidate,
   MediaArtworkIdentity,
@@ -62,7 +62,7 @@ type ChangeArtworkDialogProps = Omit<ArtworkDialogProps, "onSelect"> & {
 
 interface ChangeArtworkDialogState {
   readonly query: string
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly isSearching: boolean
   readonly didSearch: boolean
   readonly searchFailed: boolean
@@ -80,7 +80,7 @@ interface SearchStartedAction {
 
 interface SearchSucceededAction {
   readonly type: "search-succeeded"
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
 }
 
 interface SearchFailedAction {
@@ -136,7 +136,6 @@ const initialChangeArtworkDialogState: ChangeArtworkDialogState = {
   selectedCandidate: undefined,
 }
 
-// oxlint-disable-next-line typescript/consistent-return -- The switch is exhaustive over ChangeArtworkDialogAction; strictNullChecks (TS2366) proves the fall-through is unreachable, so no path implicitly returns undefined.
 const changeArtworkDialogReducer = (
   state: ChangeArtworkDialogState,
   action: ChangeArtworkDialogAction
@@ -173,6 +172,8 @@ const changeArtworkDialogReducer = (
       return { ...state, selectedCandidate: action.candidate }
     case "candidate-cleared":
       return { ...state, selectedCandidate: undefined }
+    default:
+      throw new Error("Unexpected dialog action")
   }
 }
 
@@ -211,7 +212,7 @@ const getOtherSpelling = (word: string): string | undefined => {
   return undefined
 }
 
-const getSearchQueryVariants = (query: string): readonly string[] => {
+const getSearchQueryVariants = (query: string): ReadonlyArray<string> => {
   const words = query.split(/\s+/u)
   const respelledWords = words.map((word) => getOtherSpelling(word) ?? word)
   const respelledQuery = respelledWords.join(" ")
@@ -234,10 +235,10 @@ type ArtworkMediaKind = "movie" | "tv"
 // episodes rank the show above same-named movies). TMDB's own relevance
 // order is kept otherwise.
 const rankCandidates = (
-  candidates: readonly MediaArtworkCandidate[],
-  queryVariants: readonly string[],
+  candidates: ReadonlyArray<MediaArtworkCandidate>,
+  queryVariants: ReadonlyArray<string>,
   preferredKind: ArtworkMediaKind | undefined
-): readonly MediaArtworkCandidate[] => {
+): ReadonlyArray<MediaArtworkCandidate> => {
   const exactTitles = new Set(queryVariants.map(normalizeCandidateTitle))
   const isExactMatch = (candidate: MediaArtworkCandidate) =>
     exactTitles.has(normalizeCandidateTitle(candidate.title))
@@ -311,9 +312,9 @@ const getUniqueCandidates = (
   results: ReadonlyArray<{
     readonly candidates?: ReadonlyArray<MediaArtworkCandidate>
   }>
-): readonly MediaArtworkCandidate[] => {
+): ReadonlyArray<MediaArtworkCandidate> => {
   const seenKeys = new Set<string>()
-  const uniqueCandidates: MediaArtworkCandidate[] = []
+  const uniqueCandidates: Array<MediaArtworkCandidate> = []
   for (const result of results) {
     for (const candidate of result.candidates ?? []) {
       const key = getCandidateKey(candidate)
@@ -330,7 +331,7 @@ const fetchArtworkCandidates = async (
   query: string,
   preferredKind: ArtworkMediaKind | undefined,
   signal: AbortSignal
-): Promise<readonly MediaArtworkCandidate[]> => {
+): Promise<ReadonlyArray<MediaArtworkCandidate>> => {
   const queryVariants = getSearchQueryVariants(query)
   const response = await fetchMediaArtwork(
     queryVariants.flatMap((title) => [
@@ -347,7 +348,7 @@ const fetchArtworkCandidates = async (
 }
 
 interface CandidateGridProps {
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly onSelectCandidate: (candidate: MediaArtworkCandidate) => void
 }
 
@@ -395,7 +396,7 @@ const CandidateGrid = ({
 )
 
 interface ArtworkSearchResultsProps {
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly isSearching: boolean
   readonly didSearch: boolean
   readonly searchFailed: boolean
@@ -444,7 +445,7 @@ const ArtworkSearchResults = ({
     searchStatus = ARTWORK_SEARCH_COPY.found(candidates.length)
   }
 
-  let resultsContent: ReactNode = null
+  let resultsContent: ReactNode
   if (candidates.length > 0) {
     // Earlier results stay while a new search runs so the grid does not
     // collapse on every keystroke.
@@ -635,7 +636,6 @@ const ArtworkDialog = ({
                 onChange={(event) => handleQueryChange(event.target.value)}
                 aria-label="Search title"
                 placeholder="Search by title"
-                autoFocus
               />
               {state.isSearching ? (
                 <InputGroupAddon align="inline-end">

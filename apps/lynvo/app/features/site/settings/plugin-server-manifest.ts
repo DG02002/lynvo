@@ -1,8 +1,10 @@
 import {
   getLynvoManifestExtension,
   parsePluginServerManifestContract,
-  type PluginMetadata,
-  type PluginServerManifest,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PluginMetadata,
+  PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import type { SupportedProxyProvider } from "~/lib/plugin-server-proxy"
@@ -11,7 +13,7 @@ export interface PluginServerManifestView {
   name: string
   hosts: string
   proxyProvider?: SupportedProxyProvider
-  plugins: PluginMetadata[]
+  plugins: Array<PluginMetadata>
 }
 
 const parsePluginServerManifestForDisplay = (

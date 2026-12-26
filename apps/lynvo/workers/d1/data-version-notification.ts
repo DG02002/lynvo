@@ -35,11 +35,11 @@ export const notifyAccountDataChangedSafely = async (
 ): Promise<void> => {
   try {
     await notifyAccountDataChanged(realtime, userId, version)
-  } catch (cause) {
+  } catch (error) {
     console.warn("data_changed_push_failed", {
       user_id: userId,
       version,
-      error: cause instanceof Error ? cause.message : String(cause),
+      error: error instanceof Error ? error.message : String(error),
     })
   }
 }

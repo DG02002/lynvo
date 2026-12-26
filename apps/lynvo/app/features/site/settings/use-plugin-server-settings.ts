@@ -1,10 +1,12 @@
-import * as React from "react"
+import React from "react"
 
 import {
   usePluginServersResource,
   usePluginSettingsCommands,
-  type CustomPluginServer,
-  type PluginSettingsCommands,
+} from "./plugin-settings-interaction"
+import type {
+  CustomPluginServer,
+  PluginSettingsCommands,
 } from "./plugin-settings-interaction"
 import type { CustomPluginServerFormValues } from "./plugin-settings-schemas"
 import { usePluginSettingsOperations } from "./use-plugin-settings-operations"
@@ -14,7 +16,7 @@ const MANIFEST_FRESHNESS_MS = 15 * 60 * 1000
 interface StaleManifestRefreshInput {
   readonly loadData: boolean
   readonly now: () => number
-  readonly pluginServers: readonly CustomPluginServer[]
+  readonly pluginServers: ReadonlyArray<CustomPluginServer>
   readonly refreshPluginServer: (
     id: string,
     feedback?: boolean
@@ -135,7 +137,7 @@ export const usePluginServerSettings = ({
   return {
     pluginServers,
     reloadPluginSettings,
-    serverOperations: serverOperations,
+    serverOperations,
     handleAddPluginServer,
     handleDeletePluginServer,
     handleRefreshPluginServer,

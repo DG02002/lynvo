@@ -17,22 +17,23 @@ import { sitePaths } from "~/lib/paths"
 import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
-import {
-  changelogEntries,
-  type ChangelogEntry,
-  type ChangelogImage,
-  type ChangelogParagraph,
-  type ChangelogParagraphSegment,
-  type ChangelogType,
-  type ChangelogUpdateGroup,
-  type ChangelogUpdateItem,
+import { changelogEntries } from "../content/changelog-entries"
+import type {
+  ChangelogEntry,
+  ChangelogImage,
+  ChangelogParagraph,
+  ChangelogParagraphSegment,
+  ChangelogType,
+  ChangelogUpdateGroup,
+  ChangelogUpdateItem,
 } from "../content/changelog-entries"
 import { DocsZoomableFigure } from "../docs/screenshot-zoom"
 import type { Route } from "./+types/_site.changelog"
 
 const isChangelogRichParagraph = (
   paragraph: ChangelogParagraph
-): paragraph is readonly ChangelogParagraphSegment[] => Array.isArray(paragraph)
+): paragraph is ReadonlyArray<ChangelogParagraphSegment> =>
+  Array.isArray(paragraph)
 
 const getChangelogParagraphKey = (paragraph: ChangelogParagraph) =>
   isChangelogRichParagraph(paragraph)
@@ -47,10 +48,10 @@ interface ChangelogDateGroup {
   slug: string
   type?: ChangelogType
   title: string
-  description: readonly string[]
+  description: ReadonlyArray<string>
   coverEntrySlug: string
   image: ChangelogImage
-  entries: ChangelogEntry[]
+  entries: Array<ChangelogEntry>
 }
 
 type ChangelogTab = ChangelogType | "all"
@@ -169,7 +170,7 @@ const getChangelogReleaseDetails = (dateTime: string, type?: ChangelogType) => {
     : undefined
 }
 
-const groupEntriesByDate = (entries: ChangelogEntry[]) => {
+const groupEntriesByDate = (entries: Array<ChangelogEntry>) => {
   const groups: Array<
     Pick<ChangelogDateGroup, "date" | "dateTime" | "entries">
   > = []
@@ -322,7 +323,7 @@ const ChangelogImageView = ({
 const ChangelogCopy = ({
   description,
 }: {
-  description: readonly ChangelogParagraph[]
+  description: ReadonlyArray<ChangelogParagraph>
 }) => {
   const duplicateKeys = new Map<string, number>()
   const nextKey = (scope: string, content: string) => {
@@ -426,10 +427,10 @@ const ChangelogDateGroupBody = ({
   )
 }
 
-const mergeChangelogUpdateGroups = (entries: readonly ChangelogEntry[]) => {
+const mergeChangelogUpdateGroups = (entries: ReadonlyArray<ChangelogEntry>) => {
   const groups = new Map<
     ChangelogUpdateGroup["category"],
-    ChangelogUpdateItem[]
+    Array<ChangelogUpdateItem>
   >()
 
   for (const entry of entries) {
@@ -461,7 +462,7 @@ const ChangelogList = ({
   dateGroups,
   showSummariesOnly = false,
 }: {
-  dateGroups: readonly ChangelogDateGroup[]
+  dateGroups: ReadonlyArray<ChangelogDateGroup>
   showSummariesOnly?: boolean
 }) => {
   const [visibleCount, setVisibleCount] = useState(INITIAL_ENTRY_COUNT)
@@ -602,7 +603,7 @@ const shareChangelogPost = async (group: ChangelogDateGroup) => {
 const ChangelogUpdateGroups = ({
   groups,
 }: {
-  groups: readonly ChangelogUpdateGroup[]
+  groups: ReadonlyArray<ChangelogUpdateGroup>
 }) => (
   <section className="changelog-update-groups">
     <Accordion multiple variant="plain" className="w-full overflow-visible">
@@ -717,7 +718,10 @@ const ChangelogPostNotFound = () => (
   </section>
 )
 
-export function loader({ params, request }: Route.LoaderArgs) {
+export function loader({
+  params,
+  request,
+}: Pick<Route.LoaderArgs, "request" | "params">) {
   const type = getChangelogType(new URL(request.url).searchParams.get("type"))
   const postExists = getChangelogDateGroup(params.slug, type) !== undefined
 

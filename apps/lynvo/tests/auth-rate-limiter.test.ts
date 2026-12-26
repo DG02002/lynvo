@@ -37,14 +37,14 @@ class MemoryDurableObjectStorage {
 const createLimiter = () => {
   const storage = new MemoryDurableObjectStorage()
   // SAFETY: AuthRateLimiter only uses the storage methods implemented by this in-memory state.
-  return new AuthRateLimiter({ storage } as DurableObjectState)
+  return new AuthRateLimiter({ storage })
 }
 
 const attempt = (
   limiter: AuthRateLimiter,
   nowMs: number,
   limit = 2,
-  windowMs = 1_000
+  windowMs = 1000
 ) =>
   limiter.fetch(
     new Request("https://auth-rate-limiter/attempt", {
@@ -80,7 +80,7 @@ describe("AuthRateLimiter Durable Object HTTP behavior", () => {
     const limiter = createLimiter()
 
     await attempt(limiter, 100, 1)
-    expect((await attempt(limiter, 1_099, 1)).status).toBe(429)
-    expect((await attempt(limiter, 1_100, 1)).status).toBe(200)
+    expect((await attempt(limiter, 1099, 1)).status).toBe(429)
+    expect((await attempt(limiter, 1100, 1)).status).toBe(200)
   })
 })

@@ -10,8 +10,8 @@ import {
   MEDIA_ARTWORK_LOOKUP_FAILED,
   requestMediaArtwork,
   subscribeToMediaArtwork,
-  type MediaArtworkSnapshot,
 } from "./media-artwork-client"
+import type { MediaArtworkSnapshot } from "./media-artwork-client"
 
 export interface MediaArtworkLookup {
   // Undefined while the lookup is pending; null when the lookup settled with

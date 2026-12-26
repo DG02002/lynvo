@@ -107,6 +107,7 @@ describe("getPluginServerManifestView", () => {
 
   it("matches Plugin metadata using Source matchers", () => {
     const manifest = {
+      usage: { endpoint: "/usage" as const },
       protocolVersion: "1.0" as const,
       pluginServerId: "dev.example.plugin-server",
       displayName: "Example Plugin Server",

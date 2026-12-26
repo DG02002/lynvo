@@ -1,7 +1,7 @@
-import {
-  matchPluginServerUrl,
-  type MediaNode,
-  type PluginServerMatcher,
+import { matchPluginServerUrl } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  MediaNode,
+  PluginServerMatcher,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Schema } from "effect"
 
@@ -163,5 +163,5 @@ export const mapNodeToExtractedLink = (node: MediaNode): ExtractedLink =>
 
 export const mapNodesToExtractedLinks = (
   nodes: ReadonlyArray<MediaNode>
-): ExtractedLink[] =>
+): Array<ExtractedLink> =>
   nodes.map((node, nodeIndex) => mapNode(node, String(nodeIndex)))

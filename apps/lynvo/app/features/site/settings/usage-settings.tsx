@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { LoadErrorRetry } from "~/components/load-error-retry"
 import {
@@ -110,9 +110,9 @@ const UsageItem = ({
   </SettingsRow>
 )
 
-const partitionUsageEntries = (entries: readonly UsageReadEntry[]) => {
-  const systemEntries: UsageReadEntry[] = []
-  const pluginEntries: UsageReadEntry[] = []
+const partitionUsageEntries = (entries: ReadonlyArray<UsageReadEntry>) => {
+  const systemEntries: Array<UsageReadEntry> = []
+  const pluginEntries: Array<UsageReadEntry> = []
 
   for (const entry of entries) {
     if (entry.iconKind === "hidden") {
@@ -188,7 +188,7 @@ export const UsageSettings = ({
   lynvoPlugins,
   userId,
 }: {
-  lynvoPlugins: LynvoPlugin[] | null
+  lynvoPlugins: Array<LynvoPlugin> | null
   userId?: string
 }) => {
   const timeBucket = useDailyTimeBucket()
@@ -216,7 +216,7 @@ export const UsageSettings = ({
           <UsageLoadError
             error={error}
             isRetrying={isLoading}
-            onRetry={retry}
+            onRetry={() => void retry()}
           />
         ) : (
           <UsageLoading />
@@ -371,7 +371,11 @@ export const UsageSettings = ({
       )}
 
       {error !== undefined && (
-        <UsageLoadError error={error} isRetrying={isLoading} onRetry={retry} />
+        <UsageLoadError
+          error={error}
+          isRetrying={isLoading}
+          onRetry={() => void retry()}
+        />
       )}
     </div>
   )

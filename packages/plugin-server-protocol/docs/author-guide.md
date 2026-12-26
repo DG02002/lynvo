@@ -371,12 +371,12 @@ Do not return raw implementation details unless you place them under `extensions
 The protocol has three wire-level node kinds. Lynvo uses the product terms
 "playable item," "folder," "group," and "unresolved item" for them:
 
-| Product item           | Protocol kind | Important fields                |
-| ---------------------- | ------------- | ------------------------------- |
-| Playable item          | `playable`    | `url`                           |
-| Display-only group     | `group`       | `selectable: false`, `children` |
-| Selectable folder      | `group`       | `selectable: true`, `children`  |
-| Unresolved item        | `resolvable`  | `nodeUrl` and/or `resourceId`   |
+| Product item       | Protocol kind | Important fields                |
+| ------------------ | ------------- | ------------------------------- |
+| Playable item      | `playable`    | `url`                           |
+| Display-only group | `group`       | `selectable: false`, `children` |
+| Selectable folder  | `group`       | `selectable: true`, `children`  |
+| Unresolved item    | `resolvable`  | `nodeUrl` and/or `resourceId`   |
 
 Import `MediaNode` so TypeScript checks copyable implementations against
 the shared contract.
@@ -556,8 +556,8 @@ have `kind: "url"` and expose `target.url`; opaque node identities have
 the same Plugin Server that emitted it.
 
 ```ts
-import { Hono } from "hono"
 import { createPluginServerRuntime } from "@dg02002/lynvo-plugin-server-protocol"
+import { Hono } from "hono"
 
 const app = new Hono()
 

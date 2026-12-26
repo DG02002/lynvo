@@ -1,8 +1,8 @@
-import {
-  type PluginServerMatcher,
-  type PluginCredential,
-  type ExtractSuccessResponse,
-  type ExtractRequest,
+import type {
+  PluginServerMatcher,
+  PluginCredential,
+  ExtractSuccessResponse,
+  ExtractRequest,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import { PLUGIN_SERVER_ID, PLUGIN_SERVER_NAME } from "./constants"
@@ -34,7 +34,7 @@ export interface LynvoPluginDefinition {
   status: "active" | "maintenance" | "degraded" | "down"
   version: string
   matchStrategy?: "static" | "probe"
-  matchers?: PluginServerMatcher[]
+  matchers?: Array<PluginServerMatcher>
   credential?: PluginCredential
   discovery?: { confidence: "pattern" | "verified" }
   retry?: PluginRetryPolicy | undefined

@@ -6,8 +6,8 @@ import {
   getExtractTarget,
   PROTOCOL_ERROR_STATUS,
   ProtocolError,
-  type ExtractTarget,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import type { ExtractTarget } from "@dg02002/lynvo-plugin-server-protocol"
 import { Result, Schema } from "effect"
 import { initLogger } from "evlog"
 import { useLogger } from "evlog/hono"
@@ -19,10 +19,8 @@ import {
   discoverLynvoPlugin,
   extractWithLynvoPlugin,
 } from "./plugin-catalog"
-import {
-  pluginServerRequestLogging,
-  type PluginServerRequestLoggingEnvironment,
-} from "./request-logging"
+import { pluginServerRequestLogging } from "./request-logging"
+import type { PluginServerRequestLoggingEnvironment } from "./request-logging"
 import {
   LynvoPluginServerUsageLimiter,
   readUsage,

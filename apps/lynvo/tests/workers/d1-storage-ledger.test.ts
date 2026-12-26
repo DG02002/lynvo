@@ -127,20 +127,20 @@ describe("d1 storage ledger", () => {
       operationId: "lifecycle:grow",
       id: linkId,
       meta: emptyMetadataJson({ description: "A larger metadata value" }),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await updateSavedLinkMeta(env.DB, user.id, {
       operationId: "lifecycle:shrink",
       id: linkId,
       meta: emptyMetadataJson(),
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const beforeDelete = await expectLedgerMatchesInventory(user.id)
     expect(beforeDelete.ledger?.savedLinkCount).toBe(1)
     await deleteSavedLinkById(env.DB, user.id, {
       operationId: "lifecycle:delete",
       id: linkId,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const afterDelete = await expectLedgerMatchesInventory(user.id)
     expect(afterDelete.ledger?.savedLinkCount).toBe(0)
@@ -184,7 +184,7 @@ describe("d1 storage ledger", () => {
         operationId: "toolarge:rejected",
         url: "https://ledger.example/rejected",
         meta: emptyMetadataJson({ padding: "x".repeat(1024 * 1024) }),
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     } catch (error) {
       if (

@@ -9,8 +9,10 @@ import {
   getDocumentationSection,
   getDocumentationSectionKeyForPath,
   getDocumentationSlug,
-  type DocumentationSection,
-  type DocumentationSectionKey,
+} from "./docs-sections"
+import type {
+  DocumentationSection,
+  DocumentationSectionKey,
 } from "./docs-sections"
 import rootMeta from "./meta.json"
 import pluginServerMeta from "./plugin-server/meta.json"
@@ -28,8 +30,8 @@ interface DocumentationSectionState {
   readonly section: DocumentationSection
   readonly pagesBySlug: Map<string, DocumentationPage>
   readonly pagesByContentPath: Map<string, DocumentationPage>
-  groups: readonly DocumentationChapterGroup[]
-  orderedPages: DocumentationPage[]
+  groups: ReadonlyArray<DocumentationChapterGroup>
+  orderedPages: Array<DocumentationPage>
   readonly groupBySlug: Map<string, string>
 }
 
@@ -100,7 +102,7 @@ for (const [path, loadContent] of Object.entries(contentModules)) {
 
 const createGroups = (
   state: DocumentationSectionState,
-  groups: readonly DocumentationMetaGroup[]
+  groups: ReadonlyArray<DocumentationMetaGroup>
 ) => {
   state.groups = groups.map((group) => ({
     group: group.title,

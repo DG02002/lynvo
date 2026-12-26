@@ -43,8 +43,8 @@ export const createHeadingId = (heading: string) =>
 
 export const getDocumentationHeadings = (
   content: string
-): readonly DocumentationHeading[] => {
-  const headings: DocumentationHeading[] = []
+): ReadonlyArray<DocumentationHeading> => {
+  const headings: Array<DocumentationHeading> = []
 
   for (const line of content.split("\n")) {
     const match = /^(##|###) (.+)$/.exec(line)

@@ -11,6 +11,8 @@ const createNavigation =
     overrides: Partial<Parameters<ShouldRevalidateFunction>[0]> = {}
   ) =>
     shouldRevalidate({
+      currentParams: {},
+      nextParams: {},
       currentUrl: new URL(current, "https://lynvo.example"),
       nextUrl: new URL(next, "https://lynvo.example"),
       defaultShouldRevalidate: true,

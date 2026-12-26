@@ -15,7 +15,7 @@ const isFilenameBreakOpportunity = (value: string, index: number) => {
 }
 
 export const getFilenameBreakSegments = (value: string) => {
-  const segments: string[] = []
+  const segments: Array<string> = []
   let segmentStart = 0
   for (let index = 0; index < value.length; index += 1) {
     if (!isFilenameBreakOpportunity(value, index)) {

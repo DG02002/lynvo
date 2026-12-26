@@ -9,7 +9,7 @@ type ScreenshotReplacementArguments = [
   match: string,
   name: string,
   alt: string,
-  ...rest: unknown[],
+  ...rest: Array<unknown>,
 ]
 
 const convertNotes = (content: string) =>

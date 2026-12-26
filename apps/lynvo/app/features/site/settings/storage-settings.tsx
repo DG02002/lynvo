@@ -88,7 +88,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
                   error,
                   "Storage settings couldn’t be loaded just now. Check the connection, then try again."
                 )}
-                onRetry={retry}
+                onRetry={() => void retry()}
               />
             </SettingsRow>
           </SettingsList>
@@ -216,7 +216,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
                   error,
                   "Storage settings couldn’t be refreshed just now. Check the connection, then try again."
                 )}
-                onRetry={retry}
+                onRetry={() => void retry()}
               />
             </SettingsRow>
           </SettingsList>
@@ -237,7 +237,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
             />
             <Select
               value={String(usage.retentionDays)}
-              onValueChange={handleRetentionChange}
+              onValueChange={(value) => void handleRetentionChange(value)}
               disabled={isUpdatingRetention}
             >
               <SettingsSelectTrigger aria-labelledby={retentionLabelId}>

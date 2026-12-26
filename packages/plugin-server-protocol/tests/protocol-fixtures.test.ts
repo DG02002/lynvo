@@ -15,8 +15,8 @@ import {
   validUsageResponseFixture,
   createPluginServerRuntime,
   PROTOCOL_ERROR_STATUS,
-  type ExtractTarget,
 } from "../src/index"
+import type { ExtractTarget } from "../src/index"
 
 describe("Plugin Server protocol fixtures", () => {
   it("keeps every canonical fixture executable", () => {
@@ -100,7 +100,7 @@ describe("Plugin Server protocol fixtures", () => {
   })
 
   it("passes opaque resource IDs to extraction without URL matching", async () => {
-    const targets: ExtractTarget[] = []
+    const targets: Array<ExtractTarget> = []
     const runtime = createPluginServerRuntime({
       manifest: {
         ...validPluginServerManifestFixture,
@@ -221,14 +221,14 @@ describe("Plugin Server protocol fixtures", () => {
       metrics: [
         {
           ...validUsageResponseFixture.metrics[0],
-          used: 1_001,
+          used: 1001,
         },
       ],
     }
 
     expect(
       parseUsageResponseContract(validUsageResponseFixture).value?.metrics[0]
-    ).toMatchObject({ used: 0, limit: 1_000 })
+    ).toMatchObject({ used: 0, limit: 1000 })
     expect(parseUsageResponseContract(invalidUsageResponse)).toMatchObject({
       ok: false,
       issues: [

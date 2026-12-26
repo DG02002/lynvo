@@ -8,8 +8,8 @@ import {
 import {
   toLinkViewItem,
   toLinkViewModel,
-  type SavedLink,
 } from "../app/features/links/link-view-models"
+import type { SavedLink } from "../app/features/links/link-view-models"
 
 const playableLink = (id: string, url: string, label: string) => ({
   nodeKey: `test:${id}`,

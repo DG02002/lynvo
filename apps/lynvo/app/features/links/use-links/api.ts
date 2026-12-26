@@ -1,22 +1,17 @@
 import { Result, Schema } from "effect"
-import {
-  SavedLinkListResponseSchema,
-  type SavedLinkApiRecord,
-  type SavedLinkListResponse,
-  type DeleteSavedLinksByIdsResponse,
+import { SavedLinkListResponseSchema } from "~shared/api-contracts"
+import type {
+  SavedLinkApiRecord,
+  SavedLinkListResponse,
+  DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
 
 import { parseLinkMetadata } from "~/features/links/link-metadata-normalization"
-import {
-  toLinkViewItem,
-  type SavedLink,
-} from "~/features/links/link-view-models"
+import { toLinkViewItem } from "~/features/links/link-view-models"
+import type { SavedLink } from "~/features/links/link-view-models"
 import type { LinkExtractionStatus } from "~/features/links/types"
-import {
-  client,
-  requestSameOrigin,
-  type RequestOptions,
-} from "~/lib/api/client"
+import { client, requestSameOrigin } from "~/lib/api/client"
+import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
@@ -150,11 +145,11 @@ const sendDataRequest = async <Payload = undefined>(
       includeSessionIdentityHeaders: false,
       timeoutMs: DATA_API_TIMEOUT_MS,
     })
-  } catch (cause) {
+  } catch (error) {
     throw new SavedLinkCommandError({
       failure: {
         kind: "temporarily-unavailable",
-        reference: cause instanceof Error ? cause.name : "network",
+        reference: error instanceof Error ? error.name : "network",
       },
     })
   }
@@ -272,7 +267,7 @@ export const linksDataApi = {
       },
     }),
   deleteByIds: (input: {
-    readonly ids: readonly string[]
+    readonly ids: ReadonlyArray<string>
   }): Promise<DeleteSavedLinksByIdsResponse> =>
     client.savedLinks.deleteMany({
       timeoutMs: DATA_API_TIMEOUT_MS,

@@ -3,8 +3,8 @@ import { Result, Schema } from "effect"
 import {
   acknowledgeRemoteCommandNotification,
   listPendingRemoteCommandNotifications,
-  type PendingRemoteCommandNotification,
 } from "./d1/remote-commands"
+import type { PendingRemoteCommandNotification } from "./d1/remote-commands"
 import { USER_REALTIME_ROOM_INTERNAL_URLS } from "./realtime/realtime-room-client"
 
 const remoteInboxDeliverySchema = Schema.Struct({

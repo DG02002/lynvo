@@ -5,8 +5,8 @@ import {
 import type { ExtractedLink } from "./types"
 
 export const stripOpenedFlags = (
-  links: ExtractedLink[] = []
-): ExtractedLink[] =>
+  links: Array<ExtractedLink> = []
+): Array<ExtractedLink> =>
   links.map(({ opened: _opened, children, ...link }) => {
     if (!children) {
       return link
@@ -15,10 +15,10 @@ export const stripOpenedFlags = (
   })
 
 export const removeLinkFromTree = (
-  links: ExtractedLink[],
+  links: Array<ExtractedLink>,
   linkKey: string
-): ExtractedLink[] =>
-  links.reduce<ExtractedLink[]>((remainingLinks, link) => {
+): Array<ExtractedLink> =>
+  links.reduce<Array<ExtractedLink>>((remainingLinks, link) => {
     if (getMediaNodeKey(link) === linkKey) {
       return remainingLinks
     }
@@ -37,11 +37,11 @@ export const attachResolvedChildren = ({
   linkUrl,
   resolvedChildren,
 }: {
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   linkId: string
   linkUrl: string
-  resolvedChildren: ExtractedLink[]
-}): ExtractedLink[] =>
+  resolvedChildren: Array<ExtractedLink>
+}): Array<ExtractedLink> =>
   links.map((link) => {
     if (
       getMediaNodeKey(link) === linkId &&

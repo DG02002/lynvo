@@ -39,9 +39,12 @@ export const AccountSettingsSynchronization = ({
             localPreferences.rangeUnsupportedPlayerId,
         })
         setRangeSupportedPlayer(userId, preferences.rangeSupportedPlayerId)
-        setRangeUnsupportedPlayer(userId, preferences.rangeUnsupportedPlayerId)
+        return setRangeUnsupportedPlayer(
+          userId,
+          preferences.rangeUnsupportedPlayerId
+        )
       })
-      .catch((error) => console.error(error))
+      .catch((error: unknown) => console.error(error))
     return () => {
       didCancel = true
     }

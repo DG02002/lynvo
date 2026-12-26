@@ -68,7 +68,7 @@ describe("ReportIssueDialog", () => {
 
     expect(openSpy).toHaveBeenCalledTimes(1)
     const [[url, target, features]] = openSpy.mock.calls
-    const githubUrl = new URL(url)
+    const githubUrl = new URL(String(url))
     expect(githubUrl.origin + githubUrl.pathname).toBe(
       "https://github.com/DG02002/lynvo/issues/new"
     )
@@ -95,7 +95,7 @@ describe("ReportIssueDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /Report on Telegram/ }))
 
     expect(openSpy).toHaveBeenCalledTimes(1)
-    const telegramUrl = new URL(openSpy.mock.calls[0][0])
+    const telegramUrl = new URL(String(openSpy.mock.calls[0][0]))
     expect(telegramUrl.origin + telegramUrl.pathname).toBe(
       "https://t.me/share/url"
     )

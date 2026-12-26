@@ -2,7 +2,7 @@ interface CreateContentSecurityPolicyInput {
   requestUrl: string
   isDevelopment: boolean
   nonce?: string
-  inlineScriptHashes?: readonly string[]
+  inlineScriptHashes?: ReadonlyArray<string>
 }
 
 export const createContentSecurityPolicy = ({

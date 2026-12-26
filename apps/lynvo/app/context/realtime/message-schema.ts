@@ -3,9 +3,11 @@ import {
   dataChangedRealtimeMessageSchema,
   remoteInboxChangedRealtimeMessageSchema,
   sessionHelloRealtimeMessageSchema,
-  type DataChangedRealtimeMessage,
-  type RemoteInboxChangedRealtimeMessage,
-  type SessionHelloRealtimeMessage,
+} from "~shared/realtime-messages"
+import type {
+  DataChangedRealtimeMessage,
+  RemoteInboxChangedRealtimeMessage,
+  SessionHelloRealtimeMessage,
 } from "~shared/realtime-messages"
 
 import { remoteCommandWireMessageSchema } from "~/lib/remote-play/wire"

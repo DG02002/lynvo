@@ -58,12 +58,15 @@ describe("useSaveActions", () => {
     const createDomain = vi
       .spyOn(client.pluginDomains, "create")
       .mockRejectedValue(new Error("unavailable"))
-    const createActions = (links: LinkViewItem[]) =>
+    const createActions = (links: Array<LinkViewItem>) =>
       useSaveActions({
         url: "https://index.example.com/0:/Movies/",
         links,
-        addLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
-        enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
+        addLink: vi.fn(async () => ({ kind: "saved" as const, id: "link-1" })),
+        enqueueLink: vi.fn(async () => ({
+          kind: "saved" as const,
+          id: "link-1",
+        })),
         updateLinks: vi.fn(),
         openSelectionDialog: vi.fn(),
         setExtractionPreview: vi.fn(),
@@ -80,8 +83,8 @@ describe("useSaveActions", () => {
         retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
-      ({ links }: { links: LinkViewItem[] }) => createActions(links),
-      { initialProps: { links: [] } }
+      ({ links }: { links: Array<LinkViewItem> }) => createActions(links),
+      { initialProps: { links: Array<LinkViewItem>() } }
     )
 
     await act(async () => {
@@ -133,12 +136,15 @@ describe("useSaveActions", () => {
     const createDomain = vi
       .spyOn(client.pluginDomains, "create")
       .mockResolvedValue({ success: true, dataVersion: 1 })
-    const createActions = (links: LinkViewItem[]) =>
+    const createActions = (links: Array<LinkViewItem>) =>
       useSaveActions({
         url: "https://index.example.com/0:/Movies/",
         links,
-        addLink: vi.fn(async () => ({ kind: "saved", id: "link-2" })),
-        enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-2" })),
+        addLink: vi.fn(async () => ({ kind: "saved" as const, id: "link-2" })),
+        enqueueLink: vi.fn(async () => ({
+          kind: "saved" as const,
+          id: "link-2",
+        })),
         updateLinks: vi.fn(),
         openSelectionDialog: vi.fn(),
         setExtractionPreview: vi.fn(),
@@ -155,8 +161,8 @@ describe("useSaveActions", () => {
         retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
-      ({ links }: { links: LinkViewItem[] }) => createActions(links),
-      { initialProps: { links: [] } }
+      ({ links }: { links: Array<LinkViewItem> }) => createActions(links),
+      { initialProps: { links: Array<LinkViewItem>() } }
     )
 
     await act(async () => {
@@ -211,12 +217,18 @@ describe("useSaveActions", () => {
     const retryLink = vi.fn(async () => {})
     const savedUrl = "https://index.example.com/fallback?id=folder"
     const { result, rerender } = renderHook(
-      ({ links }: { links: LinkViewItem[] }) =>
+      ({ links }: { links: Array<LinkViewItem> }) =>
         useSaveActions({
           url: savedUrl,
           links,
-          addLink: vi.fn(async () => ({ kind: "saved", id: "link-auth" })),
-          enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-auth" })),
+          addLink: vi.fn(async () => ({
+            kind: "saved" as const,
+            id: "link-auth",
+          })),
+          enqueueLink: vi.fn(async () => ({
+            kind: "saved" as const,
+            id: "link-auth",
+          })),
           updateLinks: vi.fn(),
           openSelectionDialog: vi.fn(),
           setExtractionPreview: vi.fn(),
@@ -232,7 +244,7 @@ describe("useSaveActions", () => {
           setHighlightedId: vi.fn(),
           retryLink,
         }),
-      { initialProps: { links: [] } }
+      { initialProps: { links: Array<LinkViewItem>() } }
     )
 
     await act(async () => {
@@ -300,12 +312,18 @@ describe("useSaveActions", () => {
       configurable: true,
     })
     const setHighlightedId = vi.fn()
-    const createActions = (links: LinkViewItem[]) =>
+    const createActions = (links: Array<LinkViewItem>) =>
       useSaveActions({
         url: "https://index.example.com/0:/Movies/",
         links,
-        addLink: vi.fn(async () => ({ kind: "saved", id: "link-fail" })),
-        enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-fail" })),
+        addLink: vi.fn(async () => ({
+          kind: "saved" as const,
+          id: "link-fail",
+        })),
+        enqueueLink: vi.fn(async () => ({
+          kind: "saved" as const,
+          id: "link-fail",
+        })),
         updateLinks: vi.fn(),
         openSelectionDialog: vi.fn(),
         setExtractionPreview: vi.fn(),
@@ -322,8 +340,8 @@ describe("useSaveActions", () => {
         retryLink: vi.fn(async () => {}),
       })
     const { result, rerender } = renderHook(
-      ({ links }: { links: LinkViewItem[] }) => createActions(links),
-      { initialProps: { links: [] } }
+      ({ links }: { links: Array<LinkViewItem> }) => createActions(links),
+      { initialProps: { links: Array<LinkViewItem>() } }
     )
 
     await act(async () => {
@@ -383,12 +401,18 @@ describe("useSaveActions", () => {
     }
     const setError = vi.fn()
     const { result, rerender } = renderHook(
-      ({ links }: { links: LinkViewItem[] }) =>
+      ({ links }: { links: Array<LinkViewItem> }) =>
         useSaveActions({
           url,
           links,
-          addLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
-          enqueueLink: vi.fn(async () => ({ kind: "saved", id: "link-1" })),
+          addLink: vi.fn(async () => ({
+            kind: "saved" as const,
+            id: "link-1",
+          })),
+          enqueueLink: vi.fn(async () => ({
+            kind: "saved" as const,
+            id: "link-1",
+          })),
           updateLinks: vi.fn(),
           openSelectionDialog: vi.fn(),
           setExtractionPreview: vi.fn(),
@@ -432,7 +456,7 @@ describe("useSaveActions", () => {
       useSaveActions({
         url: "https://example.com/shows",
         links: [],
-        addLink: vi.fn(async () => ({ kind: "saved", id: "unused" })),
+        addLink: vi.fn(async () => ({ kind: "saved" as const, id: "unused" })),
         enqueueLink,
         updateLinks: vi.fn(),
         openSelectionDialog: vi.fn(),
@@ -476,7 +500,10 @@ describe("useSaveActions", () => {
         url: "https://example.com/shows",
         links: [],
         addLink,
-        enqueueLink: vi.fn(async () => ({ kind: "saved", id: "unused" })),
+        enqueueLink: vi.fn(async () => ({
+          kind: "saved" as const,
+          id: "unused",
+        })),
         updateLinks: vi.fn(),
         openSelectionDialog: vi.fn(),
         setExtractionPreview: vi.fn(),
@@ -484,7 +511,12 @@ describe("useSaveActions", () => {
         selectionDialogState: {
           open: true,
           links: [
-            { id: "episode", label: "Episode", url: "https://example.com/1" },
+            {
+              id: "episode",
+              mediaNodeKind: "playable",
+              label: "Episode",
+              url: "https://example.com/1",
+            },
           ],
           meta: { title: "Shows" },
           originalUrl: "https://example.com/shows",
@@ -498,7 +530,12 @@ describe("useSaveActions", () => {
 
     await act(async () => {
       await result.current.confirmSelection([
-        { id: "episode", label: "Episode", url: "https://example.com/1" },
+        {
+          id: "episode",
+          mediaNodeKind: "playable",
+          label: "Episode",
+          url: "https://example.com/1",
+        },
       ])
     })
 

@@ -95,7 +95,7 @@ describe("LynvoPluginServerAvatar", () => {
 
     expect(tile).toHaveAttribute("role", "img")
     expect(tile).toHaveAttribute("aria-label", "Lynvo Plugin Server")
-    expect(tile).toHaveClass("from-neutral-900", "to-black")
+    expect(tile).toHaveClass("from-mark-graphite", "to-mark-black")
     expect(tile?.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
   })
 })

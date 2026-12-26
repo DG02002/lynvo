@@ -1,13 +1,15 @@
 import {
   matchPluginServerUrl,
   ProtocolError,
-  type PluginServerManifest,
-  type PluginServerMatcher,
-  type PluginMetadata,
-  type ExtractSuccessResponse,
-  type ExtractRequest,
-  type ExtractTarget,
-  type DiscoverResponse,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PluginServerManifest,
+  PluginServerMatcher,
+  PluginMetadata,
+  ExtractSuccessResponse,
+  ExtractRequest,
+  ExtractTarget,
+  DiscoverResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { load } from "cheerio"
 
@@ -39,7 +41,7 @@ const ONEDRIVE_INDEX_REPOSITORY_URL =
 const isProbePlugin = (plugin: LynvoPluginDefinition): boolean =>
   plugin.matchStrategy === "probe"
 
-const bhadooMatchers: PluginServerMatcher[] = [
+const bhadooMatchers: Array<PluginServerMatcher> = [
   {
     hosts: ["drive.example.invalid"],
     hostPatterns: ["*"],
@@ -48,7 +50,7 @@ const bhadooMatchers: PluginServerMatcher[] = [
   },
 ]
 
-const googleDrivePublicFileMatchers: PluginServerMatcher[] = [
+const googleDrivePublicFileMatchers: Array<PluginServerMatcher> = [
   {
     hosts: ["drive.google.com"],
     pathPatterns: ["/file/d/**", "/drive/folders/**"],
@@ -56,7 +58,7 @@ const googleDrivePublicFileMatchers: PluginServerMatcher[] = [
   },
 ]
 
-export const LYNVO_PLUGIN_CATALOG: LynvoPluginDefinition[] = [
+export const LYNVO_PLUGIN_CATALOG: Array<LynvoPluginDefinition> = [
   {
     id: BHADOO_SOURCE_ID,
     displayName: "Bhadoo’s Google Drive Index",

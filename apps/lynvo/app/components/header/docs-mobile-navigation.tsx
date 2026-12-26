@@ -13,14 +13,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog"
-import {
-  getDocumentationPageSlugFromPathname,
-  type DocumentationSectionKey,
-} from "~/features/site/docs/docs-sections"
-import {
-  DocsSidebarContents,
-  type DocsSidebarGroup,
-} from "~/features/site/docs/docs-sidebar-contents"
+import { getDocumentationPageSlugFromPathname } from "~/features/site/docs/docs-sections"
+import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
+import { DocsSidebarContents } from "~/features/site/docs/docs-sidebar-contents"
+import type { DocsSidebarGroup } from "~/features/site/docs/docs-sidebar-contents"
 
 import { HeaderAccountControls } from "./account-controls"
 import { DocsSectionSwitcher } from "./docs-section-switcher"
@@ -32,7 +28,7 @@ export const DocsMobileNavigation = ({
   groups,
 }: {
   sectionKey: DocumentationSectionKey
-  groups: readonly DocsSidebarGroup[]
+  groups: ReadonlyArray<DocsSidebarGroup>
 }) => {
   const { pathname, key: locationKey } = useLocation()
   const [menuState, setMenuState] = useState({

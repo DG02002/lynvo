@@ -1,19 +1,16 @@
-import { initLogger, type DrainContext } from "evlog"
+import { env } from "cloudflare:workers"
+import { initLogger } from "evlog"
+import type { DrainContext } from "evlog"
 import { Hono } from "hono"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import {
-  pluginServerRequestLogging,
-  type PluginServerRequestLoggingEnvironment,
-} from "../src/request-logging"
+import { pluginServerRequestLogging } from "../src/request-logging"
+import type { PluginServerRequestLoggingEnvironment } from "../src/request-logging"
 
 beforeAll(() => {
   initLogger({ env: { service: "lynvo-plugin-server" }, silent: true })
 })
 
-// SAFETY: request-logging tests never call the Durable Object namespace.
-// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-const unusedUsageLimiter = {} as DurableObjectNamespace
 const environment: LynvoPluginServerBindings = {
   ENVIRONMENT: "production",
   SERVICE_VERSION: "0.1.0",
@@ -25,12 +22,12 @@ const environment: LynvoPluginServerBindings = {
   },
   PUBLIC_ASSET_ORIGIN: "http://localhost:5173/lynvo-plugin-server-assets",
   PLUGIN_SERVER_AUTH_KEY: "test-api-key",
-  LYNVO_PLUGIN_SERVER_USAGE_LIMITER: unusedUsageLimiter,
+  LYNVO_PLUGIN_SERVER_USAGE_LIMITER: env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER,
 }
 
 describe("Plugin Server request logging", () => {
   it("emits one canonical hop event with propagated correlation IDs", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     const app = new Hono<PluginServerRequestLoggingEnvironment>()
     app.use(
       "*",
@@ -70,7 +67,7 @@ describe("Plugin Server request logging", () => {
   })
 
   it("records protocol failure diagnostics and force-retains the event", async () => {
-    const drained: DrainContext[] = []
+    const drained: Array<DrainContext> = []
     let shouldKeep: boolean | undefined
     const app = new Hono<PluginServerRequestLoggingEnvironment>()
     app.use(

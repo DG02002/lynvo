@@ -13,8 +13,8 @@ import { DocsHome } from "./docs-home"
 import {
   getDeveloperDocsRedirectSlugForSection,
   getDocumentationSection,
-  type DocumentationSectionKey,
 } from "./docs-sections"
+import type { DocumentationSectionKey } from "./docs-sections"
 
 export interface DocsRouteParams {
   params: Record<string, string | undefined>
@@ -31,14 +31,14 @@ export interface DocsLoaderData {
     description: string
     contentType: DocumentationPage["contentType"]
   } | null
-  headings: readonly DocumentationHeading[] | null
+  headings: ReadonlyArray<DocumentationHeading> | null
   lastModified?: string
 }
 
 const DocsContentLoading = ({
   headings,
 }: {
-  headings: readonly DocumentationHeading[]
+  headings: ReadonlyArray<DocumentationHeading>
 }) => (
   <div role="status" aria-label="Loading documentation" className="space-y-8">
     <span className="sr-only">Loading documentation</span>

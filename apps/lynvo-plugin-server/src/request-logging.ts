@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect"
 import type { AuditableLogger } from "evlog"
-import { evlog, type EvlogHonoOptions } from "evlog/hono"
+import { evlog } from "evlog/hono"
+import type { EvlogHonoOptions } from "evlog/hono"
 import type { MiddlewareHandler } from "hono"
 
 interface PluginServerRequestLoggingVariables {

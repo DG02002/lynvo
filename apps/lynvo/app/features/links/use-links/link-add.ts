@@ -20,7 +20,7 @@ export const buildLinkViewItem = async ({
 }: {
   targetUrl: string
   meta?: MetaData
-  extractedLinks?: ExtractedLink[]
+  extractedLinks?: Array<ExtractedLink>
   extractionStatus?: LinkExtractionStatus
 }) => {
   const resolvedMeta = meta ?? (await fetchMetaInternal(targetUrl))

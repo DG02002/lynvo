@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { readFile, rm } from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
 import { Schema } from "effect"
 import { chromium } from "playwright"
@@ -17,10 +16,7 @@ import {
 } from "./frame-screenshot.mjs"
 import { readSeedAppOrigin } from "./local-origin.mjs"
 
-const APP_DIRECTORY = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  ".."
-)
+const APP_DIRECTORY = path.resolve(import.meta.dirname, "..")
 const WORKSPACE_DIRECTORY = path.resolve(APP_DIRECTORY, "../..")
 const MANIFEST_PATH = path.join(
   APP_DIRECTORY,
@@ -544,10 +540,10 @@ const waitForHydrationActivityResponse = async (page, origin, shotName) => {
       },
       { timeout: STEP_TIMEOUT_MS }
     )
-  } catch (cause) {
+  } catch (error) {
     throw new Error(
       `${shotName} did not receive its hydration activity response (POST /api/settings/activity).`,
-      { cause }
+      { cause: error }
     )
   }
   if (!response.ok()) {
@@ -724,11 +720,9 @@ const waitForTmdbImages = async (page, shot) => {
 }
 
 const runShotSteps = async ({ page, shot, origin, variables }) => {
-  for (const step of shot.steps) {
-    // SAFETY: A later screenshot state depends on each prior visible condition.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(shot.steps, async (step) => {
     await runStep({ page, step, shot, origin, variables })
-  }
+  })
 }
 
 const preparePageForCapture = async ({ page, shot }) => {
@@ -753,9 +747,7 @@ const preparePageForCapture = async ({ page, shot }) => {
       () => {
         const image = document.querySelector(".home-screenshot-frame__image")
         return (
-          image instanceof HTMLImageElement &&
-          image.complete &&
-          image.naturalWidth > 0
+          image?.tagName === "IMG" && image.complete && image.naturalWidth > 0
         )
       },
       null,
@@ -1010,11 +1002,9 @@ const printShotDryRun = (shots) => {
 const captureShots = async (shots, origin, palettes) => {
   const browser = await chromium.launch({ headless: true })
   try {
-    for (const shot of shots) {
-      // SAFETY: Browser contexts are isolated and captures are written in manifest order.
-      // oxlint-disable-next-line eslint/no-await-in-loop
+    await Array.fromAsync(shots, async (shot) => {
       await captureShot({ browser, shot, origin, palettes })
-    }
+    })
   } finally {
     await browser.close()
   }
@@ -1070,7 +1060,9 @@ const main = async () => {
   }
 }
 
-main().catch((error) => {
+try {
+  await main()
+} catch (error) {
   console.error(error)
   process.exitCode = 1
-})
+}

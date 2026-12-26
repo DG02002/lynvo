@@ -32,7 +32,7 @@ export interface ValidatedRedirectFetchOptions {
   readonly timeoutMs: number
   readonly maximumResponseBytes: number
   readonly responseBodyMode?: ValidatedFetchResponseBodyMode
-  readonly stripHeadersOnCrossOrigin?: readonly string[]
+  readonly stripHeadersOnCrossOrigin?: ReadonlyArray<string>
   readonly validateRedirect?: (input: {
     readonly status: number
     readonly currentUrl: URL
@@ -245,7 +245,7 @@ const hasDeclaredResponseOverLimit = (
 }
 
 const combineResponseChunks = (
-  chunks: readonly Uint8Array[],
+  chunks: ReadonlyArray<Uint8Array>,
   byteCount: number
 ): ArrayBuffer => {
   const bytes = new Uint8Array(byteCount)
@@ -292,25 +292,28 @@ const readResponseChunks = async (
   reader: ReadableStreamDefaultReader<Uint8Array>,
   maximumResponseBytes: number,
   deadline?: FetchDeadline
-): Promise<{ chunks: Uint8Array[]; byteCount: number }> => {
-  const chunks: Uint8Array[] = []
+): Promise<{ chunks: Array<Uint8Array>; byteCount: number }> => {
+  const chunks: Array<Uint8Array> = []
   let byteCount = 0
-  while (true) {
-    // oxlint-disable-next-line no-await-in-loop -- Chunks must be checked in order.
-    const result = await readResponseChunk(reader, deadline)
+  const stream = {
+    [Symbol.asyncIterator]() {
+      return { next: () => readResponseChunk(reader, deadline) }
+    },
+  }
+  for await (const chunk of stream) {
     if (deadline?.isTimedOut()) {
       throw deadline.timeoutError
     }
-    if (result.done) {
-      return { chunks, byteCount }
-    }
-    const nextByteCount = byteCount + result.value.byteLength
-    if (nextByteCount > maximumResponseBytes) {
+    byteCount += chunk.byteLength
+    if (byteCount > maximumResponseBytes) {
       return rejectOversizedResponse(reader, deadline)
     }
-    chunks.push(result.value)
-    byteCount = nextByteCount
+    chunks.push(chunk)
   }
+  if (deadline?.isTimedOut()) {
+    throw deadline.timeoutError
+  }
+  return { chunks, byteCount }
 }
 
 const readResponseBytes = async (
@@ -571,7 +574,9 @@ export const readBoundedResponseJson = async (
   response: Response,
   options: ReadBoundedResponseOptions
 ): Promise<JsonValue> => {
-  const value = JSON.parse(await readBoundedResponseText(response, options))
+  const value: unknown = JSON.parse(
+    await readBoundedResponseText(response, options)
+  )
   // SAFETY: JSON.parse returns a value from the JSON data model.
   return value as JsonValue
 }

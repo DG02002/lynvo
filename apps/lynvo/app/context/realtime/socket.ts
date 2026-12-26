@@ -62,7 +62,7 @@ const websocketUrl = () => {
   return url.toString()
 }
 
-const readRecentReconnectFailures = (now: number): number[] => {
+const readRecentReconnectFailures = (now: number): Array<number> => {
   try {
     const stored = window.sessionStorage.getItem(
       REALTIME_RECONNECT_FAILURE_STORAGE_KEY
@@ -215,7 +215,7 @@ export const openRealtimeSocket = ({
       onConnectFailed()
     }
     const failedAttempts = recordReconnectFailure(Date.now())
-    const baseDelay = Math.min(30_000, 1_000 * 2 ** attempt)
+    const baseDelay = Math.min(30_000, 1000 * 2 ** attempt)
     // Jitter prevents every client from reconnecting in lockstep after a deploy.
     const delay = Math.round(baseDelay * (0.75 + Math.random() * 0.5))
     attempt = Math.max(attempt + 1, failedAttempts)

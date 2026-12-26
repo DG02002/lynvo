@@ -7,13 +7,13 @@ import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
 import type { ExtractedLink } from "~/features/links/types"
 
 interface UnresolvedItemHarnessProps {
-  resolveFolder: () => Promise<ExtractedLink[]>
+  resolveFolder: () => Promise<Array<ExtractedLink>>
 }
 
 const UnresolvedItemHarness = ({
   resolveFolder,
 }: UnresolvedItemHarnessProps) => {
-  const [links, setLinks] = useState<ExtractedLink[]>([
+  const [links, setLinks] = useState<Array<ExtractedLink>>([
     {
       id: "lazy-folder",
       url: "https://drive.example/0:/lazy-folder/",
@@ -416,10 +416,12 @@ describe("LinkSelectionDialog", () => {
   })
 
   it("loads and expands an unresolved item when its row is opened", async () => {
-    let finishFolderResolution: ((links: ExtractedLink[]) => void) | undefined
+    let finishFolderResolution:
+      | ((links: Array<ExtractedLink>) => void)
+      | undefined
     const resolveFolder = vi.fn(
       () =>
-        new Promise<ExtractedLink[]>((resolve) => {
+        new Promise<Array<ExtractedLink>>((resolve) => {
           finishFolderResolution = resolve
         })
     )

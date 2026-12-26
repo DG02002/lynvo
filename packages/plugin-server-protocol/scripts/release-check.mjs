@@ -1,10 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import { fileURLToPath } from "node:url"
 
-const scriptDirectory = dirname(fileURLToPath(import.meta.url))
+const scriptDirectory = import.meta.dirname
 
-const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+const packageRoot = dirname(import.meta.dirname)
 const packageJsonPath = join(packageRoot, "package.json")
 const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"))
 

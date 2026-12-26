@@ -5,7 +5,8 @@ import { lookupMediaArtwork } from "../../workers/media-metadata/media-artwork-l
 import { requestUrl } from "../support/request-inspection"
 
 interface TmdbStubResultItem {
-  readonly id?: number
+  readonly id?: number | string
+  readonly type?: number
   readonly title?: string
   readonly original_title?: string
   readonly name?: string
@@ -21,28 +22,35 @@ interface TmdbStubCollectionPart {
 }
 
 interface TmdbStubPayload {
+  readonly title?: string
+  readonly first_air_date?: string
+  readonly origin_country?: ReadonlyArray<string>
+  readonly genres?: ReadonlyArray<{ name: string }>
+  readonly content_ratings?: {
+    results: ReadonlyArray<{ iso_3166_1: string; rating: string }>
+  }
   readonly id?: number
   readonly name?: string
   readonly poster_path?: string | null
-  readonly parts?: readonly TmdbStubCollectionPart[]
+  readonly parts?: ReadonlyArray<TmdbStubCollectionPart>
   readonly still_path?: string | null
   readonly season_number?: number
   readonly episode_number?: number
   readonly status_message?: string
-  readonly titles?: readonly { readonly title: string }[]
-  readonly results?: readonly TmdbStubResultItem[]
-  readonly groups?: readonly TmdbStubEpisodeGroup[]
-  readonly seasons?: readonly {
+  readonly titles?: ReadonlyArray<{ readonly title: string }>
+  readonly results?: ReadonlyArray<TmdbStubResultItem>
+  readonly groups?: ReadonlyArray<TmdbStubEpisodeGroup>
+  readonly seasons?: ReadonlyArray<{
     readonly season_number: number
     readonly name: string
-  }[]
-  readonly episodes?: readonly TmdbStubEpisode[]
+  }>
+  readonly episodes?: ReadonlyArray<TmdbStubEpisode>
 }
 
 interface TmdbStubEpisodeGroup {
   readonly name?: string
   readonly order?: number
-  readonly episodes?: readonly TmdbStubEpisode[]
+  readonly episodes?: ReadonlyArray<TmdbStubEpisode>
 }
 
 interface TmdbStubEpisode {
@@ -63,7 +71,7 @@ interface TmdbStubRoute {
 const jsonResponse = (payload: TmdbStubPayload, status = 200): Response =>
   new Response(JSON.stringify(payload), { status })
 
-const createUrlRoutingFetch = (routes: readonly TmdbStubRoute[]) =>
+const createUrlRoutingFetch = (routes: ReadonlyArray<TmdbStubRoute>) =>
   vi.fn(async (input: RequestInfo | URL) => {
     const url = requestUrl(input)
     const route = routes.find((candidate) =>
@@ -101,7 +109,7 @@ const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
       payload: {
         results: [
           {
-            id: 30984,
+            id: 30_984,
             name: "Bleach",
             first_air_date: "2004-10-05",
             poster_path: "/bleach-tybw-show.jpg",
@@ -207,7 +215,7 @@ const createBleachArtworkFetch = (episodeGroupsRoute: TmdbStubRoute) =>
   ])
 
 const bleachShowCandidate = {
-  providerId: 30984,
+  providerId: 30_984,
   title: "Bleach",
   year: 2004,
   mediaKind: "tv",
@@ -449,7 +457,7 @@ describe("Media artwork lookup", () => {
         posterPath: "/bleach-original-season.jpg",
         stillPath: "/bleach-s1e21.jpg",
         episodeTitle: "The Entry",
-        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        identity: { providerId: 30_984, title: "Bleach", year: 2004 },
         candidates: [bleachShowCandidate],
       },
     ])
@@ -548,7 +556,7 @@ describe("Media artwork lookup", () => {
     expect(results).toEqual([
       {
         posterPath: "/bleach-original-season.jpg",
-        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        identity: { providerId: 30_984, title: "Bleach", year: 2004 },
         candidates: [bleachShowCandidate],
       },
     ])
@@ -616,7 +624,7 @@ describe("Media artwork lookup", () => {
         posterPath: "/bleach-tybw-season.jpg",
         stillPath: "/bleach-s2e1.jpg",
         episodeTitle: "The Sample Premiere",
-        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        identity: { providerId: 30_984, title: "Bleach", year: 2004 },
         candidates: [bleachShowCandidate],
       },
     ])
@@ -648,7 +656,7 @@ describe("Media artwork lookup", () => {
         posterPath: "/bleach-tybw-season.jpg",
         stillPath: "/bleach-s2e1.jpg",
         episodeTitle: "The Sample Premiere",
-        identity: { providerId: 30984, title: "Bleach", year: 2004 },
+        identity: { providerId: 30_984, title: "Bleach", year: 2004 },
         candidates: [bleachShowCandidate],
       },
     ])
@@ -869,14 +877,18 @@ describe("Media artwork lookup", () => {
         urlIncludes: "/search/tv?",
         payload: {
           results: [
-            { id: 30000, name: "Sample Show", poster_path: "/sample-show.jpg" },
+            {
+              id: 30_000,
+              name: "Sample Show",
+              poster_path: "/sample-show.jpg",
+            },
           ],
         },
       },
       {
         urlIncludes: "/tv/30000/season/2",
         payload: {
-          id: 30000,
+          id: 30_000,
           name: "Sample Arc",
           poster_path: "/sample-season-poster.jpg",
           season_number: 2,
@@ -885,7 +897,7 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/tv/30000",
         payload: {
-          id: 30000,
+          id: 30_000,
           seasons: [
             { season_number: 0, name: "Specials" },
             { season_number: 1, name: "Sample Show" },
@@ -910,10 +922,10 @@ describe("Media artwork lookup", () => {
     expect(results).toEqual([
       {
         posterPath: "/sample-season-poster.jpg",
-        identity: { providerId: 30000, title: "Sample Show" },
+        identity: { providerId: 30_000, title: "Sample Show" },
         candidates: [
           {
-            providerId: 30000,
+            providerId: 30_000,
             title: "Sample Show",
             mediaKind: "tv",
             posterPath: "/sample-show.jpg",
@@ -929,7 +941,11 @@ describe("Media artwork lookup", () => {
         urlIncludes: "/search/tv?",
         payload: {
           results: [
-            { id: 30000, name: "Sample Show", poster_path: "/sample-show.jpg" },
+            {
+              id: 30_000,
+              name: "Sample Show",
+              poster_path: "/sample-show.jpg",
+            },
           ],
         },
       },
@@ -965,14 +981,18 @@ describe("Media artwork lookup", () => {
         urlIncludes: "/search/tv?",
         payload: {
           results: [
-            { id: 30000, name: "Sample Show", poster_path: "/sample-show.jpg" },
+            {
+              id: 30_000,
+              name: "Sample Show",
+              poster_path: "/sample-show.jpg",
+            },
           ],
         },
       },
       {
         urlIncludes: "/tv/30000/season/2/episode/1",
         payload: {
-          id: 3000001,
+          id: 3_000_001,
           name: "The Sample Battle",
           still_path: "/sample-episode-1.jpg",
           season_number: 2,
@@ -999,7 +1019,7 @@ describe("Media artwork lookup", () => {
               order: 3,
               episodes: [
                 {
-                  id: 3000002,
+                  id: 3_000_002,
                   name: "A",
                   order: 0,
                   still_path: "/sample-episode-2.jpg",
@@ -1013,7 +1033,7 @@ describe("Media artwork lookup", () => {
               order: 4,
               episodes: [
                 {
-                  id: 3000003,
+                  id: 3_000_003,
                   name: "TAG OF SAMPLES",
                   order: 0,
                   still_path: "/sample-episode-3.jpg",
@@ -1028,7 +1048,7 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/tv/30000/season/2",
         payload: {
-          id: 30000,
+          id: 30_000,
           name: "Sample Arc",
           poster_path: "/sample-season-poster.jpg",
           season_number: 2,
@@ -1037,7 +1057,7 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/tv/30000",
         payload: {
-          id: 30000,
+          id: 30_000,
           seasons: [
             { season_number: 0, name: "Specials" },
             { season_number: 1, name: "Sample Show" },
@@ -1071,10 +1091,10 @@ describe("Media artwork lookup", () => {
         posterPath: "/sample-season-poster.jpg",
         stillPath: "/sample-episode-2.jpg",
         episodeTitle: "A",
-        identity: { providerId: 30000, title: "Sample Show" },
+        identity: { providerId: 30_000, title: "Sample Show" },
         candidates: [
           {
-            providerId: 30000,
+            providerId: 30_000,
             title: "Sample Show",
             mediaKind: "tv",
             posterPath: "/sample-show.jpg",
@@ -1085,10 +1105,10 @@ describe("Media artwork lookup", () => {
         posterPath: "/sample-season-poster.jpg",
         stillPath: "/sample-episode-3.jpg",
         episodeTitle: "TAG OF SAMPLES",
-        identity: { providerId: 30000, title: "Sample Show" },
+        identity: { providerId: 30_000, title: "Sample Show" },
         candidates: [
           {
-            providerId: 30000,
+            providerId: 30_000,
             title: "Sample Show",
             mediaKind: "tv",
             posterPath: "/sample-show.jpg",
@@ -1104,14 +1124,18 @@ describe("Media artwork lookup", () => {
         urlIncludes: "/search/tv?",
         payload: {
           results: [
-            { id: 30000, name: "Sample Show", poster_path: "/sample-show.jpg" },
+            {
+              id: 30_000,
+              name: "Sample Show",
+              poster_path: "/sample-show.jpg",
+            },
           ],
         },
       },
       {
         urlIncludes: "/tv/30000",
         payload: {
-          id: 30000,
+          id: 30_000,
           seasons: [{ season_number: 1, name: "Sample Show" }],
         },
       },
@@ -1127,7 +1151,7 @@ describe("Media artwork lookup", () => {
       {
         candidates: [
           {
-            providerId: 30000,
+            providerId: 30_000,
             title: "Sample Show",
             mediaKind: "tv",
             posterPath: "/sample-show.jpg",
@@ -1147,7 +1171,7 @@ describe("Media artwork lookup", () => {
         payload: {
           results: [
             {
-              id: 252179,
+              id: 252_179,
               name: "The Hungry Games: Alaska's Big Bear Challenge",
               poster_path: "/wrong.jpg",
             },
@@ -1159,7 +1183,7 @@ describe("Media artwork lookup", () => {
         payload: {
           results: [
             {
-              id: 136315,
+              id: 136_315,
               name: "The Bear",
               poster_path: "/the-bear.jpg",
             },
@@ -1169,7 +1193,7 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/tv/136315/season/3",
         payload: {
-          id: 136315,
+          id: 136_315,
           name: "Season 3",
           poster_path: "/the-bear-s03.jpg",
           season_number: 3,
@@ -1178,7 +1202,7 @@ describe("Media artwork lookup", () => {
       {
         urlIncludes: "/tv/136315",
         payload: {
-          id: 136315,
+          id: 136_315,
           name: "The Bear",
           poster_path: "/the-bear.jpg",
           genres: [{ name: "Comedy" }, { name: "Drama" }],
@@ -1196,10 +1220,10 @@ describe("Media artwork lookup", () => {
       {
         posterPath: "/the-bear-s03.jpg",
         genres: ["Comedy", "Drama"],
-        identity: { providerId: 136315, title: "The Bear" },
+        identity: { providerId: 136_315, title: "The Bear" },
         candidates: [
           {
-            providerId: 136315,
+            providerId: 136_315,
             title: "The Bear",
             mediaKind: "tv",
             posterPath: "/the-bear.jpg",
@@ -1216,7 +1240,7 @@ describe("Media artwork lookup", () => {
       alias: "Dr. Dolittle",
       year: 1998,
       providerId: 3050,
-      wrongId: 1624324,
+      wrongId: 1_624_324,
     },
     {
       title: "Harry Potter and the Sorcerer's Stone",
@@ -1224,7 +1248,7 @@ describe("Media artwork lookup", () => {
       alias: "Harry Potter and the Sorcerer's Stone",
       year: 2001,
       providerId: 671,
-      wrongId: 99999,
+      wrongId: 99_999,
     },
   ])(
     "resolves the dated movie through the alternate title $title",
@@ -1280,7 +1304,7 @@ describe("Media artwork lookup", () => {
           payload: {
             results: [
               {
-                id: 612176,
+                id: 612_176,
                 title: "Taxi Driver",
                 original_title: originalTitle,
                 release_date: "1976-09-01",
@@ -1378,7 +1402,7 @@ const createTmdbPathFetch = (routes: Record<string, TmdbPathRoute>) =>
     return jsonResponse(route.payload, route.status)
   })
 
-const KAIJU_SHOW_ID = 207468
+const KAIJU_SHOW_ID = 207_468
 
 const kaijuSearchRoute: TmdbPathRoute = {
   payload: {
@@ -1435,7 +1459,7 @@ const createKaijuFetch = ({
   season1Episodes = kaijuSeason1Episodes,
   extraRoutes = {},
 }: {
-  readonly season1Episodes?: readonly TmdbStubEpisode[]
+  readonly season1Episodes?: ReadonlyArray<TmdbStubEpisode>
   readonly extraRoutes?: Record<string, TmdbPathRoute>
 } = {}) =>
   createTmdbPathFetch({
@@ -2022,7 +2046,7 @@ describe("Episode title fallback", () => {
 
 describe("Collection artwork lookup", () => {
   const COLLECTION_ID = 9100
-  const SAGA_PARTS: TmdbStubCollectionPart[] = [
+  const SAGA_PARTS: Array<TmdbStubCollectionPart> = [
     {
       title: "Sample Saga One",
       original_title: "Sample Saga One",
@@ -2071,7 +2095,7 @@ describe("Collection artwork lookup", () => {
 
   const collectionSearchRoute = (
     query: string,
-    results: TmdbStubResultItem[]
+    results: Array<TmdbStubResultItem>
   ) => ({
     urlIncludes: `/search/collection?query=${query.replaceAll(" ", "+")}`,
     payload: { results },
@@ -2079,7 +2103,7 @@ describe("Collection artwork lookup", () => {
 
   const collectionRoute = (
     id: number,
-    parts: readonly TmdbStubCollectionPart[],
+    parts: ReadonlyArray<TmdbStubCollectionPart>,
     posterPath: string | null = "/collection.jpg"
   ): TmdbStubRoute => ({
     urlIncludes: `/collection/${id}`,
@@ -2098,7 +2122,7 @@ describe("Collection artwork lookup", () => {
 
   const lookupWith = (
     fetch: ReturnType<typeof createUrlRoutingFetch>,
-    requests: readonly MediaArtworkRequest[]
+    requests: ReadonlyArray<MediaArtworkRequest>
   ) =>
     lookupMediaArtwork(
       { TMDB_API_READ_ACCESS_TOKEN: "secret-token" },
@@ -2111,7 +2135,7 @@ describe("Collection artwork lookup", () => {
   // Without queries the request is a collection folder whose queries were never
   // derived; the Worker must then read nothing.
   const collectionRequest = (
-    collectionQueries: readonly string[] | undefined,
+    collectionQueries: ReadonlyArray<string> | undefined,
     collectionMembers = sagaMembers
   ): MediaArtworkRequest => {
     const request: MediaArtworkRequest = {

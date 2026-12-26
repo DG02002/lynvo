@@ -3,11 +3,8 @@ import { Effect, Result } from "effect"
 
 import { getD1Database } from "../../../../workers/d1/db"
 import { recordPluginServerVerificationFailure } from "../../../../workers/d1/plugin-servers"
-import {
-  isExtractionError,
-  type ExtractionError,
-  ValidationError,
-} from "../errors"
+import { isExtractionError, ValidationError } from "../errors"
+import type { ExtractionError } from "../errors"
 import {
   discoverCustomPlugin,
   extractFromCustomPluginServer,

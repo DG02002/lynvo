@@ -10,7 +10,7 @@ export interface SavedLinkRemovalTarget {
 export interface LinkItemActions {
   play: (target: string | ExtractedLink) => Promise<PlaybackHandoffResult>
   remove: (url: string, id?: string) => void
-  removeMany: (items: readonly SavedLinkRemovalTarget[]) => Promise<void>
+  removeMany: (items: ReadonlyArray<SavedLinkRemovalTarget>) => Promise<void>
   showLinks: (url: string) => void
   markOpened: (itemUrl: string, linkUrl: string) => void
   removeLink?: (itemUrl: string, linkKey: string, linkUrl: string) => void
@@ -18,7 +18,7 @@ export interface LinkItemActions {
     itemUrl: string,
     linkId: string,
     linkUrl: string
-  ) => Promise<ExtractedLink[] | null>
+  ) => Promise<Array<ExtractedLink> | null>
   softRefresh: (url: string) => void
   hardRefresh: (url: string) => void
   retry: (url: string) => void
@@ -26,7 +26,7 @@ export interface LinkItemActions {
     itemUrl: string,
     lazyItemUrl: string,
     options?: { bypassCache?: boolean; throwOnError?: boolean }
-  ) => Promise<ExtractedLink[] | null>
+  ) => Promise<Array<ExtractedLink> | null>
   /** Opens the link selection dialog to re-choose which links to keep. */
   chooseLinks?: (item: LinkViewItem) => void
   /** Stores the authoritative artwork identity for a saved link. */

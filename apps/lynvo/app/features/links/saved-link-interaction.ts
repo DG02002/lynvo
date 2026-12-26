@@ -69,7 +69,7 @@ interface SavedLinkViewResetOutcome {
 interface SavedLinksUpdatedOutcome {
   kind: "links-updated"
   itemUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   debugLogEntry?: LinkDebugLogEntry
   /** True when the links came from a confirmed selection-dialog choice. */
   selectionFinalized?: boolean
@@ -100,7 +100,7 @@ type SavedLinkInteractionOutcome =
 
 export interface SavedLinkSelection {
   originalUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   meta: MetaData
   existingItemId?: string
   pluginDomainSuggestion?: PluginDomainSuggestion
@@ -205,7 +205,7 @@ export const clearDismissedPluginDomainSuggestion = (
 
 export const shouldOfferPluginDomainSuggestion = async (
   suggestion: PluginDomainSuggestion | undefined,
-  listDomains: () => Promise<readonly PluginDomainIdentity[]>
+  listDomains: () => Promise<ReadonlyArray<PluginDomainIdentity>>
 ) => {
   if (
     !suggestion ||

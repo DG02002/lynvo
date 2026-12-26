@@ -2,10 +2,8 @@ import { Result, Schema } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { dataChangedRealtimeMessageSchema } from "../../shared/realtime-messages"
-import {
-  DEVELOPMENT_AUTH_SESSION_ID,
-  type DevelopmentAuthEnvironment,
-} from "../../workers/d1/sessions"
+import { DEVELOPMENT_AUTH_SESSION_ID } from "../../workers/d1/sessions"
+import type { DevelopmentAuthEnvironment } from "../../workers/d1/sessions"
 import { createFakeD1Database } from "../support/fake-d1"
 
 declare global {
@@ -25,7 +23,6 @@ const DEFAULT_REALTIME_ATTACHMENT: TestRealtimeAttachment = {
 }
 
 const runAlarm = async (
-  // oxlint-disable-next-line typescript/no-redundant-type-constituents -- Test fallback cannot resolve D1Database; the undefined branch is required.
   database: D1Database | undefined,
   attachment: TestRealtimeAttachment = DEFAULT_REALTIME_ATTACHMENT,
   environment: DevelopmentAuthEnvironment = {}
@@ -38,7 +35,9 @@ const runAlarm = async (
   }
   const setAlarm = vi.fn(async () => undefined)
   // SAFETY: Object.create preserves the class prototype; the test injects the ctx and env fields used by alarm.
-  const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+  const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+    typeof UserRealtimeRoom
+  >
   Reflect.set(room, "ctx", {
     getWebSockets: () => [socket],
     storage: {
@@ -53,19 +52,14 @@ const runAlarm = async (
   return { close, setAlarm }
 }
 
-// SAFETY: the room alarm only runs the sessions lookup this double implements.
-const activeSessionDatabase = (activeSessionIds: string[]) =>
-  ({
-    prepare: (sql: string) => ({
-      bind: (...args: unknown[]) => ({
-        first: async () =>
-          sql.includes("FROM sessions") &&
-          activeSessionIds.includes(String(args[0]))
-            ? { id: args[0] }
-            : null,
-      }),
-    }),
-  }) as D1Database
+const activeSessionDatabase = (activeSessionIds: Array<string>) =>
+  createFakeD1Database((sql, args) => ({
+    row:
+      sql.includes("FROM sessions") &&
+      activeSessionIds.includes(String(args[0]))
+        ? { id: args[0] }
+        : null,
+  }))
 
 describe("UserRealtimeRoom session revalidation", () => {
   it("keeps the socket connected while the D1 session is active", async () => {
@@ -126,7 +120,9 @@ describe("UserRealtimeRoom session revalidation", () => {
     const close = vi.fn()
     const setAlarm = vi.fn(async () => undefined)
     // SAFETY: Object.create preserves the class prototype; the test injects the ctx and env fields used by alarm.
-    const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+    const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+      typeof UserRealtimeRoom
+    >
     Reflect.set(room, "ctx", {
       getWebSockets: () => [{ close, deserializeAttachment: () => null }],
       storage: {
@@ -153,11 +149,19 @@ describe("UserRealtimeRoom close handling", () => {
         throw new Error(`Invalid WebSocket close code: ${code}`)
       })
       // SAFETY: The callback only uses WebSocket.close; this test double supplies that method.
-      const socket = { close } as WebSocket
+      const { 0: socket } = new WebSocketPair()
+      vi.spyOn(socket, "close").mockImplementation(close)
       // SAFETY: Object.create preserves the class prototype; the handler does not use instance state.
-      const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+      const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+        typeof UserRealtimeRoom
+      >
 
-      expect(() => room.webSocketClose(socket, code, "")).not.toThrow()
+      const listener: (
+        socket: WebSocket,
+        code: number,
+        reason: string
+      ) => void = room.webSocketClose.bind(room)
+      expect(() => listener(socket, code, "")).not.toThrow()
       expect(close).not.toHaveBeenCalled()
     }
   )
@@ -168,7 +172,9 @@ describe("UserRealtimeRoom inbox notification", () => {
     const { UserRealtimeRoom } = await import("../../workers/app")
     const send = vi.fn()
     // SAFETY: Object.create preserves the class prototype; the test injects the ctx field used by fetch.
-    const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+    const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+      typeof UserRealtimeRoom
+    >
     Reflect.set(room, "ctx", {
       getWebSockets: () => Array.from({ length: count }, () => ({ send })),
     })
@@ -192,7 +198,9 @@ describe("UserRealtimeRoom data-changed broadcast", () => {
     const { UserRealtimeRoom } = await import("../../workers/app")
     const send = vi.fn()
     // SAFETY: Object.create preserves the class prototype; the test injects the ctx field used by fetch.
-    const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+    const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+      typeof UserRealtimeRoom
+    >
     Reflect.set(room, "ctx", {
       getWebSockets: () => Array.from({ length: count }, () => ({ send })),
     })
@@ -229,7 +237,9 @@ describe("UserRealtimeRoom data-changed broadcast", () => {
   it("rejects invalid broadcast payloads", async () => {
     const { UserRealtimeRoom } = await import("../../workers/app")
     // SAFETY: Object.create preserves the class prototype; the test injects the ctx field used by fetch.
-    const room = Object.create(UserRealtimeRoom.prototype) as UserRealtimeRoom
+    const room = Object.create(UserRealtimeRoom.prototype) as InstanceType<
+      typeof UserRealtimeRoom
+    >
     Reflect.set(room, "ctx", { getWebSockets: () => [] })
 
     const response = await room.fetch(

@@ -20,9 +20,7 @@
       "~/*": ["./app/*"],
       "~shared/*": ["./shared/*"]
     },
-    "types": [
-      "./worker-configuration.d.ts"
-    ],
+    "types": ["./worker-configuration.d.ts"],
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true
   }

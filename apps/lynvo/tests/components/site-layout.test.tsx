@@ -48,7 +48,7 @@ describe("SiteLayout", () => {
   it("renders only route content while a saved folder hydrates", () => {
     renderLayout(
       "/save/folder/saved-link-id",
-      <div role="status">Loading saved links…</div>
+      <output>Loading saved links…</output>
     )
 
     expect(screen.getByText("Loading saved links…")).toBeVisible()
@@ -60,7 +60,7 @@ describe("SiteLayout", () => {
   it("renders only route content while a gallery group hydrates", () => {
     renderLayout(
       "/save",
-      <div role="status">Loading saved links…</div>,
+      <output>Loading saved links…</output>,
       "?group=tv%3Asample-series%3A%3AS01"
     )
 

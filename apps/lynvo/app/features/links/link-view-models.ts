@@ -25,7 +25,7 @@ export interface LinkViewModel {
   sourceIconUrl?: string
   sourceStatus?: "active" | "maintenance" | "degraded" | "down"
   sourceVersion?: string
-  extractedLinks: ExtractedLink[]
+  extractedLinks: Array<ExtractedLink>
 }
 
 export const toLinkViewItem = (dto: SavedLink): LinkViewItem => ({

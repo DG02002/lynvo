@@ -6,14 +6,16 @@ import type { ExtractedLink } from "~/features/links/types"
 
 export const getSelectableLinkId = getMediaNodeKey
 
-export const collectLinkAndDescendantIds = (link: ExtractedLink): string[] => [
+export const collectLinkAndDescendantIds = (
+  link: ExtractedLink
+): Array<string> => [
   getSelectableLinkId(link),
   ...(link.children?.flatMap(collectLinkAndDescendantIds) ?? []),
 ]
 
 export const collectSelectableLinkIds = (
-  links: readonly ExtractedLink[]
-): string[] =>
+  links: ReadonlyArray<ExtractedLink>
+): Array<string> =>
   links.flatMap((link) => {
     const { isSelectable } = getMediaNodeInteractionState(link)
     return [
@@ -23,9 +25,9 @@ export const collectSelectableLinkIds = (
   })
 
 export const collectSelectedLinks = (
-  links: ExtractedLink[],
+  links: Array<ExtractedLink>,
   selectedIds: Set<string>
-): ExtractedLink[] => {
+): Array<ExtractedLink> => {
   return links.flatMap((link) => {
     const linkId = getSelectableLinkId(link)
     if (selectedIds.has(linkId)) {

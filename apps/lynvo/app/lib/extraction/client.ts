@@ -185,9 +185,9 @@ const runWithExtractionResilience = async <Value>(
           : { retry: true, delayMs }
       },
     })
-  } catch (cause) {
-    const retryableFailure = getRetryableFailure(cause)
-    throw toExtractionCommandError(cause, retryableFailure) ?? cause
+  } catch (error) {
+    const retryableFailure = getRetryableFailure(error)
+    throw toExtractionCommandError(error, retryableFailure) ?? error
   }
 }
 

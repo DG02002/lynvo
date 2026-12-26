@@ -137,7 +137,7 @@ describe("MediaListRow", () => {
     expect(overlayAction.parentElement).not.toHaveClass("border-s")
     const rowButton = screen.getByRole("button", { name: "Title text" })
     expect(rowButton.nextElementSibling).toHaveClass("flex-1")
-    expect(rowButton.parentElement.lastElementChild).toBe(
+    expect(rowButton.parentElement?.lastElementChild).toBe(
       overlayAction.parentElement
     )
   })

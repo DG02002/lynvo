@@ -80,7 +80,7 @@ describe("authentication rate limit environment policy", () => {
     ])
     expect(readJsonInitBody(limiter.calls[0]?.init)).toMatchObject({
       limit: DEVICE_APPROVAL_RATE_LIMIT,
-      windowMs: DEVICE_APPROVAL_RATE_WINDOW_SECONDS * 1_000,
+      windowMs: DEVICE_APPROVAL_RATE_WINDOW_SECONDS * 1000,
     })
   })
 })

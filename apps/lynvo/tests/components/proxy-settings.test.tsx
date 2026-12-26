@@ -62,14 +62,16 @@ describe("ProxySettings", () => {
     const proxyState: ProxyState = {
       hasKey: true,
       balanceRemaining: 973,
-      balanceLimit: 1_000,
+      balanceLimit: 1000,
       balanceCheckedAt: checkedAt,
     }
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(
-          input instanceof Request ? input.url : String(input),
+          typeof input !== "string" && "url" in input
+            ? input.url
+            : String(input),
           "https://lynvo.test"
         )
         if (url.pathname === "/api/plugin-servers") {
@@ -142,7 +144,9 @@ describe("ProxySettings", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(
-          input instanceof Request ? input.url : String(input),
+          typeof input !== "string" && "url" in input
+            ? input.url
+            : String(input),
           "https://lynvo.test"
         )
         if (url.pathname === "/api/plugin-servers") {
@@ -184,7 +188,9 @@ describe("ProxySettings", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(
-          input instanceof Request ? input.url : String(input),
+          typeof input !== "string" && "url" in input
+            ? input.url
+            : String(input),
           "https://lynvo.test"
         )
         if (url.pathname === "/api/plugin-servers") {
@@ -224,14 +230,16 @@ describe("ProxySettings", () => {
     let proxyState: ProxyState = {
       hasKey: true,
       balanceRemaining: 973,
-      balanceLimit: 1_000,
+      balanceLimit: 1000,
       balanceCheckedAt: initialCheckedAt,
     }
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(
-          input instanceof Request ? input.url : String(input),
+          typeof input !== "string" && "url" in input
+            ? input.url
+            : String(input),
           "https://lynvo.test"
         )
         if (url.pathname === "/api/plugin-servers") {
@@ -248,13 +256,13 @@ describe("ProxySettings", () => {
           proxyState = {
             hasKey: true,
             balanceRemaining: 901,
-            balanceLimit: 1_000,
+            balanceLimit: 1000,
             balanceCheckedAt: refreshedCheckedAt,
           }
           return Response.json({
             success: true,
             remaining: 901,
-            limit: 1_000,
+            limit: 1000,
             checkedAt: refreshedCheckedAt,
             dataVersion: 2,
           })
@@ -287,14 +295,14 @@ describe("ProxySettings", () => {
       balanceLimit: null,
       balanceCheckedAt: null,
     }
-    const calls: { path: string; method: string }[] = []
+    const calls: Array<{ path: string; method: string }> = []
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         let inputUrl: string
-        if (input instanceof Request) {
+        if (typeof input !== "string" && "url" in input) {
           inputUrl = input.url
-        } else if (input instanceof URL) {
+        } else if (typeof input !== "string") {
           inputUrl = input.href
         } else {
           inputUrl = input
@@ -303,7 +311,10 @@ describe("ProxySettings", () => {
         calls.push({
           path: url.pathname,
           method:
-            init?.method ?? (input instanceof Request ? input.method : "GET"),
+            init?.method ??
+            (typeof input !== "string" && "url" in input
+              ? input.method
+              : "GET"),
         })
         if (url.pathname === "/api/plugin-servers") {
           return Response.json([
@@ -322,11 +333,11 @@ describe("ProxySettings", () => {
           proxyState = {
             hasKey: true,
             balanceRemaining: 900,
-            balanceLimit: 1_000,
+            balanceLimit: 1000,
             balanceCheckedAt: Date.now(),
           }
           return Response.json(
-            { success: true, remaining: 900, limit: 1_000, dataVersion: 2 },
+            { success: true, remaining: 900, limit: 1000, dataVersion: 2 },
             { headers: { "X-Lynvo-Data-Version": "2" } }
           )
         }

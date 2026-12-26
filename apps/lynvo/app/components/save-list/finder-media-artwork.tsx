@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react"
+import { useMemo } from "react"
+import type { ReactNode } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import {
@@ -21,7 +22,7 @@ import {
 
 interface FinderCollectionArtworkRequestOptions {
   readonly currentFolderLabel: string
-  readonly currentLinks: readonly ExtractedLink[]
+  readonly currentLinks: ReadonlyArray<ExtractedLink>
   readonly isEnabled: boolean
 }
 

@@ -1,15 +1,7 @@
-import {
-  render as testingRender,
-  type RenderResult,
-} from "@testing-library/react"
-import {
-  createContext,
-  useMemo,
-  useContext,
-  type PropsWithChildren,
-  type ReactElement,
-  type ReactNode,
-} from "react"
+import { render as testingRender } from "@testing-library/react"
+import type { RenderResult } from "@testing-library/react"
+import { createContext, useMemo, useContext } from "react"
+import type { PropsWithChildren, ReactElement, ReactNode } from "react"
 import { createMemoryRouter, RouterProvider } from "react-router"
 
 const RenderedContentContext = createContext<ReactNode>(null)
@@ -18,7 +10,7 @@ const RenderedContent = () => useContext(RenderedContentContext)
 
 export const renderWithMemoryRouter = (
   ui: ReactElement,
-  initialEntries: string | string[] = "/save"
+  initialEntries: string | Array<string> = "/save"
 ): RenderResult => {
   const initialEntryList = Array.isArray(initialEntries)
     ? initialEntries

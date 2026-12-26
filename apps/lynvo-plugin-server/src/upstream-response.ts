@@ -3,8 +3,10 @@ import {
   readBoundedResponseJson,
   readBoundedResponseText,
   ValidatedFetchError,
-  type JsonValue,
-  type ValidatedFetchErrorCode,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  JsonValue,
+  ValidatedFetchErrorCode,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import {

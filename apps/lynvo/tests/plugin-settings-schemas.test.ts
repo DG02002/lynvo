@@ -8,13 +8,18 @@ import {
 
 const getFieldErrors = (value: { baseUrl: string; apiKey: string }) => {
   const result = customPluginServerStandardSchema["~standard"].validate(value)
-  if (result instanceof Promise) {
+  if ("then" in result) {
     throw new Error("Unexpected Promise result")
   }
   expect(result.issues).toBeDefined()
-  const fieldErrors: Record<string, string[]> = {}
+  const fieldErrors: Record<string, Array<string>> = {}
   for (const issue of result.issues ?? []) {
-    const path = issue.path?.join(".") ?? "root"
+    const path =
+      issue.path
+        ?.map((part) =>
+          typeof part === "object" ? String(part.key) : String(part)
+        )
+        .join(".") ?? "root"
     const errors = fieldErrors[path] ?? []
     errors.push(issue.message)
     fieldErrors[path] = errors

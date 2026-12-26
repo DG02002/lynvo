@@ -1,7 +1,5 @@
-import {
-  getFolderTitleFromContents,
-  type DescendantMediaNode,
-} from "../../shared/folder-media-identity"
+import { getFolderTitleFromContents } from "../../shared/folder-media-identity"
+import type { DescendantMediaNode } from "../../shared/folder-media-identity"
 import {
   getAvailableUntitledFolderTitle,
   UNTITLED_FOLDER_TITLE,
@@ -18,7 +16,7 @@ export const resolveUntitledFolderTitle = async ({
   database: D1Database
   userId: string
   excludedLinkId?: string | undefined
-  extractedLinks: readonly DescendantMediaNode[]
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
 }): Promise<string> => {
   const contentsTitle = getFolderTitleFromContents(extractedLinks)
   if (contentsTitle) {

@@ -10,13 +10,15 @@ import {
   parseUsageResponseContract,
   verifyErrorSchema,
   verifySuccessSchema,
-  type ExtractSuccessResponse,
-  type DiscoverResponse,
-  type JsonValue,
-  type PluginServerManifest,
-  type HttpBasicAuth,
-  type ProxyCredential,
-  type UsageResponse,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  ExtractSuccessResponse,
+  DiscoverResponse,
+  JsonValue,
+  PluginServerManifest,
+  HttpBasicAuth,
+  ProxyCredential,
+  UsageResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Result, Schema } from "effect"
 
@@ -117,8 +119,7 @@ const parseJson = async (response: Response): Promise<JsonValue> => {
   }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- I/O boundary parser: input is an arbitrary unparsed Plugin Server response body, and anti-slop/no-unknown-parameters (error) bans spelling that parameter as `unknown`.
-const throwResponseFailure = <Value>(value: Value, status: number): never => {
+const throwResponseFailure = (value: unknown, status: number): never => {
   const extractError = Schema.decodeUnknownResult(extractErrorSchema)(value)
   if (Result.isSuccess(extractError)) {
     throw new PluginServerClientError({
@@ -171,9 +172,9 @@ export class PluginServerClient {
           signal: AbortSignal.timeout(PLUGIN_SERVER_REQUEST_TIMEOUT_MS),
         })
       )
-    } catch (cause) {
-      if (cause instanceof PluginServerClientError) {
-        throw cause
+    } catch (error) {
+      if (error instanceof PluginServerClientError) {
+        throw error
       }
       throw new PluginServerClientError({
         code: "TEMPORARY_FAILURE",

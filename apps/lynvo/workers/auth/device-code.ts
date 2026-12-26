@@ -4,11 +4,8 @@ import type { Context as HonoContext } from "hono"
 import { deviceCodeRequestSchema } from "../../app/lib/auth-gateway-schemas"
 import type { RateLimitResult } from "../authentication-rate-limit"
 import { requestApiError } from "../request-api-error"
-import {
-  addRequestContext,
-  recordRateLimitResult,
-  type RequestLoggingEnvironment,
-} from "../request-logging"
+import { addRequestContext, recordRateLimitResult } from "../request-logging"
+import type { RequestLoggingEnvironment } from "../request-logging"
 
 export const readDeviceCodeRequestName = async (
   context: HonoContext<RequestLoggingEnvironment>

@@ -52,7 +52,7 @@ describe("Gallery episode containers", () => {
       vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
         // SAFETY: requests are serialized by the real artwork client.
         const body = readJsonInitBody(init) as {
-          requests: MediaArtworkRequest[]
+          requests: Array<MediaArtworkRequest>
         }
         return new Response(
           JSON.stringify({
@@ -63,7 +63,7 @@ describe("Gallery episode containers", () => {
                 ? "Provider Episode Title"
                 : undefined,
               identity: {
-                providerId: 135934,
+                providerId: 135_934,
                 title: "The Legend of Vox Machina",
                 year: 2022,
               },
@@ -122,7 +122,7 @@ describe("Gallery episode containers", () => {
     fireEvent.click(screen.getByRole("switch"))
     expect(
       screen.getByText(
-        item.metadata.extraction.extractedLinks[0]!.children![0]!.label
+        item.metadata.extraction.extractedLinks[0].children![0].label
       )
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole("switch"))

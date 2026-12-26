@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"

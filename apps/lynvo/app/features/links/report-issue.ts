@@ -12,7 +12,7 @@ interface IssueReportDetail {
 export interface IssueReport {
   readonly title: string
   readonly message: string
-  readonly details: readonly IssueReportDetail[]
+  readonly details: ReadonlyArray<IssueReportDetail>
 }
 
 /** Report the newest failure, so a later successful attempt does not hide its diagnosis. */
@@ -38,9 +38,9 @@ const formatOccurredAt = (at: number): string =>
 const buildReportDetails = (
   item: LinkViewItem,
   featured: LinkDebugLogEntry | undefined
-): IssueReportDetail[] => {
+): Array<IssueReportDetail> => {
   const flatMeta = getLinkViewItemFlatMeta(item)
-  const details: IssueReportDetail[] = [
+  const details: Array<IssueReportDetail> = [
     { label: "Request ID", value: featured?.requestId ?? "(not recorded)" },
     { label: "Error code", value: featured?.errorCode ?? "(not recorded)" },
   ]

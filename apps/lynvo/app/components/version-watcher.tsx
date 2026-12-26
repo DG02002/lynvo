@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect"
-import * as React from "react"
+import React from "react"
 
 import { requestSameOrigin } from "~/lib/api/client"
 import { VERSION_WATCH_INTERVAL_MS } from "~/lib/constants"
@@ -43,7 +43,7 @@ export function VersionWatcher({ buildTime }: VersionWatcherProps) {
     }
     void checkVersion()
     const intervalId = window.setInterval(
-      checkVersion,
+      () => void checkVersion(),
       VERSION_WATCH_INTERVAL_MS
     )
     return () => {

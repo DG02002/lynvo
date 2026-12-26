@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createTmdbAdapter } from "../../workers/media-metadata/tmdb-adapter"
 
-const createFetch = (response: Response) => vi.fn(async () => response)
+const createFetch = (response: Response) =>
+  vi.fn(async (_input: RequestInfo | URL) => response)
 
 describe("TMDB adapter", () => {
   it("does not make requests when the provider credential is absent", async () => {
@@ -50,7 +51,7 @@ describe("TMDB adapter", () => {
     expect(result.kind).toBe("success")
     expect(duplicate).toEqual(result)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(result.value).toEqual([
+    expect(result.kind === "success" && result.value).toEqual([
       {
         providerId: 42,
         title: "Example Movie",
@@ -60,7 +61,7 @@ describe("TMDB adapter", () => {
       },
     ])
     const [request] = fetch.mock.calls[0] ?? []
-    if (!(request instanceof Request)) {
+    if (!request || typeof request === "string" || !("url" in request)) {
       throw new Error("TMDB transport did not receive a Request")
     }
     expect(request.url).toContain("/search/movie?")
@@ -250,7 +251,7 @@ describe("TMDB adapter", () => {
       },
     })
     const [request] = fetch.mock.calls[0] ?? []
-    if (!(request instanceof Request)) {
+    if (!request || typeof request === "string" || !("url" in request)) {
       throw new Error("TMDB transport did not receive a Request")
     }
     expect(request.url).toContain("/movie/42")
@@ -323,7 +324,7 @@ describe("TMDB adapter", () => {
       },
     })
     const [request] = fetch.mock.calls[0] ?? []
-    if (!(request instanceof Request)) {
+    if (!request || typeof request === "string" || !("url" in request)) {
       throw new Error("TMDB transport did not receive a Request")
     }
     expect(request.url).toContain("/tv/43?append_to_response=content_ratings")
@@ -416,7 +417,7 @@ describe("TMDB adapter", () => {
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
     const result = await adapter.getTvEpisodeDetails({
-      providerId: 79001,
+      providerId: 79_001,
       seasonNumber: 4,
       episodeNumber: 1,
     })
@@ -494,7 +495,7 @@ describe("TMDB adapter", () => {
       )
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
-    const result = await adapter.getTvdbEpisodeOrder(30984)
+    const result = await adapter.getTvdbEpisodeOrder(30_984)
 
     expect(result).toEqual({
       kind: "success",
@@ -529,7 +530,7 @@ describe("TMDB adapter", () => {
     )
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
-    const result = await adapter.getTvdbEpisodeOrder(30984)
+    const result = await adapter.getTvdbEpisodeOrder(30_984)
 
     expect(result).toEqual({ kind: "success", value: undefined })
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -581,7 +582,7 @@ describe("TMDB adapter", () => {
     const [result, nextEpisode] = await Promise.all(
       [11, 12].map((episodeNumber) =>
         adapter.getTvEpisodeDetails({
-          providerId: 220542,
+          providerId: 220_542,
           seasonNumber: 2,
           episodeNumber,
         })
@@ -631,7 +632,7 @@ describe("TMDB adapter", () => {
 
       expect(
         await adapter.getTvEpisodeDetails({
-          providerId: 220542,
+          providerId: 220_542,
           seasonNumber: 2,
           episodeNumber: 11,
         })
@@ -648,7 +649,7 @@ describe("TMDB adapter", () => {
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
     const result = await adapter.getTvEpisodeDetails({
-      providerId: 79001,
+      providerId: 79_001,
       seasonNumber: 2,
       episodeNumber: 1,
       episodeGroupName: "Named Season",
@@ -668,7 +669,7 @@ describe("TMDB season episodes", () => {
   it("shares the season response between detail and episode lookups", async () => {
     const fetch = createFetch(
       Response.json({
-        id: 207468,
+        id: 207_468,
         name: "Specials",
         poster_path: "/specials.jpg",
         season_number: 0,
@@ -684,8 +685,8 @@ describe("TMDB season episodes", () => {
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
     const [details, episodes] = await Promise.all([
-      adapter.getTvSeasonDetails(207468, 0),
-      adapter.getTvSeasonEpisodes(207468, 0),
+      adapter.getTvSeasonDetails(207_468, 0),
+      adapter.getTvSeasonEpisodes(207_468, 0),
     ])
 
     expect(details).toMatchObject({
@@ -709,12 +710,12 @@ describe("TMDB season episodes", () => {
       token: "secret-token",
     })
 
-    await expect(adapter.getTvSeasonEpisodes(207468, 1)).resolves.toMatchObject(
-      {
-        kind: "success",
-        value: { episodes: [] },
-      }
-    )
+    await expect(
+      adapter.getTvSeasonEpisodes(207_468, 1)
+    ).resolves.toMatchObject({
+      kind: "success",
+      value: { episodes: [] },
+    })
   })
 
   it("lists a season's titled episodes with their stills and poster", async () => {
@@ -739,7 +740,7 @@ describe("TMDB season episodes", () => {
     )
     const adapter = createTmdbAdapter({ fetch, token: "secret-token" })
 
-    const result = await adapter.getTvSeasonEpisodes(207468, 0)
+    const result = await adapter.getTvSeasonEpisodes(207_468, 0)
 
     expect(result).toEqual({
       kind: "success",

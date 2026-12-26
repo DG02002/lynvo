@@ -1,3 +1,4 @@
+import { createExecutionContext } from "cloudflare:test"
 import { describe, expect, it, vi } from "vitest"
 
 import { RATE_LIMIT_EXPIRES_AT_HEADER } from "../../workers/auth-rate-limiter"
@@ -15,7 +16,7 @@ describe("realtime handshake abuse control", () => {
       AUTH_RATE_LIMITER: limiter.namespace,
     } as Env
     // SAFETY: The route only calls waitUntil on this test execution context.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
 
     const response = await worker.fetch(
       new Request("https://lynvo.test/api/realtime", {
@@ -35,7 +36,7 @@ describe("realtime handshake abuse control", () => {
 
   it("returns the remaining rate-limit window in Retry-After", async () => {
     const now = 1_700_000_000_000
-    const expiresAt = now + 7_500
+    const expiresAt = now + 7500
     const limiter = createTestRateLimiter(
       () =>
         new Response(null, {
@@ -50,7 +51,7 @@ describe("realtime handshake abuse control", () => {
       AUTH_RATE_LIMITER: limiter.namespace,
     } as Env
     // SAFETY: The route only calls waitUntil on this test execution context.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const dateNow = vi.spyOn(Date, "now").mockReturnValue(now)
 
     try {

@@ -4,10 +4,8 @@ import type {
   LinkViewItem,
   MetaData,
 } from "~/features/links/types"
-import {
-  parsePluginDomainCandidate,
-  type PluginDomainSuggestion,
-} from "~/lib/plugin-domain"
+import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
+import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
 
 import type { SavedLinkSelection } from "./saved-link-interaction"
@@ -17,7 +15,7 @@ interface SaveIntentOperations {
   addLink: (
     url: string,
     meta?: MetaData,
-    extractedLinks?: ExtractedLink[]
+    extractedLinks?: Array<ExtractedLink>
   ) => Promise<LinkWriteResult>
   enqueueLink: (
     savedUrl: string,
@@ -28,7 +26,7 @@ interface SaveIntentOperations {
 export interface SaveIntentOptions extends SaveIntentOperations {
   overrideUrl?: string
   currentUrl: string
-  links: LinkViewItem[]
+  links: Array<LinkViewItem>
 }
 
 interface SaveIntentErrorResult {
@@ -68,7 +66,7 @@ export type SaveIntentResult =
   | SaveIntentSelectionResult
 
 export interface ConfirmSaveIntentOptions {
-  selectedLinks: ExtractedLink[]
+  selectedLinks: Array<ExtractedLink>
   originalUrl: string
   meta: MetaData
   existingItemId?: string
@@ -84,7 +82,7 @@ interface ConfirmSaveIntentErrorResult {
 interface ConfirmSaveIntentUpdatedResult {
   kind: "updated"
   itemUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   pluginDomainSuggestion?: PluginDomainSuggestion
   /** The update confirmed a manual selection on an existing Saved link. */
   selectionFinalized: boolean

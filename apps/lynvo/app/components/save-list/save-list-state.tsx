@@ -1,5 +1,6 @@
 import { Archive04Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 import type { ReactNode } from "react"
 
 import { Skeleton } from "~/components/ui/skeleton"

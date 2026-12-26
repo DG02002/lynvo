@@ -1,9 +1,11 @@
 import {
   getLynvoManifestExtension,
   getMatchedPlugin,
-  type ExtractSuccessResponse,
-  type PluginMetadata,
-  type PluginServerManifest,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  ExtractSuccessResponse,
+  PluginMetadata,
+  PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import {

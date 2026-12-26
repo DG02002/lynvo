@@ -227,7 +227,7 @@ describe("ChangeArtworkDialog", () => {
       .mockImplementation(async (_input, init) => {
         // SAFETY: requests are serialized by the real artwork client.
         const { requests } = readJsonInitBody(init) as {
-          requests: { title: string; mediaKind: string }[]
+          requests: Array<{ title: string; mediaKind: string }>
         }
         return new Response(
           JSON.stringify({
@@ -278,7 +278,7 @@ describe("ChangeArtworkDialog", () => {
     ])
     // SAFETY: requests are serialized by the real artwork client.
     const lastBody = readJsonInitBody(fetchMock.mock.lastCall?.[1]) as {
-      requests: { title: string }[]
+      requests: Array<{ title: string }>
     }
     expect(new Set(lastBody.requests.map(({ title }) => title))).toEqual(
       new Set(["dr dolittle", "doctor dolittle"])

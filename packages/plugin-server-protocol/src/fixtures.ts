@@ -35,7 +35,7 @@ export const validUsageResponseFixture: UsageResponse = {
       id: "example-operations-daily",
       label: "Example operations",
       used: 0,
-      limit: 1_000,
+      limit: 1000,
       unit: "operations",
       period: "daily",
       resetsAt: "2030-01-02T00:00:00.000Z",

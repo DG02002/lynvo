@@ -29,17 +29,18 @@ import {
   executeOwnedWrite,
   executeOwnedWriteBatch,
   getDataVersion,
-  type OwnedWriteGuard,
-  type OwnedWriteResult,
 } from "./data-version"
+import type { OwnedWriteGuard, OwnedWriteResult } from "./data-version"
 import { LinkNotFoundError } from "./errors"
 import { createOpaqueId } from "./ids"
 import type { LinkRow } from "./rows"
 import {
   createConditionalDeleteSavedLinkExtractionCredentialStatement,
   createUpsertSavedLinkExtractionCredentialStatement,
-  type SavedLinkExtractionCredentialLinkState,
-  type SavedLinkExtractionCredentialWrite,
+} from "./saved-link-extraction-credentials"
+import type {
+  SavedLinkExtractionCredentialLinkState,
+  SavedLinkExtractionCredentialWrite,
 } from "./saved-link-extraction-credentials"
 import { savedLinkMetaAppliedConditions } from "./saved-link-meta-applied"
 import {
@@ -56,8 +57,10 @@ import {
   requireOwnedSavedLink,
   reserveSavedLinkCommandOperation,
   SAVED_LINK_COLUMNS,
-  type CompletedSavedLinkOperation,
-  type SavedLinkCommandOperationKey,
+} from "./saved-link-storage"
+import type {
+  CompletedSavedLinkOperation,
+  SavedLinkCommandOperationKey,
 } from "./saved-link-storage"
 import { resolveUntitledFolderTitle } from "./saved-link-title"
 import {
@@ -66,8 +69,8 @@ import {
   byteLength,
   createClearSavedLinksLedgerStatement,
   ensureStorageLedger,
-  type StorageLedgerPreparation,
 } from "./storage-ledger"
+import type { StorageLedgerPreparation } from "./storage-ledger"
 
 export interface SavedLinkRecord {
   id: string
@@ -128,7 +131,7 @@ export interface SavedLinkMutationResult {
 }
 
 interface ResolvedMirrorsByUrl {
-  [lazyItemUrl: string]: ExtractedLink[]
+  [lazyItemUrl: string]: Array<ExtractedLink>
 }
 
 type SavedLinkExtractionState = "queued" | "complete" | "failed"
@@ -275,7 +278,7 @@ const toSavedLinkExtractionCredentialLinkState = (
 type OwnedLinkIdentity = Pick<LinkRow, "id" | "user_id">
 
 const createOwnedLinkPredicate = (
-  rows: readonly OwnedLinkIdentity[],
+  rows: ReadonlyArray<OwnedLinkIdentity>,
   idColumn: "id" | "link_id"
 ): string =>
   rows
@@ -287,12 +290,12 @@ const createOwnedLinkPredicate = (
 
 const createOwnedLinkDeletionStatements = (
   database: D1Database,
-  rows: readonly OwnedLinkIdentity[],
+  rows: ReadonlyArray<OwnedLinkIdentity>,
   options: {
     readonly deleteExtractionCredentials?: boolean
     readonly returningDeletedLinkIds?: boolean
   } = {}
-): D1PreparedStatement[] => {
+): Array<D1PreparedStatement> => {
   const bindings = rows.flatMap((row) => [row.id, row.user_id])
   const linkDeletion = database
     .prepare(
@@ -349,9 +352,9 @@ const createSavedLinkDeletionLedgerMutation = ({
 const createSavedLinkDeletionLedgerStatements = (input: {
   database: D1Database
   preparation: StorageLedgerPreparation
-  rows: readonly LinkRow[]
+  rows: ReadonlyArray<LinkRow>
   now: number
-}): D1PreparedStatement[] =>
+}): Array<D1PreparedStatement> =>
   input.rows.flatMap(
     (row) =>
       createSavedLinkDeletionLedgerMutation({
@@ -366,11 +369,11 @@ type ClearSavedLinksResult = DeleteSavedLinksByIdsResponse
 
 interface ExpiredLinkUserSummary {
   userId: string
-  rows: LinkRow[]
+  rows: Array<LinkRow>
 }
 
 interface PreparedExpiredLinkUserMutation {
-  statements: D1PreparedStatement[]
+  statements: Array<D1PreparedStatement>
 }
 
 interface ExpiredLinkBatchOutcome {
@@ -378,7 +381,7 @@ interface ExpiredLinkBatchOutcome {
   continued: boolean
 }
 
-const parseExtractedLinks = (serializedLinks: string): ExtractedLink[] => [
+const parseExtractedLinks = (serializedLinks: string): Array<ExtractedLink> => [
   ...Schema.decodeUnknownSync(Schema.Array(extractedLinkSchema))(
     JSON.parse(serializedLinks)
   ),
@@ -505,17 +508,23 @@ const applySavedLinkMetadataOperationToMetadata = (
 ): void => {
   switch (operation.kind) {
     case "markOpened":
-      return applyMarkOpened(metadata, operation)
+      applyMarkOpened(metadata, operation)
+      break
     case "setArtwork":
-      return applySetArtwork(metadata, operation)
+      applySetArtwork(metadata, operation)
+      break
     case "cacheMirrors":
-      return applyCacheMirrors(metadata, operation, now)
+      applyCacheMirrors(metadata, operation, now)
+      break
     case "removeExtractedLink":
-      return applyRemoveExtractedLink(metadata, operation)
+      applyRemoveExtractedLink(metadata, operation)
+      break
     case "replaceExtraction":
-      return applyReplaceExtraction(metadata, operation)
+      applyReplaceExtraction(metadata, operation)
+      break
     case "appendDebugLog":
-      return applyAppendDebugLog(metadata, operation)
+      applyAppendDebugLog(metadata, operation)
+      break
   }
 }
 
@@ -1356,7 +1365,7 @@ export const listSavedLinksWithDataVersion = async (
   database: D1Database,
   userId: string,
   now: number
-): Promise<{ results: SavedLinkRecord[]; dataVersion: number }> => {
+): Promise<{ results: Array<SavedLinkRecord>; dataVersion: number }> => {
   // The retention cutoff is derived inside the links query itself so the
   // retention read joins the same batch as the links and version reads;
   // reading retention first would add a sequential D1 round trip to every
@@ -1378,7 +1387,7 @@ export const listSavedLinksWithDataVersion = async (
   ])
   // SAFETY: the batch is one transaction, so items and version are read
   // atomically; the row shapes match SAVED_LINK_COLUMNS and users.data_version.
-  const linkRows = (batchResults[0]?.results ?? []) as LinkRow[]
+  const linkRows = (batchResults[0]?.results ?? []) as Array<LinkRow>
   // SAFETY: see the linkRows invariant; the users row is keyed by user id.
   const versionRow = batchResults[1]?.results?.[0] as
     | { data_version: number }
@@ -1590,7 +1599,7 @@ export const clearSavedLinks = async (
 
 interface DeleteSavedLinksByIdsInput {
   operationId: string
-  ids: readonly string[]
+  ids: ReadonlyArray<string>
   now: number
   realtime?: DurableObjectNamespace
 }
@@ -1659,8 +1668,7 @@ const executeDeleteSavedLinksByIds = async (
     result: {
       success: true,
       replayed: false,
-      deletedLinks:
-        statementResults[statementResults.length - 2]?.results?.length ?? 0,
+      deletedLinks: statementResults.at(-2)?.results?.length ?? 0,
       dataVersion,
     },
     completed: true,
@@ -1754,7 +1762,7 @@ export const deleteExpiredLinksForUser = async ({
 const loadExpiredLinkBatch = async (
   database: D1Database,
   now: number
-): Promise<LinkRow[] | undefined> => {
+): Promise<Array<LinkRow> | undefined> => {
   const { results } = await database
     .prepare(
       `SELECT ${SAVED_LINK_COLUMNS} FROM links WHERE expires_at IS NOT NULL AND expires_at <= ?1 LIMIT ?2`
@@ -1765,8 +1773,8 @@ const loadExpiredLinkBatch = async (
 }
 
 const summarizeExpiredLinksByUser = (
-  rows: readonly LinkRow[]
-): ExpiredLinkUserSummary[] => {
+  rows: ReadonlyArray<LinkRow>
+): Array<ExpiredLinkUserSummary> => {
   const summariesByUser = new Map<string, ExpiredLinkUserSummary>()
   for (const row of rows) {
     const existingSummary = summariesByUser.get(row.user_id)
@@ -1807,12 +1815,12 @@ const prepareExpiredLinkUserMutation = async (
 
 const prepareExpiredLinkBatchWrites = async (
   database: D1Database,
-  rows: readonly LinkRow[],
+  rows: ReadonlyArray<LinkRow>,
   now: number
 ): Promise<{
   writes: Array<{
     userId: string
-    statements: D1PreparedStatement[]
+    statements: Array<D1PreparedStatement>
     guard: typeof CHANGED_ROWS_GUARD
   }>
 }> => {

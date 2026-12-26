@@ -1,6 +1,8 @@
 import { sleep } from "@dg02002/lynvo-plugin-server-protocol"
+import { createExecutionContext } from "cloudflare:test"
 import { describe, expect, it, vi } from "vitest"
 
+import { testBindings } from "../support/bindings"
 import { createFakeD1Database } from "../support/fake-d1"
 
 const PLUGIN_SERVER_COUNT = 6
@@ -89,7 +91,7 @@ describe("Plugin Server usage HTTP fan-out", () => {
       })
     const { default: worker } = await import("../../workers/app")
     // SAFETY: This route uses only the bindings supplied by this focused Worker test.
-    const environment = {
+    const environment = testBindings({
       ENVIRONMENT: "production",
       DB: createSessionAwareDatabase(),
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
@@ -97,9 +99,9 @@ describe("Plugin Server usage HTTP fan-out", () => {
           fetch: async () => Response.json({ apiKey: "plugin-server-api-key" }),
         }),
       },
-    } as Env
+    })
     // SAFETY: The Worker only calls waitUntil on this execution context.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const response = await worker.fetch(
       new Request("https://lynvo.test/api/plugin-servers/usage", {
         headers: {

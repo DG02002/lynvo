@@ -140,7 +140,7 @@ const runD1Maintenance = async (
 const runHourlyD1Maintenance = async (
   database: D1Database,
   realtime: DurableObjectNamespace
-): Promise<MaintenanceOutcome[]> =>
+): Promise<Array<MaintenanceOutcome>> =>
   Promise.all([
     runD1Maintenance((now) =>
       expirePluginServerRegistrationsJob(database, now, realtime)
@@ -157,7 +157,7 @@ const runDailyD1Maintenance = async (
 const runHighFrequencyD1Maintenance = async (
   database: D1Database,
   realtime: DurableObjectNamespace
-): Promise<MaintenanceOutcome[]> =>
+): Promise<Array<MaintenanceOutcome>> =>
   Promise.all([
     runD1Maintenance((now) =>
       releaseExpiredExtractionsJob(database, now, realtime)
@@ -177,13 +177,15 @@ const runHourlyMaintenanceCron = async ({
   startedAt,
 }: ScheduledMaintenanceCronInput): Promise<void> => {
   const manifestRefresh = database
-    ? await refreshCustomPluginServerManifests(env, database).catch((error) => {
-        console.warn("plugin_server_manifest_refresh_unavailable", {
-          operation: "plugin_server_manifest_refresh_unavailable",
-          error: error instanceof Error ? error.message : String(error),
-        })
-        return { refreshed: 0, failed: 0 }
-      })
+    ? await refreshCustomPluginServerManifests(env, database).catch(
+        (error: unknown) => {
+          console.warn("plugin_server_manifest_refresh_unavailable", {
+            operation: "plugin_server_manifest_refresh_unavailable",
+            error: error instanceof Error ? error.message : String(error),
+          })
+          return { refreshed: 0, failed: 0 }
+        }
+      )
     : { refreshed: 0, failed: 0 }
   console.info("plugin_server_manifest_refresh", {
     operation: "plugin_server_manifest_refresh",
@@ -249,10 +251,10 @@ export const scheduled = async (
     await Promise.all([
       createRemoteCommandNotificationDelivery(env, database)
         .drain()
-        .catch((cause: unknown) => {
+        .catch((error: unknown) => {
           console.error("remote_command_drain_failed", {
             operation: "remote_command_drain_failed",
-            error: toFailureMessage(cause),
+            error: toFailureMessage(error),
           })
           return { kind: "unavailable" as const }
         }),
@@ -261,13 +263,13 @@ export const scheduled = async (
         : Promise.resolve({ kind: "skipped" as const }),
       database
         ? runHighFrequencyD1Maintenance(database, env.USER_REALTIME_ROOM)
-        : Promise.resolve<MaintenanceOutcome[]>([]),
+        : Promise.resolve<Array<MaintenanceOutcome>>([]),
       database
         ? processQueuedLinkExtractions(env, database).catch(
-            (cause: unknown) => {
+            (error: unknown) => {
               console.error("queued_extraction_drain_failed", {
                 operation: "queued_extraction_drain_failed",
-                error: toFailureMessage(cause),
+                error: toFailureMessage(error),
               })
             }
           )

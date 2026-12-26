@@ -1,8 +1,8 @@
-import {
-  ProtocolError,
-  type MediaNode,
-  type ExtractSuccessResponse,
-  type HttpBasicAuth,
+import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  MediaNode,
+  ExtractSuccessResponse,
+  HttpBasicAuth,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Schema } from "effect"
 
@@ -17,8 +17,10 @@ import {
 import {
   createPluginResponseMetadata,
   getSourceRequestContext,
-  type PluginAdapterOptions,
-  type SourceRequestContext,
+} from "../plugin-adapter"
+import type {
+  PluginAdapterOptions,
+  SourceRequestContext,
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
@@ -31,11 +33,10 @@ import { extractDirectMedia } from "./direct-media"
 import { fetchWithSourceRetries } from "./fetch-with-retries"
 import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
-import {
-  createSourceFolderNodes,
-  type SourceFolderNodeInput,
-} from "./media-node"
-import { paginateUpstream, type UpstreamPage } from "./pagination"
+import { createSourceFolderNodes } from "./media-node"
+import type { SourceFolderNodeInput } from "./media-node"
+import { paginateUpstream } from "./pagination"
+import type { UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
 export interface BhadooGoogleDriveItem {
@@ -49,7 +50,7 @@ export interface BhadooGoogleDriveItem {
 export interface BhadooGoogleDriveListResponse {
   nextPageToken: string | null
   curPageIndex: number
-  data?: { files?: readonly BhadooGoogleDriveItem[] }
+  data?: { files?: ReadonlyArray<BhadooGoogleDriveItem> }
   error?: { code?: number; message?: string }
 }
 
@@ -125,7 +126,7 @@ const bhadooGoogleDriveListResponseSchema = Schema.Struct({
 })
 
 export const getBhadooPathFilename = (url: string | URL): string => {
-  const parsedUrl = url instanceof URL ? url : new URL(url)
+  const parsedUrl = typeof url === "string" ? new URL(url) : url
   return getLastPathSegment(parsedUrl.pathname, "Google Drive Index")
 }
 
@@ -156,9 +157,9 @@ export const formatBhadooFileSize = (size?: string): string | undefined => {
 }
 
 export const createBhadooNodes = (
-  items: readonly BhadooGoogleDriveItem[],
+  items: ReadonlyArray<BhadooGoogleDriveItem>,
   folderUrl: URL
-): MediaNode[] =>
+): Array<MediaNode> =>
   createSourceFolderNodes(
     items.flatMap<SourceFolderNodeInput>((item) => {
       if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME_TYPE) {
@@ -221,7 +222,7 @@ const invalidBhadooPassword = () =>
     "Bhadoo rejected the username or password."
   )
 
-const isClearingCookie = (attributes: readonly string[]): boolean =>
+const isClearingCookie = (attributes: ReadonlyArray<string>): boolean =>
   attributes.some((attribute) => {
     const [name, attributeValue] = attribute.trim().split("=", 2)
     const normalizedName = name?.toLowerCase()
@@ -258,7 +259,9 @@ const parseBhadooSessionCookie = (
   }
 }
 
-const parseBhadooSessionCookies = (headers: readonly string[]): string[] => {
+const parseBhadooSessionCookies = (
+  headers: ReadonlyArray<string>
+): Array<string> => {
   const cookiesByName = new Map<string, string>()
   for (const header of headers) {
     const parsedCookie = parseBhadooSessionCookie(header)
@@ -567,7 +570,7 @@ const fetchBhadooNodes = async ({
   requestPage,
   folderUrl,
   startedAtMs,
-}: BhadooPaginationOptions): Promise<MediaNode[]> => {
+}: BhadooPaginationOptions): Promise<Array<MediaNode>> => {
   let nextPageIndex = 0
   const fetchPage = async (
     pageToken: string

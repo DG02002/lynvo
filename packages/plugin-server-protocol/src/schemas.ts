@@ -6,11 +6,13 @@ import {
   isCompatibleProtocolVersion,
   NODE_IDENTITY_ERROR,
   PROTOCOL_VERSION,
-  type GroupNode,
-  type MediaNode,
-  type NodeIdentity,
-  type PlayableNode,
-  type ResolvableNode,
+} from "./models.js"
+import type {
+  GroupNode,
+  MediaNode,
+  NodeIdentity,
+  PlayableNode,
+  ResolvableNode,
 } from "./models.js"
 
 export const pluginServerMatcherSchema = Schema.Struct({

@@ -1,13 +1,13 @@
 import { Result, Schema } from "effect"
 
-import {
-  requireNodeIdentity,
-  type ExtractRequest,
-  type ExtractTarget,
-  type LynvoManifestExtension,
-  type PluginMetadata,
-  type PluginServerManifest,
-  type PluginServerMatcher,
+import { requireNodeIdentity } from "./models.js"
+import type {
+  ExtractRequest,
+  ExtractTarget,
+  LynvoManifestExtension,
+  PluginMetadata,
+  PluginServerManifest,
+  PluginServerMatcher,
 } from "./models.js"
 import { lynvoPluginCatalogSchema } from "./schemas.js"
 
@@ -83,7 +83,7 @@ const matchesPluginServerMatcher = (
 
 export const matchPluginServerUrl = (
   targetUrl: string,
-  matchers: readonly PluginServerMatcher[]
+  matchers: ReadonlyArray<PluginServerMatcher>
 ): boolean => {
   try {
     const parsedUrl = new URL(targetUrl)

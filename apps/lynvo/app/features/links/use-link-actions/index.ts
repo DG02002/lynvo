@@ -26,7 +26,7 @@ import { useSaveActions } from "./save-actions"
 import { runAfterSessionIdentity } from "./session-gated-action"
 
 interface UseLinkActionsProps {
-  links: LinkListItem[]
+  links: Array<LinkListItem>
   linkActions: LinksActions
   setHighlightedId: (id: string | null) => void
 }
@@ -92,15 +92,15 @@ export function useLinkActions({
 
   const linkItemActions: LinkItemActions = {
     play: handleLinkClick,
-    showLinks: handleShowLinks,
-    remove: linkActions.remove,
+    showLinks: (targetUrl) => void handleShowLinks(targetUrl),
+    remove: (targetUrl, id) => void linkActions.remove(targetUrl, id),
     removeMany: linkActions.removeMany,
     markOpened: linkActions.markOpened,
     removeLink: linkActions.removeLink,
     expandFolder: handleExpandFolder,
-    softRefresh: handleSoftRefresh,
-    hardRefresh: handleHardRefresh,
-    retry: handleRetry,
+    softRefresh: (targetUrl) => void handleSoftRefresh(targetUrl),
+    hardRefresh: (targetUrl) => void handleHardRefresh(targetUrl),
+    retry: (targetUrl) => void handleRetry(targetUrl),
     expandMirror: handleMirrorExpand,
     chooseLinks: handleChooseLinks,
     setArtwork: linkActions.setArtwork,

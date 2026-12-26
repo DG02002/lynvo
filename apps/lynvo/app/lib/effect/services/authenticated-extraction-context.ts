@@ -2,7 +2,8 @@ import { Effect } from "effect"
 
 import { listReadyPluginServersForService } from "../../../../workers/d1/plugin-servers"
 import { readSealedProxyProviderToken } from "../../../../workers/d1/proxy-providers"
-import { BackendError, type CredentialVaultError } from "../errors"
+import { BackendError } from "../errors"
+import type { CredentialVaultError } from "../errors"
 import {
   ACCOUNT_DATA_UNAVAILABLE_MESSAGE,
   requireDatabaseEffect,

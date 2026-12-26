@@ -4,7 +4,7 @@ import { createApiErrorResponse } from "../app/lib/api-errors"
 import type { RequestLoggingEnvironment } from "./request-logging"
 
 export const requestApiError = (
-  context: HonoContext<RequestLoggingEnvironment>,
+  context: Pick<HonoContext<RequestLoggingEnvironment>, "get">,
   error: Parameters<typeof createApiErrorResponse>[0]
 ) =>
   createApiErrorResponse({

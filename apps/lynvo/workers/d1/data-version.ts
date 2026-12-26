@@ -7,7 +7,7 @@ export interface OwnedWriteGuard {
    * version bump binds the user id at ?1 followed by the guard bindings.
    */
   readonly conditionSql: string
-  readonly conditionBindings: readonly unknown[]
+  readonly conditionBindings: ReadonlyArray<unknown>
 }
 
 // The guarded write must be the statement immediately before the version bump.
@@ -46,16 +46,16 @@ interface DataVersionBumpRow {
 
 export interface OwnedWriteResult {
   dataVersion: number
-  statementResults: readonly D1Result[]
+  statementResults: ReadonlyArray<D1Result>
   lastStatementChanges: number
   changed: boolean
 }
 
 export const groupByUserId = <T>(
-  items: readonly T[],
+  items: ReadonlyArray<T>,
   userIdFor: (item: T) => string
-): Map<string, T[]> => {
-  const grouped = new Map<string, T[]>()
+): Map<string, Array<T>> => {
+  const grouped = new Map<string, Array<T>>()
   for (const item of items) {
     const userId = userIdFor(item)
     const userItems = grouped.get(userId)
@@ -75,7 +75,7 @@ type OwnedWriteNotificationSuppressionReason =
 interface ExecuteOwnedWriteInput {
   readonly database: D1Database
   readonly userId: string
-  readonly statements: readonly D1PreparedStatement[]
+  readonly statements: ReadonlyArray<D1PreparedStatement>
   readonly guard?: OwnedWriteGuard
   readonly realtime?: DurableObjectNamespace
   readonly notificationSuppressionReason?: OwnedWriteNotificationSuppressionReason
@@ -83,14 +83,14 @@ interface ExecuteOwnedWriteInput {
 
 export interface OwnedWriteBatchInput {
   readonly userId: string
-  readonly statements: readonly D1PreparedStatement[]
+  readonly statements: ReadonlyArray<D1PreparedStatement>
   readonly guard?: OwnedWriteGuard
   readonly notificationSuppressionReason?: OwnedWriteNotificationSuppressionReason
 }
 
 interface ExecuteOwnedWriteBatchInput {
   readonly database: D1Database
-  readonly writes: readonly OwnedWriteBatchInput[]
+  readonly writes: ReadonlyArray<OwnedWriteBatchInput>
   readonly realtime?: DurableObjectNamespace
 }
 
@@ -104,8 +104,8 @@ export const executeOwnedWriteBatch = async ({
   database,
   writes,
   realtime,
-}: ExecuteOwnedWriteBatchInput): Promise<OwnedWriteResult[]> => {
-  const statements: D1PreparedStatement[] = []
+}: ExecuteOwnedWriteBatchInput): Promise<Array<OwnedWriteResult>> => {
+  const statements: Array<D1PreparedStatement> = []
   const ranges: Array<OwnedWriteBatchRange | undefined> = []
   for (const write of writes) {
     if (write.statements.length === 0) {
@@ -136,7 +136,7 @@ export const executeOwnedWriteBatch = async ({
       const statementResults = batchResults.slice(range.start, range.end)
       const lastStatementChanges =
         batchResults[range.lastStatementIndex]?.meta.changes ?? 0
-      const bumpResult = statementResults[statementResults.length - 1]
+      const bumpResult = statementResults.at(-1)
       // SAFETY: every non-empty write appends exactly one version bump.
       const bumpRow = bumpResult?.results?.[0] as DataVersionBumpRow | undefined
       if (!bumpRow) {

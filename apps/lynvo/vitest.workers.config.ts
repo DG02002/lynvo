@@ -32,6 +32,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    fsModuleCache: true,
     include: ["tests/workers/**/*.test.ts"],
     setupFiles: ["./tests/workers/setup.ts"],
     maxWorkers: WORKER_TEST_MAX_WORKERS,

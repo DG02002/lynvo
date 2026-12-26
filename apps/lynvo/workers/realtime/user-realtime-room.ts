@@ -6,9 +6,11 @@ import {
   receiverAttachmentSchema,
   receiverNotificationRequestSchema,
   sessionRevocationRequestSchema,
-  type DataChangedRealtimeMessage,
-  type RemoteInboxChangedRealtimeMessage,
-  type SessionHelloRealtimeMessage,
+} from "~shared/realtime-messages"
+import type {
+  DataChangedRealtimeMessage,
+  RemoteInboxChangedRealtimeMessage,
+  SessionHelloRealtimeMessage,
 } from "~shared/realtime-messages"
 
 import { REALTIME_SESSION_REVOKED_CLOSE_CODE } from "../../app/lib/constants"
@@ -23,10 +25,8 @@ import { getDataVersion } from "../d1/data-version"
 import { getD1Database } from "../d1/db"
 import { findActiveSessionForEnvironment } from "../d1/sessions"
 import { getClientIp } from "../request-client-ip"
-import {
-  recordRateLimitResult,
-  type RequestLoggingEnvironment,
-} from "../request-logging"
+import { recordRateLimitResult } from "../request-logging"
+import type { RequestLoggingEnvironment } from "../request-logging"
 import { isSameOriginRequest } from "../same-origin"
 
 const rateLimit = checkRateLimit
@@ -79,7 +79,7 @@ export const createRealtimeHandshakeRejection = async (
         ? undefined
         : Math.max(
             0,
-            Math.ceil((handshakeRateLimit.expiresAt - Date.now()) / 1_000)
+            Math.ceil((handshakeRateLimit.expiresAt - Date.now()) / 1000)
           )
     recordRateLimitResult(context, handshakeRateLimit, retryAfterSeconds)
     if (retryAfterSeconds !== undefined) {

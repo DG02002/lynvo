@@ -29,10 +29,7 @@ describe("getFolderTitleFromContents", () => {
     expect(
       getFolderTitleFromContents([
         {
-          nodeKey: "season",
           label: "Season 1",
-          type: "folder",
-          mediaNodeKind: "group",
           children: [
             createFileLink("Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv"),
           ],

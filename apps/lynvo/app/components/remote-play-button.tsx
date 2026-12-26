@@ -136,7 +136,7 @@ export const RemotePlayButton = ({
             controlledBy={controlledBy}
             controllingDeviceName={controllingDeviceName}
             onDisconnect={disconnect}
-            onReceiverDisconnect={handleReceiverDisconnect}
+            onReceiverDisconnect={() => void handleReceiverDisconnect()}
           />
 
           {!controlledBy && !activeSessionId && (

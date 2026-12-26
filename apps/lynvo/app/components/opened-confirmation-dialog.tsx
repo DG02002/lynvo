@@ -10,10 +10,10 @@ export const OpenedConfirmationDialog = () => {
     useState<OpenedConfirmationDetail | null>(null)
 
   useEffect(() => {
-    const handleConfirmation = (event: Event) => {
-      if (event instanceof CustomEvent) {
-        setConfirmation(event.detail)
-      }
+    const handleConfirmation = (
+      event: CustomEvent<OpenedConfirmationDetail>
+    ) => {
+      setConfirmation(event.detail)
     }
 
     window.addEventListener(OPENED_CONFIRMATION_EVENT, handleConfirmation)

@@ -3,10 +3,8 @@ import { useEffect, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { PluginIcon } from "~/components/plugin-icon"
-import {
-  PLAYER_LAUNCH_ERROR_EVENT,
-  type PlayerLaunchErrorDetail,
-} from "~/lib/player-launch-events"
+import { PLAYER_LAUNCH_ERROR_EVENT } from "~/lib/player-launch-events"
+import type { PlayerLaunchErrorDetail } from "~/lib/player-launch-events"
 
 const playerLaunchErrorDetailSchema = Schema.Struct({
   playerName: Schema.String,
@@ -19,7 +17,7 @@ export function PlayerLaunchErrorDialog() {
 
   useEffect(() => {
     const handleLaunchError = (event: Event) => {
-      if (event instanceof CustomEvent) {
+      if ("detail" in event) {
         const detail = Schema.decodeUnknownResult(
           playerLaunchErrorDetailSchema
         )(event.detail)

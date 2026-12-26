@@ -10,7 +10,7 @@ const docsDirectory = resolve("app/features/site/docs")
 const docsImageDirectory = join(docsDirectory, "images")
 const screenshotManifestPath = resolve("scripts/screenshot-manifest.json")
 
-const collectScreenshotReferences = (directory: string): string[] =>
+const collectScreenshotReferences = (directory: string): Array<string> =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name)
     if (entry.isDirectory()) {

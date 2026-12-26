@@ -43,10 +43,16 @@ const parseApiBody = async (
 }
 
 const createDocsSeedSettingsApi = () => {
-  const servers: MockPluginServer[] = []
-  const domains: { readonly id: string }[] = []
-  const calls: ApiCall[] = []
-  let proxyProviderState = {
+  const servers: Array<MockPluginServer> = []
+  const domains: Array<{ readonly id: string }> = []
+  const calls: Array<ApiCall> = []
+  let proxyProviderState: {
+    provider: "scrape-do"
+    hasKey: boolean
+    balanceRemaining: number | null
+    balanceLimit: number | null
+    balanceCheckedAt: number | null
+  } = {
     provider: "scrape-do" as const,
     hasKey: false,
     balanceRemaining: null,
@@ -85,7 +91,7 @@ const createDocsSeedSettingsApi = () => {
     id: "lynvo-plugin-server-operations",
     label: "Plugin Server operations",
     used: 0,
-    limit: 1_000,
+    limit: 1000,
     unit: "operations",
     period: "daily",
     resetsAt: "2026-10-19T00:00:00.000Z",
@@ -95,7 +101,7 @@ const createDocsSeedSettingsApi = () => {
     "http://localhost:5173",
     async (input, init) => {
       const target =
-        input instanceof Request
+        typeof input !== "string" && "url" in input
           ? new URL(input.url)
           : new URL(input.toString())
       const method = (init?.method ?? "GET").toUpperCase()

@@ -1,10 +1,8 @@
 // @vitest-environment edge-runtime
 
 import type { SealedRecord } from "../app/lib/security/sealed-record"
-import {
-  PluginServerCredentialVault,
-  type CredentialVaultRequest,
-} from "../workers/plugin-server-credential-vault"
+import { PluginServerCredentialVault } from "../workers/plugin-server-credential-vault"
+import type { CredentialVaultRequest } from "../workers/plugin-server-credential-vault"
 
 const TEST_ENCRYPTION_KEY = btoa("0123456789abcdef0123456789abcdef")
 
@@ -23,7 +21,7 @@ describe("PluginServerCredentialVault HTTP behavior", () => {
     // SAFETY: The vault only reads the encryption-key binding supplied by this test.
     const vault = new PluginServerCredentialVault(createState(), {
       PLUGIN_CREDENTIAL_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
-    } as Env)
+    })
 
     const encryptedResponse = await vault.fetch(
       request("/encrypt", {
@@ -54,7 +52,7 @@ describe("PluginServerCredentialVault HTTP behavior", () => {
     // SAFETY: The vault only reads the encryption-key binding supplied by this test.
     const vault = new PluginServerCredentialVault(createState(), {
       PLUGIN_CREDENTIAL_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
-    } as Env)
+    })
     const encryptedResponse = await vault.fetch(
       request("/encrypt", {
         userId: "user-1",
@@ -62,7 +60,7 @@ describe("PluginServerCredentialVault HTTP behavior", () => {
         apiKey: "plugin-server-key",
       })
     )
-    const credential = await encryptedResponse.json()
+    const credential = await encryptedResponse.json<SealedRecord>()
 
     const copiedResponse = await vault.fetch(
       request("/decrypt", {

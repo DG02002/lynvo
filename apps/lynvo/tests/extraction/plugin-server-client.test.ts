@@ -4,8 +4,10 @@ import {
   PluginServerClient,
   HttpPluginServerTransport,
   ServiceBindingPluginServerTransport,
-  type PluginServerClientError,
-  type PluginServerTransport,
+} from "~/lib/extraction/plugin-server-client"
+import type {
+  PluginServerClientError,
+  PluginServerTransport,
 } from "~/lib/extraction/plugin-server-client"
 
 const manifest = {
@@ -50,7 +52,9 @@ describe("PluginServerClient", () => {
   ])(
     "uses the same request contract over %s",
     async (_name, createTransport, rewritesOrigin) => {
-      const requests: Request[] = []
+      const requests: Array<
+        Pick<Request, "url" | "method" | "headers" | "json" | "text">
+      > = []
       const transport: PluginServerTransport = {
         fetch: async (request) => {
           requests.push(request.clone())
@@ -174,7 +178,9 @@ describe("PluginServerClient", () => {
   })
 
   it("sends structured credentials to standardized discovery", async () => {
-    const requests: Request[] = []
+    const requests: Array<
+      Pick<Request, "url" | "method" | "headers" | "json" | "text">
+    > = []
     const client = new PluginServerClient({
       fetch: async (request) => {
         requests.push(request.clone())

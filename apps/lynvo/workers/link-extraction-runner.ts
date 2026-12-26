@@ -22,8 +22,8 @@ import {
   getSavedLinkQueueError,
   requeuePendingSavedLinkExtraction,
   settleSavedLinkExtraction,
-  type SavedLinkExtractionClaim,
 } from "./d1/link-extraction-queue"
+import type { SavedLinkExtractionClaim } from "./d1/link-extraction-queue"
 import {
   decryptSavedLinkExtractionCredential,
   getSavedLinkExtractionCredential,

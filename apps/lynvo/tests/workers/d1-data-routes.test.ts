@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 
 import { SAVED_LINK_BULK_DELETE_LIMIT } from "../../shared/api-contracts"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "../../shared/docs-seed-constants"
-import app from "../../workers/app"
 import {
   DATA_VERSION_RESPONSE_HEADER,
   LINK_LIMIT_BYTES,
@@ -17,10 +16,12 @@ import {
   DEVELOPMENT_AUTH_EMAIL,
   DEVELOPMENT_AUTH_USER_ID,
 } from "../../workers/d1/sessions"
+import { testBindings } from "../support/bindings"
 import {
   createSessionForFactory,
   createUserFactory,
 } from "../support/worker-fixtures"
+import { dispatchRequest } from "./request"
 
 const NOW = 1_750_000_000_000
 
@@ -68,17 +69,17 @@ const emptyMetadataJson = () =>
 describe("d1 data routes", () => {
   it("accepts requests without a cookie in local no-auth mode", async () => {
     // SAFETY: This fixture provides the local Worker bindings needed by the route.
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/data/links"),
-      {
+      testBindings({
         ...env,
         ENVIRONMENT: "development",
         LYNVO_NO_AUTH: "true",
-      } as Env
+      })
     )
 
     expect(response.status).toBe(200)
-    const body = await readJsonBody<{ links: unknown[] }>(response)
+    const body = await readJsonBody<{ links: Array<unknown> }>(response)
     expect(body.links).toEqual([])
     expect(response.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe("1")
     await expect(
@@ -89,7 +90,7 @@ describe("d1 data routes", () => {
   })
 
   it("rejects unauthenticated requests with a session-expired failure", async () => {
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/data/links"),
       env
     )
@@ -101,7 +102,7 @@ describe("d1 data routes", () => {
   it("rejects cross-origin mutations with a csrf failure", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       dataApiRequest("/api/data/links/clear", session, {
         method: "POST",
         headers: { Origin: "https://evil.example" },
@@ -118,19 +119,19 @@ describe("d1 data routes", () => {
     const sessionA = await createSessionFor(user.id)
     const sessionB = await createSessionFor(user.id)
 
-    const listBefore = await app.fetch(
+    const listBefore = await dispatchRequest(
       dataApiRequest("/api/data/links", sessionB),
       env
     )
     expect(listBefore.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe("1")
     const beforeBody = await readJsonBody<{
-      links: unknown[]
+      links: Array<unknown>
       dataVersion: number
     }>(listBefore)
     expect(beforeBody.links).toHaveLength(0)
 
     const operationId = crypto.randomUUID()
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", sessionA, {
         method: "POST",
         body: JSON.stringify({
@@ -151,7 +152,7 @@ describe("d1 data routes", () => {
     expect(created.replayed).toBe(false)
     expect(created.dataVersion).toBe(2)
 
-    const replayResponse = await app.fetch(
+    const replayResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", sessionA, {
         method: "POST",
         body: JSON.stringify({
@@ -172,12 +173,12 @@ describe("d1 data routes", () => {
     expect(replayed.id).toBe(created.id)
     expect(replayed.dataVersion).toBe(2)
 
-    const listAfter = await app.fetch(
+    const listAfter = await dispatchRequest(
       dataApiRequest("/api/data/links", sessionB),
       env
     )
     const afterBody = await readJsonBody<{
-      links: { id: string; url: string; title: string | null }[]
+      links: Array<{ id: string; url: string; title: string | null }>
     }>(listAfter)
     expect(afterBody.links).toHaveLength(1)
     expect(afterBody.links[0]?.id).toBe(created.id)
@@ -188,14 +189,14 @@ describe("d1 data routes", () => {
   })
 
   it("accepts seeded timestamps and failed extraction only in no-auth development mode", async () => {
-    const fixtureNow = Date.now() - 2 * 24 * 60 * 60 * 1_000
+    const fixtureNow = Date.now() - 2 * 24 * 60 * 60 * 1000
     // SAFETY: The Cloudflare test environment supplies the generated Env bindings; only the two local development flags are overridden.
-    const developmentEnvironment = {
+    const developmentEnvironment = testBindings({
       ...env,
       ENVIRONMENT: "development",
       LYNVO_NO_AUTH: "true",
-    } as Env
-    const response = await app.fetch(
+    })
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/data/links/create-or-update", {
         method: "POST",
         headers: {
@@ -218,17 +219,17 @@ describe("d1 data routes", () => {
 
     expect(response.status).toBe(200)
     const created = await readJsonBody<{ id: string }>(response)
-    const snapshot = await app.fetch(
+    const snapshot = await dispatchRequest(
       new Request("https://lynvo.test/api/data/links"),
       developmentEnvironment
     )
     const body = await readJsonBody<{
-      links: {
+      links: Array<{
         id: string
         createdAt: number
         extractionState: string
         extractionError: string | null
-      }[]
+      }>
     }>(snapshot)
     expect(body.links).toEqual([
       expect.objectContaining({
@@ -243,7 +244,7 @@ describe("d1 data routes", () => {
   it("rejects seeded fixture overrides outside no-auth development mode", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -261,28 +262,30 @@ describe("d1 data routes", () => {
 
   it("seeds one managed usage row through the no-auth public data API", async () => {
     // SAFETY: The Cloudflare test environment supplies the generated Env bindings; only the two local development flags are overridden.
-    const developmentEnvironment = {
+    const developmentEnvironment = testBindings({
       ...env,
       ENVIRONMENT: "development",
       LYNVO_NO_AUTH: "true",
-    } as Env
-    const notificationVersions: number[] = []
+    })
+    const notificationVersions: Array<number> = []
     // SAFETY: Preserve the generated bindings while replacing only realtime with a capture stub.
-    const developmentEnvironmentWithRealtime = {
+    const developmentEnvironmentWithRealtime = testBindings({
       ...developmentEnvironment,
       USER_REALTIME_ROOM: {
         getByName: () => ({
           fetch: async (input: RequestInfo | URL) => {
             const notification =
-              input instanceof Request ? input : new Request(input)
+              typeof input !== "string" && "url" in input
+                ? input
+                : new Request(input)
             // SAFETY: This internal endpoint receives the version sent by notifyAccountDataChangedSafely.
-            const body = (await notification.json()) as { version: number }
+            const body = await notification.json<{ version: number }>()
             notificationVersions.push(body.version)
             return Response.json({ delivered: true })
           },
         }),
       },
-    } as Env
+    })
     const operationId = `${DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX}2025-06-01`
     const seedUsage = () =>
       new Request("https://lynvo.test/api/data/usage/docs-seed", {
@@ -294,7 +297,7 @@ describe("d1 data routes", () => {
         body: JSON.stringify({ operationId }),
       })
 
-    const firstSeed = await app.fetch(
+    const firstSeed = await dispatchRequest(
       seedUsage(),
       developmentEnvironmentWithRealtime
     )
@@ -303,7 +306,7 @@ describe("d1 data routes", () => {
     expect(firstSeed.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe(
       String(firstSeedBody.dataVersion)
     )
-    const secondSeed = await app.fetch(
+    const secondSeed = await dispatchRequest(
       seedUsage(),
       developmentEnvironmentWithRealtime
     )
@@ -319,12 +322,12 @@ describe("d1 data routes", () => {
       secondSeedBody.dataVersion,
     ])
 
-    const usageResponse = await app.fetch(
+    const usageResponse = await dispatchRequest(
       new Request("https://lynvo.test/api/data/usage"),
       developmentEnvironment
     )
     const usage = await readJsonBody<{
-      metrics: { id: string; used: number }[]
+      metrics: Array<{ id: string; used: number }>
     }>(usageResponse)
     expect(usage.metrics).toEqual([
       expect.objectContaining({
@@ -341,7 +344,7 @@ describe("d1 data routes", () => {
   it("rejects the managed usage fixture outside no-auth development mode", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       dataApiRequest("/api/data/usage/docs-seed", session, {
         method: "POST",
         headers: {
@@ -368,7 +371,7 @@ describe("d1 data routes", () => {
         "0123456789abcdef0123456789abcdef"
       ),
     }
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -379,9 +382,7 @@ describe("d1 data routes", () => {
         }),
       }),
       // SAFETY: This fixture includes the encryption key binding required by the route.
-      { ...env, ...encryptionEnvironment } as Env,
-      // SAFETY: This test uses a no-op callback because it runs the route synchronously.
-      { waitUntil: () => undefined } as ExecutionContext
+      { ...env, ...encryptionEnvironment }
     )
     expect(response.status).toBe(200)
     const created = await readJsonBody<{ id: string }>(response)
@@ -405,11 +406,13 @@ describe("d1 data routes", () => {
       )
     ).resolves.toEqual({ username: "viewer", password: "secret" })
 
-    const listed = await app.fetch(
+    const listed = await dispatchRequest(
       dataApiRequest("/api/data/links", session),
       env
     )
-    const listedBody = await readJsonBody<{ links: { url: string }[] }>(listed)
+    const listedBody = await readJsonBody<{ links: Array<{ url: string }> }>(
+      listed
+    )
     expect(listedBody.links[0]?.url).toBe(targetUrl)
   })
 
@@ -419,7 +422,7 @@ describe("d1 data routes", () => {
     const ownerSession = await createSessionFor(owner.id)
     const strangerSession = await createSessionFor(stranger.id)
 
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", ownerSession, {
         method: "POST",
         body: JSON.stringify({
@@ -432,7 +435,7 @@ describe("d1 data routes", () => {
     )
     const created = await readJsonBody<{ id: string }>(createResponse)
 
-    const deleteResponse = await app.fetch(
+    const deleteResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/delete", strangerSession, {
         method: "POST",
         body: JSON.stringify({
@@ -448,7 +451,7 @@ describe("d1 data routes", () => {
     )
     expect(body.failure.kind).toBe("validation")
 
-    const updateResponse = await app.fetch(
+    const updateResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/update-meta", strangerSession, {
         method: "POST",
         body: JSON.stringify({
@@ -465,7 +468,7 @@ describe("d1 data routes", () => {
   it("applies metadata operations and reports the bumped version", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -480,7 +483,7 @@ describe("d1 data routes", () => {
       createResponse
     )
 
-    const markOpenedResponse = await app.fetch(
+    const markOpenedResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/apply-metadata-operation", session, {
         method: "POST",
         body: JSON.stringify({
@@ -506,7 +509,7 @@ describe("d1 data routes", () => {
   it("stores the picked artwork identity through the setArtwork operation", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -521,7 +524,7 @@ describe("d1 data routes", () => {
       createResponse
     )
 
-    const setArtworkResponse = await app.fetch(
+    const setArtworkResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/apply-metadata-operation", session, {
         method: "POST",
         body: JSON.stringify({
@@ -562,7 +565,7 @@ describe("d1 data routes", () => {
       extraction: { extractedLinks: [] },
       playback: { openedUrls: [], resolvedMirrors: {} },
     })
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -585,7 +588,7 @@ describe("d1 data routes", () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
     const createLinkByUrl = async (url: string) => {
-      const response = await app.fetch(
+      const response = await dispatchRequest(
         dataApiRequest("/api/data/links/create-or-update", session, {
           method: "POST",
           body: JSON.stringify({
@@ -601,7 +604,7 @@ describe("d1 data routes", () => {
     const firstLink = await createLinkByUrl("https://example.com/bulk-first")
     const secondLink = await createLinkByUrl("https://example.com/bulk-second")
 
-    const tooManyResponse = await app.fetch(
+    const tooManyResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/delete-many", session, {
         method: "POST",
         body: JSON.stringify({
@@ -616,7 +619,7 @@ describe("d1 data routes", () => {
     )
     expect(tooManyResponse.status).toBe(400)
 
-    const deleteResponse = await app.fetch(
+    const deleteResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/delete-many", session, {
         method: "POST",
         body: JSON.stringify({
@@ -641,11 +644,11 @@ describe("d1 data routes", () => {
       String(deleted.dataVersion)
     )
 
-    const listResponse = await app.fetch(
+    const listResponse = await dispatchRequest(
       dataApiRequest("/api/data/links", session),
       env
     )
-    const listed = await readJsonBody<{ links: unknown[] }>(listResponse)
+    const listed = await readJsonBody<{ links: Array<unknown> }>(listResponse)
     expect(listed.links).toHaveLength(0)
   })
 
@@ -653,7 +656,7 @@ describe("d1 data routes", () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
     const createLinkByUrl = async (url: string) => {
-      const response = await app.fetch(
+      const response = await dispatchRequest(
         dataApiRequest("/api/data/links/create-or-update", session, {
           method: "POST",
           body: JSON.stringify({
@@ -669,7 +672,7 @@ describe("d1 data routes", () => {
     const firstLink = await createLinkByUrl("https://example.com/first")
     const secondLink = await createLinkByUrl("https://example.com/second")
 
-    const deleteResponse = await app.fetch(
+    const deleteResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/delete", session, {
         method: "POST",
         body: JSON.stringify({
@@ -686,7 +689,7 @@ describe("d1 data routes", () => {
     expect(deleted.success).toBe(true)
     expect(deleted.dataVersion).toBeGreaterThan(secondLink.dataVersion)
 
-    const clearResponse = await app.fetch(
+    const clearResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/clear", session, {
         method: "POST",
         body: JSON.stringify({ operationId: crypto.randomUUID() }),
@@ -701,18 +704,18 @@ describe("d1 data routes", () => {
     expect(cleared.success).toBe(true)
     expect(cleared.deletedLinks).toBe(1)
 
-    const listResponse = await app.fetch(
+    const listResponse = await dispatchRequest(
       dataApiRequest("/api/data/links", session),
       env
     )
-    const list = await readJsonBody<{ links: unknown[] }>(listResponse)
+    const list = await readJsonBody<{ links: Array<unknown> }>(listResponse)
     expect(list.links).toHaveLength(0)
   })
 
   it("delivers the data-changed broadcast before the mutation response", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -739,20 +742,22 @@ describe("d1 data routes", () => {
       body: unknown
     }> = []
 
-    const responsePromise = app.fetch(
+    const responsePromise = dispatchRequest(
       dataApiRequest("/api/data/links/clear", session, {
         method: "POST",
         body: JSON.stringify({ operationId: crypto.randomUUID() }),
       }),
       // SAFETY: The stub only captures the realtime notification; every
       // other binding keeps its pooled value.
-      {
+      testBindings({
         ...env,
         USER_REALTIME_ROOM: {
           getByName: (userId: string) => ({
             fetch: async (input: RequestInfo) => {
               const notification =
-                input instanceof Request ? input : new Request(input)
+                typeof input !== "string" && "url" in input
+                  ? input
+                  : new Request(input)
               deliveries.push({
                 userId,
                 url: notification.url,
@@ -763,7 +768,7 @@ describe("d1 data routes", () => {
             },
           }),
         },
-      } as Env
+      })
     )
 
     // Wait for the route to reach the realtime room, then drain microtasks.
@@ -784,9 +789,11 @@ describe("d1 data routes", () => {
     void responsePromise.then(
       () => {
         responseSettled = true
+        return responseSettled
       },
       () => {
         responseSettled = true
+        return responseSettled
       }
     )
     for (let index = 0; index < 25; index += 1) {
@@ -815,17 +822,17 @@ describe("d1 data routes", () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
 
-    const usageResponse = await app.fetch(
+    const usageResponse = await dispatchRequest(
       dataApiRequest("/api/data/usage", session),
       env
     )
     expect(usageResponse.status).toBe(200)
     const usage = await readJsonBody<{
-      metrics: { id: string; used: number; limit: number }[]
+      metrics: Array<{ id: string; used: number; limit: number }>
     }>(usageResponse)
     expect(usage.metrics.length).toBeGreaterThanOrEqual(2)
 
-    const settingsResponse = await app.fetch(
+    const settingsResponse = await dispatchRequest(
       dataApiRequest("/api/data/storage-settings", session),
       env
     )
@@ -837,7 +844,7 @@ describe("d1 data routes", () => {
     expect(settings.retentionDays).toBe(30)
     expect(settings.savedLinkCount).toBe(0)
 
-    const patchResponse = await app.fetch(
+    const patchResponse = await dispatchRequest(
       dataApiRequest("/api/data/storage-settings", session, {
         method: "PATCH",
         body: JSON.stringify({ days: 7 }),
@@ -851,7 +858,7 @@ describe("d1 data routes", () => {
     }>(patchResponse)
     expect(patched.success).toBe(true)
 
-    const invalidPatch = await app.fetch(
+    const invalidPatch = await dispatchRequest(
       dataApiRequest("/api/data/storage-settings", session, {
         method: "PATCH",
         body: JSON.stringify({ days: 10 }),
@@ -867,7 +874,7 @@ describe("d1 data routes", () => {
     const sessionB = await createSessionFor(user.id)
 
     const versionBefore = await getDataVersion(env.DB, user.id)
-    await app.fetch(
+    await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", sessionA, {
         method: "POST",
         body: JSON.stringify({
@@ -879,7 +886,7 @@ describe("d1 data routes", () => {
       env
     )
 
-    const listResponse = await app.fetch(
+    const listResponse = await dispatchRequest(
       dataApiRequest("/api/data/links", sessionB),
       env
     )
@@ -895,7 +902,7 @@ describe("d1 data routes", () => {
   it("echoes the write's data version on mutation responses", async () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
-    const createResponse = await app.fetch(
+    const createResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/create-or-update", session, {
         method: "POST",
         body: JSON.stringify({
@@ -915,7 +922,7 @@ describe("d1 data routes", () => {
       String(created.dataVersion)
     )
 
-    const deleteResponse = await app.fetch(
+    const deleteResponse = await dispatchRequest(
       dataApiRequest("/api/data/links/delete", session, {
         method: "POST",
         body: JSON.stringify({
@@ -940,7 +947,7 @@ describe("d1 data routes", () => {
     const user = await createUser()
     const session = await createSessionFor(user.id)
     const created = await readJsonBody<{ id: string; dataVersion: number }>(
-      await app.fetch(
+      await dispatchRequest(
         dataApiRequest("/api/data/links/create-or-update", session, {
           method: "POST",
           body: JSON.stringify({
@@ -958,7 +965,7 @@ describe("d1 data routes", () => {
       .bind(created.id)
       .run()
 
-    const patchResponse = await app.fetch(
+    const patchResponse = await dispatchRequest(
       dataApiRequest("/api/data/storage-settings", session, {
         method: "PATCH",
         body: JSON.stringify({ days: 7, deleteExpiredLinks: true }),

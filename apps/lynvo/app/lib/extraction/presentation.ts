@@ -11,7 +11,7 @@ interface DirectSavePresentation {
 
 interface SelectionDialogPresentation {
   readonly kind: "selectionDialog"
-  readonly links: ExtractedLink[]
+  readonly links: Array<ExtractedLink>
 }
 
 interface ErrorPresentation {

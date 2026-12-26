@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
-import app from "../../workers/app"
 import {
   D1_SESSION_COOKIE_NAME,
   DEVICE_APPROVAL_RATE_LIMIT,
@@ -15,6 +14,7 @@ import { createSession } from "../../workers/d1/sessions"
 import { insertGoogleUser } from "../../workers/d1/users"
 import { createTestRateLimiter } from "../support/rate-limiter"
 import { readJsonInitBody } from "../support/request-inspection"
+import { dispatchRequest } from "./request"
 
 const CLIENT_IP = "192.0.2.44"
 
@@ -58,7 +58,7 @@ describe("device auth Worker routes", () => {
 
     const underLimitResponses = await Promise.all(
       Array.from({ length: DEVICE_APPROVAL_RATE_LIMIT }, () =>
-        app.fetch(request(), environment)
+        dispatchRequest(request(), environment)
       )
     )
     expect(
@@ -71,7 +71,7 @@ describe("device auth Worker routes", () => {
       expiresAt: deviceCode.expiresAt,
     })
 
-    const limitedResponse = await app.fetch(request(), environment)
+    const limitedResponse = await dispatchRequest(request(), environment)
     expect(limitedResponse.status).toBe(429)
     await expect(limitedResponse.text()).resolves.toBe(
       "Too many attempts. Try again later."
@@ -85,14 +85,14 @@ describe("device auth Worker routes", () => {
     for (const { init } of limiter.calls) {
       expect(readJsonInitBody(init)).toMatchObject({
         limit: DEVICE_APPROVAL_RATE_LIMIT,
-        windowMs: DEVICE_APPROVAL_RATE_WINDOW_SECONDS * 1_000,
+        windowMs: DEVICE_APPROVAL_RATE_WINDOW_SECONDS * 1000,
       })
     }
 
     const unavailableLimiter = createTestRateLimiter(
       () => new Response(null, { status: 500 })
     )
-    const unavailableResponse = await app.fetch(request(), {
+    const unavailableResponse = await dispatchRequest(request(), {
       ...environment,
       AUTH_RATE_LIMITER: unavailableLimiter.namespace,
     })
@@ -112,7 +112,7 @@ describe("device auth Worker routes", () => {
     const limiter = createTestRateLimiter(
       () => new Response(null, { status: 500 })
     )
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/auth/device/exchange"),
       // SAFETY: This route only reads the D1 database and rate-limiter binding supplied here.
       {
@@ -137,7 +137,7 @@ describe("device auth Worker routes", () => {
     const limiter = createTestRateLimiter(
       () => new Response(null, { status: 200 })
     )
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/auth/device/exchange", {
         headers: { Origin: "https://attacker.example" },
       }),
@@ -175,7 +175,7 @@ describe("device auth Worker routes", () => {
       attemptId: crypto.randomUUID(),
       generation: "1",
     })
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request(
         `https://lynvo.test/api/auth/device/exchange?${query.toString()}`,
         { headers: { Origin: "https://lynvo.test" } }
@@ -195,7 +195,7 @@ describe("device auth Worker routes", () => {
     const limiter = createTestRateLimiter(
       () => new Response(null, { status: 500 })
     )
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request("https://lynvo.test/api/auth/device/status"),
       // SAFETY: This route only reads the D1 database and rate-limiter binding supplied here.
       {

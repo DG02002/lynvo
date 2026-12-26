@@ -7,8 +7,8 @@ const validateUrl = (value: string | URL): URL => new URL(value)
 const fetchConfiguration = {
   validateUrl,
   maxRedirects: 4,
-  timeoutMs: 1_000,
-  maximumResponseBytes: 1_024,
+  timeoutMs: 1000,
+  maximumResponseBytes: 1024,
   responseBodyMode: "read" as const,
   stripHeadersOnCrossOrigin: ["Authorization"],
 }

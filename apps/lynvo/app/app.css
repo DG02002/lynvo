@@ -53,7 +53,7 @@
     left: 6px;
     width: 7px;
     height: 7px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background: color-mix(in oklab, var(--foreground) 32%, transparent);
     content: "";
   }
@@ -176,7 +176,7 @@
     justify-content: center;
     gap: 0.5em;
     border: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     padding-block: 0.3em;
     padding-inline: 0.625em 0.75em;
     background: var(--background);
@@ -208,7 +208,7 @@
     width: 0.625em;
     height: 0.625em;
     flex: none;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--changelog-area-color);
   }
 
@@ -285,7 +285,7 @@
   --color-stable-foreground: var(--stable-foreground);
   --color-stable: var(--stable);
   --color-link: var(--link);
-  /* Keep opened states on their original sky accent, separate from links. */
+
   --color-opened: var(--color-sky-500);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -325,9 +325,18 @@
 }
 
 @theme {
-  /* Literal tokens that never flip with the theme: external brand and
-     illustration colors, illustration-only shadows, and the off-scale type
-     and tracking steps the product actually uses. */
+  --color-mark-white: #fff;
+  --color-mark-black: black;
+  --color-scrape-accent: #f9d94a;
+  --color-typescript-mark: #3178c6;
+  --color-env-background: #09090b;
+  --color-env-lettering: #ecd53f;
+  --color-google-blue: #4285f4;
+  --color-google-green: #34a853;
+  --color-google-yellow: #fbbc05;
+  --color-google-red: #ea4335;
+  --color-mark-graphite: oklch(20.5% 0 0);
+
   --color-telegram-500: #2aabee;
   --color-telegram-600: #229ed9;
   --color-github: #24292f;
@@ -336,9 +345,8 @@
   --color-mac-yellow: #febc2e;
   --color-mac-green: #28c840;
   --drop-shadow-cursor: 0 2px 2px rgb(0 0 0 / 0.25);
-  --shadow-window-dot: inset 0 0 0 0.5px rgb(0 0 0 / 0.18);
-  /* The docs card's hover shadow is identical in both modes today; only the
-     resting shadow flips. */
+  --shadow-window-dot: inset 0 0 0 0.5px var(--shadow-icon-ink);
+
   --shadow-docs-card-hover:
     inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 18px 40px -20px rgb(0 0 0 / 0.3);
   --text-2xs: 0.625rem;
@@ -349,14 +357,11 @@
   --text-docs-title-lg--line-height: 3rem;
   --text-display: 5.5rem;
   --text-display--line-height: 0.95;
-  /* The sign-in verification code needs air between characters to read as a
-     code; --tracking-heading matches the h1 letter-spacing in the base
-     layer. */
+
   --tracking-code: 0.16em;
   --tracking-heading: -0.04em;
 }
 
-/* The URL field keeps 16px text at desktop despite Input's md:text-sm default. */
 @media (width >= 48rem) {
   [data-url-field-input] {
     font-size: var(--text-base);
@@ -364,9 +369,8 @@
   }
 }
 
-/* Center the circular save action inside the input's rounded end at each size. */
 [data-url-field-save-button] {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   position: relative;
   inset-inline-end: -7px;
 }
@@ -384,9 +388,26 @@
 }
 
 :root {
+  --radius-circle: 50%;
+  --radius-pill: 9999px;
+  --radius-preview: 0.625rem;
+  --radius-player: 0.75rem;
+  --radius-focus: 0.125em;
+  --radius-mark: 0.2em;
+  --shadow-icon-ink: rgb(0 0 0 / 0.18);
+  --shadow-card-near: rgba(0, 0, 0, 0.12);
+  --shadow-card-far: rgba(0, 0, 0, 0.22);
+  --player-background: #111113;
+  --player-highlight: rgba(255, 255, 255, 0.1);
+  --player-outline: oklch(1 0 0 / 0.1);
+  --player-shadow: rgba(0, 0, 0, 0.7);
+  --mask-opaque: #000;
+  --mark-highlight: oklch(0.86 0.17 95);
+  --code-outline-light: oklch(0 0 0 / 10%);
+  --code-outline-dark: oklch(1 0 0 / 10%);
+
   color-scheme: light;
-  /* The root background pairs with the color-scheme so the canvas never
-     flashes the wrong theme before the body paints. */
+
   background-color: var(--background);
   --duration-enter: 160ms;
   --depth-shadow-s:
@@ -404,7 +425,7 @@
   --browser-field-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
   --browser-window-shadow:
-    0 2px 3px rgb(0 0 0 / 0.05), 0 16px 40px -12px rgb(0 0 0 / 0.18),
+    0 2px 3px rgb(0 0 0 / 0.05), 0 16px 40px -12px var(--shadow-icon-ink),
     0 36px 80px -24px rgb(0 0 0 / 0.2);
   --player-icon-shadow:
     0 0 0 1px rgb(0 0 0 / 0.1), 0 16px 32px -16px rgb(0 0 0 / 0.45);
@@ -492,7 +513,7 @@
   --success-foreground: oklch(0.871 0.15 154.449);
   --warning-foreground: oklch(82.8% 0.189 84.429);
   --link: oklch(70.7% 0.165 254.624);
-  --border: oklch(1 0 0 / 10%);
+  --border: var(--code-outline-dark);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
@@ -506,7 +527,7 @@
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: var(--code-outline-dark);
   --sidebar-ring: oklch(0.556 0 0);
 }
 
@@ -574,9 +595,6 @@
   }
 }
 
-/* Placeholder skeletons pulse on a sub-second cycle so pending content reads
-   as "arriving now" rather than a calm ambient glow. Reduced motion gets a
-   static placeholder. */
 .loading-skeleton-pulse {
   animation: loading-skeleton-pulse 800ms ease-in-out infinite;
 }
@@ -636,7 +654,7 @@
 
 .home-demo-cursor[data-pressed="true"] .home-demo-cursor__shape {
   transform: scale(0.82);
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18));
+  filter: drop-shadow(0 1px 1px var(--shadow-icon-ink));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -691,7 +709,7 @@
   h6 {
     text-wrap: balance;
   }
-  /* One base rule owns heading tracking across Lynvo. */
+
   h1 {
     letter-spacing: -0.04em;
   }
@@ -774,11 +792,6 @@
   }
 }
 
-/* The docs article owns the gap below the page title through its own
-   padding, so the first flow block never adds top margin of its own. This
-   must stay unlayered: the not-typeset blocks (DocsScreenshot, CodeBlock,
-   DocsFaq) set their margins with utilities, which outrank every
-   components-layer typeset rule. */
 .docs-shell a {
   text-decoration-line: none;
 }
@@ -788,9 +801,6 @@
   margin-block-start: 0;
 }
 
-/* FAQ rows are separated by one divider between adjacent rows: no rule
-   above the first row and none below the last. The margin reset cancels
-   the typeset sibling-flow gap so divider-separated rows sit flush. */
 .docs-content .docs-faq + .docs-faq {
   margin-block-start: 0;
   border-top: 1px solid var(--border);
@@ -805,7 +815,6 @@
   flex-direction: column;
 }
 
-/* This stays unlayered so it overrides the typeset list spacing in changelog accordions. */
 .changelog-update-groups ul {
   margin-block: 0;
   padding-inline-start: 1.25em;
@@ -874,8 +883,6 @@
   }
 }
 
-/* Desktop puts the copy on the left and the card stack on the right. The front
-   card drops past the showcase bottom, which clips it. */
 .player-showcase {
   position: relative;
   overflow: hidden;
@@ -936,12 +943,12 @@
   left: 50%;
   width: 100%;
   overflow: hidden;
-  border-radius: 0.625rem;
+  border-radius: var(--radius-preview);
   background: var(--background);
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
-    0 2px 6px -3px rgba(0, 0, 0, 0.12),
-    0 18px 40px -28px rgba(0, 0, 0, 0.22);
+    0 2px 6px -3px var(--shadow-card-near),
+    0 18px 40px -28px var(--shadow-card-far);
   transform: var(--card-transform);
   opacity: var(--card-opacity);
   z-index: var(--card-z-index);
@@ -957,8 +964,6 @@
   background: var(--muted);
 }
 
-/* The blur is fixed here and rendered once; the card only animates this
-   layer's opacity, never the filter itself. */
 .player-card-swap__depth {
   position: absolute;
   inset: 0;
@@ -977,13 +982,10 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.875rem 1.125rem;
-  background: #111113;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.1);
+  background: var(--player-background);
+  box-shadow: inset 0 1px var(--player-highlight);
 }
 
-/* The bottom room keeps the card shadows inside the carousel's overflow clip.
-   It sits at the end of the Open section, so the negative margin hands it back
-   and the section's bottom padding alone sets the gap below the cards. */
 .player-edge-carousel {
   --player-carousel-bottom-room: clamp(7rem, 12vw, 11rem);
   position: relative;
@@ -1048,13 +1050,13 @@
   display: block;
   width: 100%;
   overflow: hidden;
-  border-radius: 0.75rem;
-  background: #111113;
+  border-radius: var(--radius-player);
+  background: var(--player-background);
   color: white;
   text-align: left;
   box-shadow:
-    0 0 0 1px oklch(1 0 0 / 0.1),
-    0 28px 60px -36px rgba(0, 0, 0, 0.7);
+    0 0 0 1px var(--player-outline),
+    0 28px 60px -36px var(--player-shadow);
 }
 
 .player-edge-carousel__preview {
@@ -1070,7 +1072,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.875rem 1rem;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px var(--player-highlight);
   font-size: 0.875rem;
   font-weight: 500;
 }
@@ -1119,8 +1121,6 @@
   }
 }
 
-/* Home section visuals: light and dark images are both in the DOM, and the
-   inactive one is hidden here so React never branches on the theme. */
 .home-theme-image--dark {
   display: none;
 }
@@ -1133,20 +1133,21 @@
   display: block;
 }
 
-/* Tall settings crops are cut by max-height; fade the cut edge instead of
-   ending on a hard line. */
 .home-sources-visual {
-  mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  mask-image: linear-gradient(to bottom, var(--mask-opaque) 78%, transparent);
 }
 
-/* The row scrolls by touch below md; the mask hints that more entries follow. */
 .home-changelog-row {
   scrollbar-width: none;
 }
 
 @media (max-width: 767px) {
   .home-changelog-row {
-    mask-image: linear-gradient(to right, #000 calc(100% - 6rem), transparent);
+    mask-image: linear-gradient(
+      to right,
+      var(--mask-opaque) calc(100% - 6rem),
+      transparent
+    );
   }
 }
 
@@ -1190,7 +1191,6 @@
     }
   }
 
-  /* TV-Bro clamps staggered entries after the third child in tv-bro.css. */
   .stagger-children > *:nth-child(2) {
     animation-delay: 40ms;
   }
@@ -1260,10 +1260,6 @@
   }
 }
 
-/* Docs screenshot zoom, ported from the Linear docs image viewer. The clone
-   stays at the thumbnail's rect and the Web Animations API moves only its
-   transform to a centered fullscreen fit. The overlay uses Linear's separate
-   250ms ease-out fade. */
 .docs-screenshot-zoom__overlay {
   position: fixed;
   inset: 0;
@@ -1299,9 +1295,6 @@
   height: 100%;
 }
 
-/* The header section switcher expands from its trigger like a native
-   select: fade and scale from the trigger corner on the project's strong
-   ease-out. */
 .docs-section-switcher {
   transform-origin: top left;
   animation: docs-section-switcher-enter 150ms var(--ease-out-strong);
@@ -1320,10 +1313,6 @@
   }
 }
 
-/* Named transition-property sets for property combinations the Tailwind
-   scale cannot express. Each mirrors the built-in transition-* shape —
-   property list plus the default duration and timing — so duration-*,
-   ease-*, and motion-reduce:* utilities keep composing with them. */
 @utility transition-collapse {
   transition-property: grid-template-rows, opacity;
   transition-timing-function: var(--default-transition-timing-function);
@@ -1390,8 +1379,6 @@
   transition-duration: var(--default-transition-duration);
 }
 
-/* The toast stack animates each property at its own speed, so this one is a
-   full transition shorthand rather than a property set. */
 @utility transition-toast-stack {
   transition:
     transform 500ms cubic-bezier(0.22, 1, 0.36, 1),

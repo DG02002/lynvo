@@ -1,11 +1,7 @@
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  redirect,
-  useLoaderData,
-  useNavigate,
-  type LoaderFunctionArgs,
-} from "react-router"
+import { redirect, useLoaderData, useNavigate } from "react-router"
+import type { LoaderFunctionArgs } from "react-router"
 
 import { Button } from "~/components/ui/button"
 import { SecuritySettings } from "~/features/site/settings/security-settings"
@@ -34,7 +30,7 @@ export default function SecuritySettingsRoute() {
             size="icon"
             className="-ml-2 h-9 w-9"
             onClick={() =>
-              navigate(getSettingsPath("security"), { replace: true })
+              void navigate(getSettingsPath("security"), { replace: true })
             }
             aria-label="Back to Security and sign-in"
           >
@@ -49,7 +45,7 @@ export default function SecuritySettingsRoute() {
         user={user}
         showActiveSessions={showActiveSessions}
         onShowActiveSessionsChange={(show) =>
-          navigate(
+          void navigate(
             getSettingsPath("security", show ? "active-sessions" : undefined),
             show ? undefined : { replace: true }
           )

@@ -4,8 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from "react"
+import type { RefObject } from "react"
 import { createPortal } from "react-dom"
 
 import { cn } from "~/lib/utils"
@@ -357,9 +357,7 @@ function DocsScreenshotZoom({
     const pose = measureZoomPose(thumbnail)
     let disposed = false
     restoredFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : thumbnail
+      document.querySelector<HTMLElement>(":focus:not(svg *)") ?? thumbnail
     zoomedImage?.focus({ preventScroll: true })
     if (!zoomedImage || !pose) {
       return () => {
@@ -411,7 +409,7 @@ function DocsScreenshotZoom({
       }
     }
 
-    if (lightboxImage instanceof HTMLImageElement) {
+    if (lightboxImage) {
       // Decoding improves the opening transition, but a decode failure must not block the viewer.
       try {
         void lightboxImage.decode().then(expand, expand)
@@ -505,12 +503,14 @@ function DocsScreenshotZoom({
         aria-modal="true"
         aria-label={alt}
         className="docs-screenshot-zoom__stage"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            collapse()
-          }
-        }}
       >
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Close preview"
+          className="absolute inset-0"
+          onClick={collapse}
+        />
         <button
           ref={zoomedImageRef}
           type="button"

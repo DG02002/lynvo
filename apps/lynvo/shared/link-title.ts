@@ -1,7 +1,5 @@
-import {
-  getFolderTitleFromContents,
-  type DescendantMediaNode,
-} from "./folder-media-identity"
+import { getFolderTitleFromContents } from "./folder-media-identity"
+import type { DescendantMediaNode } from "./folder-media-identity"
 
 interface LinkTitleMetadata {
   readonly title?: string
@@ -74,7 +72,7 @@ const urlNamesFolder = (targetUrl: string): boolean => {
 export const isUntitledFolder = (
   targetUrl: string,
   meta: LinkTitleMetadata,
-  extractedLinks: readonly DescendantMediaNode[]
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): boolean =>
   getSourceTitle(meta) === undefined &&
   extractedLinks.length > 0 &&
@@ -83,7 +81,7 @@ export const isUntitledFolder = (
 export const getLinkTitle = (
   targetUrl: string,
   meta: LinkTitleMetadata,
-  extractedLinks: readonly DescendantMediaNode[] = []
+  extractedLinks: ReadonlyArray<DescendantMediaNode> = []
 ): string => {
   const sourceTitle = getSourceTitle(meta)
   if (sourceTitle) {

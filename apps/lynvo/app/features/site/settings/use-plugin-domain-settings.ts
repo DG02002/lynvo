@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 import { LYNVO_PLUGIN_SERVER_ID } from "~shared/constants"
 
 import { clearDismissedPluginDomainSuggestion } from "~/features/links/saved-link-interaction"
@@ -7,8 +7,10 @@ import { normalizePluginDomain } from "~/lib/plugin-domain"
 import {
   usePluginDomainsResource,
   usePluginSettingsCommands,
-  type CreatePluginDomainInput,
-  type PluginSettingsCommands,
+} from "./plugin-settings-interaction"
+import type {
+  CreatePluginDomainInput,
+  PluginSettingsCommands,
 } from "./plugin-settings-interaction"
 import { usePluginDomainDrafts } from "./use-plugin-domain-drafts"
 import { usePluginSettingsOperations } from "./use-plugin-settings-operations"

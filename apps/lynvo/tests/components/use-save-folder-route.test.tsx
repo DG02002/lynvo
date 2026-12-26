@@ -24,6 +24,7 @@ const savedFolder: SavedLinkListItem = {
       extractedLinks: [
         {
           id: "season-one",
+          mediaNodeKind: "group",
           label: "Season One",
           type: "folder",
           children: [],
@@ -53,7 +54,7 @@ describe("saved folder routes", () => {
       { wrapper: renderFolderRouteWrapper }
     )
 
-    void act(() => result.current.folder.openSavedFolder(savedFolder.url, 625))
+    act(() => result.current.folder.openSavedFolder(savedFolder.url, 625))
 
     await waitFor(() =>
       expect(result.current.pathname).toBe(
@@ -66,7 +67,7 @@ describe("saved folder routes", () => {
       lynvoSaveListReturnTo: "/save",
     })
 
-    void act(() => result.current.folder.closeSavedFolder())
+    act(() => result.current.folder.closeSavedFolder())
 
     await waitFor(() => expect(result.current.pathname).toBe("/save"))
     expect(result.current.folder.selectedItemUrl).toBeNull()
@@ -92,7 +93,7 @@ describe("saved folder routes", () => {
       { wrapper }
     )
 
-    void act(() => result.current.folder.openSavedFolder(savedFolder.url, 0))
+    act(() => result.current.folder.openSavedFolder(savedFolder.url, 0))
 
     await waitFor(() =>
       expect(result.current.pathname).toBe(
@@ -100,7 +101,7 @@ describe("saved folder routes", () => {
       )
     )
 
-    void act(() => result.current.folder.closeSavedFolder())
+    act(() => result.current.folder.closeSavedFolder())
 
     await waitFor(() => {
       expect(result.current.pathname).toBe("/save")
@@ -121,14 +122,14 @@ describe("saved folder routes", () => {
       { wrapper: renderFolderRouteWrapper }
     )
 
-    void act(() => result.current.folder.openSavedFolder(savedFolder.url, 320))
+    act(() => result.current.folder.openSavedFolder(savedFolder.url, 320))
     await waitFor(() =>
       expect(result.current.pathname).toBe(
         "/save/folder/6a7af70a-4fc4-83e8-bd0f-210360e3f50a"
       )
     )
 
-    void act(() => result.current.folder.closeSavedFolder())
+    act(() => result.current.folder.closeSavedFolder())
     await waitFor(() => expect(result.current.pathname).toBe("/save"))
 
     void act(() => result.current.goBack())
@@ -170,7 +171,7 @@ describe("saved folder routes", () => {
         items,
         isPending,
       }: {
-        items: SavedLinkListItem[]
+        items: Array<SavedLinkListItem>
         isPending: boolean
       }) => ({
         folder: useSaveFolderRoute(items, isPending),
@@ -178,7 +179,7 @@ describe("saved folder routes", () => {
       }),
       {
         wrapper,
-        initialProps: { items: [], isPending: true },
+        initialProps: { items: Array<SavedLinkListItem>(), isPending: true },
       }
     )
 

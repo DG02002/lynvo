@@ -7,8 +7,8 @@ import {
   createChangedWriteGuard,
   executeOwnedWrite,
   getDataVersion,
-  type OwnedWriteGuard,
 } from "./data-version"
+import type { OwnedWriteGuard } from "./data-version"
 import {
   PluginCredentialChangeSupersededError,
   PluginDomainNotFoundError,
@@ -17,19 +17,15 @@ import {
 import { createOpaqueId } from "./ids"
 import { requireOwnedRow } from "./owned-row"
 import { requireReadyPluginServerRow } from "./plugin-server-ownership"
-import {
-  PLUGIN_CREDENTIAL_COLUMNS,
-  PLUGIN_DOMAIN_COLUMNS,
-  type PluginCredentialRow,
-  type PluginDomainRow,
-} from "./rows"
+import { PLUGIN_CREDENTIAL_COLUMNS, PLUGIN_DOMAIN_COLUMNS } from "./rows"
+import type { PluginCredentialRow, PluginDomainRow } from "./rows"
 import {
   applyStorageMutation,
   byteLength,
   ensureStorageLedger,
   withAppliedMutation,
-  type StorageLedgerPreparation,
 } from "./storage-ledger"
+import type { StorageLedgerPreparation } from "./storage-ledger"
 
 export interface EncryptedCredentialInput {
   ciphertext: string
@@ -205,7 +201,7 @@ const createPluginDomainStatePredicate = ({
 
 const pluginDomainStateBindings = (
   row: PluginDomainRow
-): readonly unknown[] => [
+): ReadonlyArray<unknown> => [
   row.id,
   row.plugin_server_id,
   row.domain,
@@ -219,7 +215,7 @@ const pluginDomainStateBindings = (
 const pluginDomainStateUpdateBindings = (
   row: PluginDomainRow,
   userId: string
-): readonly unknown[] => [
+): ReadonlyArray<unknown> => [
   row.id,
   userId,
   ...pluginDomainStateBindings(row).slice(1),
@@ -381,7 +377,7 @@ const buildReplaceCredentialMutations = ({
   existingCredential,
   now,
   condition,
-}: BuildReplaceCredentialMutationsInput): D1PreparedStatement[] => {
+}: BuildReplaceCredentialMutationsInput): Array<D1PreparedStatement> => {
   const credentialDocument = buildCredentialDocument({
     userId,
     domainRow,
@@ -447,7 +443,7 @@ const buildDeleteCredentialMutations = ({
   pluginDomainId,
   now,
   condition,
-}: BuildDeleteCredentialMutationsInput): D1PreparedStatement[] => {
+}: BuildDeleteCredentialMutationsInput): Array<D1PreparedStatement> => {
   const ledgerMutation = applyStorageMutation({
     database,
     preparation,
@@ -477,7 +473,7 @@ export interface PluginDomainListEntry extends PluginDomainRecord {
 export const listPluginDomains = async (
   database: D1Database,
   userId: string
-): Promise<PluginDomainListEntry[]> => {
+): Promise<Array<PluginDomainListEntry>> => {
   const [domainRows, credentialRows] = await Promise.all([
     database
       .prepare(
@@ -581,7 +577,7 @@ const insertNewPluginDomain = async ({
     now: input.now,
     condition: applied.ledgerCondition,
   })
-  let statements: D1PreparedStatement[] = [
+  let statements: Array<D1PreparedStatement> = [
     ...preparation.statements,
     database
       .prepare(
@@ -670,7 +666,7 @@ const updateExistingPluginDomain = async ({
     now: input.now,
     condition: applied.ledgerCondition,
   })
-  let statements: D1PreparedStatement[] = [
+  let statements: Array<D1PreparedStatement> = [
     ...preparation.statements,
     database
       .prepare(
@@ -798,7 +794,7 @@ interface BuildSetCredentialStatementsInput {
 }
 
 interface SetCredentialStatements {
-  statements: D1PreparedStatement[]
+  statements: Array<D1PreparedStatement>
   conditions: PluginDomainWriteConditions
 }
 
@@ -1036,7 +1032,7 @@ export const finalizePluginDomainCredentialChange = async (
 }
 
 export interface PluginDomainDeletion {
-  statements: D1PreparedStatement[]
+  statements: Array<D1PreparedStatement>
   preparation: StorageLedgerPreparation
 }
 
@@ -1052,7 +1048,7 @@ export const buildPluginDomainDeletion = (
   input: PluginDomainDeletionInput
 ): PluginDomainDeletion => {
   const { domainRow, existingCredential, now } = input
-  const statements: D1PreparedStatement[] = []
+  const statements: Array<D1PreparedStatement> = []
   let chainedPreparation = input.preparation
   if (existingCredential) {
     const credentialLedgerMutation = applyStorageMutation({

@@ -1,6 +1,7 @@
 import { Copy01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useMemo, useState, type ReactNode, type RefObject } from "react"
+import { useMemo, useState } from "react"
+import type { ReactNode, RefObject } from "react"
 import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
@@ -30,10 +31,8 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { copyLinkWithFeedback } from "~/lib/clipboard-events"
-import {
-  openInSpecificPlayerForHandoff,
-  type PlayerDefinition,
-} from "~/lib/player-utils"
+import { openInSpecificPlayerForHandoff } from "~/lib/player-utils"
+import type { PlayerDefinition } from "~/lib/player-utils"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -88,7 +87,7 @@ interface FinderEmptyStateProps {
 
 interface ShowFolderArtworkRequestOptions {
   readonly currentFolderLabel: string
-  readonly currentLinks: readonly ExtractedLink[]
+  readonly currentLinks: ReadonlyArray<ExtractedLink>
   readonly isEpisodeListing: boolean
   readonly item: LinkViewItem
   readonly shouldShowRowPosters: boolean
@@ -748,7 +747,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                   parentFolderName
                 )}
                 onActivate={() => void openLink(link)}
-                onRefreshFolder={refreshFolder}
+                onRefreshFolder={(key, url) => void refreshFolder(key, url)}
               />
             )
           })}

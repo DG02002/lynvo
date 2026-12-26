@@ -3,9 +3,9 @@ import { getMediaNodeTargetOrUndefined } from "./media-node-interaction"
 import type { ExtractedLink, LinkMetadata } from "./types"
 
 export const applyOpenedState = (
-  links: ExtractedLink[],
+  links: Array<ExtractedLink>,
   openedUrls: Set<string>
-): ExtractedLink[] =>
+): Array<ExtractedLink> =>
   links.map((link) => {
     const target = getMediaNodeTargetOrUndefined(link)
     const updated = {
@@ -37,7 +37,7 @@ export const withOpenedUrl = (
 export const withResolvedMirrors = (
   metadata: LinkMetadata,
   lazyItemUrl: string,
-  mirrors: ExtractedLink[]
+  mirrors: Array<ExtractedLink>
 ): LinkMetadata => {
   return {
     ...metadata,

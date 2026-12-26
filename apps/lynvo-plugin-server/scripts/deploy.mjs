@@ -5,9 +5,7 @@ const commitHash = process.env.COMMIT_HASH?.trim()
 const missingVariables = [
   ["SERVICE_VERSION", serviceVersion],
   ["COMMIT_HASH", commitHash],
-]
-  .filter(([, value]) => !value)
-  .map(([name]) => name)
+].flatMap(([name, value]) => (value ? [] : [name]))
 
 if (missingVariables.length > 0) {
   throw new Error(

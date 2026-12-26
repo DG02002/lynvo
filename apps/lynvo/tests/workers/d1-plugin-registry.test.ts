@@ -107,7 +107,7 @@ const registerReadyServer = async (
     manifest,
     generation: registration.generation,
     attemptId: registration.attemptId,
-    now: NOW + 1_000,
+    now: NOW + 1000,
   })
   return registration
 }
@@ -154,7 +154,7 @@ describe("d1 plugin registry", () => {
 
     const resumed = await beginPluginServerRegistration(env.DB, user.id, {
       baseUrl: "https://plugins.example/base",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(resumed.resumed).toBe(true)
     expect(resumed.id).toBe(first.id)
@@ -164,28 +164,28 @@ describe("d1 plugin registry", () => {
       finalizePluginServerCredential(
         env.DB,
         user.id,
-        finalizeInput(first, "{}", NOW + 2_000)
+        finalizeInput(first, "{}", NOW + 2000)
       )
     ).rejects.toThrow("superseded")
 
     const finalized = await finalizePluginServerCredential(
       env.DB,
       user.id,
-      finalizeInput(resumed, '{"name":"Test"}', NOW + 2_000)
+      finalizeInput(resumed, '{"name":"Test"}', NOW + 2000)
     )
     expect(finalized.success).toBe(true)
 
     const replayedFinalize = await finalizePluginServerCredential(
       env.DB,
       user.id,
-      finalizeInput(resumed, '{"name":"Test"}', NOW + 3_000)
+      finalizeInput(resumed, '{"name":"Test"}', NOW + 3000)
     )
     expect(replayedFinalize.success).toBe(true)
 
     await expect(
       beginPluginServerRegistration(env.DB, user.id, {
         baseUrl: "https://plugins.example/base",
-        now: NOW + 4_000,
+        now: NOW + 4000,
       })
     ).rejects.toThrow("already registered")
 
@@ -210,7 +210,7 @@ describe("d1 plugin registry", () => {
     await expect(
       beginPluginServerRegistration(env.DB, user.id, {
         baseUrl: "https://server-5.example",
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow("saved plugin server limit")
   })
@@ -227,7 +227,7 @@ describe("d1 plugin registry", () => {
         reason: "unreachable",
         generation: registration.generation + 1,
         attemptId: registration.attemptId,
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow("superseded")
     const marked = await markPluginServerRegistrationFailed(env.DB, user.id, {
@@ -235,7 +235,7 @@ describe("d1 plugin registry", () => {
       reason: "unreachable",
       generation: registration.generation,
       attemptId: registration.attemptId,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(marked.success).toBe(true)
     const row = await env.DB.prepare(
@@ -277,9 +277,9 @@ describe("d1 plugin registry", () => {
     )
     await recordPluginServerVerificationFailure(env.DB, user.id, {
       id: registration.id,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
-    let row = await env.DB.prepare(
+    const row = await env.DB.prepare(
       "SELECT verification_status FROM user_plugin_servers WHERE id = ?1"
     )
       .bind(registration.id)
@@ -287,14 +287,14 @@ describe("d1 plugin registry", () => {
     expect(row?.verification_status).toBe("down")
     await recordPluginServerVerificationSuccess(env.DB, user.id, {
       id: registration.id,
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     await recordPluginServerRefreshSuccess(env.DB, user.id, {
       id: registration.id,
       manifest: '{"name":"Refreshed"}',
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
-    row = await env.DB.prepare(
+    const refreshedRow = await env.DB.prepare(
       "SELECT verification_status, last_verified_at, last_manifest_refresh_at, manifest FROM user_plugin_servers WHERE id = ?1"
     )
       .bind(registration.id)
@@ -304,10 +304,10 @@ describe("d1 plugin registry", () => {
         last_manifest_refresh_at: number
         manifest: string
       }>()
-    expect(row?.verification_status).toBe("verified")
-    expect(row?.last_verified_at).toBe(NOW + 3_000)
-    expect(row?.last_manifest_refresh_at).toBe(NOW + 3_000)
-    expect(row?.manifest).toBe('{"name":"Refreshed"}')
+    expect(refreshedRow?.verification_status).toBe("verified")
+    expect(refreshedRow?.last_verified_at).toBe(NOW + 3000)
+    expect(refreshedRow?.last_manifest_refresh_at).toBe(NOW + 3000)
+    expect(refreshedRow?.manifest).toBe('{"name":"Refreshed"}')
   })
 
   it("toggles enabled and deletes servers with dependent domains", async () => {
@@ -321,17 +321,17 @@ describe("d1 plugin registry", () => {
       pluginServerId: registration.id,
       pluginId: "plugin-1",
       credential: credential(),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await setPluginServerEnabled(env.DB, user.id, {
       id: registration.id,
       enabled: false,
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     await setPluginServerProxyEnabled(env.DB, user.id, {
       id: registration.id,
       enabled: false,
-      now: NOW + 2_500,
+      now: NOW + 2500,
     })
     const enabledRow = await env.DB.prepare(
       "SELECT enabled, proxy_enabled FROM user_plugin_servers WHERE id = ?1"
@@ -343,7 +343,7 @@ describe("d1 plugin registry", () => {
 
     await deletePluginServerById(env.DB, user.id, {
       id: registration.id,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const serverRows = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM user_plugin_servers WHERE user_id = ?1"
@@ -385,8 +385,8 @@ describe("d1 plugin registry", () => {
         algorithm: "AES-256-GCM",
         version: 1,
       },
-      balance: { remaining: 973, limit: 1_000 },
-      now: NOW + 1_000,
+      balance: { remaining: 973, limit: 1000 },
+      now: NOW + 1000,
     })
     expect(saved.dataVersion).toBeGreaterThan(0)
     // Saving the account key must preserve the server's proxy switch.
@@ -400,8 +400,8 @@ describe("d1 plugin registry", () => {
       provider: "scrape-do",
       hasKey: true,
       balanceRemaining: 973,
-      balanceLimit: 1_000,
-      balanceCheckedAt: NOW + 1_000,
+      balanceLimit: 1000,
+      balanceCheckedAt: NOW + 1000,
     })
     await expect(
       readSealedProxyProviderToken(env.DB, user.id)
@@ -413,21 +413,21 @@ describe("d1 plugin registry", () => {
     })
 
     await updateProxyProviderBalance(env.DB, user.id, {
-      balance: { remaining: 950, limit: 1_000 },
-      now: NOW + 2_000,
+      balance: { remaining: 950, limit: 1000 },
+      now: NOW + 2000,
     })
     await expect(
       readProxyProviderState(env.DB, user.id)
     ).resolves.toMatchObject({
       balanceRemaining: 950,
-      balanceLimit: 1_000,
-      balanceCheckedAt: NOW + 2_000,
+      balanceLimit: 1000,
+      balanceCheckedAt: NOW + 2000,
     })
 
     const removed = await saveProxyProviderKey(env.DB, user.id, {
       encrypted: null,
       balance: null,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(removed.dataVersion).toBeGreaterThan(saved.dataVersion)
     await expect(readProxyProviderState(env.DB, user.id)).resolves.toEqual({
@@ -474,12 +474,12 @@ describe("d1 plugin registry", () => {
     await setPluginDomainCredential(env.DB, user.id, {
       domainId: created.id,
       credential: { ...credential(), ciphertext: "larger-ciphertext-value" },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     const change = await beginPluginDomainCredentialChange(env.DB, user.id, {
       domainId: created.id,
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     expect(change.generation).toBe(2)
     await finalizePluginDomainCredentialChange(env.DB, user.id, {
@@ -487,19 +487,19 @@ describe("d1 plugin registry", () => {
       generation: change.generation,
       attemptId: change.attemptId,
       credential: { ...credential(), keyVersion: 2 },
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const replayedGeneration = await beginPluginDomainCredentialChange(
       env.DB,
       user.id,
-      { domainId: created.id, now: NOW + 4_000 }
+      { domainId: created.id, now: NOW + 4000 }
     )
     await finalizePluginDomainCredentialChange(env.DB, user.id, {
       domainId: created.id,
       generation: replayedGeneration.generation,
       attemptId: replayedGeneration.attemptId,
       credential: { ...credential(), keyVersion: 3 },
-      now: NOW + 5_000,
+      now: NOW + 5000,
     })
     const finalizedTwiceDataVersion =
       await finalizePluginDomainCredentialChange(env.DB, user.id, {
@@ -507,7 +507,7 @@ describe("d1 plugin registry", () => {
         generation: replayedGeneration.generation,
         attemptId: replayedGeneration.attemptId,
         credential: { ...credential(), keyVersion: 4 },
-        now: NOW + 6_000,
+        now: NOW + 6000,
       })
     expect(finalizedTwiceDataVersion).toBeGreaterThan(0)
 
@@ -515,7 +515,7 @@ describe("d1 plugin registry", () => {
       domain: "domain.example",
       pluginServerId: server.id,
       pluginId: "plugin-2",
-      now: NOW + 7_000,
+      now: NOW + 7000,
     })
     expect(reassigned.id).toBe(created.id)
     const domainRow = await env.DB.prepare(
@@ -538,7 +538,7 @@ describe("d1 plugin registry", () => {
 
     await deletePluginDomainById(env.DB, user.id, {
       domainId: created.id,
-      now: NOW + 8_000,
+      now: NOW + 8000,
     })
     const remaining = await listPluginDomains(env.DB, user.id)
     expect(remaining).toHaveLength(0)
@@ -575,7 +575,7 @@ describe("d1 plugin registry", () => {
 
     const change = await beginPluginDomainCredentialChange(env.DB, user.id, {
       domainId: created.id,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(change.pluginServerId).toBe(LYNVO_PLUGIN_SERVER_ID)
     await finalizePluginDomainCredentialChange(env.DB, user.id, {
@@ -583,7 +583,7 @@ describe("d1 plugin registry", () => {
       generation: change.generation,
       attemptId: change.attemptId,
       credential: { ...credential(), keyVersion: 2 },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
   })
 
@@ -599,7 +599,7 @@ describe("d1 plugin registry", () => {
         domain: "pending.example",
         pluginServerId: registration.id,
         pluginId: "plugin-1",
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
   })
@@ -624,19 +624,19 @@ describe("d1 plugin registry", () => {
       setPluginDomainCredential(env.DB, user.id, {
         domainId: created.id,
         credential: { ...credential(), ciphertext: "changed-ciphertext" },
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
     await expect(
       beginPluginDomainCredentialChange(env.DB, user.id, {
         domainId: created.id,
-        now: NOW + 2_000,
+        now: NOW + 2000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
     await setPluginServerCredentialStatus(server.id, "ready")
     const change = await beginPluginDomainCredentialChange(env.DB, user.id, {
       domainId: created.id,
-      now: NOW + 4_000,
+      now: NOW + 4000,
     })
     await setPluginServerCredentialStatus(server.id, "pending")
 
@@ -646,7 +646,7 @@ describe("d1 plugin registry", () => {
         generation: change.generation,
         attemptId: change.attemptId,
         credential: { ...credential(), keyVersion: 2 },
-        now: NOW + 5_000,
+        now: NOW + 5000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
   })
@@ -705,7 +705,7 @@ describe("d1 plugin registry", () => {
         domain: "missing.example",
         pluginServerId: "missing-server",
         pluginId: "plugin-1",
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
 
@@ -719,7 +719,7 @@ describe("d1 plugin registry", () => {
         domain: "pending.example",
         pluginServerId: pendingServer.id,
         pluginId: "plugin-1",
-        now: NOW + 2_000,
+        now: NOW + 2000,
       })
     ).rejects.toThrow("Plugin server not found or no longer available")
 
@@ -753,7 +753,7 @@ describe("d1 plugin registry", () => {
       domain: "domain-race.example",
       pluginServerId: server.id,
       pluginId: "plugin-2",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await pause.waitForRead(upsertPromise)
@@ -806,7 +806,7 @@ describe("d1 plugin registry", () => {
     const setPromise = setPluginDomainCredential(pause.database, owner.id, {
       domainId: created.id,
       credential: { ...credential(), ciphertext: "changed-ciphertext" },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await pause.waitForRead(setPromise)
@@ -852,7 +852,7 @@ describe("d1 plugin registry", () => {
     const beginPromise = beginPluginDomainCredentialChange(
       pause.database,
       owner.id,
-      { domainId: created.id, now: NOW + 1_000 }
+      { domainId: created.id, now: NOW + 1000 }
     )
 
     await pause.waitForRead(beginPromise)
@@ -899,7 +899,7 @@ describe("d1 plugin registry", () => {
     })
     const change = await beginPluginDomainCredentialChange(env.DB, owner.id, {
       domainId: created.id,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const ledgerBefore = await getStorageLedger(env.DB, owner.id)
     const pause = createD1OwnershipReadPause(env.DB, {
@@ -915,7 +915,7 @@ describe("d1 plugin registry", () => {
         generation: change.generation,
         attemptId: change.attemptId,
         credential: { ...credential(), ciphertext: "finalized-ciphertext" },
-        now: NOW + 2_000,
+        now: NOW + 2000,
       }
     )
 
@@ -963,7 +963,7 @@ describe("d1 plugin registry", () => {
       domain: "source.example",
       pluginServerId: server.id,
       pluginId: "plugin-one",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(second.id).toBe(first.id)
     const domains = await env.DB.prepare(

@@ -1,12 +1,6 @@
 import { Result, Schema } from "effect"
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from "react"
+import { createContext, use, useCallback, useEffect, useRef } from "react"
+import type { ReactNode } from "react"
 
 import { clearUserScopedStorage } from "~/context/remote-control/storage"
 import { requestNoStoreSameOriginWithSessionIdentity } from "~/lib/api/client"
@@ -27,10 +21,7 @@ const SessionIdentityContext = createContext<() => Promise<boolean>>(
 
 export const useEnsureSessionIdentity = () => use(SessionIdentityContext)
 
-export const IdentitySynchronizer = ({
-  user,
-  children,
-}: IdentitySynchronizerProps) => {
+const useSessionValidation = (user: IdentitySynchronizerProps["user"]) => {
   const isReloading = useRef(false)
   const validationGeneration = useRef(0)
   const validationRequest = useRef<Promise<boolean> | null>(null)
@@ -124,11 +115,19 @@ export const IdentitySynchronizer = ({
     }
   }, [ensureIdentityIsSafe])
 
+  return { ensureFreshIdentity, ensureIdentityIsSafe }
+}
+
+export const IdentitySynchronizer = ({
+  user,
+  children,
+}: IdentitySynchronizerProps) => {
+  const { ensureFreshIdentity, ensureIdentityIsSafe } =
+    useSessionValidation(user)
   return (
     <SessionIdentityContext.Provider value={ensureFreshIdentity}>
       {/* The render prop consumes this only from event callbacks
           (onConnectionOpen); no ref is read during render. */}
-      {/* oxlint-disable-next-line react/refs */}
       {children(ensureIdentityIsSafe)}
     </SessionIdentityContext.Provider>
   )

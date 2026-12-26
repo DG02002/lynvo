@@ -11,18 +11,18 @@ const CUSTOM_USAGE_FAILURE =
 
 interface UsageReadAdapters {
   readLynvo: () => Promise<LynvoUsageSnapshot>
-  readCustom: () => Promise<readonly PluginServerUsage[]>
+  readCustom: () => Promise<ReadonlyArray<PluginServerUsage>>
 }
 
 const extractionMetrics = (
-  metrics: readonly UsageMetric[],
+  metrics: ReadonlyArray<UsageMetric>,
   period: UsageMetric["period"]
 ) =>
   metrics.filter(
     (metric) => metric.period === period && metric.unit === "extractions"
   )
 
-const totalMetrics = (metrics: readonly UsageMetric[]): UsageReadTotal =>
+const totalMetrics = (metrics: ReadonlyArray<UsageMetric>): UsageReadTotal =>
   metrics.reduce(
     (total, metric) => ({
       used: total.used + metric.used,
@@ -32,7 +32,7 @@ const totalMetrics = (metrics: readonly UsageMetric[]): UsageReadTotal =>
   )
 
 const earliestValidReset = (
-  metrics: readonly UsageMetric[]
+  metrics: ReadonlyArray<UsageMetric>
 ): string | undefined =>
   metrics
     .flatMap((metric) =>
@@ -68,7 +68,7 @@ const getLynvoUsageSortOrder = (isDailyLimit: boolean, isDirect: boolean) => {
 }
 
 const normalizeLynvoSection = (
-  metrics: readonly UsageMetric[],
+  metrics: ReadonlyArray<UsageMetric>,
   plugins: UsageReadInput["lynvoPlugins"]
 ): UsageReadSection => {
   const monthlyMetrics = extractionMetrics(metrics, "monthly")
@@ -106,7 +106,7 @@ export const clampPercentage = (value: number): number =>
   Math.min(Math.max(value, 0), 100)
 
 // The most-used limit decides the bar: it is the one that runs out first.
-const usedPercentOf = (metrics: readonly UsageMetric[]): number => {
+const usedPercentOf = (metrics: ReadonlyArray<UsageMetric>): number => {
   let maximumUsedRatio = 0
   for (const metric of metrics) {
     if (metric.limit > 0) {
@@ -139,7 +139,7 @@ const describeCustomUsageFailure = (error: string): string =>
   CUSTOM_USAGE_FAILURE_DESCRIPTIONS.get(error) ?? error
 
 const normalizeCustomSection = (
-  usage: readonly PluginServerUsage[],
+  usage: ReadonlyArray<PluginServerUsage>,
   didAdapterFail: boolean
 ): UsageReadCustomSection => {
   const available = usage.filter((pluginServer) => !pluginServer.error)

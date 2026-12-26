@@ -12,9 +12,8 @@ import {
   relative,
   resolve,
 } from "node:path"
-import { fileURLToPath } from "node:url"
 
-const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+const packageRoot = dirname(import.meta.dirname)
 const templateRoot = join(packageRoot, "template")
 const require = createRequire(import.meta.url)
 const packageJson = require(join(packageRoot, "package.json"))
@@ -270,6 +269,7 @@ const main = async () => {
   const values = {
     __PROJECT_NAME__: projectName,
     __PROJECT_DISPLAY_NAME__: displayNameFor(projectName),
+    "{{PROJECT_DISPLAY_NAME}}": displayNameFor(projectName),
     __PROJECT_SERVER_ID__: `com.example.${projectName}`,
     __LYNVO_PROTOCOL_VERSION__: protocolPackageVersion,
   }

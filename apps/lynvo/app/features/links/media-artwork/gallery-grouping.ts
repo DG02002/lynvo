@@ -1,4 +1,4 @@
-import { type MediaArtworkRequest } from "~shared/api-contracts"
+import type { MediaArtworkRequest } from "~shared/api-contracts"
 import {
   collectConfidentDescendantIdentities,
   getFolderCollectionMembers,
@@ -6,8 +6,8 @@ import {
   getTvDisplayTitle,
   hasConflictingDescendantIdentity,
   normalizeEpisodeShowTitle,
-  type GalleryIdentity,
 } from "~shared/folder-media-identity"
+import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
   isNonMediaFilename,
   parseMediaFilename,
@@ -38,7 +38,7 @@ interface MutableGalleryGroup {
   displayTitle: string
   collectionArtworkRequest?: MediaArtworkRequest
   lastAddedAt: number
-  items: LinkListItem[]
+  items: Array<LinkListItem>
 }
 
 export const getGalleryItemLabel = (item: LinkListItem): string => {
@@ -81,7 +81,7 @@ const getShowFolderIdentity = (
 // spanning seasons, or with no season (Episode 1.mkv), keep the whole-show poster.
 const getEpisodeFileShowIdentity = (
   savedTitle: string,
-  extractedLinks: readonly ExtractedLink[]
+  extractedLinks: ReadonlyArray<ExtractedLink>
 ): GalleryIdentity | undefined => {
   const identity = getShowFolderIdentity(savedTitle)
   if (!identity) {
@@ -111,7 +111,7 @@ const getEpisodeFileShowIdentity = (
 const getListingShowIdentity = (
   item: LinkListItem,
   itemLabel: string,
-  extractedLinks: readonly ExtractedLink[]
+  extractedLinks: ReadonlyArray<ExtractedLink>
 ): GalleryIdentity | undefined => {
   const savedTitle = item.title?.trim() || itemLabel
   if (isShowSeasonListing(savedTitle, extractedLinks)) {
@@ -147,9 +147,9 @@ const getGalleryItemIdentity = (
       }
 
       const seasons = new Set(
-        identities
-          .map((identity) => identity.seasonNumber)
-          .filter((season): season is number => season !== undefined)
+        identities.flatMap(({ seasonNumber }) =>
+          seasonNumber === undefined ? [] : [seasonNumber]
+        )
       )
       if (seasons.size > 1) {
         return undefined
@@ -179,7 +179,7 @@ const getGalleryItemIdentity = (
 const withoutArticle = (title: string) => title.replace(/^(?:the|an|a) /, "")
 
 const getMultiSeasonShowContainerIdentity = (
-  identities: readonly GalleryIdentity[],
+  identities: ReadonlyArray<GalleryIdentity>,
   savedTitle: string,
   displayTitle: string
 ): GalleryIdentity | undefined => {
@@ -197,14 +197,12 @@ const getMultiSeasonShowContainerIdentity = (
   }
 
   const seasons = new Set(
-    identities
-      .map((identity) => identity.seasonNumber)
-      .filter((season): season is number => season !== undefined)
+    identities.flatMap(({ seasonNumber }) =>
+      seasonNumber === undefined ? [] : [seasonNumber]
+    )
   )
   const years = new Set(
-    identities
-      .map((identity) => identity.year)
-      .filter((year): year is number => year !== undefined)
+    identities.flatMap(({ year }) => (year === undefined ? [] : [year]))
   )
   const savedIdentity = getGalleryIdentity(savedTitle)
   if (
@@ -306,7 +304,7 @@ const getGalleryGroupKey = (identity: GalleryIdentity): string => {
 }
 
 const findOrAdoptYearGroup = (
-  bucket: MutableGalleryGroup[],
+  bucket: Array<MutableGalleryGroup>,
   identity: GalleryIdentity
 ): MutableGalleryGroup => {
   if (identity.year === undefined) {
@@ -400,7 +398,7 @@ const toImmutableGroup = (group: MutableGalleryGroup): GalleryGroup => ({
   items: group.items,
 })
 
-const sortGroups = (groups: readonly GalleryGroup[]): GalleryGroup[] =>
+const sortGroups = (groups: ReadonlyArray<GalleryGroup>): Array<GalleryGroup> =>
   groups.toSorted((firstGroup, secondGroup) => {
     if (secondGroup.lastAddedAt !== firstGroup.lastAddedAt) {
       return secondGroup.lastAddedAt - firstGroup.lastAddedAt
@@ -409,7 +407,7 @@ const sortGroups = (groups: readonly GalleryGroup[]): GalleryGroup[] =>
   })
 
 export const getSharedSeasonIdentity = (
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   parentFolderName?: string,
   savedTitle?: string
 ): SharedSeasonIdentity | undefined => {
@@ -469,10 +467,10 @@ export const getSharedSeasonIdentity = (
 }
 
 export const getGalleryGroups = (
-  items: readonly LinkListItem[]
-): readonly GalleryGroup[] => {
-  const titleBuckets = new Map<string, MutableGalleryGroup[]>()
-  const unmatchedGroups: MutableGalleryGroup[] = []
+  items: ReadonlyArray<LinkListItem>
+): ReadonlyArray<GalleryGroup> => {
+  const titleBuckets = new Map<string, Array<MutableGalleryGroup>>()
+  const unmatchedGroups: Array<MutableGalleryGroup> = []
   const sortedItems = items.toSorted(
     (firstItem, secondItem) => secondItem.timestamp - firstItem.timestamp
   )

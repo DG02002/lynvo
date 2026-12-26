@@ -4,10 +4,12 @@ import {
   RetentionPreviewResponseSchema,
   StorageSettingsSnapshotSchema,
   UpdateRetentionResponseSchema,
-  type ClearLinksResponse,
-  type LynvoUsageSnapshot,
-  type StorageSettingsSnapshot,
-  type UpdateRetentionResponse,
+} from "../api-contracts"
+import type {
+  ClearLinksResponse,
+  LynvoUsageSnapshot,
+  StorageSettingsSnapshot,
+  UpdateRetentionResponse,
 } from "../api-contracts"
 import { requestJson } from "../api/client"
 

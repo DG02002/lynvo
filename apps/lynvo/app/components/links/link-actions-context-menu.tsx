@@ -22,7 +22,8 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { notifyClipboardWrite } from "~/lib/clipboard-events"
-import { PLAYER_DEFINITIONS, type PlayerDefinition } from "~/lib/player-utils"
+import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 interface LinkActionsRemoveRequest {

@@ -204,7 +204,7 @@ describe("episode still states without a still", () => {
       episodeTitle: "Wall",
       seasonNumber: 1,
       episodeNumber: 19,
-      identity: { providerId: 207468, title: "Harbor Lights", year: 2019 },
+      identity: { providerId: 207_468, title: "Harbor Lights", year: 2019 },
       candidates: [],
     })
     const { container } = render(
@@ -224,7 +224,7 @@ describe("episode still states without a still", () => {
     // back. That is not a missing still: the episode simply is not known.
     mockEpisodeArtworkResult({
       posterPath: "/season-poster.jpg",
-      identity: { providerId: 318001, title: "Lantern Coast", year: 2021 },
+      identity: { providerId: 318_001, title: "Lantern Coast", year: 2021 },
       candidates: [],
     })
     const { container } = render(
@@ -309,9 +309,14 @@ const EpisodeLookupHarness = ({
   return null
 }
 
-const getLookedUpRequests = (): unknown[] => {
+const getLookedUpRequests = (): Array<unknown> => {
   const [, init] = vi.mocked(globalThis.fetch).mock.calls[0] ?? []
-  return readJsonInitBody(init).requests
+  const body = readJsonInitBody(init)
+  if (!("requests" in body) || !Array.isArray(body.requests)) {
+    throw new Error("Missing artwork requests")
+  }
+  const requests: Array<unknown> = body.requests
+  return requests
 }
 
 describe("episode still lookup identity", () => {
@@ -427,7 +432,7 @@ describe("episode still lookups across batches", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
       // SAFETY: the test fetch receives the JSON body produced by the artwork client
       const requestBody = readJsonInitBody(init) as {
-        readonly requests: readonly MediaArtworkRequest[]
+        readonly requests: ReadonlyArray<MediaArtworkRequest>
       }
       return new Response(
         JSON.stringify({

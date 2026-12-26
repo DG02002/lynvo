@@ -1,3 +1,4 @@
+import { createExecutionContext } from "cloudflare:test"
 import { describe, expect, it } from "vitest"
 
 import { RATE_LIMIT_EXPIRES_AT_HEADER } from "../../workers/auth-rate-limiter"
@@ -38,7 +39,7 @@ describe("Effect API mutation rate limits", () => {
           new Response(null, {
             status: 429,
             headers: {
-              [RATE_LIMIT_EXPIRES_AT_HEADER]: String(Date.now() + 8_000),
+              [RATE_LIMIT_EXPIRES_AT_HEADER]: String(Date.now() + 8000),
             },
           })
       )
@@ -48,9 +49,7 @@ describe("Effect API mutation rate limits", () => {
         AUTH_RATE_LIMITER: limiter.namespace,
       } as Env
       // SAFETY: The rate-limit response returns before the Effect handler runs.
-      const executionContext = {
-        waitUntil: () => undefined,
-      } as ExecutionContext
+      const executionContext = createExecutionContext()
       const response = await worker.fetch(
         new Request(`https://lynvo.test${path}`, {
           method,
@@ -85,9 +84,7 @@ describe("Effect API mutation rate limits", () => {
         AUTH_RATE_LIMITER: limiter.namespace,
       } as Env
       // SAFETY: The unavailable limiter response returns before the Effect handler runs.
-      const executionContext = {
-        waitUntil: () => undefined,
-      } as ExecutionContext
+      const executionContext = createExecutionContext()
       const response = await worker.fetch(
         new Request(`https://lynvo.test${path}`, {
           method,

@@ -3,7 +3,7 @@ import { Effect, Layer, ManagedRuntime } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import type { ExtractedLink } from "../../app/features/links/types"
-import * as runtimeModule from "../../app/lib/effect/runtime"
+const runtimeModule = await import("../../app/lib/effect/runtime")
 import { ExtractionService } from "../../app/lib/effect/services/extraction-service"
 import {
   EMPTY_LINK_METADATA_JSON,
@@ -52,7 +52,7 @@ const createUser = createUserFactory(
   () => "links-test@example.com"
 )
 
-const playableLink: ExtractedLink = {
+const playableLink: ExtractedLink & { nodeKey: string } = {
   nodeKey: "file:one",
   url: "https://media.example/one.mp4",
   label: "One",
@@ -78,7 +78,7 @@ const emptyMetadataJson = () =>
 
 const seedLinksAtCapacity = async (userId: string): Promise<string> => {
   const seedPrefix = `link-seed-${crypto.randomUUID()}`
-  const seedStatements: D1PreparedStatement[] = []
+  const seedStatements: Array<D1PreparedStatement> = []
   for (let index = 0; index < LINKS_MAX_COUNT; index += 1) {
     seedStatements.push(
       env.DB.prepare(
@@ -88,8 +88,8 @@ const seedLinksAtCapacity = async (userId: string): Promise<string> => {
         userId,
         `https://example.com/${seedPrefix}-${index}`,
         EMPTY_LINK_METADATA_JSON,
-        NOW + index * 1_000,
-        NOW + index * 1_000 + 30 * DAY_MS
+        NOW + index * 1000,
+        NOW + index * 1000 + 30 * DAY_MS
       )
     )
   }
@@ -141,7 +141,7 @@ const createSavedLinkOperationPause = (
   const markTargetStatement = (
     query: string,
     statement: D1PreparedStatement,
-    values: unknown[]
+    values: Array<unknown>
   ): void => {
     if (
       query.includes(targetQuery) &&
@@ -160,15 +160,23 @@ const createSavedLinkOperationPause = (
       }
       // SAFETY: targeted statements only call bind before entering batch; the
       // returned bound statement is the real D1 statement passed to the database.
-      return {
-        bind(...values: unknown[]) {
+      const decorated = {
+        bind(...values: Array<unknown>) {
           const bound = statement.bind(...values)
           markTargetStatement(query, bound, values)
           return bound
         },
-      } as D1PreparedStatement
+      }
+      return new Proxy(statement, {
+        get(_target, key) {
+          if (key === "bind") {
+            return decorated.bind
+          }
+          throw new Error("Expected bind")
+        },
+      })
     },
-    async batch(statements: D1PreparedStatement[]) {
+    async batch(statements: Array<D1PreparedStatement>) {
       const isTargetBatch = statements.some(isTargetStatement)
       if (isTargetBatch && pausePoint === "before-completion") {
         pauseReached()
@@ -181,9 +189,19 @@ const createSavedLinkOperationPause = (
       }
       return results
     },
-  } as D1Database
+  }
   return {
-    database: pausedDatabase,
+    database: new Proxy(database, {
+      get(_target, key) {
+        if (key === "prepare") {
+          return pausedDatabase.prepare
+        }
+        if (key === "batch") {
+          return pausedDatabase.batch
+        }
+        throw new Error("Unexpected D1 method")
+      },
+    }),
     waitForPause: async (originalPromise: Promise<unknown>): Promise<void> => {
       const outcome = await Promise.race([
         pauseReachedPromise.then(() => "paused" as const),
@@ -245,12 +263,17 @@ describe("d1 links", () => {
       .mockReturnValue(runtime as ReturnType<typeof runtimeModule.getRuntime>)
 
     try {
+      if (!queued.id) {
+        throw new Error("Expected queued link ID")
+      }
       await expect(
         processSavedLinkExtraction(env, env.DB, queued.id)
       ).resolves.toBe(true)
 
       const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
-      const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
+      const metadata: { debugLog: Array<{ requestId: string }> } = JSON.parse(
+        snapshot.results[0]?.metaJson ?? ""
+      )
       const requestId = expect.stringContaining(
         `background-link-extraction:${queued.id}:1:`
       )
@@ -324,7 +347,7 @@ describe("d1 links", () => {
       operationId: "in-flight:update",
       id: created.id ?? "",
       meta: metadataJson(),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     }
     const { original, racingRetry } = await runSavedLinkOperationRace(
       env.DB,
@@ -399,7 +422,7 @@ describe("d1 links", () => {
         ...firstInput,
         operationId: "concurrent-url:second",
         title: "Second",
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
 
       await expect(
@@ -430,7 +453,7 @@ describe("d1 links", () => {
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 1_000
+      NOW + 1000
     )
     expect(snapshot.results).toHaveLength(1)
     expect(snapshot.results[0]).toMatchObject({
@@ -456,7 +479,7 @@ describe("d1 links", () => {
           operationId: "in-flight:clear:create",
           url: "https://example.com/in-flight-clear",
           meta: emptyMetadataJson(),
-          now: NOW + 1_000,
+          now: NOW + 1000,
         }),
       "before-completion"
     )
@@ -467,7 +490,7 @@ describe("d1 links", () => {
       deletedLinks: 1,
     })
     await expect(
-      listSavedLinksWithDataVersion(env.DB, user.id, NOW + 1_000)
+      listSavedLinksWithDataVersion(env.DB, user.id, NOW + 1000)
     ).resolves.toMatchObject({ results: [] })
   })
 
@@ -487,14 +510,14 @@ describe("d1 links", () => {
       (database) =>
         clearSavedLinks(database, user.id, {
           operationId: clearOperationId,
-          now: NOW + 1_000,
+          now: NOW + 1000,
         }),
       () =>
         createOrUpdateSavedLink(env.DB, user.id, {
           operationId: "in-flight:non-empty-clear:create",
           url: "https://example.com/in-flight-non-empty-clear-created",
           meta: emptyMetadataJson(),
-          now: NOW + 2_000,
+          now: NOW + 2000,
         }),
       "before-completion"
     )
@@ -505,12 +528,12 @@ describe("d1 links", () => {
       deletedLinks: 2,
     })
     await expect(
-      listSavedLinksWithDataVersion(env.DB, user.id, NOW + 2_000)
+      listSavedLinksWithDataVersion(env.DB, user.id, NOW + 2000)
     ).resolves.toMatchObject({ results: [] })
     await expect(
       clearSavedLinks(env.DB, user.id, {
         operationId: "in-flight:non-empty-clear:follow-up",
-        now: NOW + 3_000,
+        now: NOW + 3000,
       })
     ).resolves.toMatchObject({
       success: true,
@@ -533,12 +556,12 @@ describe("d1 links", () => {
       url: "https://example.com/same",
       title: "Second",
       meta: emptyMetadataJson(),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
     expect(snapshot.results).toHaveLength(1)
     expect(snapshot.results[0]?.title).toBe("Second")
-    expect(snapshot.results[0]?.updatedAt).toBe(NOW + 1_000)
+    expect(snapshot.results[0]?.updatedAt).toBe(NOW + 1000)
     expect(second.replayed).toBe(false)
   })
 
@@ -556,14 +579,14 @@ describe("d1 links", () => {
       meta: emptyMetadataJson(),
       operationId: "version:create",
       url: "https://example.com/version",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(replay.dataVersion).toBe(before + 1)
     const updated = await updateSavedLinkMeta(env.DB, user.id, {
       operationId: "version:update",
       id: first.id ?? "",
       meta: metadataJson(),
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     expect(updated.dataVersion).toBe(before + 2)
   })
@@ -580,7 +603,7 @@ describe("d1 links", () => {
       operationId: "update:one",
       id: created.id ?? "",
       meta: metadataJson(),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     }
     const first = await updateSavedLinkMeta(env.DB, user.id, command)
     const retry = await updateSavedLinkMeta(env.DB, user.id, command)
@@ -605,7 +628,7 @@ describe("d1 links", () => {
         operationId,
         id: linkId,
         meta: "{invalid-json",
-        now: NOW + 1_000,
+        now: NOW + 1000,
       })
     ).rejects.toThrow()
 
@@ -613,7 +636,7 @@ describe("d1 links", () => {
       operationId,
       id: linkId,
       meta: metadataJson(),
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     expect(retry).toMatchObject({ success: true, replayed: false })
   })
@@ -650,12 +673,12 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "complete",
       extractedLinks: [playableLink],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const completeSnapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 1_000
+      NOW + 1000
     )
     expect(settled.success).toBe(true)
     expect(completeSnapshot.results[0]?.extractionState).toBe("complete")
@@ -684,20 +707,20 @@ describe("d1 links", () => {
         meta: emptyMetadataJson(),
         operationId: "extraction:duplicate-race:duplicate",
         url,
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }
     )
 
     await pause.waitForRead(duplicatePromise)
     const claim = await claimNextSavedLinkExtraction(env.DB, {
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     pause.resume()
     const duplicate = await duplicatePromise
     const runningSnapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
 
     const settled = await settleSavedLinkExtraction(env.DB, user.id, {
@@ -706,12 +729,12 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "failed",
       error: "Unable to load links.",
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 3_000
+      NOW + 3000
     )
 
     expect(duplicate.id).toBe(queued.id)
@@ -783,7 +806,7 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "complete",
       extractedLinks: [playableLink],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await expect(
       getSavedLinkExtractionCredential(env.DB, user.id, queued.id ?? "")
@@ -806,13 +829,13 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "failed",
       error: "Unable to load links.",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     const failedSnapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 1_000
+      NOW + 1000
     )
     const retryClaim = await claimNextSavedLinkExtraction(env.DB, {
       now: NOW + 60_000,
@@ -837,7 +860,7 @@ describe("d1 links", () => {
     await deleteSavedLinkById(env.DB, user.id, {
       operationId: "extraction:deleted:remove",
       id: queued.id ?? "",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     const warning = vi
@@ -849,7 +872,7 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "complete",
       extractedLinks: [playableLink],
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const warningCalls = warning.mock.calls
     warning.mockRestore()
@@ -864,8 +887,7 @@ describe("d1 links", () => {
       }),
     ])
     expect(
-      (await listSavedLinksWithDataVersion(env.DB, user.id, NOW + 2_000))
-        .results
+      (await listSavedLinksWithDataVersion(env.DB, user.id, NOW + 2000)).results
     ).toHaveLength(0)
   })
 
@@ -895,7 +917,7 @@ describe("d1 links", () => {
         leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
         state: "complete",
         extractedLinks: [playableLink],
-        now: NOW + 2_000,
+        now: NOW + 2000,
       }
     )
 
@@ -905,7 +927,7 @@ describe("d1 links", () => {
       id: queued.id ?? "",
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       retryAfterSeconds: 30,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     pause.resume()
     const settled = await settlementPromise
@@ -942,7 +964,7 @@ describe("d1 links", () => {
       id: queued.id ?? "",
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       retryAfterSeconds: 30,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const lateRequeue = await requeuePendingSavedLinkExtraction(
       env.DB,
@@ -952,7 +974,7 @@ describe("d1 links", () => {
         id: queued.id ?? "",
         leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
         retryAfterSeconds: 30,
-        now: NOW + 2_000,
+        now: NOW + 2000,
       }
     )
     const lateSettlement = await settleSavedLinkExtraction(env.DB, user.id, {
@@ -961,7 +983,7 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "complete",
       extractedLinks: [playableLink],
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     const warningCalls = warning.mock.calls
     warning.mockRestore()
@@ -1010,7 +1032,7 @@ describe("d1 links", () => {
         id: queued.id ?? "",
         leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
         retryAfterSeconds: 30,
-        now: NOW + 2_000,
+        now: NOW + 2000,
       }
     )
 
@@ -1021,7 +1043,7 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "failed",
       error: "Unable to load links.",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     pause.resume()
     const requeued = await requeuePromise
@@ -1063,7 +1085,7 @@ describe("d1 links", () => {
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       state: "complete",
       extractedLinks: [playableLink],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const warningCalls = warning.mock.calls
     warning.mockRestore()
@@ -1085,13 +1107,13 @@ describe("d1 links", () => {
         meta: emptyMetadataJson(),
         operationId: `list:${index}`,
         url: `https://example.com/${index}`,
-        now: NOW + index * 1_000,
+        now: NOW + index * 1000,
       })
     }
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 4_000
+      NOW + 4000
     )
     expect(snapshot.results.map((link) => link.url)).toEqual([
       "https://example.com/3",
@@ -1117,13 +1139,13 @@ describe("d1 links", () => {
         lazyItemUrl: "https://lazy.example",
         mirrorsJson: JSON.stringify([playableLink]),
       },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await applySavedLinkMetadataOperation(env.DB, user.id, {
       operationId: "semantic:opened",
       id: linkId,
       operation: { kind: "markOpened", linkUrl: playableLink.url ?? "" },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
@@ -1150,7 +1172,7 @@ describe("d1 links", () => {
           kind: "markOpened",
           linkUrl: "https://media.example/one.mp4",
         },
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }),
       applySavedLinkMetadataOperation(env.DB, user.id, {
         operationId: "race:opened:two",
@@ -1159,7 +1181,7 @@ describe("d1 links", () => {
           kind: "markOpened",
           linkUrl: "https://media.example/two.mp4",
         },
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }),
     ])
     expect(results.map((result) => result.success)).toEqual([true, true])
@@ -1167,9 +1189,11 @@ describe("d1 links", () => {
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
-    const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
+    const metadata: { playback: { openedUrls: Array<string> } } = JSON.parse(
+      snapshot.results[0]?.metaJson ?? ""
+    )
     expect(
       [...metadata.playback.openedUrls].toSorted((a, b) => a.localeCompare(b))
     ).toEqual([
@@ -1205,20 +1229,20 @@ describe("d1 links", () => {
         operationId: "meta-race:first",
         id: linkId,
         meta: metadataJsonForLabel("One"),
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }),
       updateSavedLinkMeta(env.DB, user.id, {
         operationId: "meta-race:second",
         id: linkId,
         meta: metadataJsonForLabel("Two"),
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }),
     ])
     expect(results.map((result) => result.success)).toEqual([true, true])
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
     expect(metadata.extraction.extractedLinks[0]?.label).toBe("Two")
@@ -1227,7 +1251,7 @@ describe("d1 links", () => {
       operationId: "meta-race:second",
       id: linkId,
       meta: metadataJsonForLabel("Two"),
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(replay.replayed).toBe(true)
   })
@@ -1251,7 +1275,7 @@ describe("d1 links", () => {
       operationId: "authz:update-attack",
       id: linkId,
       meta: metadataJson(),
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await pause.waitForRead(updatePromise)
@@ -1293,7 +1317,7 @@ describe("d1 links", () => {
         operationId: "authz:operation:attack",
         id: linkId,
         operation: { kind: "markOpened", linkUrl: playableLink.url ?? "" },
-        now: NOW + 1_000,
+        now: NOW + 1000,
       }
     )
 
@@ -1332,7 +1356,7 @@ describe("d1 links", () => {
     const deletePromise = deleteSavedLinkById(pause.database, user.id, {
       operationId: "authz:delete:attack",
       id: linkId,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await pause.waitForRead(deletePromise)
@@ -1369,14 +1393,14 @@ describe("d1 links", () => {
     const staleDelete = deleteSavedLinkById(pause.database, user.id, {
       operationId: "delete-race:stale",
       id: linkId,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await pause.waitForRead(staleDelete)
     const winner = await deleteSavedLinkById(env.DB, user.id, {
       operationId: "delete-race:winner",
       id: linkId,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     pause.resume()
 
@@ -1387,7 +1411,7 @@ describe("d1 links", () => {
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
     expect(snapshot.results).toHaveLength(0)
     expect(snapshot.dataVersion).toBe(created.dataVersion + 1)
@@ -1520,13 +1544,13 @@ describe("d1 links", () => {
         linkKey: playableLink.nodeKey,
         linkUrl: playableLink.url ?? "",
       },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await applySavedLinkMetadataOperation(env.DB, user.id, {
       operationId: "remove:opened",
       id: linkId,
       operation: { kind: "markOpened", linkUrl: playableLink.url ?? "" },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     await expect(
       applySavedLinkMetadataOperation(env.DB, user.id, {
@@ -1537,7 +1561,7 @@ describe("d1 links", () => {
           expectedExtractionJson: JSON.stringify([playableLink]),
           extractedLinksJson: JSON.stringify([playableLink]),
         },
-        now: NOW + 3_000,
+        now: NOW + 3000,
       })
     ).rejects.toThrow("extraction changed")
     const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
@@ -1562,7 +1586,7 @@ describe("d1 links", () => {
         lazyItemUrl: "https://lazy.example",
         mirrorsJson: JSON.stringify([{ ...playableLink, size: "1 GB" }]),
       },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await applySavedLinkMetadataOperation(env.DB, user.id, {
       operationId: "refresh:replace",
@@ -1572,7 +1596,7 @@ describe("d1 links", () => {
         expectedExtractionJson: JSON.stringify([playableLink]),
         extractedLinksJson: JSON.stringify([playableLink]),
       },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
@@ -1597,7 +1621,7 @@ describe("d1 links", () => {
         extractedLinksJson: JSON.stringify([playableLink]),
         selectionFinalized: true,
       },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     await applySavedLinkMetadataOperation(env.DB, user.id, {
       operationId: "selection:refresh",
@@ -1607,7 +1631,7 @@ describe("d1 links", () => {
         expectedExtractionJson: JSON.stringify([playableLink]),
         extractedLinksJson: JSON.stringify([playableLink]),
       },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const snapshot = await listSavedLinksWithDataVersion(env.DB, user.id, NOW)
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
@@ -1651,7 +1675,7 @@ describe("d1 links", () => {
     })
     const replay = await clearSavedLinks(env.DB, user.id, {
       operationId,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(outcome.deletedLinks).toBe(2)
     expect(replay).toMatchObject({
@@ -1665,11 +1689,11 @@ describe("d1 links", () => {
     const emptyOperationId = "clear:empty"
     const empty = await clearSavedLinks(env.DB, user.id, {
       operationId: emptyOperationId,
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const emptyReplay = await clearSavedLinks(env.DB, user.id, {
       operationId: emptyOperationId,
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
     expect(empty.deletedLinks).toBe(0)
     expect(emptyReplay).toMatchObject({
@@ -1695,12 +1719,12 @@ describe("d1 links", () => {
       id: queued.id ?? "",
       leaseExpiresAt: claim?.leaseExpiresAt ?? 0,
       retryAfterSeconds: 30,
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(requeued.success).toBe(true)
 
     const tooEarly = await claimNextSavedLinkExtraction(env.DB, {
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(tooEarly?.id).toBeUndefined()
     const later = await claimNextSavedLinkExtraction(env.DB, {
@@ -1741,7 +1765,7 @@ describe("d1 links", () => {
     const outcome = await deleteSavedLinksByIds(env.DB, user.id, {
       operationId: "bulk-delete:remove",
       ids: [first.id ?? "", second.id ?? "", first.id ?? "", "missing-link-id"],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     expect(outcome).toMatchObject({
@@ -1799,20 +1823,20 @@ describe("d1 links", () => {
     const command = {
       operationId: "bulk-replay:remove",
       ids: [first.id ?? ""],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     }
     const original = await deleteSavedLinksByIds(env.DB, user.id, command)
     const added = await createOrUpdateSavedLink(env.DB, user.id, {
       meta: emptyMetadataJson(),
       operationId: "bulk-replay:create:added",
       url: "https://example.com/bulk-replay-added",
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
 
     const replay = await deleteSavedLinksByIds(env.DB, user.id, {
       ...command,
       ids: [second.id ?? "", added.id ?? ""],
-      now: NOW + 3_000,
+      now: NOW + 3000,
     })
 
     expect(original).toMatchObject({ replayed: false, deletedLinks: 1 })
@@ -1826,7 +1850,9 @@ describe("d1 links", () => {
       snapshot.results
         .map((link) => link.id)
         .toSorted((a, b) => a.localeCompare(b))
-    ).toEqual([second.id, added.id].toSorted((a, b) => a.localeCompare(b)))
+    ).toEqual(
+      [second.id, added.id].toSorted((a, b) => (a ?? "").localeCompare(b ?? ""))
+    )
   })
 
   it("replays an empty bulk delete without acting on ids from the retry", async () => {
@@ -1841,14 +1867,14 @@ describe("d1 links", () => {
     const command = {
       operationId: "bulk-empty-replay:remove",
       ids: ["missing-link-id"],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     }
 
     const original = await deleteSavedLinksByIds(env.DB, user.id, command)
     const replay = await deleteSavedLinksByIds(env.DB, user.id, {
       ...command,
       ids: [created.id ?? ""],
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
 
     expect(original).toMatchObject({
@@ -1898,14 +1924,14 @@ describe("d1 links", () => {
     await deleteSavedLinksByIds(env.DB, user.id, {
       operationId: "bulk-already-deleted:first-remove",
       ids: [created.id ?? ""],
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const before = await getDataVersion(env.DB, user.id)
 
     const outcome = await deleteSavedLinksByIds(env.DB, user.id, {
       operationId: "bulk-already-deleted:retry",
       ids: [created.id ?? ""],
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
 
     expect(outcome).toMatchObject({
@@ -1928,7 +1954,7 @@ describe("d1 links", () => {
     const command = {
       operationId: "delete-replay:remove",
       id: created.id ?? "",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     }
     const first = await deleteSavedLinkById(env.DB, user.id, command)
     const retry = await deleteSavedLinkById(env.DB, user.id, command)
@@ -1946,12 +1972,12 @@ describe("d1 links", () => {
       meta: emptyMetadataJson(),
       operationId: "lru:newest",
       url: "https://example.com/lru-newest",
-      now: NOW + (LINKS_MAX_COUNT + 1) * 1_000,
+      now: NOW + (LINKS_MAX_COUNT + 1) * 1000,
     })
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + (LINKS_MAX_COUNT + 2) * 1_000
+      NOW + (LINKS_MAX_COUNT + 2) * 1000
     )
     expect(snapshot.results).toHaveLength(LINKS_MAX_COUNT)
     expect(snapshot.results[0]?.url).toBe("https://example.com/lru-newest")
@@ -1980,14 +2006,14 @@ describe("d1 links", () => {
       operationId: "eviction-race:create",
       meta: emptyMetadataJson(),
       url: "https://example.com/eviction-race",
-      now: NOW + (LINKS_MAX_COUNT + 1) * 1_000,
+      now: NOW + (LINKS_MAX_COUNT + 1) * 1000,
     })
 
     await pause.waitForRead(createPromise)
     const direct = await deleteSavedLinkById(env.DB, user.id, {
       operationId: "eviction-race:direct",
       id: `${seedPrefix}-0`,
-      now: NOW + (LINKS_MAX_COUNT + 2) * 1_000,
+      now: NOW + (LINKS_MAX_COUNT + 2) * 1000,
     })
     pause.resume()
     const created = await createPromise
@@ -1997,7 +2023,7 @@ describe("d1 links", () => {
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + (LINKS_MAX_COUNT + 3) * 1_000
+      NOW + (LINKS_MAX_COUNT + 3) * 1000
     )
     expect(snapshot.results).toHaveLength(LINKS_MAX_COUNT)
     expect(
@@ -2128,12 +2154,12 @@ describe("d1 links", () => {
     })
     const deletedNone = await cleanupSavedLinkCommandOperations(
       env.DB,
-      NOW + 1_000
+      NOW + 1000
     )
     expect(deletedNone.deleted).toBe(0)
     const deleted = await cleanupSavedLinkCommandOperations(
       env.DB,
-      NOW + DAY_MS + 1_000
+      NOW + DAY_MS + 1000
     )
     expect(deleted.deleted).toBeGreaterThanOrEqual(1)
     const remaining = await env.DB.prepare(
@@ -2156,7 +2182,7 @@ describe("d1 links", () => {
     const expiredMirror = {
       ...playableLink,
       url: "https://mirror.example/expired.mp4",
-      expiry: NOW + 1_000,
+      expiry: NOW + 1000,
     }
     const freshMirror = {
       ...playableLink,
@@ -2171,12 +2197,12 @@ describe("d1 links", () => {
         lazyItemUrl: "https://lazy.example",
         mirrorsJson: JSON.stringify([expiredMirror, freshMirror]),
       },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
     expect(metadata.playback.resolvedMirrors["https://lazy.example"]).toEqual([
@@ -2193,12 +2219,12 @@ describe("d1 links", () => {
           { ...freshMirror, expiry: NOW + 2 * DAY_MS },
         ]),
       },
-      now: NOW + DAY_MS + 3_000,
+      now: NOW + DAY_MS + 3000,
     })
     const prunedSnapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + DAY_MS + 3_000
+      NOW + DAY_MS + 3000
     )
     const prunedMetadata = JSON.parse(prunedSnapshot.results[0]?.metaJson ?? "")
     expect(
@@ -2225,7 +2251,7 @@ describe("d1 links", () => {
       state: "failed",
       error: "Unable to load links.",
       debugLogEntry: {
-        at: NOW + 1_000,
+        at: NOW + 1000,
         pluginServerId: "lynvo-plugin-server",
         pluginId: "direct-media",
         outcome: "failed",
@@ -2235,18 +2261,18 @@ describe("d1 links", () => {
         durationMs: 250,
         detail: "TEMPORARY_FAILURE",
       },
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(settled.success).toBe(true)
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 1_000
+      NOW + 1000
     )
     const metadata = JSON.parse(snapshot.results[0]?.metaJson ?? "")
     expect(metadata.debugLog).toEqual([
       {
-        at: NOW + 1_000,
+        at: NOW + 1000,
         pluginServerId: "lynvo-plugin-server",
         pluginId: "direct-media",
         outcome: "failed",
@@ -2264,7 +2290,7 @@ describe("d1 links", () => {
       operation: {
         kind: "appendDebugLog",
         debugLogEntryJson: JSON.stringify({
-          at: NOW + 2_000,
+          at: NOW + 2000,
           pluginServerId: "lynvo-plugin-server",
           pluginId: "direct-media",
           outcome: "complete",
@@ -2272,13 +2298,13 @@ describe("d1 links", () => {
           nodeCount: 1,
         }),
       },
-      now: NOW + 2_000,
+      now: NOW + 2000,
     })
     expect(appended.success).toBe(true)
     const appendedSnapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 2_000
+      NOW + 2000
     )
     expect(
       JSON.parse(appendedSnapshot.results[0]?.metaJson ?? "").debugLog
@@ -2323,7 +2349,7 @@ describe("d1 links", () => {
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 1_000
+      NOW + 1000
     )
     expect(snapshot.results).toHaveLength(1)
     expect(snapshot.results[0]?.id).toBe(created.id)
@@ -2378,16 +2404,16 @@ describe("d1 links", () => {
         now,
       })
     const firstFolder = await saveFolder("cover.jpg", NOW)
-    const secondFolder = await saveFolder("cover.jpg", NOW + 1_000)
+    const secondFolder = await saveFolder("cover.jpg", NOW + 1000)
     const episodeFolder = await saveFolder(
       "Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv",
-      NOW + 2_000
+      NOW + 2000
     )
 
     const snapshot = await listSavedLinksWithDataVersion(
       env.DB,
       user.id,
-      NOW + 3_000
+      NOW + 3000
     )
     const titlesById = new Map(
       snapshot.results.map((link) => [link.id, link.title])

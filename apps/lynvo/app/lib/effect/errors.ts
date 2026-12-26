@@ -63,7 +63,6 @@ export class ExtractionError extends Schema.TaggedError<ExtractionError>()(
   }
 ) {}
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- The type guard accepts an untrusted value and validates the full ExtractionError schema before narrowing it.
 export const isExtractionError = (error: unknown): error is ExtractionError =>
   Result.isSuccess(Schema.decodeUnknownResult(ExtractionError)(error))
 

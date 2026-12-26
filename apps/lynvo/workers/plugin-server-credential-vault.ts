@@ -5,10 +5,10 @@ import {
   isSealedRecord,
   sealRecord,
   unsealRecord,
-  type SealedRecord,
 } from "../app/lib/security/sealed-record"
+import type { SealedRecord } from "../app/lib/security/sealed-record"
 
-interface EncryptedPluginServerCredential extends SealedRecord {}
+type EncryptedPluginServerCredential = SealedRecord
 
 interface CredentialVaultContext {
   readonly userId: string

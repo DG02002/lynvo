@@ -1,5 +1,6 @@
 import { useLogger as getRequestLogger } from "evlog/react-router"
-import { useLoaderData, type LoaderFunctionArgs } from "react-router"
+import { useLoaderData } from "react-router"
+import type { LoaderFunctionArgs } from "react-router"
 
 import { loadLynvoPlugins } from "~/features/site/settings/lynvo-plugin-catalog.server"
 import { PluginsSettings } from "~/features/site/settings/plugins-settings"

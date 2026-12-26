@@ -20,7 +20,7 @@ declare global {
       pluginServerId?: string
       pluginId?: string
       kind?: "source" | "node"
-    }) => Promise<{ links: ExtractedLink[]; meta?: MetaData }>
+    }) => Promise<{ links: Array<ExtractedLink>; meta?: MetaData }>
     getMetadata: (request: {
       url: string
       pluginServerId?: string
@@ -30,7 +30,7 @@ declare global {
 
   interface PrepareExtractionOptions {
     targetUrl: string
-    links: LinkViewItem[]
+    links: Array<LinkViewItem>
     sourceMetadata?: MetaData
     existingMeta?: MetaData
   }
@@ -38,28 +38,28 @@ declare global {
   interface ExtractionOrchestration {
     getSourceMetadata: (
       targetUrl: string,
-      links: LinkViewItem[]
+      links: Array<LinkViewItem>
     ) => Promise<MetaData>
     prepareSource: (options: PrepareExtractionOptions) => Promise<{
       metadata: MetaData
       mergedMeta: MetaData
       presentation: ReturnType<typeof decideSavePresentation>
     }>
-    refreshSource: (item: LinkViewItem) => Promise<ExtractedLink[]>
+    refreshSource: (item: LinkViewItem) => Promise<Array<ExtractedLink>>
     resolveMirror: (
       item: LinkViewItem | undefined,
       lazyItemUrl: string
-    ) => Promise<ExtractedLink[]>
+    ) => Promise<Array<ExtractedLink>>
     resolveFolder: (options: {
       folderUrl: string
       pluginServerId?: string
       pluginId?: string
-    }) => Promise<ExtractedLink[]>
+    }) => Promise<Array<ExtractedLink>>
     expandFolder: (options: {
       item: LinkViewItem
       linkId: string
       linkUrl: string
-    }) => Promise<ExtractedLink[]>
+    }) => Promise<Array<ExtractedLink>>
   }
 }
 
@@ -74,7 +74,7 @@ export const createExtractionOrchestration = (
 ): ExtractionOrchestration => {
   const getSourceMetadata = async (
     targetUrl: string,
-    links: LinkViewItem[]
+    links: Array<LinkViewItem>
   ) => {
     const existingItem = links.find((item) => item.url === targetUrl)
     const pluginServerId = getSavedPluginServerId(existingItem)

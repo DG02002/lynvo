@@ -100,7 +100,7 @@ export const DocsDocumentLayout = ({
 }: {
   context: DocumentationPageContext
   children: ReactNode
-  headings: readonly DocumentationHeading[]
+  headings: ReadonlyArray<DocumentationHeading>
   lastModified?: string
 }) => {
   const breadcrumb = useDocsBreadcrumb()

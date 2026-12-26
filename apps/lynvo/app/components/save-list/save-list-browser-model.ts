@@ -53,10 +53,10 @@ export const getItemTitle = (item: LinkListItem | LinkViewItem) =>
   toLinkViewModel(item).title || new URL(item.url).hostname
 
 export const getLinksAtFolderPath = (
-  rootLinks: ExtractedLink[],
-  folderPath: FolderLevel[]
+  rootLinks: Array<ExtractedLink>,
+  folderPath: Array<FolderLevel>
 ) =>
-  folderPath.reduce<ExtractedLink[]>((currentLinks, folder) => {
+  folderPath.reduce<Array<ExtractedLink>>((currentLinks, folder) => {
     const currentFolder = currentLinks.find(
       (link) => getMediaNodeKey(link) === folder.id
     )
@@ -64,10 +64,10 @@ export const getLinksAtFolderPath = (
   }, rootLinks)
 
 export const resolveFolderPath = (
-  rootLinks: ExtractedLink[],
-  folderIds: string[]
-): FolderLevel[] => {
-  const resolvedPath: FolderLevel[] = []
+  rootLinks: Array<ExtractedLink>,
+  folderIds: Array<string>
+): Array<FolderLevel> => {
+  const resolvedPath: Array<FolderLevel> = []
   let links = rootLinks
   for (const folderId of folderIds) {
     const folder = links.find((link) => getMediaNodeKey(link) === folderId)

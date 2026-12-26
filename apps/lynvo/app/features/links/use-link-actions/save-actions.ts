@@ -10,15 +10,19 @@ import {
 import {
   confirmSaveIntent,
   resolveSaveIntent,
-  type ConfirmSaveIntentResult,
-  type SaveIntentResult,
+} from "~/features/links/save-intent"
+import type {
+  ConfirmSaveIntentResult,
+  SaveIntentResult,
 } from "~/features/links/save-intent"
 import {
   clearDismissedPluginDomainSuggestion,
   dismissPluginDomainSuggestion,
   shouldOfferPluginDomainSuggestion,
-  type SavedLinkInteractionError,
-  type SavedLinkInteractionReporter,
+} from "~/features/links/saved-link-interaction"
+import type {
+  SavedLinkInteractionError,
+  SavedLinkInteractionReporter,
 } from "~/features/links/saved-link-interaction"
 import type {
   ExtractedLink,
@@ -28,10 +32,8 @@ import type {
 } from "~/features/links/types"
 import type { UpdateLinksOptions } from "~/features/links/use-links"
 import { client } from "~/lib/api/client"
-import {
-  parsePluginDomainCandidate,
-  type PluginDomainSuggestion,
-} from "~/lib/plugin-domain"
+import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
+import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
 
@@ -61,11 +63,11 @@ export const useSaveActions = ({
   retryLink,
 }: {
   url: string
-  links: LinkViewItem[]
+  links: Array<LinkViewItem>
   addLink: (
     url: string,
     meta?: MetaData,
-    extractedLinks?: ExtractedLink[]
+    extractedLinks?: Array<ExtractedLink>
   ) => Promise<LinkWriteResult>
   enqueueLink: (
     savedUrl: string,
@@ -73,7 +75,7 @@ export const useSaveActions = ({
   ) => Promise<LinkWriteResult>
   updateLinks: (
     url: string,
-    links: ExtractedLink[],
+    links: Array<ExtractedLink>,
     options?: UpdateLinksOptions
   ) => void
   openSelectionDialog: (options: OpenSelectionDialogOptions) => void
@@ -237,6 +239,7 @@ export const useSaveActions = ({
             description: failureDescription,
           })
         }
+        return offered
       })
     }
   }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion, reporter])
@@ -360,7 +363,7 @@ export const useSaveActions = ({
     }
   }
 
-  const confirmSelection = async (selectedLinks: ExtractedLink[]) => {
+  const confirmSelection = async (selectedLinks: Array<ExtractedLink>) => {
     setIsSaving(true)
     try {
       const {

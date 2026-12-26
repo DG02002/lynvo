@@ -15,12 +15,11 @@ import {
   LINK_EXTRACTION_MAX_PENDING_RETRY_SECONDS,
 } from "../constants"
 import { executeOwnedWrite, getDataVersion } from "./data-version"
-import { createOrUpdateSavedLink, type SavedLinkMutationResult } from "./links"
+import { createOrUpdateSavedLink } from "./links"
+import type { SavedLinkMutationResult } from "./links"
 import type { LinkRow } from "./rows"
-import {
-  createConditionalDeleteSavedLinkExtractionCredentialStatement,
-  type SavedLinkExtractionCredentialWrite,
-} from "./saved-link-extraction-credentials"
+import { createConditionalDeleteSavedLinkExtractionCredentialStatement } from "./saved-link-extraction-credentials"
+import type { SavedLinkExtractionCredentialWrite } from "./saved-link-extraction-credentials"
 import {
   createConditionalSavedLinkCommandOperationStatement,
   createNullableColumnEqualityCondition,
@@ -313,7 +312,7 @@ export const claimNextSavedLinkExtraction = async (
 interface SettledSavedLinkInput {
   readonly state: "complete" | "failed"
   readonly meta?: MetaData
-  readonly extractedLinks?: ExtractedLink[]
+  readonly extractedLinks?: Array<ExtractedLink>
   readonly error?: string
   readonly debugLogEntry?: LinkDebugLogEntry
   readonly now: number
@@ -416,7 +415,7 @@ export const settleSavedLinkExtraction = async (
     leaseExpiresAt: number
     state: "complete" | "failed"
     meta?: MetaData
-    extractedLinks?: ExtractedLink[]
+    extractedLinks?: Array<ExtractedLink>
     error?: string
     debugLogEntry?: LinkDebugLogEntry
     now: number

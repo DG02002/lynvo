@@ -50,10 +50,10 @@ describe("route SEO metadata", () => {
   it("uses route data to index only valid changelog posts", () => {
     const validPostMatches = [
       { loaderData: { changelogPostExists: true } },
-    ] satisfies { loaderData: unknown }[]
+    ] satisfies Array<{ loaderData: unknown }>
     const invalidPostMatches = [
       { loaderData: { changelogPostExists: false } },
-    ] satisfies { loaderData: unknown }[]
+    ] satisfies Array<{ loaderData: unknown }>
 
     expect(hasValidChangelogPostMatch(validPostMatches)).toBe(true)
     expect(hasValidChangelogPostMatch(invalidPostMatches)).toBe(false)

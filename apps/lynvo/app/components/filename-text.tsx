@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 import type { ReactNode } from "react"
 
 import { getFilenameBreakSegments } from "~/components/filename-text-segments"
@@ -19,7 +19,7 @@ interface FilenameSegmentsProps {
 
 const DEFAULT_CLAMP_CLASS_NAME = "line-clamp-2 md:line-clamp-3"
 
-const toKeyedSegments = (segments: readonly string[]) => {
+const toKeyedSegments = (segments: ReadonlyArray<string>) => {
   const occurrenceCounts = new Map<string, number>()
   return segments.map((segment) => {
     const occurrence = occurrenceCounts.get(segment) ?? 0

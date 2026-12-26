@@ -54,9 +54,7 @@ const parseSizeBytes = (size: string | undefined): number => {
   if (!match) {
     return 0
   }
-  const unitExponent = SIZE_UNITS.findIndex(
-    (unit) => unit === match[2]?.toUpperCase()
-  )
+  const unitExponent = SIZE_UNITS.indexOf(match[2].toUpperCase())
   return Number(match[1]) * BYTES_PER_KIBIBYTE ** unitExponent
 }
 
@@ -145,9 +143,9 @@ const compareSortKeys = (first: MediaSortKey, second: MediaSortKey): number => {
  * changed. Equal entries keep their input order.
  */
 export const sortMediaEntries = <T>(
-  entries: readonly T[],
+  entries: ReadonlyArray<T>,
   toEntry: (entry: T) => MediaSortEntry
-): T[] =>
+): Array<T> =>
   entries
     .map((entry) => ({ entry, key: toSortKey(toEntry(entry)) }))
     .toSorted((first, second) => compareSortKeys(first.key, second.key))
@@ -173,5 +171,5 @@ const toExtractedLinkSortEntry = (link: ExtractedLink): MediaSortEntry => ({
 
 /** Sorts sibling Media Nodes for every listing that shows them. */
 export const sortMediaNodes = (
-  links: readonly ExtractedLink[]
-): ExtractedLink[] => sortMediaEntries(links, toExtractedLinkSortEntry)
+  links: ReadonlyArray<ExtractedLink>
+): Array<ExtractedLink> => sortMediaEntries(links, toExtractedLinkSortEntry)

@@ -40,7 +40,7 @@ const getResolvableContainerState = (
 export const isMirrorAvailable = (mirror: ExtractedLink): boolean =>
   mirror.status !== "down" && isPlayableLinkFresh(mirror)
 
-const EMPTY_MIRRORS: ExtractedLink[] = []
+const EMPTY_MIRRORS: Array<ExtractedLink> = []
 
 export const useResolvableContainerState = ({
   item,
@@ -53,8 +53,8 @@ export const useResolvableContainerState = ({
   const savedMirrors =
     metadata.playback.resolvedMirrors?.[linkTarget] ?? EMPTY_MIRRORS
   const [mirrorOverride, setMirrorOverride] = useState<{
-    savedMirrorsAtCapture: ExtractedLink[]
-    mirrors: ExtractedLink[]
+    savedMirrorsAtCapture: Array<ExtractedLink>
+    mirrors: Array<ExtractedLink>
   } | null>(null)
   const mirrors =
     mirrorOverride?.savedMirrorsAtCapture === savedMirrors

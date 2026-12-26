@@ -58,7 +58,7 @@ const realtime: RealtimeContextValue = {
   subscribe: () => () => undefined,
 }
 
-const renderLibrary = (initialItems?: LinkViewItem[]) => {
+const renderLibrary = (initialItems?: Array<LinkViewItem>) => {
   const router = createMemoryRouter(
     [
       {

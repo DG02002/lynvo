@@ -1,9 +1,11 @@
 import {
   getLynvoManifestExtension,
   matchPluginServerUrl,
-  type PluginServerManifest,
-  type PluginMetadata,
-  type HttpBasicAuth,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PluginServerManifest,
+  PluginMetadata,
+  HttpBasicAuth,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { Effect } from "effect"
 import { LYNVO_PLUGIN_SERVER_ID } from "~shared/constants"

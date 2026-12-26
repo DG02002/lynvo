@@ -10,8 +10,8 @@ import {
   getMediaArtworkRequest,
   getMediaDisplayTitle,
   hasEpisodeMarker,
-  type GalleryGroup,
 } from "~/features/links/media-artwork"
+import type { GalleryGroup } from "~/features/links/media-artwork"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"

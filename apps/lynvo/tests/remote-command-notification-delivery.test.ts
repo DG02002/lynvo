@@ -6,7 +6,7 @@ import { readJsonInitBody } from "./support/request-inspection"
 
 describe("remote command notification delivery", () => {
   it("leaves the notification pending when no receiver socket was notified", async () => {
-    const acknowledged: string[] = []
+    const acknowledged: Array<string> = []
     const database = createFakeD1Database((sql) => {
       if (sql.includes("UPDATE remote_commands SET notification_pending")) {
         acknowledged.push("ack")
@@ -36,8 +36,8 @@ describe("remote command notification delivery", () => {
   })
 
   it("broadcasts to the receiver room and acknowledges in D1", async () => {
-    const notifiedReceivers: string[] = []
-    const acknowledgedCommands: string[] = []
+    const notifiedReceivers: Array<string> = []
+    const acknowledgedCommands: Array<string> = []
     const database = createFakeD1Database((sql, args) => {
       if (sql.includes("UPDATE remote_commands SET notification_pending = 0")) {
         acknowledgedCommands.push(String(args[0]))
@@ -100,7 +100,7 @@ describe("remote command notification delivery", () => {
       }
       return undefined
     })
-    const deliveredRequests: unknown[] = []
+    const deliveredRequests: Array<unknown> = []
     const delivery = createRemoteCommandNotificationDelivery(
       {
         USER_REALTIME_ROOM: {

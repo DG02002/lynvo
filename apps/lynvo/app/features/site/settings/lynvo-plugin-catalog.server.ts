@@ -28,7 +28,7 @@ export const resolveLynvoPluginIconUrl = (
 export const loadLynvoPlugins = async (
   environment: Env,
   requestUrl: string
-): Promise<LynvoPlugin[] | null> => {
+): Promise<Array<LynvoPlugin> | null> => {
   try {
     const manifest = await new PluginServerClient(
       new ServiceBindingPluginServerTransport(environment.LYNVO_PLUGIN_SERVER)

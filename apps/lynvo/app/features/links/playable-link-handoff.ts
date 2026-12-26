@@ -2,7 +2,8 @@ import { Schema } from "effect"
 
 import { getMediaNodeTarget } from "~/features/links/media-node-interaction"
 import type { ExtractedLink } from "~/features/links/types"
-import { openInPlayer, type RangeRequestCapability } from "~/lib/player-utils"
+import { openInPlayer } from "~/lib/player-utils"
+import type { RangeRequestCapability } from "~/lib/player-utils"
 import { remotePlaybackIntentSchema } from "~/lib/remote-play/intent"
 
 declare global {
@@ -35,7 +36,7 @@ declare global {
 
 const isExtractedLink = (
   target: string | ExtractedLink
-): target is ExtractedLink => target instanceof Object
+): target is ExtractedLink => typeof target !== "string"
 
 const toRemotePlaybackIntent = (
   target: string | ExtractedLink
@@ -66,8 +67,7 @@ export const createPlayableLinkHandoff = ({
     const launchResult = await open({ ...intent, playerPreferenceUserId })
     return { accepted: launchResult.expectsNavigation }
   },
-  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- I/O boundary parser: input is an arbitrary unparsed remote playback broadcast payload, and anti-slop/no-unknown-parameters (error) bans spelling that parameter as `unknown`.
-  receive: async <Value>(value: Value, playerPreferenceUserId?: string) => {
+  receive: async (value: unknown, playerPreferenceUserId?: string) => {
     const intent = Schema.decodeUnknownSync(remotePlaybackIntentSchema)(value)
     await open({ ...intent, playerPreferenceUserId })
   },

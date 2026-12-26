@@ -18,10 +18,10 @@ export interface PaginateUpstreamOptions {
 
 export const paginateUpstream = async <Page, Node>(
   fetchPage: (token: string) => Promise<UpstreamPage<Page>>,
-  toNodes: (page: Page) => readonly Node[],
+  toNodes: (page: Page) => ReadonlyArray<Node>,
   options: PaginateUpstreamOptions
-): Promise<Node[]> => {
-  const nodes: Node[] = []
+): Promise<Array<Node>> => {
+  const nodes: Array<Node> = []
   const seenTokens = new Set<string>()
   const startedAtMs = options.startedAtMs ?? Date.now()
   const now = options.now ?? Date.now

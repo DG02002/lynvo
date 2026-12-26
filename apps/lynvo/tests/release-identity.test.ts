@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import { buildReleaseIdentity } from "../workers/release-identity"
+import { testBindings } from "./support/bindings"
 
 describe("buildReleaseIdentity", () => {
   it("prefers explicit release bindings over version metadata", () => {
     // SAFETY: buildReleaseIdentity only reads the release metadata fields supplied below.
-    const env = {
+    const env = testBindings({
       COMMIT_HASH: "explicit-commit",
       SERVICE_VERSION: "9.9.9",
       CF_VERSION_METADATA: {
@@ -13,7 +14,7 @@ describe("buildReleaseIdentity", () => {
         tag: "metadata-commit",
         timestamp: "2026-08-18T00:00:00.000Z",
       },
-    } as Env
+    })
 
     const identity = buildReleaseIdentity(env, "2026-08-18T00:00:00.000Z")
     expect(identity.commitHash).toBe("explicit-commit")

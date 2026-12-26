@@ -32,7 +32,6 @@ describe("node identity", () => {
   it.each(nodeIdentities)("accepts $label for resolvable nodes", (identity) => {
     const result = Schema.decodeUnknownResult(resolvableNodeSchema)({
       kind: "resolvable",
-      label: "Resolvable node",
       ...identity,
     })
 
@@ -50,7 +49,6 @@ describe("node identity", () => {
   it("rejects resolvable nodes without an identity", () => {
     const result = Schema.decodeUnknownResult(resolvableNodeSchema)({
       kind: "resolvable",
-      label: "Resolvable node",
     })
 
     expect(Result.isFailure(result)).toBe(true)

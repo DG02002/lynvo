@@ -35,10 +35,8 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { copyLinkWithFeedback } from "~/lib/clipboard-events"
-import {
-  openInSpecificPlayerForHandoff,
-  type PlayerDefinition,
-} from "~/lib/player-utils"
+import { openInSpecificPlayerForHandoff } from "~/lib/player-utils"
+import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
@@ -50,7 +48,7 @@ import {
 } from "./use-resolvable-container-state"
 
 interface ResolvedMirrorRowsProps {
-  readonly mirrors: readonly ExtractedLink[]
+  readonly mirrors: ReadonlyArray<ExtractedLink>
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
   readonly actions: LinkItemActions
@@ -100,7 +98,7 @@ const resolveUnresolvedMirror = async (
   actions: LinkItemActions,
   itemUrl: string,
   mirrorTarget: string
-): Promise<ExtractedLink[]> => {
+): Promise<Array<ExtractedLink>> => {
   const links = await actions.expandMirror(itemUrl, mirrorTarget, {
     throwOnError: true,
   })
@@ -138,33 +136,31 @@ const ResolvedMirrorRow = ({
 }: ResolvedMirrorRowProps) => {
   const mirrorTarget = getMediaNodeTarget(mirror)
   const isUnresolved = isMirrorResolvableMediaNode(mirror)
-  const [nestedMirrors, setNestedMirrors] = useState<
-    readonly ExtractedLink[] | null
-  >(null)
+  const [nestedMirrors, setNestedMirrors] =
+    useState<ReadonlyArray<ExtractedLink> | null>(null)
   const [isResolving, setIsResolving] = useState(false)
   const isResolvingRef = useRef(false)
 
-  const resolveMirrorLinks = async (): Promise<
-    readonly ExtractedLink[] | null
-  > => {
-    if (isResolvingRef.current) {
-      return null
+  const resolveMirrorLinks =
+    async (): Promise<ReadonlyArray<ExtractedLink> | null> => {
+      if (isResolvingRef.current) {
+        return null
+      }
+      isResolvingRef.current = true
+      setIsResolving(true)
+      try {
+        return await resolveUnresolvedMirror(actions, itemUrl, mirrorTarget)
+      } catch (error) {
+        showErrorToast({
+          title: "Couldn’t open the link",
+          description: error instanceof Error ? error.message : undefined,
+        })
+        return null
+      } finally {
+        isResolvingRef.current = false
+        setIsResolving(false)
+      }
     }
-    isResolvingRef.current = true
-    setIsResolving(true)
-    try {
-      return await resolveUnresolvedMirror(actions, itemUrl, mirrorTarget)
-    } catch (error) {
-      showErrorToast({
-        title: "Couldn’t open the link",
-        description: error instanceof Error ? error.message : undefined,
-      })
-      return null
-    } finally {
-      isResolvingRef.current = false
-      setIsResolving(false)
-    }
-  }
 
   // A single playable result is opened directly. Any other result set is shown
   // as child rows so the user chooses which link to open.

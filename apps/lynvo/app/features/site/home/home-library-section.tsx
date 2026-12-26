@@ -26,8 +26,8 @@ import { SaveDateGroupSection } from "~/components/save-list/save-date-group-hea
 import {
   getFolderIcon,
   getFolderVisualState,
-  type FolderLevel,
 } from "~/components/save-list/save-list-browser-model"
+import type { FolderLevel } from "~/components/save-list/save-list-browser-model"
 import {
   FINDER_FOLDER_CONTENT_GRID_CLASS,
   SAVE_LIST_BROWSER_LAYOUT_CLASS,
@@ -93,7 +93,7 @@ const LIBRARY_DEMO_STEP_DURATIONS_MS = [
 
 // Which element the cursor points at for each step. Null hides the cursor
 // target and lets the cursor fade out.
-const LIBRARY_DEMO_CURSOR_TARGETS: readonly (string | null)[] = [
+const LIBRARY_DEMO_CURSOR_TARGETS: ReadonlyArray<string | null> = [
   null,
   "link-input",
   "link-input",
@@ -123,7 +123,7 @@ interface LibraryDemoPoster {
 
 // Artwork is cropped from the bundled Gallery screenshot so the demo never
 // requests external artwork.
-const LIBRARY_DEMO_POSTERS: readonly LibraryDemoPoster[] = [
+const LIBRARY_DEMO_POSTERS: ReadonlyArray<LibraryDemoPoster> = [
   {
     id: "schindlers-list",
     title: "Schindler's List (1993)",
@@ -410,7 +410,7 @@ const createLibraryDemoPlayable = (
 
 const getLibraryDemoSeasonLinks = (
   isEpisodeOpened: boolean
-): ExtractedLink[] => [
+): Array<ExtractedLink> => [
   {
     nodeKey: LIBRARY_DEMO_SEASON_FOLDER_ID,
     label: LIBRARY_DEMO_SEASON_FOLDER_LABEL,
@@ -492,7 +492,7 @@ const LibraryDemoFolder = ({
 }: LibraryDemoFolderProps) => {
   const seasonLinks = getLibraryDemoSeasonLinks(isEpisodeFolderSelected)
   const sortedRootLinks = sortMediaNodes(seasonLinks)
-  const folderPath: FolderLevel[] = isEpisodeFolderSelected
+  const folderPath: Array<FolderLevel> = isEpisodeFolderSelected
     ? [
         {
           id: LIBRARY_DEMO_SEASON_FOLDER_ID,
@@ -600,10 +600,10 @@ const LibraryDemoFolder = ({
   )
 }
 
-const LIBRARY_DEMO_DIALOG_LINKS: ExtractedLink[] = LIBRARY_DEMO_EPISODES.map(
-  ({ id, label, size }) =>
+const LIBRARY_DEMO_DIALOG_LINKS: Array<ExtractedLink> =
+  LIBRARY_DEMO_EPISODES.map(({ id, label, size }) =>
     createLibraryDemoPlayable(`dialog-${id}`, label, size)
-)
+  )
 
 const LIBRARY_DEMO_DIALOG_SELECTED_IDS = new Set<string>(
   LIBRARY_DEMO_EPISODES.map(({ id }) => `dialog-${id}`)

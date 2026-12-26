@@ -1,16 +1,13 @@
 import { Context, Effect, Layer } from "effect"
 
 import { SEALED_RECORD_KEY_VERSION } from "~/lib/security/constants"
-import {
-  sealRecord,
-  unsealRecord,
-  type SealedRecord,
-} from "~/lib/security/sealed-record"
+import { sealRecord, unsealRecord } from "~/lib/security/sealed-record"
+import type { SealedRecord } from "~/lib/security/sealed-record"
 
 import { CredentialVaultError } from "../errors"
 import { CloudflareEnv } from "./cloudflare-env"
 
-interface EncryptedPluginCredential extends SealedRecord {}
+type EncryptedPluginCredential = SealedRecord
 
 export interface PluginCredentialContext {
   readonly userId: string

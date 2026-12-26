@@ -26,7 +26,7 @@ describe("identity synchronization", () => {
     const statusResponse = new Promise<Response>((resolve) => {
       resolveStatus = resolve
     })
-    const fetchMock = vi.fn(() => statusResponse)
+    const fetchMock = vi.fn((_input: string | URL) => statusResponse)
     vi.stubGlobal("fetch", fetchMock)
 
     render(
@@ -34,7 +34,9 @@ describe("identity synchronization", () => {
         user={{ id: "rendered-user", sessionId: "rendered-session" }}
       >
         {(ensureIdentityIsSafe) => (
-          <button onClick={ensureIdentityIsSafe}>Validate</button>
+          <button type="button" onClick={() => void ensureIdentityIsSafe()}>
+            Validate
+          </button>
         )}
       </IdentitySynchronizer>
     )

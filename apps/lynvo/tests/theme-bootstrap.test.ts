@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { getThemeFromCookieHeader, THEME_BOOTSTRAP_SCRIPT } from "~/lib/theme"
 
+import { runBootstrap } from "./support/bootstrap"
+
 const runThemeBootstrap = ({
   storedTheme,
   prefersDark,
@@ -26,7 +28,7 @@ const runThemeBootstrap = ({
 
   vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: prefersDark }))
 
-  window.eval(THEME_BOOTSTRAP_SCRIPT)
+  runBootstrap(THEME_BOOTSTRAP_SCRIPT)
 }
 
 describe("theme bootstrap", () => {

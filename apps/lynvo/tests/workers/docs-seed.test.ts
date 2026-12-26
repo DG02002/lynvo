@@ -9,15 +9,15 @@ import { linkMetadataSchema } from "../../app/features/links/storage-schemas"
 import type {
   ExtractedLink,
   LinkMetadata,
-  LinkViewItem,
+  SavedLinkListItem,
 } from "../../app/features/links/types"
 import { getSaveDateGroupLabel } from "../../app/lib/save-date-groups"
 import { SeedApiClient, seedDocsLinks } from "../../scripts/seed"
 import { MediaArtworkResponseSchema } from "../../shared/api-contracts"
-import app from "../../workers/app"
+import { dispatchRequest } from "./request"
 
 const SEED_TIME = Date.now()
-const DAY_MS = 24 * 60 * 60 * 1_000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 interface SavedLinkSnapshot {
   readonly id: string
@@ -30,7 +30,7 @@ interface SavedLinkSnapshot {
 }
 
 interface LinksResponse {
-  readonly links: readonly SavedLinkSnapshot[]
+  readonly links: ReadonlyArray<SavedLinkSnapshot>
 }
 
 const LinksResponseSchema = Schema.Struct({
@@ -50,8 +50,9 @@ const LinksResponseSchema = Schema.Struct({
 const readMetadata = (savedLink: SavedLinkSnapshot): LinkMetadata =>
   Schema.decodeUnknownSync(linkMetadataSchema)(JSON.parse(savedLink.metaJson))
 
-const toLinkViewItem = (savedLink: SavedLinkSnapshot): LinkViewItem => {
-  const item: LinkViewItem = {
+const toLinkViewItem = (savedLink: SavedLinkSnapshot): SavedLinkListItem => {
+  const item: SavedLinkListItem = {
+    kind: "saved",
     id: savedLink.id,
     url: savedLink.url,
     timestamp: savedLink.createdAt,
@@ -64,7 +65,7 @@ const toLinkViewItem = (savedLink: SavedLinkSnapshot): LinkViewItem => {
 }
 
 const findMediaNode = (
-  nodes: readonly ExtractedLink[] | undefined,
+  nodes: ReadonlyArray<ExtractedLink> | undefined,
   label: string
 ): ExtractedLink | undefined => nodes?.find((node) => node.label === label)
 
@@ -82,7 +83,7 @@ const createApi = (overrides: Partial<Env> = {}): SeedApiClient => {
     ...overrides,
   } as Env
   const fetchFromWorker: typeof fetch = async (input, init) =>
-    await app.fetch(new Request(input, init), environment)
+    await dispatchRequest(new Request(input, init), environment)
 
   return new SeedApiClient("http://localhost:5173", fetchFromWorker)
 }
@@ -138,6 +139,9 @@ describe("docs seed CLI Saved link fixtures", () => {
     // (the list is newest-first) wins for each title.
     const dateByTitle = new Map<string, number>()
     for (const link of snapshot.links) {
+      if (link.title === null) {
+        continue
+      }
       if (!dateByTitle.has(link.title)) {
         dateByTitle.set(link.title, link.createdAt)
       }
@@ -403,7 +407,7 @@ describe("docs seed CLI Saved link fixtures", () => {
     expect(severanceNode).toMatchObject({
       label:
         "Severance (2022) - S02E03 - Who Is Alive? - 2160p Blu-ray HEVC HDR10.mkv",
-      expiry: SEED_TIME + 3 * DAY_MS + 5 * 60 * 60 * 1_000 + 30 * 60 * 1_000,
+      expiry: SEED_TIME + 3 * DAY_MS + 5 * 60 * 60 * 1000 + 30 * 60 * 1000,
     })
     expect(formatPlayableValidity(severanceNode?.expiry ?? 0, SEED_TIME)).toBe(
       "Link valid for 3d 5h"
@@ -424,7 +428,7 @@ describe("docs seed CLI Saved link fixtures", () => {
         JSON.stringify({
           results: [
             {
-              id: 987654,
+              id: 987_654,
               title: "Lynvo docs seeded poster test",
               release_date: "2026-01-01",
               poster_path: "/docs-seed-poster-test.jpg",

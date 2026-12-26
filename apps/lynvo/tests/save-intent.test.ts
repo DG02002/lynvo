@@ -125,8 +125,13 @@ describe("save intent", () => {
   })
 
   it("returns an update outcome for an existing saved link", async () => {
-    const selectedLinks: ExtractedLink[] = [
-      { id: "episode-one", label: "Episode One", url: "https://example.com/1" },
+    const selectedLinks: Array<ExtractedLink> = [
+      {
+        id: "episode-one",
+        mediaNodeKind: "playable",
+        label: "Episode One",
+        url: "https://example.com/1",
+      },
     ]
     const addLink = vi.fn()
 

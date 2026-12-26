@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { ExtractedLink } from "../../app/features/links/types"
 import { ExtractionError } from "../../app/lib/effect/errors"
-import * as runtimeModule from "../../app/lib/effect/runtime"
+import { testBindings } from "../support/bindings"
+const runtimeModule = await import("../../app/lib/effect/runtime")
 import { ExtractionService } from "../../app/lib/effect/services/extraction-service"
 import type { ExtractionServiceContract } from "../../app/lib/effect/services/extraction-types"
 import {
@@ -83,12 +84,15 @@ const withExtraction = async <Result>(
 
 const processWithExtraction = (
   linkId: string,
-  realtime: DurableObjectNamespace,
+  realtime: ReturnType<typeof createDataChangedRecorder>["realtime"],
   extract: ExtractionServiceContract["extract"]
 ) =>
   withExtraction(extract, () => {
     // SAFETY: This test uses Miniflare D1 and records the runner's realtime messages.
-    const testEnvironment = { ...env, USER_REALTIME_ROOM: realtime } as Env
+    const testEnvironment = testBindings({
+      ...env,
+      USER_REALTIME_ROOM: realtime,
+    })
     return processSavedLinkExtraction(testEnvironment, env.DB, linkId)
   })
 
@@ -276,8 +280,7 @@ describe("link extraction runner", () => {
     const user = await createUser()
     const queued = await enqueueLink(user.id)
     const recorder = createDataChangedRecorder()
-    const extractionError = {
-      _tag: "ExtractionError",
+    const extractionError = new ExtractionError({
       message: "AUTH_REQUIRED",
       url: queued.url,
       detail: "The index needs sign-in.",
@@ -288,7 +291,7 @@ describe("link extraction runner", () => {
         sourceName: "Example Drive Index",
         sourceCredentialKind: "http-basic",
       },
-    }
+    })
 
     await processWithExtraction(queued.id, recorder.realtime, () =>
       Effect.fail(extractionError)
@@ -301,7 +304,9 @@ describe("link extraction runner", () => {
     )
     const [savedLink] = snapshot.results
     expect(savedLink?.extractionState).toBe("failed")
-    const metadata = JSON.parse(savedLink?.metaJson ?? "{}")
+    const metadata: { source: object; debugLog: Array<object> } = JSON.parse(
+      savedLink?.metaJson ?? "{}"
+    )
     expect(metadata.source).toMatchObject({
       pluginServerId: "lynvo-plugin-server",
       pluginId: "example-drive-index",
@@ -352,10 +357,10 @@ describe("link extraction runner", () => {
       expect(requeuedRow?.extraction_state).toBe("queued")
       expect(requeuedRow?.extraction_attempts).toBe(1)
       expect(requeuedRow?.extraction_available_at).toBe(
-        clock.current() + LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1_000
+        clock.current() + LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1000
       )
 
-      clock.advance(LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1_000)
+      clock.advance(LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1000)
       await expect(
         processWithExtraction(queued.id, recorder.realtime, extract)
       ).resolves.toBe(true)
@@ -405,7 +410,7 @@ describe("link extraction runner", () => {
         await expect(
           processWithExtraction(queued.id, recorder.realtime, extract)
         ).resolves.toBe(true)
-        clock.advance(LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1_000)
+        clock.advance(LINK_EXTRACTION_TRANSIENT_RETRY_SECONDS * 1000)
       }
     } finally {
       clock.restore()
@@ -483,7 +488,10 @@ describe("link extraction runner", () => {
             createFileLink("Agent.Kim.Reactivated.S01E01.1080p.WEB-DL.mkv"),
             createFileLink("Agent.Kim.Reactivated.S01E02.1080p.WEB-DL.mkv"),
           ],
-          meta: { pluginId: "bhadoo-google-drive-index" },
+          meta: {
+            schemaVersion: 3 as const,
+            pluginId: "bhadoo-google-drive-index",
+          },
         })
       )
     ).resolves.toBe(true)
@@ -502,7 +510,10 @@ describe("link extraction runner", () => {
     const extractUnnamedFolder = () =>
       Effect.succeed({
         links: [createFileLink("cover.jpg")],
-        meta: { pluginId: "bhadoo-google-drive-index" },
+        meta: {
+          schemaVersion: 3 as const,
+          pluginId: "bhadoo-google-drive-index",
+        },
       })
     const first = await enqueueLink(
       user.id,

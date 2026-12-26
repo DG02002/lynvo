@@ -1,6 +1,6 @@
 import { ArrowRight02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { HOME_DEMO_CLIPBOARD_URL } from "~/features/site/home/home-demo-constants"
@@ -100,19 +100,17 @@ export function ClipboardPermissionDialog({
         <svg
           // A pointer glyph renders white fill on a black outline, like an OS
           // cursor, regardless of theme.
-          // oxlint-disable shadcn/no-raw-colors -- OS cursor glyph colors, not a theme color
           viewBox="0 0 28 28"
           className={`absolute z-10 size-6 drop-shadow-cursor transition-position-opacity duration-700 ease-out motion-reduce:hidden ${getClipboardCursorClassName(step)}`}
         >
           <path
             d="M5 3.5 22.1 17l-8.4 1.2-4.6 7.1L5 3.5Z"
-            fill="white"
-            stroke="black"
+            fill="var(--color-mark-white)"
+            stroke="var(--color-mark-black)"
             strokeWidth="1.6"
             strokeLinejoin="round"
           />
         </svg>
-        {/* oxlint-enable shadcn/no-raw-colors */}
       </div>
 
       <ClipboardAccessIcon className="mt-6 size-12" />
@@ -129,7 +127,7 @@ export function ClipboardPermissionDialog({
       confirmLabel="Allow clipboard access"
       cancelLabel="Not now"
       pending={isAllowing}
-      onConfirm={handleAllow}
+      onConfirm={() => void handleAllow()}
     />
   )
 }

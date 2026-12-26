@@ -10,12 +10,8 @@ import {
   UserCircleIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  NavLink,
-  Outlet,
-  useLoaderData,
-  type LoaderFunctionArgs,
-} from "react-router"
+import { NavLink, Outlet, useLoaderData } from "react-router"
+import type { LoaderFunctionArgs } from "react-router"
 
 import type { SettingsOutletContext } from "~/features/site/settings/settings-route"
 import {
@@ -38,8 +34,10 @@ export function meta() {
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
   const sessionResult = await getUserSession(request, getServerEnv(context))
-  requireUserOrRedirect(sessionResult, new URL(request.url).pathname)
-  const user = sessionResult.user!
+  const user = requireUserOrRedirect(
+    sessionResult,
+    new URL(request.url).pathname
+  )
   return responseWithSession({
     responseData: {
       user: {

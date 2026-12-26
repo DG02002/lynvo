@@ -47,7 +47,7 @@ import { useSaveListSession } from "./save-list-session"
 import { SaveListEmptyState, SaveListLoadingState } from "./save-list-state"
 
 interface SaveListBrowserProps {
-  items: LinkListItem[]
+  items: Array<LinkListItem>
   selectedItemUrl: string | null
   onSelectedItemUrlChange: (url: string | null) => void
 }

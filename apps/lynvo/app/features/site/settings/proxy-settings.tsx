@@ -6,7 +6,7 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 import { Link } from "react-router"
 
 import { ScrapeDoMark } from "~/components/brand-marks"
@@ -135,7 +135,9 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
                   serverOperations[`proxy-toggle:${pluginServer.id}`]
                     ?.status === "pending"
                 }
-                onToggleProxy={handleTogglePluginServerProxy}
+                onToggleProxy={(id, enabled) =>
+                  void handleTogglePluginServerProxy(id, enabled)
+                }
               />
             ))}
           </SettingsList>
@@ -463,7 +465,6 @@ const ProxyKeyDialog = ({
           autoCorrect="off"
           autoComplete="new-password"
           required
-          autoFocus
         />
       </FormDialogContent>
     </Dialog>

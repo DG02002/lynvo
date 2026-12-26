@@ -13,7 +13,7 @@ type PendingOpeningReset = {
 
 export interface SelectionDialogState {
   open: boolean
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   meta: MetaData
   originalUrl: string
   existingItemId?: string
@@ -114,31 +114,20 @@ export const useOpeningState = () => {
 export const useExtractingItems = () => {
   const [extractingItems, setExtractingItems] = useState<Set<string>>(new Set())
 
-  const addExtractingItem = useCallback((itemKey: string) => {
-    setExtractingItems((prev) => new Set(prev).add(itemKey))
-  }, [])
-
-  const removeExtractingItem = useCallback((itemKey: string) => {
-    setExtractingItems((prev) => {
-      const next = new Set(prev)
-      next.delete(itemKey)
-      return next
-    })
-  }, [])
-
   const runWithExtractingItem = useCallback(
     async <T>(itemKey: string, task: () => Promise<T>) => {
-      addExtractingItem(itemKey)
+      setExtractingItems((prev) => new Set(prev).add(itemKey))
       try {
         return await task()
       } finally {
-        removeExtractingItem(itemKey)
+        setExtractingItems((prev) => {
+          const next = new Set(prev)
+          next.delete(itemKey)
+          return next
+        })
       }
     },
-    // Both helpers are stable []-deps memoizations; exhaustive-deps requires
-    // them listed, which memo-dependencies reports as extra.
-    // oxlint-disable-next-line react/memo-dependencies
-    [addExtractingItem, removeExtractingItem]
+    []
   )
 
   return {

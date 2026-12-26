@@ -178,8 +178,8 @@ const getMatchingText = (filename: string): string =>
     )
   )
 
-const getAllYearMatches = (value: string): YearMatch[] => {
-  const matches: YearMatch[] = []
+const getAllYearMatches = (value: string): Array<YearMatch> => {
+  const matches: Array<YearMatch> = []
   YEAR_PATTERN.lastIndex = 0
   for (
     let match = YEAR_PATTERN.exec(value);

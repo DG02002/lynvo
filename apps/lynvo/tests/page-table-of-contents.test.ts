@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import {
   buildOutlineRail,
   getScrollAdjustment,
-  type OutlineRailRow,
 } from "~/components/page-table-of-contents-utils"
+import type { OutlineRailRow } from "~/components/page-table-of-contents-utils"
 
 describe("documentation outline scrolling", () => {
   it("scrolls down when the active item falls below the visible outline", () => {

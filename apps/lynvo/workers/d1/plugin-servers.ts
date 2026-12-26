@@ -19,20 +19,19 @@ import {
   requireReadyPluginServerRow,
   requireOwnedPluginServerRow,
 } from "./plugin-server-ownership"
-import {
-  PLUGIN_CREDENTIAL_COLUMNS,
-  PLUGIN_DOMAIN_COLUMNS,
-  type PluginCredentialRow,
-  type PluginDomainRow,
-  type PluginServerRow,
+import { PLUGIN_CREDENTIAL_COLUMNS, PLUGIN_DOMAIN_COLUMNS } from "./rows"
+import type {
+  PluginCredentialRow,
+  PluginDomainRow,
+  PluginServerRow,
 } from "./rows"
 import {
   applyStorageMutation,
   byteLength,
   ensureStorageLedger,
   withAppliedMutation,
-  type StorageLedgerPreparation,
 } from "./storage-ledger"
+import type { StorageLedgerPreparation } from "./storage-ledger"
 
 interface PluginServerRecord {
   id: string
@@ -104,7 +103,7 @@ interface BuildServerMutationStatementsInput {
   readonly database: D1Database
   readonly preparation: StorageLedgerPreparation
   readonly pluginServerId: string
-  readonly columns: readonly PluginServerUpdateColumn[]
+  readonly columns: ReadonlyArray<PluginServerUpdateColumn>
   readonly currentRow: PluginServerRow
   readonly nextRow: PluginServerRow
   readonly now: number
@@ -118,7 +117,7 @@ const buildServerMutationStatements = ({
   currentRow,
   nextRow,
   now,
-}: BuildServerMutationStatementsInput): D1PreparedStatement[] => {
+}: BuildServerMutationStatementsInput): Array<D1PreparedStatement> => {
   const ledgerMutation = applyStorageMutation({
     database,
     preparation,
@@ -178,12 +177,12 @@ const toPublicPluginServer = (
 export const listPluginServers = async (
   database: D1Database,
   userId: string
-): Promise<PublicPluginServerRecord[]> => {
+): Promise<Array<PublicPluginServerRecord>> => {
   const { results } = await database
     .prepare(`${PLUGIN_SERVER_SELECT} WHERE user_id = ?1`)
     .bind(userId)
     .all<PluginServerRow>()
-  const pluginServers: PublicPluginServerRecord[] = []
+  const pluginServers: Array<PublicPluginServerRecord> = []
   for (const row of results) {
     if (row.credential_status === "ready") {
       pluginServers.push(toPublicPluginServer(mapPluginServerRow(row)))
@@ -202,7 +201,7 @@ export interface ServicePluginServerRecord extends PublicPluginServerRecord {
 export const listReadyPluginServersForService = async (
   database: D1Database,
   userId: string
-): Promise<ServicePluginServerRecord[]> => {
+): Promise<Array<ServicePluginServerRecord>> => {
   const { results } = await database
     .prepare(`${PLUGIN_SERVER_SELECT} WHERE user_id = ?1`)
     .bind(userId)
@@ -237,14 +236,14 @@ export interface BeginRegistrationResult {
 interface ExpiredPluginServerCleanupInput {
   database: D1Database
   preparation: StorageLedgerPreparation
-  rows: readonly PluginServerRow[]
+  rows: ReadonlyArray<PluginServerRow>
   now: number
 }
 
 interface ExpiredPluginServerCleanup {
   preparation: StorageLedgerPreparation
-  cleanupStatements: D1PreparedStatement[]
-  activeRows: PluginServerRow[]
+  cleanupStatements: Array<D1PreparedStatement>
+  activeRows: Array<PluginServerRow>
 }
 
 const collectExpiredPluginServerCleanup = ({
@@ -253,8 +252,8 @@ const collectExpiredPluginServerCleanup = ({
   rows,
   now,
 }: ExpiredPluginServerCleanupInput): ExpiredPluginServerCleanup => {
-  const cleanupStatements: D1PreparedStatement[] = []
-  const activeRows: PluginServerRow[] = []
+  const cleanupStatements: Array<D1PreparedStatement> = []
+  const activeRows: Array<PluginServerRow> = []
   for (const row of rows) {
     if (
       row.credential_status !== "ready" &&
@@ -272,8 +271,8 @@ const collectExpiredPluginServerCleanup = ({
         },
         now,
       })
-      cleanupStatements.push(...ledgerMutation.statements)
       cleanupStatements.push(
+        ...ledgerMutation.statements,
         database
           .prepare("DELETE FROM user_plugin_servers WHERE id = ?1")
           .bind(row.id)
@@ -595,7 +594,7 @@ export const expireStalePluginServerRegistrations = async (
   const writes = await Promise.all(
     [...rowsByUserId].map(async ([userId, userRows]) => {
       const preparation = await ensureStorageLedger(database, userId, now)
-      const statements: D1PreparedStatement[] = []
+      const statements: Array<D1PreparedStatement> = []
       for (const row of userRows) {
         statements.push(...preparation.statements)
         const ledgerMutation = applyStorageMutation({
@@ -853,7 +852,7 @@ export const deletePluginServerById = async (
     ])
   )
   let preparation = initialPreparation
-  const statements: D1PreparedStatement[] = [...preparation.statements]
+  const statements: Array<D1PreparedStatement> = [...preparation.statements]
   for (const domainRow of domainRows) {
     const deletion = buildPluginDomainDeletion(database, {
       domainRow,

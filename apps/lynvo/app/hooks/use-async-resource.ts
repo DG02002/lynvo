@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 export interface AsyncResource<Result> {
   readonly data: Result | undefined
@@ -25,8 +25,8 @@ interface AsyncResourceCacheEntry {
 
 const asyncResourceCache = new Map<string, AsyncResourceCacheEntry>()
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Result is pinned explicitly by callers (getCacheEntry<Result>) to type the cached data; it cannot be inferred from the opaque cacheKey parameter.
 const getCacheEntry = <Result>(
+  _loader: () => Promise<Result>,
   cacheKey: string | undefined
 ): (AsyncResourceCacheEntry & { readonly data: Result }) | undefined => {
   if (!cacheKey) {
@@ -57,25 +57,60 @@ export const clearAsyncResourceCacheWhere = (
   }
 }
 
-export const useAsyncResource = <Result>(
+const useResourceState = <Result>(
   load: () => Promise<Result>,
-  dependencies: readonly unknown[] = [],
-  options: AsyncResourceOptions = {}
-): AsyncResource<Result> => {
-  const { cacheKey, cacheTtlMs = DEFAULT_CACHE_TTL_MS } = options
-  const initialCacheEntry = getCacheEntry<Result>(cacheKey)
+  cacheKey: string | undefined,
+  dependencies: ReadonlyArray<unknown>
+) => {
+  const initialCacheEntry = getCacheEntry(load, cacheKey)
   const [data, setData] = useState<Result | undefined>(initialCacheEntry?.data)
   const [isLoading, setIsLoading] = useState(!initialCacheEntry)
   const [error, setError] = useState<unknown>(undefined)
+  const [resource, setResource] = useState({ cacheKey, dependencies })
+  const dependencySignal = resource.dependencies
+  if (
+    cacheKey !== resource.cacheKey ||
+    dependencies.length !== dependencySignal.length ||
+    dependencies.some(
+      (value, index) => !Object.is(value, dependencySignal[index])
+    )
+  ) {
+    setResource({ cacheKey, dependencies })
+    setData(initialCacheEntry?.data)
+    setIsLoading(!initialCacheEntry)
+    setError(undefined)
+  }
+
+  return {
+    data,
+    setData,
+    isLoading,
+    setIsLoading,
+    error,
+    setError,
+    dependencySignal,
+  }
+}
+
+export const useAsyncResource = <Result>(
+  load: () => Promise<Result>,
+  dependencies: ReadonlyArray<unknown> = [],
+  options: AsyncResourceOptions = {}
+): AsyncResource<Result> => {
+  const { cacheKey, cacheTtlMs = DEFAULT_CACHE_TTL_MS } = options
+  const {
+    data,
+    setData,
+    isLoading,
+    setIsLoading,
+    error,
+    setError,
+    dependencySignal,
+  } = useResourceState(load, cacheKey, dependencies)
   const loadReference = useRef(load)
   const isMountedReference = useRef(false)
   const loadSequenceReference = useRef(0)
   const previousDependencySignal = useRef<object | undefined>(undefined)
-  // The dependency array is this hook's public parameter, so it cannot be an
-  // array literal at this call site.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
-  const dependencySignal = useMemo(() => ({}), dependencies)
-
   useEffect(() => {
     loadReference.current = load
   }, [load])
@@ -134,7 +169,7 @@ export const useAsyncResource = <Result>(
       setData(nextData)
       setError(undefined)
     },
-    [cacheKey]
+    [cacheKey, setData, setIsLoading, setError]
   )
 
   const reload = useCallback(
@@ -151,21 +186,10 @@ export const useAsyncResource = <Result>(
       previousDependencySignal.current !== undefined &&
       previousDependencySignal.current !== dependencySignal
     previousDependencySignal.current = dependencySignal
-    const cachedEntry = getCacheEntry<Result>(cacheKey)
+    const cachedEntry = cacheKey ? asyncResourceCache.get(cacheKey) : undefined
     const hasFreshCache =
       cachedEntry !== undefined &&
       Date.now() - cachedEntry.cachedAt < cacheTtlMs
-
-    if (cachedEntry) {
-      // A cache-key change must replace the previous resource's data.
-      // oxlint-disable-next-line react/set-state-in-effect
-      setData(cachedEntry.data)
-      setIsLoading(false)
-    } else {
-      setData(undefined)
-      setIsLoading(true)
-    }
-    setError(undefined)
 
     if (!(hasFreshCache && !dependenciesChanged)) {
       runLoad({ logError: true }).catch(() => undefined)
@@ -180,7 +204,7 @@ export const useAsyncResource = <Result>(
       return undefined
     }
     const intervalId = window.setInterval(() => {
-      runLoad().catch((loadError) => console.error(loadError))
+      runLoad().catch((loadError: unknown) => console.error(loadError))
     }, options.pollIntervalMs)
     return () => {
       window.clearInterval(intervalId)

@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState } from "react"
+import type { ReactNode } from "react"
 import { useLocation } from "react-router"
 
 import { AddPluginDomainAlertDialog } from "~/components/links/add-plugin-domain-alert-dialog"
@@ -17,7 +18,8 @@ import { LinkSelectionDialog } from "~/components/send-link/link-selection-dialo
 import type { GalleryGroup } from "~/features/links/media-artwork"
 import type { LinkViewItem, SavedLinkListItem } from "~/features/links/types"
 import { useLinkActions } from "~/features/links/use-link-actions"
-import { useLinks, type InitialSnapshotMeta } from "~/features/links/use-links"
+import { useLinks } from "~/features/links/use-links"
+import type { InitialSnapshotMeta } from "~/features/links/use-links"
 import { useIsTvBroAndroidTv } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
@@ -26,7 +28,7 @@ import { SaveListSessionProvider } from "./save-list/save-list-session"
 
 declare global {
   interface SaveListProps {
-    readonly initialItems?: LinkViewItem[]
+    readonly initialItems?: Array<LinkViewItem>
     readonly initialSnapshotMeta?: InitialSnapshotMeta
   }
 }
@@ -36,8 +38,8 @@ interface SaveListContentOptions {
   readonly openGalleryGroup: GalleryGroup | undefined
   readonly isGalleryMediaView: boolean
   readonly isFolderRoute: boolean
-  readonly galleryGroups: readonly GalleryGroup[] | undefined
-  readonly links: SavedLinkListItem[]
+  readonly galleryGroups: ReadonlyArray<GalleryGroup> | undefined
+  readonly links: Array<SavedLinkListItem>
   readonly selectedItemUrl: string | null
   readonly openSavedFolder: (itemUrl: string) => void
   readonly closeSavedFolder: () => void
@@ -176,7 +178,7 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
           <LinkInputSection
             url={input.url}
             setUrl={input.setUrl}
-            onSave={input.handleSave}
+            onSave={(url) => void input.handleSave(url)}
             isSaving={isSaving}
             extractionPreview={input.extractionPreview}
             error={input.error}
@@ -214,7 +216,9 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
         open={selectionDialog.state.open}
         onOpenChange={selectionDialog.setOpen}
         links={selectionDialog.state.links}
-        onConfirm={selectionDialog.confirmSelection}
+        onConfirm={(selected) =>
+          void selectionDialog.confirmSelection(selected)
+        }
         onExpandFolder={selectionDialog.expandFolder}
         pluginIcon={selectionDialog.display.pluginIcon}
         pluginName={selectionDialog.display.pluginName}
@@ -224,7 +228,7 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
       <AddPluginDomainAlertDialog
         suggestion={pluginDomainDialog.suggestion}
         isAdding={pluginDomainDialog.isAdding}
-        onAdd={pluginDomainDialog.add}
+        onAdd={(credentials) => void pluginDomainDialog.add(credentials)}
         onDismiss={pluginDomainDialog.dismiss}
       />
     </div>

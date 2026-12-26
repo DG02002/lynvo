@@ -15,11 +15,8 @@ import {
 } from "../constants"
 import { requestApiError } from "../request-api-error"
 import { getClientIp } from "../request-client-ip"
-import {
-  addRequestContext,
-  recordRateLimitResult,
-  type RequestLoggingEnvironment,
-} from "../request-logging"
+import { addRequestContext, recordRateLimitResult } from "../request-logging"
+import type { RequestLoggingEnvironment } from "../request-logging"
 import { isSameOriginRequest } from "../same-origin"
 import { getD1Database } from "./db"
 import {
@@ -36,9 +33,8 @@ import {
   parseVerifiedGoogleProfile,
   readGoogleCallbackRequest,
   readGoogleStateCookie,
-  type GoogleOAuthCredentials,
-  type GoogleProfile,
 } from "./google-auth"
+import type { GoogleOAuthCredentials, GoogleProfile } from "./google-auth"
 import {
   createD1SessionCookie,
   createSession,

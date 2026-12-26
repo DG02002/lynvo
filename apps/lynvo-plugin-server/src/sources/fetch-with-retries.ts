@@ -13,7 +13,7 @@ import {
 
 export const DEFAULT_SOURCE_RETRY_POLICY: PluginRetryPolicy = {
   maxRetries: 2,
-  delayMs: 2_000,
+  delayMs: 2000,
 }
 
 export interface FetchWithSourceRetriesOptions extends Partial<SourceRequestContext> {

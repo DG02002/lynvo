@@ -19,7 +19,7 @@ describe("Plugin settings interactions", () => {
   })
 
   it("clears a Plugin Domain draft only after confirmed success", async () => {
-    const submitted: unknown[] = []
+    const submitted: Array<unknown> = []
     const commands: Partial<PluginSettingsCommands> = {
       createDomain: async (input) => {
         submitted.push(input)
@@ -95,6 +95,9 @@ describe("Plugin settings interactions", () => {
 
   it("clears a dismissed Plugin Domain after deleting it from settings", async () => {
     const domain = {
+      userId: "user-1",
+      pluginName: "Protected Source",
+      sanitizedUrl: "https://protected.example/",
       id: "domain-1",
       pluginServerId: LYNVO_PLUGIN_SERVER_ID,
       pluginId: "protected",
@@ -129,7 +132,7 @@ describe("Plugin settings interactions", () => {
       usePluginDomainSettings({ commands, loadData: false })
     )
 
-    void act(() =>
+    act(() =>
       result.current.updateDomainDraft("plugin", { domain: "example.com" })
     )
     await act(async () => {
@@ -174,7 +177,7 @@ describe("Plugin settings interactions", () => {
   })
 
   it("routes domain, server, and proxy workflows through focused hooks", async () => {
-    const calls: string[] = []
+    const calls: Array<string> = []
     const success = async (name: string) => {
       calls.push(name)
       return { success: true }

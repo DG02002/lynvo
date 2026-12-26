@@ -26,7 +26,7 @@ const changelogPostDataSchema = Schema.Struct({
 })
 
 export const hasValidChangelogPostMatch = (
-  matches: readonly { readonly loaderData: unknown }[]
+  matches: ReadonlyArray<{ readonly loaderData: unknown }>
 ) =>
   matches.some((match) => Schema.is(changelogPostDataSchema)(match.loaderData))
 

@@ -7,12 +7,14 @@ import {
 
 // Vibration is best-effort feedback: on browsers without support, or when
 // the call fails, dropping it silently must never surface as a save error.
-const vibrate = (pattern: number | number[]) => {
+const vibrate = (pattern: number | Array<number>) => {
   try {
     if (globalThis.navigator !== undefined && navigator.vibrate) {
       navigator.vibrate(pattern)
     }
-  } catch {}
+  } catch {
+    return
+  }
 }
 
 export const vibrateSaveStart = () => vibrate(SAVE_START_VIBRATION_MS)

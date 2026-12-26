@@ -46,7 +46,7 @@ export const OUTLINE_RAIL_X_PX = 1
 const formatRailCoordinate = (value: number) => `${Number(value.toFixed(2))}`
 
 export const buildOutlineRail = (
-  rows: readonly OutlineRailRow[],
+  rows: ReadonlyArray<OutlineRailRow>,
   activeRowIndex: number
 ): OutlineRailPaths | undefined => {
   const [firstRow] = rows

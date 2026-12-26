@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { fileURLToPath } from "node:url"
 
 import {
   getLynvoManifestExtension,
@@ -10,16 +9,16 @@ import {
 import { Result, Schema } from "effect"
 
 import type { ExtractedLink } from "../app/features/links/types"
-import { LYNVO_PLUGIN_SERVER_ID } from "../shared/constants"
+import { LYNVO_PLUGIN_SERVER_ID } from "../shared/constants.ts"
 import {
   DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX,
   DOCS_SEED_PROXY_BALANCE,
   DOCS_SEED_PROXY_KEY,
-} from "../shared/docs-seed-constants"
+} from "../shared/docs-seed-constants.ts"
 import {
   LynvoUsageSnapshotSchema,
   PluginServerUsageSchema,
-} from "../shared/usage-contracts"
+} from "../shared/usage-contracts.ts"
 import {
   DOCS_SEED_PLUGIN_SERVER_FIXTURES,
   DOCS_SEED_PRIMARY_PLUGIN_SERVER_FIXTURE,
@@ -30,12 +29,12 @@ const DEVELOPMENT_USER_ID = "lynvo-development-user"
 const DEVELOPMENT_SESSION_ID = "lynvo-development-session"
 const DEFAULT_DEVELOPMENT_PLUGIN_SERVER_KEY = "dev-local-api-key"
 const API_RESPONSE_LIMIT_BYTES = 8 * 1024 * 1024
-const DAY_MS = 24 * 60 * 60 * 1_000
-const HOUR_MS = 60 * 60 * 1_000
-const MINUTE_MS = 60 * 1_000
+const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
 
 interface DevelopmentPluginServerKeyOptions {
-  readonly environment?: Pick<NodeJS.ProcessEnv, "LYNVO_SEED_PLUGIN_SERVER_KEY">
+  readonly environment?: Readonly<Record<string, string | undefined>>
   readonly readLocalEnvironment?: () => Promise<string>
 }
 
@@ -67,7 +66,8 @@ export const readDevelopmentPluginServerKey = async ({
     .trim()
     .replace(
       /^(?:"(.*)"|'(.*)')$/u,
-      (_, doubleQuoted, singleQuoted) => doubleQuoted ?? singleQuoted ?? ""
+      (_, doubleQuoted: string | undefined, singleQuoted: string | undefined) =>
+        doubleQuoted ?? singleQuoted ?? ""
     )
   return value || DEFAULT_DEVELOPMENT_PLUGIN_SERVER_KEY
 }
@@ -79,7 +79,7 @@ type ApiJsonRequestValue =
   | number
   | boolean
   | null
-  | readonly ApiJsonRequestValue[]
+  | ReadonlyArray<ApiJsonRequestValue>
   | { readonly [key: string]: ApiJsonRequestValue | undefined }
 type ApiRequestBody = {
   readonly [key: string]: ApiJsonRequestValue | undefined
@@ -94,14 +94,14 @@ interface ApiMutationOptions {
 
 interface ApiMutationResponseOptions<ResponseBody> extends ApiMutationOptions {
   body: ApiRequestBody
-  responseSchema: Schema.Schema<ResponseBody>
+  responseSchema: Schema.Decoder<ResponseBody>
 }
 
 interface ApiRequestOptions<ResponseBody> {
   body?: ApiRequestBody
   method: HttpMethod
   path: string
-  responseSchema: Schema.Schema<ResponseBody>
+  responseSchema: Schema.Decoder<ResponseBody>
   retryWithOperationId?: boolean
 }
 
@@ -189,27 +189,17 @@ const fetchWithRetry = async ({
   serializedBody,
   target,
 }: FetchRetryOptions): Promise<Response> => {
-  const attempts = retryWithOperationId ? 2 : 1
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      const requestOptions = createRequestInit(method, headers, serializedBody)
-      // SAFETY: This loop retries only idempotency-ledger mutations and awaits each response before resending the same operationId.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      const response = await fetchFunction(target, requestOptions)
-      if (response.ok || response.status < 500 || attempt + 1 >= attempts) {
-        return response
-      }
-      // SAFETY: Cancel a transient response before retrying the same operationId so the unused response does not keep streaming.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      await response.body?.cancel()
-    } catch (error) {
-      if (attempt + 1 >= attempts) {
-        throw error
-      }
-    }
+  const send = () =>
+    fetchFunction(target, createRequestInit(method, headers, serializedBody))
+  if (!retryWithOperationId) {
+    return send()
   }
-
-  throw new Error("The Lynvo API request could not be completed.")
+  const first = await send().catch(() => undefined)
+  if (first && first.status < 500) {
+    return first
+  }
+  await first?.body?.cancel().catch(() => undefined)
+  return send()
 }
 
 const ApiErrorResponseSchema = Schema.Struct({
@@ -392,7 +382,7 @@ export class SeedApiClient {
 
   async get<ResponseBody>(
     path: string,
-    responseSchema: Schema.Schema<ResponseBody>
+    responseSchema: Schema.Decoder<ResponseBody>
   ): Promise<ResponseBody> {
     return await this.request({ method: "GET", path, responseSchema })
   }
@@ -462,8 +452,8 @@ interface LinkFixture {
   readonly daysAgo: number
   readonly pluginId: string
   readonly pluginName: string
-  readonly nodes: readonly LinkNode[]
-  readonly openedPlayableSlugs?: readonly string[]
+  readonly nodes: ReadonlyArray<LinkNode>
+  readonly openedPlayableSlugs?: ReadonlyArray<string>
   readonly failure?: string
   readonly failureCode?: string
   readonly failureHttpStatus?: number
@@ -484,7 +474,7 @@ interface LinkSnapshotEntry {
 }
 
 interface LinksResponse {
-  readonly links: readonly LinkSnapshotEntry[]
+  readonly links: ReadonlyArray<LinkSnapshotEntry>
 }
 
 interface CreateLinkResponse {
@@ -518,7 +508,7 @@ const playableNode = ({
 const groupNode = (
   key: string,
   label: string,
-  children: readonly LinkNode[]
+  children: ReadonlyArray<LinkNode>
 ): LinkNode => ({
   nodeKey: key,
   label,
@@ -545,7 +535,7 @@ interface DocsMediaFixtureInput {
   readonly filename: string
   readonly daysAgo: number
   readonly size: string
-  readonly openedPlayableSlugs?: readonly string[] | "self"
+  readonly openedPlayableSlugs?: ReadonlyArray<string> | "self"
   readonly expiry?: number
 }
 
@@ -592,17 +582,18 @@ const SANDMAN_EPISODES = [
 type SandmanSeason = (typeof SANDMAN_EPISODES)[number]["season"]
 
 const createSandmanEpisodeNodes = (season: SandmanSeason, keyPrefix: string) =>
-  SANDMAN_EPISODES.filter((episode) => episode.season === season).map(
-    ({ episode, size }) => {
-      const seasonEpisode = `s${season}e${episode}`
-      return playableNode({
-        key: `${keyPrefix}-${seasonEpisode}`,
-        label: `The Sandman S${season}E${episode} 2160p Blu-ray DV.mkv`,
-        url: playableUrl(`the-sandman-${seasonEpisode}`),
-        size,
-      })
+  SANDMAN_EPISODES.flatMap(({ episode, size, season: episodeSeason }) => {
+    if (episodeSeason !== season) {
+      return []
     }
-  )
+    const seasonEpisode = `s${season}e${episode}`
+    return playableNode({
+      key: `${keyPrefix}-${seasonEpisode}`,
+      label: `The Sandman S${season}E${episode} 2160p Blu-ray DV.mkv`,
+      url: playableUrl(`the-sandman-${seasonEpisode}`),
+      size,
+    })
+  })
 
 interface ShowEpisodeInput {
   readonly episode: string
@@ -619,8 +610,8 @@ interface ShowEpisodeInput {
 const createEpisodeNodes = (
   show: { readonly name: string; readonly year: number; readonly slug: string },
   season: string,
-  episodes: readonly ShowEpisodeInput[]
-): LinkNode[] =>
+  episodes: ReadonlyArray<ShowEpisodeInput>
+): Array<LinkNode> =>
   episodes.map(({ episode, title, size, expiry }) => {
     const seasonEpisode = `s${season}e${episode}`
     const titleSegment = title === undefined ? "" : ` - ${title}`
@@ -634,7 +625,9 @@ const createEpisodeNodes = (
     })
   })
 
-const createDocsLinkFixtures = (seedTime: number): readonly LinkFixture[] => [
+const createDocsLinkFixtures = (
+  seedTime: number
+): ReadonlyArray<LinkFixture> => [
   {
     slug: "drive-library",
     url: sourceUrl("TV%20Shows/"),
@@ -1321,20 +1314,18 @@ const createOperationId = (): string => randomUUID()
 // inside folder browsers and on library rows.
 const markDocsOpenedStates = async (
   api: SeedApiClient,
-  fixtures: readonly LinkFixture[],
+  fixtures: ReadonlyArray<LinkFixture>,
   idsBySlug: ReadonlyMap<string, string>
 ): Promise<void> => {
   const markFixturePlayableLinksOpened = async (
     slug: string,
-    playableSlugs: readonly string[]
+    playableSlugs: ReadonlyArray<string>
   ): Promise<void> => {
     const savedLinkId = idsBySlug.get(slug)
     if (!savedLinkId) {
       throw new Error(`The ${slug} Saved link is missing.`)
     }
-    for (const playableSlug of playableSlugs) {
-      // SAFETY: Each opened mark settles before the next mutation on the same link.
-      // oxlint-disable-next-line eslint/no-await-in-loop
+    await Array.fromAsync(playableSlugs, async (playableSlug) => {
       await api.mutate({
         method: "POST",
         path: "/api/data/links/apply-metadata-operation",
@@ -1348,49 +1339,43 @@ const markDocsOpenedStates = async (
         },
         retryWithOperationId: true,
       })
-    }
+    })
   }
-  for (const fixture of fixtures) {
+  await Array.fromAsync(fixtures, async (fixture) => {
     if (!fixture.openedPlayableSlugs?.length) {
-      continue
+      return
     }
-    // SAFETY: Each fixture's opened marks settle before marks for the next link.
-    // oxlint-disable-next-line eslint/no-await-in-loop
     await markFixturePlayableLinksOpened(
       fixture.slug,
       fixture.openedPlayableSlugs
     )
-  }
+  })
 }
 
 export const seedDocsLinks = async (
   api: SeedApiClient,
   input: { readonly seedTime: number; readonly pluginServerId: string }
-): Promise<readonly LinkSnapshotEntry[]> => {
+): Promise<ReadonlyArray<LinkSnapshotEntry>> => {
   const fixtures = createDocsLinkFixtures(input.seedTime)
   const expectedUrls = new Set(fixtures.map((fixture) => fixture.url))
   const current = await api.get<LinksResponse>(
     "/api/data/links",
     LinkListResponseSchema
   )
-  for (const link of current.links) {
+  await Array.fromAsync(current.links, async (link) => {
     if (expectedUrls.has(link.url)) {
-      continue
+      return
     }
-    // SAFETY: Each deletion must complete before the next write so its operationId and data-version response are settled in order.
-    // oxlint-disable-next-line eslint/no-await-in-loop
     await api.mutate({
       method: "POST",
       path: "/api/data/links/delete",
       body: { operationId: createOperationId(), id: link.id },
       retryWithOperationId: true,
     })
-  }
+  })
 
   const idsBySlug = new Map<string, string>()
-  for (const fixture of fixtures) {
-    // SAFETY: Saved link upserts run sequentially so each operationId write finishes before the next account mutation.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(fixtures, async (fixture) => {
     const result = await api.mutateForResponse<CreateLinkResponse>({
       method: "POST",
       path: "/api/data/links/create-or-update",
@@ -1411,7 +1396,7 @@ export const seedDocsLinks = async (
       throw new Error(`The ${fixture.slug} Saved link did not return an ID.`)
     }
     idsBySlug.set(fixture.slug, result.id)
-  }
+  })
 
   await markDocsOpenedStates(api, fixtures, idsBySlug)
 
@@ -1454,7 +1439,7 @@ const normalizedServerUrl = (value: string): string => {
 }
 
 const findPluginServerByUrl = (
-  servers: readonly PluginServerEntry[],
+  servers: ReadonlyArray<PluginServerEntry>,
   url: string
 ): PluginServerEntry | undefined => {
   const normalizedUrl = normalizedServerUrl(url)
@@ -1464,42 +1449,38 @@ const findPluginServerByUrl = (
 }
 
 const clearPluginDomains = async (api: SeedApiClient): Promise<void> => {
-  const domains = await api.get<readonly PluginDomainEntry[]>(
+  const domains = await api.get<ReadonlyArray<PluginDomainEntry>>(
     "/api/plugin-domains",
     PluginDomainListSchema
   )
-  for (const domain of domains) {
-    // SAFETY: Delete Plugin Domains in sequence so every public API mutation completes before the next.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(domains, async (domain) => {
     await api.mutate({
       method: "DELETE",
       path: `/api/plugin-domains/${encodeURIComponent(domain.id)}`,
     })
-  }
+  })
 }
 
 const deleteOtherPluginServers = async (
   api: SeedApiClient,
-  servers: readonly PluginServerEntry[],
+  servers: ReadonlyArray<PluginServerEntry>,
   keepUrls: ReadonlySet<string>
 ): Promise<void> => {
-  for (const server of servers) {
+  await Array.fromAsync(servers, async (server) => {
     if (keepUrls.has(normalizedServerUrl(server.baseUrl))) {
-      continue
+      return
     }
-    // SAFETY: Remove other Plugin Servers in sequence to preserve their public API data-version mutations.
-    // oxlint-disable-next-line eslint/no-await-in-loop
     await api.mutate({
       method: "DELETE",
       path: `/api/plugin-servers/${encodeURIComponent(server.id)}`,
     })
-  }
+  })
 }
 
 const listPluginServers = async (
   api: SeedApiClient
-): Promise<readonly PluginServerEntry[]> =>
-  await api.get<readonly PluginServerEntry[]>(
+): Promise<ReadonlyArray<PluginServerEntry>> =>
+  await api.get<ReadonlyArray<PluginServerEntry>>(
     "/api/plugin-servers",
     PluginServerListSchema
   )
@@ -1551,11 +1532,11 @@ const requirePrimaryProxyManifest = (primary: PluginServerEntry): void => {
   let manifestJson: unknown
   try {
     manifestJson = JSON.parse(primary.manifest)
-  } catch (cause) {
-    const detail = getCauseMessage(cause)
+  } catch (error) {
+    const detail = getCauseMessage(error)
     throw new Error(
       `The local Custom Plugin Server manifest is invalid JSON: ${detail}`,
-      { cause }
+      { cause: error }
     )
   }
   const manifest = parsePluginServerManifestContract(manifestJson)
@@ -1584,7 +1565,7 @@ const requirePrimaryProxyManifest = (primary: PluginServerEntry): void => {
 
 interface ApplyDocsPluginServerFixtureOptions {
   readonly api: SeedApiClient
-  readonly fixture: DocsPluginServerFixture
+  readonly fixture: (typeof DOCS_SEED_PLUGIN_SERVER_FIXTURES)[number]
   readonly readPluginServerKey: typeof readDevelopmentPluginServerKey
 }
 
@@ -1646,11 +1627,9 @@ const requireDocsPluginServers = async (
     )
   )
   await deleteOtherPluginServers(api, await listPluginServers(api), keepUrls)
-  for (const fixture of DOCS_SEED_PLUGIN_SERVER_FIXTURES) {
-    // SAFETY: Server fixtures converge one at a time so each registration and proxy mutation settles in order.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(DOCS_SEED_PLUGIN_SERVER_FIXTURES, async (fixture) => {
     await applyDocsPluginServerFixture({ api, fixture, readPluginServerKey })
-  }
+  })
 
   const servers = await listPluginServers(api)
   const primary = findPluginServerByUrl(
@@ -1704,7 +1683,7 @@ const verifyPluginUsageRows = async (
   api: SeedApiClient,
   pluginServerId: string
 ): Promise<void> => {
-  const pluginUsage = await api.get<readonly PluginServerUsageEntry[]>(
+  const pluginUsage = await api.get<ReadonlyArray<PluginServerUsageEntry>>(
     "/api/plugin-servers/usage",
     Schema.Array(PluginServerUsageSchema)
   )
@@ -1814,23 +1793,21 @@ const createActiveDeviceSession = async (
 
 export const seedDocsSessions = async (api: SeedApiClient): Promise<number> => {
   const expectedDeviceNames = ["Android TV", "Phone browser"]
-  const existingSessions = await api.get<readonly SessionEntry[]>(
+  const existingSessions = await api.get<ReadonlyArray<SessionEntry>>(
     "/api/settings/security/sessions",
     SessionListSchema
   )
 
   // Reusing named sessions keeps repeated local seeds within device-approval limits.
-  for (const deviceName of expectedDeviceNames) {
+  await Array.fromAsync(expectedDeviceNames, async (deviceName) => {
     if (
       !existingSessions.some((session) => session.deviceName === deviceName)
     ) {
-      // SAFETY: Create only missing fixtures; each request completes before the next approval.
-      // oxlint-disable-next-line eslint/no-await-in-loop
       await createActiveDeviceSession(api, deviceName)
     }
-  }
+  })
 
-  const sessions = await api.get<readonly SessionEntry[]>(
+  const sessions = await api.get<ReadonlyArray<SessionEntry>>(
     "/api/settings/security/sessions",
     SessionListSchema
   )
@@ -1927,10 +1904,10 @@ const run = async (): Promise<void> => {
 }
 
 const [invokedFile] = process.argv.slice(1)
-if (invokedFile && fileURLToPath(import.meta.url) === invokedFile) {
-  run().catch((cause: unknown) => {
+if (invokedFile && import.meta.filename === invokedFile) {
+  run().catch((error_: unknown) => {
     const error =
-      cause instanceof Error ? cause : new Error(getCauseMessage(cause))
+      error_ instanceof Error ? error_ : new Error(getCauseMessage(error_))
     process.stderr.write(`${formatSeedError(error)}\n`)
     process.exitCode = 1
   })

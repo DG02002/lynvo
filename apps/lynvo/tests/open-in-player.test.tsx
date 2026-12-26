@@ -14,7 +14,7 @@ describe("openInPlayerAndLogError", () => {
   it("marks an accepted handoff", async () => {
     const markOpened = vi.fn()
 
-    openInPlayerAndLogError(() => Promise.resolve({ accepted: true }), {
+    await openInPlayerAndLogError(() => Promise.resolve({ accepted: true }), {
       itemLabel: "Video",
       markOpened,
     })
@@ -26,7 +26,7 @@ describe("openInPlayerAndLogError", () => {
     const error = new Error("open failed")
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
 
-    openInPlayerAndLogError(() => Promise.reject(error), {
+    await openInPlayerAndLogError(() => Promise.reject(error), {
       itemLabel: "Video",
       markOpened: vi.fn(),
     })

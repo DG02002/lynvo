@@ -99,7 +99,7 @@ export const getShowFolderArtworkRequest = (
 // after the show: the folder is the whole show, not one of its seasons.
 export const isShowSeasonListing = (
   folderLabel: string,
-  links: readonly ExtractedLink[]
+  links: ReadonlyArray<ExtractedLink>
 ): boolean => {
   let hasSeasonFolder = false
   for (const link of links) {
@@ -125,7 +125,7 @@ export const isShowSeasonListing = (
 // to search for sends nothing: the request would only spend TMDB searches.
 export const getCollectionArtworkRequest = (
   folderLabel: string,
-  collectionMembers: readonly MediaArtworkCollectionMember[]
+  collectionMembers: ReadonlyArray<MediaArtworkCollectionMember>
 ): MediaArtworkRequest | undefined => {
   const collectionQueries = getCollectionSearchQueries(
     folderLabel,
@@ -151,7 +151,7 @@ export const hasEpisodeMarker = (
 }
 
 const getEpisodeOnlyListingLabel = (
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   parentFolderName?: string
 ): string | undefined => {
   const mediaLabels = labels.filter((label) => !isNonMediaFilename(label))
@@ -162,28 +162,27 @@ const getEpisodeOnlyListingLabel = (
 }
 
 export const isEpisodeOnlyListing = (
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   parentFolderName?: string
 ): boolean => getEpisodeOnlyListingLabel(labels, parentFolderName) !== undefined
 
 export const getEpisodeListingLabels = (
-  links: readonly ExtractedLink[],
+  links: ReadonlyArray<ExtractedLink>,
   parentFolderName?: string
-): string[] =>
-  links
-    .filter(
-      (link) =>
-        !getMediaNodeInteractionState(link).isFolder ||
-        hasEpisodeMarker(link.label, parentFolderName)
-    )
-    .map((link) => link.label)
+): Array<string> =>
+  links.flatMap((link) =>
+    !getMediaNodeInteractionState(link).isFolder ||
+    hasEpisodeMarker(link.label, parentFolderName)
+      ? [link.label]
+      : []
+  )
 
 // A show folder holding episode files directly, with no subfolders. The
 // filenames may carry no show title, so the folder names the show. Subfolders
 // disqualify the listing: season folders are handled by isShowSeasonListing.
 export const isEpisodeFileListing = (
   folderLabel: string,
-  links: readonly ExtractedLink[]
+  links: ReadonlyArray<ExtractedLink>
 ): boolean =>
   !links.some((link) => getMediaNodeInteractionState(link).isFolder) &&
   isEpisodeOnlyListing(

@@ -11,7 +11,7 @@ import {
 import "./app.css"
 import "./tv-bro.css"
 import { getUserSession, responseWithSession } from "~/lib/auth"
-import { csrfCookie } from "~/lib/csrf"
+import { csrfCookie, readCsrfCookie } from "~/lib/csrf"
 import "~/global"
 import { getServerEnv } from "~/lib/env.server"
 import { getThemeFromCookieHeader } from "~/lib/theme"
@@ -30,7 +30,7 @@ initLogger({
   },
 })
 
-export const middleware: Route.MiddlewareFunction[] = [evlog()]
+export const middleware: Array<Route.MiddlewareFunction> = [evlog()]
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
@@ -56,8 +56,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   requestLogger.set({ route: "root" })
   const env = getServerEnv(context)
   const cookieHeader = request.headers.get("Cookie")
-  const csrfToken =
-    (await csrfCookie.parse(cookieHeader)) || crypto.randomUUID()
+  const csrfToken = (await readCsrfCookie(cookieHeader)) || crypto.randomUUID()
 
   const sessionStartedAt = performance.now()
   const sessionResult = await getUserSession(request, env)

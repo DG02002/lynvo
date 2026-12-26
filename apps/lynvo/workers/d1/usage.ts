@@ -9,12 +9,12 @@ import {
 } from "../constants"
 import {
   CHANGED_ROWS_GUARD,
-  type OwnedWriteBatchInput,
   executeOwnedWrite,
   executeOwnedWriteBatch,
   getDataVersion,
   groupByUserId,
 } from "./data-version"
+import type { OwnedWriteBatchInput } from "./data-version"
 
 export const MANAGED_PLUGIN_IDS = [
   "bhadoo-google-drive-index",
@@ -228,7 +228,7 @@ const findManagedOperation = async (
 const readExpiredManagedOperations = async (
   database: D1Database,
   now: number
-): Promise<readonly ManagedOperationRecord[]> => {
+): Promise<ReadonlyArray<ManagedOperationRecord>> => {
   const { results } = await database
     .prepare(
       `SELECT ${MANAGED_OPERATION_COLUMNS}
@@ -244,8 +244,8 @@ const readExpiredManagedOperations = async (
 
 const getManagedOperationCounterIdentities = (
   operation: ManagedOperationRecord
-): readonly ManagedOperationCounterIdentity[] => {
-  const counters: ManagedOperationCounterIdentity[] = [
+): ReadonlyArray<ManagedOperationCounterIdentity> => {
+  const counters: Array<ManagedOperationCounterIdentity> = [
     {
       ownerKey: GLOBAL_USAGE_OWNER_KEY,
       metricId: LYNVO_PLUGIN_SERVER_DAILY_METRIC_ID,
@@ -473,7 +473,7 @@ const buildManagedExtractionReservationStatements = ({
   input,
   usageLimitsDisabled,
   snapshot,
-}: BuildManagedExtractionReservationInput): D1PreparedStatement[] => {
+}: BuildManagedExtractionReservationInput): Array<D1PreparedStatement> => {
   const { daily, monthly, epoch, ownerKey } = snapshot
   return [
     ...(usageLimitsDisabled
@@ -804,7 +804,7 @@ export const getUsage = async (
   database: D1Database,
   userId: string,
   timestamp: number
-): Promise<{ metrics: UsageMetric[] }> => {
+): Promise<{ metrics: Array<UsageMetric> }> => {
   const daily = getDailyPeriod(timestamp)
   const monthly = getMonthlyPeriod(timestamp)
   const epoch = await getEpoch(database)

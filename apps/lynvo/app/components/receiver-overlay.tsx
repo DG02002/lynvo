@@ -67,7 +67,7 @@ export const ReceiverOverlay = () => {
                 ref={disconnectButtonRef}
                 variant="destructive"
                 className="w-full"
-                onClick={handleReceiverDisconnect}
+                onClick={() => void handleReceiverDisconnect()}
               >
                 Disconnect
               </Button>

@@ -33,7 +33,7 @@ describe("d1 users", () => {
     const { user, didCreate } = await getOrCreateGoogleUser(env.DB, {
       googleSubject,
       email: "existing@example.com",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     expect(didCreate).toBe(false)
     expect(user.id).toBe(inserted.id)

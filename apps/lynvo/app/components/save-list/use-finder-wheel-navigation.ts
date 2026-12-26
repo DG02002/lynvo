@@ -1,10 +1,11 @@
-import { useEffect, useEffectEvent, useRef, type RefObject } from "react"
+import { useEffect, useEffectEvent, useRef } from "react"
+import type { RefObject } from "react"
 
 import {
   getFinderWheelGestureUpdate,
   RESET_FINDER_WHEEL_GESTURE_STATE,
-  type FinderWheelGestureState,
 } from "./finder-wheel-gesture"
+import type { FinderWheelGestureState } from "./finder-wheel-gesture"
 
 interface UseFinderWheelNavigationOptions {
   contentRef: RefObject<HTMLDivElement | null>

@@ -3,11 +3,8 @@ import { Schema } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import { DATA_VERSION_RESPONSE_HEADER } from "../../app/lib/constants"
-import {
-  dataChangedRealtimeMessageSchema,
-  type DataChangedRealtimeMessage,
-} from "../../shared/realtime-messages"
-import app from "../../workers/app"
+import { dataChangedRealtimeMessageSchema } from "../../shared/realtime-messages"
+import type { DataChangedRealtimeMessage } from "../../shared/realtime-messages"
 import { getDataVersion } from "../../workers/d1/data-version"
 import { createSession } from "../../workers/d1/sessions"
 import { getStorageLedger } from "../../workers/d1/storage-ledger"
@@ -16,8 +13,10 @@ import {
   updateUserPlayerPreferences,
 } from "../../workers/d1/users"
 import { UserRealtimeRoom } from "../../workers/realtime/user-realtime-room"
+import { testBindings } from "../support/bindings"
 import { createUserFactory } from "../support/worker-fixtures"
 import { buildAuthenticatedWorkerRequest } from "../support/worker-route"
+import { dispatchRequest } from "./request"
 
 const NOW = 1_750_000_000_000
 
@@ -59,7 +58,7 @@ describe("d1 player preferences", () => {
 
     await updateUserPlayerPreferences(env.DB, user.id, {
       rangeSupportedPlayerId: "vlc",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     await expect(getUserPlayerPreferences(env.DB, user.id)).resolves.toEqual({
@@ -90,7 +89,7 @@ describe("d1 player preferences", () => {
     })
     const unchanged = await updateUserPlayerPreferences(env.DB, user.id, {
       rangeSupportedPlayerId: "vlc",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
 
     expect(first.dataVersion).toBeGreaterThan(1)
@@ -137,7 +136,7 @@ describe("d1 player preferences", () => {
     Reflect.set(room, "ctx", { getWebSockets: () => [socket] })
 
     // SAFETY: The route test provides Miniflare D1 and routes the push through the real UserRealtimeRoom handler.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...env,
       USER_REALTIME_ROOM: {
         getByName: () => ({
@@ -146,9 +145,9 @@ describe("d1 player preferences", () => {
           },
         }),
       },
-    } as Env
+    })
 
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       await buildAuthenticatedWorkerRequest("/api/settings/player", {
         method: "PATCH",
         body: { rangeSupportedPlayerId: "vlc" },
@@ -160,10 +159,10 @@ describe("d1 player preferences", () => {
     )
     expect(response.status).toBe(200)
     // SAFETY: The request is validated by the Effect endpoint schema under test.
-    const result = (await response.json()) as {
+    const result = await response.json<{
       success: boolean
       dataVersion: number
-    }
+    }>()
     expect(result.success).toBe(true)
     expect(response.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe(
       String(result.dataVersion)
@@ -185,7 +184,7 @@ describe("d1 player preferences", () => {
       .mockImplementation(() => undefined)
 
     try {
-      const response = await app.fetch(
+      const response = await dispatchRequest(
         await buildAuthenticatedWorkerRequest("/api/settings/player", {
           method: "PATCH",
           body: { rangeSupportedPlayerId: "vlc" },
@@ -194,7 +193,7 @@ describe("d1 player preferences", () => {
           sessionCookieValue: session.id,
         }),
         // SAFETY: Preserve the real Miniflare D1 and bindings while replacing only the realtime namespace with a failing transport.
-        {
+        testBindings({
           ...env,
           USER_REALTIME_ROOM: {
             getByName: () => ({
@@ -203,15 +202,15 @@ describe("d1 player preferences", () => {
               },
             }),
           },
-        } as Env
+        })
       )
 
       expect(response.status).toBe(200)
       // SAFETY: The request is validated by the Effect endpoint schema under test.
-      const result = (await response.json()) as {
+      const result = await response.json<{
         success: boolean
         dataVersion: number
-      }
+      }>()
       expect(result.success).toBe(true)
       expect(result.dataVersion).toBe(await getDataVersion(env.DB, user.id))
       expect(warning).toHaveBeenCalledWith("data_changed_push_failed", {
@@ -235,7 +234,7 @@ describe("d1 player preferences", () => {
       .mockImplementation(() => undefined)
 
     try {
-      const response = await app.fetch(
+      const response = await dispatchRequest(
         await buildAuthenticatedWorkerRequest("/api/settings/player", {
           method: "PATCH",
           body: { rangeSupportedPlayerId: "vlc" },
@@ -244,7 +243,7 @@ describe("d1 player preferences", () => {
           sessionCookieValue: session.id,
         }),
         // SAFETY: Preserve the real Miniflare D1 and bindings while returning a failed realtime response.
-        {
+        testBindings({
           ...env,
           USER_REALTIME_ROOM: {
             getByName: () => ({
@@ -252,15 +251,15 @@ describe("d1 player preferences", () => {
                 Response.json({ error: "room unavailable" }, { status: 503 }),
             }),
           },
-        } as Env
+        })
       )
 
       expect(response.status).toBe(200)
       // SAFETY: The request is validated by the Effect endpoint schema under test.
-      const result = (await response.json()) as {
+      const result = await response.json<{
         success: boolean
         dataVersion: number
-      }
+      }>()
       expect(result.success).toBe(true)
       expect(result.dataVersion).toBe(await getDataVersion(env.DB, user.id))
       expect(warning).toHaveBeenCalledWith("data_changed_push_failed", {

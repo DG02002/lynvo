@@ -1,10 +1,12 @@
 import {
   ProtocolError,
   createPluginServerRuntime,
-  type ExtractRequest,
-  type ExtractSuccessResponse,
-  type PluginServerManifest,
-  type UsageResponse,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  ExtractRequest,
+  ExtractSuccessResponse,
+  PluginServerManifest,
+  UsageResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { describe, expect, it, vi } from "vitest"
 
@@ -74,9 +76,8 @@ const createRuntime = (
 
 describe("createPluginServerRuntime", () => {
   it("rejects a structurally valid manifest that fails semantic contract validation", async () => {
-    const { usage: _omittedUsage, ...manifestWithoutUsage } = manifest
-    // SAFETY: This test intentionally removes a required manifest field to exercise runtime validation.
-    const invalidManifest = manifestWithoutUsage
+    const invalidManifest = { ...manifest }
+    Reflect.deleteProperty(invalidManifest, "usage")
     const runtime = createRuntime(
       () => ({
         plugin: {
@@ -302,14 +303,22 @@ describe("createPluginServerRuntime", () => {
 
   it("returns protocol mismatch when extract returns invalid output", async () => {
     // SAFETY: This malformed extraction result is intentional input for protocol validation.
-    const invalidExtraction = {
+    const invalidExtraction: ExtractSuccessResponse = {
       plugin: {
         pluginServerId: "dev.example.plugin-server",
         displayName: "Example Plugin Server",
       },
-      nodes: [{ kind: "playable", id: "bad", label: "Bad" }],
+      nodes: [
+        {
+          kind: "playable",
+          id: "bad",
+          label: "Bad",
+          url: "https://source.example/bad",
+        },
+      ],
       extensions: {},
-    } as ExtractSuccessResponse
+    }
+    Reflect.deleteProperty(invalidExtraction.nodes[0], "url")
     const runtime = createPluginServerRuntime<TestEnv>({
       manifest: {
         protocolVersion: "1.0",

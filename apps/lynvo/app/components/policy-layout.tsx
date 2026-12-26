@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
@@ -13,7 +13,7 @@ const createPolicySectionId = (title: string) =>
 
 const flattenPolicyChildren = (
   children: React.ReactNode
-): React.ReactNode[] => {
+): Array<React.ReactNode> => {
   if (!Array.isArray(children)) {
     return [children]
   }

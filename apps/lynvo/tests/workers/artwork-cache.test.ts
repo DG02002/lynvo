@@ -7,16 +7,19 @@ import { requestUrl } from "../support/request-inspection"
 const TMDB_TOKEN = "test-token"
 
 interface TmdbFixturePayloadItem {
+  readonly name?: string
+  readonly release_date?: string
   readonly id?: number
   readonly title?: string
   readonly poster_path?: string | null
 }
 
-interface TmdbFixturePayload {
+interface TmdbFixturePayload extends TmdbFixturePayloadItem {
+  readonly parts?: Array<TmdbFixturePayloadItem>
   readonly id?: number
   readonly title?: string
   readonly poster_path?: string | null
-  readonly results?: readonly TmdbFixturePayloadItem[]
+  readonly results?: ReadonlyArray<TmdbFixturePayloadItem>
 }
 
 const jsonResponse = (payload: TmdbFixturePayload): Response =>
@@ -54,7 +57,7 @@ const expectedCandidate = {
 }
 
 const getArtworkCacheUrl = async (
-  canonicalRequest: readonly unknown[],
+  canonicalRequest: ReadonlyArray<unknown>,
   cacheVersion?: number
 ) => {
   const digest = await crypto.subtle.digest(
@@ -71,7 +74,7 @@ const getArtworkCacheUrl = async (
 describe("media artwork cache", () => {
   it("serves repeat lookups from the cache instead of TMDB", async () => {
     const fetchMock = createTmdbFetch()
-    const pendingCacheWrites: Promise<unknown>[] = []
+    const pendingCacheWrites: Array<Promise<unknown>> = []
     const dependencies = {
       waitUntil: (promise: Promise<unknown>) => {
         pendingCacheWrites.push(promise)
@@ -95,7 +98,9 @@ describe("media artwork cache", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
     await Promise.all(pendingCacheWrites)
-    const cached = await globalThis.caches?.default.match(
+    const cached = await (
+      globalThis.caches as CacheStorage & { default: Cache }
+    ).default.match(
       await getArtworkCacheUrl(
         ["cache test", "movie", null, null, null, null],
         MEDIA_ARTWORK_CACHE_VERSION
@@ -258,7 +263,7 @@ describe("media artwork cache", () => {
       [title.toLowerCase(), "movie", null, null, null, null],
       MEDIA_ARTWORK_CACHE_VERSION - 1
     )
-    await globalThis.caches?.default.put(
+    await (globalThis.caches as CacheStorage & { default: Cache }).default.put(
       legacyCacheUrl,
       new Response(JSON.stringify({}), {
         status: 200,
@@ -329,7 +334,7 @@ describe("media artwork cache", () => {
       }
       return jsonResponse({ results: [] })
     })
-    const pendingCacheWrites: Promise<unknown>[] = []
+    const pendingCacheWrites: Array<Promise<unknown>> = []
     const dependencies = {
       waitUntil: (promise: Promise<unknown>) => {
         pendingCacheWrites.push(promise)
@@ -356,7 +361,9 @@ describe("media artwork cache", () => {
     expect(first).toEqual([collectionResult])
 
     await Promise.all(pendingCacheWrites)
-    const cached = await globalThis.caches?.default.match(
+    const cached = await (
+      globalThis.caches as CacheStorage & { default: Cache }
+    ).default.match(
       await getArtworkCacheUrl(
         [
           "saga folder",

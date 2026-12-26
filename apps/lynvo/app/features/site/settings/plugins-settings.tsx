@@ -7,7 +7,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useForm } from "@tanstack/react-form"
-import * as React from "react"
+import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/field"
@@ -26,10 +26,8 @@ import type {
   CustomPluginServer,
   PluginDomain,
 } from "./plugin-settings-interaction"
-import {
-  customPluginServerStandardSchema,
-  type CustomPluginServerFormValues,
-} from "./plugin-settings-schemas"
+import { customPluginServerStandardSchema } from "./plugin-settings-schemas"
+import type { CustomPluginServerFormValues } from "./plugin-settings-schemas"
 import {
   SettingsPanel,
   SettingsDisclosure,
@@ -55,7 +53,7 @@ export function PluginsSettings({
   lynvoPlugins,
   requestOrigin,
 }: {
-  lynvoPlugins: LynvoPlugin[] | null
+  lynvoPlugins: Array<LynvoPlugin> | null
   requestOrigin: string
 }) {
   const [isAddPluginServerOpen, setIsAddPluginServerOpen] =
@@ -82,12 +80,15 @@ export function PluginsSettings({
   } = usePluginDomainSettings({ reloadPluginSettings })
 
   const domainsByPlugin = React.useMemo(() => {
-    return domains.reduce<Record<string, PluginDomain[]>>((acc, domain) => {
-      const pluginDomains = acc[domain.pluginId] || []
-      pluginDomains.push(domain)
-      acc[domain.pluginId] = pluginDomains
-      return acc
-    }, {})
+    return domains.reduce<Record<string, Array<PluginDomain>>>(
+      (acc, domain) => {
+        const pluginDomains = acc[domain.pluginId] || []
+        pluginDomains.push(domain)
+        acc[domain.pluginId] = pluginDomains
+        return acc
+      },
+      {}
+    )
   }, [domains])
 
   const lynvoPluginsHeader = (
@@ -426,7 +427,7 @@ const AddPluginDomainDialog = ({
 
 interface PluginDomainListProps {
   plugin: LynvoPlugin
-  domains: PluginDomain[]
+  domains: Array<PluginDomain>
   onSaveCredential: (
     domainId: string,
     password: string,
@@ -464,7 +465,7 @@ const PluginDomainList = ({
 )
 
 interface CustomPluginServersSectionProps {
-  pluginServers: readonly CustomPluginServer[]
+  pluginServers: ReadonlyArray<CustomPluginServer>
   requestOrigin: string
   isAddPluginServerOpen: boolean
   onAddPluginServerOpenChange: (open: boolean) => void
@@ -629,8 +630,10 @@ export const CustomPluginServersSection = ({
           pluginServers={pluginServers}
           requestOrigin={requestOrigin}
           onDeletePluginServer={onDeletePluginServer}
-          onRefreshPluginServer={onRefreshPluginServer}
-          onTogglePluginServer={onTogglePluginServer}
+          onRefreshPluginServer={(id) => void onRefreshPluginServer(id)}
+          onTogglePluginServer={(id, enabled) =>
+            void onTogglePluginServer(id, enabled)
+          }
         />
       )}
     </div>
@@ -723,7 +726,7 @@ const PluginCredentialEditor = ({
               media={
                 <PluginIcon icon={pluginIcon} className="mx-auto size-16" />
               }
-              onSubmit={handleSubmit}
+              onSubmit={(event) => void handleSubmit(event)}
               submitLabel="Save credentials"
               submitPending={isSaving}
               submitDisabled={isSaving}
@@ -740,7 +743,6 @@ const PluginCredentialEditor = ({
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
                       required
-                      autoFocus
                     />
                   </Field>
                 )}
@@ -753,7 +755,6 @@ const PluginCredentialEditor = ({
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     required
-                    autoFocus={credentialKind === "domain-password"}
                   />
                 </Field>
               </FieldGroup>

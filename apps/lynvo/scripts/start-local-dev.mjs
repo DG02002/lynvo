@@ -19,7 +19,7 @@ const DEFAULT_DEV_SERVER_PORT = "5173"
 const SEED_MANIFEST_MARKER = "dev.lynvo.plugin-server"
 const READINESS_TIMEOUT_MS = 120_000
 const READINESS_INTERVAL_MS = 500
-const READINESS_REQUEST_TIMEOUT_MS = 5_000
+const READINESS_REQUEST_TIMEOUT_MS = 5000
 const MAXIMUM_PROBE_BODY_BYTES = 256 * 1024
 const require = createRequire(import.meta.url)
 
@@ -41,12 +41,6 @@ export const resolvePluginServerWranglerCliPath = () => {
   )
   const pluginServerRequire = createRequire(pluginServerPackageJsonPath)
   return resolvePackageBin("wrangler", "wrangler", pluginServerRequire)
-}
-
-const resolveSingleCommandPackageBin = (packageName) => {
-  const manifestPath = require.resolve(`${packageName}/package.json`)
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
-  return join(dirname(manifestPath), manifest.bin)
 }
 
 const getAppPackageDirectory = () =>
@@ -106,28 +100,17 @@ if (isNoAuthEnabled) {
 }
 
 const readBodyPrefix = async (body, maximumBytes) => {
-  const reader = body.getReader()
   const decoder = new TextDecoder()
   let text = ""
-  let receivedBytes = 0
-  for (;;) {
-    // SAFETY: The cap counts accumulated bytes, so each read must settle before the next.
-    // oxlint-disable-next-line eslint/no-await-in-loop
-    const { done, value } = await reader.read()
-    if (done) {
-      return text
-    }
-    receivedBytes += value.byteLength
-    text += decoder.decode(value, { stream: true })
-    if (receivedBytes >= maximumBytes) {
-      // Both probed pages place their marker near the start, so the truncated
-      // prefix still carries the marker the probes search for.
-      // SAFETY: Cancelling releases the connection without reading further.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      await reader.cancel()
-      return text
+  let remaining = maximumBytes
+  for await (const chunk of body) {
+    text += decoder.decode(chunk.subarray(0, remaining), { stream: true })
+    remaining -= chunk.byteLength
+    if (remaining <= 0) {
+      break
     }
   }
+  return text + decoder.decode()
 }
 
 const appReadinessProbe = (appOrigin) => async () => {
@@ -192,10 +175,8 @@ export const waitForLocalServer = async ({
 }) => {
   const deadline = Date.now() + timeoutMs
   let lastFailure
-  for (;;) {
+  async function checkReadiness() {
     try {
-      // SAFETY: Every probe must settle before the next attempt is scheduled.
-      // oxlint-disable-next-line eslint/no-await-in-loop
       if (await probe()) {
         return
       }
@@ -212,10 +193,10 @@ export const waitForLocalServer = async ({
         { cause: lastFailure }
       )
     }
-    // SAFETY: The retry delay must pass before the next probe starts.
-    // oxlint-disable-next-line eslint/no-await-in-loop
     await delay(READINESS_INTERVAL_MS)
+    return checkReadiness()
   }
+  return checkReadiness()
 }
 
 // `pnpm dev` builds the workspace protocol package before invoking this
@@ -303,10 +284,9 @@ const waitForProcessExit = (childProcess, timeoutMs) =>
 
 const runSeedProcess = async () => {
   const appPackageDirectory = getAppPackageDirectory()
-  const tsxCliPath = resolveSingleCommandPackageBin("tsx")
   const seedProcess = spawn(
     process.execPath,
-    [tsxCliPath, "scripts/seed.ts", SEED_SCENARIO_NAME],
+    ["scripts/seed.ts", SEED_SCENARIO_NAME],
     { cwd: appPackageDirectory, stdio: "inherit" }
   )
   return await new Promise((resolve) => {
@@ -471,11 +451,9 @@ export const writeSpawnedWorkerExitNotice = async (
 }
 
 const stopSeedFixtureWorkers = async (spawnedWorkers) => {
-  for (const worker of spawnedWorkers) {
-    // SAFETY: Each fixture Worker must exit before the next is signalled so their teardown output cannot interleave.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(spawnedWorkers, async (worker) => {
     await stopSeedFixtureWorkerAndWait(worker.process)
-  }
+  })
 }
 
 const startSeedFixtureWorkers = async ({
@@ -484,19 +462,20 @@ const startSeedFixtureWorkers = async ({
   spawnedWorkers,
   isShuttingDown,
 }) => {
-  for (const fixtureWorker of DOCS_SEED_PLUGIN_SERVER_FIXTURES) {
-    if (isShuttingDown()) {
-      throw new ReadinessAbortError("The dev session is shutting down.")
+  await Array.fromAsync(
+    DOCS_SEED_PLUGIN_SERVER_FIXTURES,
+    async (fixtureWorker) => {
+      if (isShuttingDown()) {
+        throw new ReadinessAbortError("The dev session is shutting down.")
+      }
+      await startFixtureWorker({
+        fixtureWorker,
+        devProcess,
+        onSpawnedWorker: (worker) => spawnedWorkers.push(worker),
+        isShuttingDown,
+      })
     }
-    // SAFETY: Fixture Workers start one at a time so a slow wrangler startup cannot collide with the next one.
-    // oxlint-disable-next-line eslint/no-await-in-loop
-    await startFixtureWorker({
-      fixtureWorker,
-      devProcess,
-      onSpawnedWorker: (worker) => spawnedWorkers.push(worker),
-      isShuttingDown,
-    })
-  }
+  )
 }
 
 export const seedLocalDevelopmentEnvironment = async (
@@ -542,24 +521,22 @@ export const seedLocalDevelopmentEnvironment = async (
     // Prints only when a fixture Worker died during seeding, such as when
     // another Lynvo Plugin Server already held its port; the healthy workers
     // keep serving the dev session below.
-    for (const worker of spawnedWorkers) {
-      // SAFETY: Each exit notice probe settles before the next worker's notice is written.
-      // oxlint-disable-next-line eslint/no-await-in-loop
+    await Array.fromAsync(spawnedWorkers, async (worker) => {
       await writeSpawnedWorkerExitNotice(worker.process, {
         probe: worker.probe,
         port: worker.port,
       })
-    }
+    })
     write(
       `Seeded the local development environment. The app keeps running at ${appOrigin.origin}, and the seeding Plugin Servers keep running on ${DOCS_SEED_PLUGIN_SERVER_FIXTURES.map(fixturePort).join(", ")} until the dev server exits.`
     )
-  } catch (cause) {
+  } catch (error) {
     // A failed seed stops only Workers this launcher spawned, so a retry after
     // fixing the failure starts from a clean port state.
     if (!isShuttingDown()) {
       await stopWorkers(spawnedWorkers)
     }
-    throw cause
+    throw error
   }
 }
 
@@ -640,20 +617,29 @@ const runLauncher = () => {
       const isShuttingDown = stopEverythingOnSignal(devProcess, spawnedWorkers)
 
       if (isSeedEnabled) {
-        seedLocalDevelopmentEnvironment(seedStartup.appOrigin, devProcess, {
-          spawnedWorkers,
-          isShuttingDown,
-        }).catch((cause) => {
-          if (isShuttingDown()) {
-            return
+        const seed = async () => {
+          try {
+            await seedLocalDevelopmentEnvironment(
+              seedStartup.appOrigin,
+              devProcess,
+              {
+                spawnedWorkers,
+                isShuttingDown,
+              }
+            )
+          } catch (error) {
+            if (isShuttingDown()) {
+              return
+            }
+            writeFailure(
+              `Seeding failed: ${error instanceof Error ? error.message : String(error)}`
+            )
+            writeFailure(
+              "The app keeps running. Resolve the issue and restart with `pnpm dev --seed`."
+            )
           }
-          writeFailure(
-            `Seeding failed: ${cause instanceof Error ? cause.message : String(cause)}`
-          )
-          writeFailure(
-            "The app keeps running. Resolve the issue and restart with `pnpm dev --seed`."
-          )
-        })
+        }
+        void seed()
       }
 
       devProcess.on("exit", (exitCode, signal) => {
@@ -675,7 +661,7 @@ const [invokedFile] = process.argv.slice(1)
 if (
   invokedFile &&
   import.meta.url.startsWith("file:") &&
-  fileURLToPath(import.meta.url) === invokedFile
+  import.meta.filename === invokedFile
 ) {
   runLauncher()
 }

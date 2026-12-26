@@ -48,12 +48,12 @@ describe("getGalleryGroups", () => {
       createItem(
         "https://example.com/sample-man-720",
         "Sample.Man.720p.WEB-DL.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/sample-man-1080",
         "Sample.Man.2008.1080p.BluRay.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -75,12 +75,12 @@ describe("getGalleryGroups", () => {
       createItem(
         "https://example.com/st-e01",
         "Sample.Things.S01E01.720p.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/st-e02",
         "Sample.Things.S01E02.1080p.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -95,20 +95,16 @@ describe("getGalleryGroups", () => {
 
   it("keeps episodes of different seasons in separate groups", () => {
     const groups = getGalleryGroups([
-      createItem(
-        "https://example.com/st-s01e01",
-        "Show.S01E01.720p.mkv",
-        3_000
-      ),
+      createItem("https://example.com/st-s01e01", "Show.S01E01.720p.mkv", 3000),
       createItem(
         "https://example.com/st-s02e01",
         "Show.S02E01.1080p.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/st-s01e02",
         "Show.S01E02.1080p.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -128,12 +124,12 @@ describe("getGalleryGroups", () => {
       createItem(
         "https://example.com/slime-s04e11",
         "That.Time.I.Got.Reincarnated.as.Slime.S04E11.Milims.Friend.1080p.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/slime-s04e07",
         "That.Time.I.Got.Reincarnated.as.a.Slime.Season.4.S04E07.Episode.79.The.True.Mastermind.1080p.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -154,12 +150,12 @@ describe("getGalleryGroups", () => {
       createItem(
         "https://example.com/feature-2021",
         "Feature.2021.1080p.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/feature-1984",
         "Feature.1984.720p.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -175,12 +171,12 @@ describe("getGalleryGroups", () => {
       createItem(
         "https://example.com/sample-piece-1999",
         "Sample.Piece.S01E01.1999.mkv",
-        2_000
+        2000
       ),
       createItem(
         "https://example.com/sample-piece-2023",
         "Sample.Piece.2023.S01E01.mkv",
-        1_000
+        1000
       ),
     ])
 
@@ -193,7 +189,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/vox-container",
         "The Legend of Vox Machina (2022)",
-        2_000,
+        2000,
         [
           {
             nodeKey: "quality",
@@ -215,7 +211,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/vox-episode",
         "The Legend of Vox Machina (2022)",
-        1_000,
+        1000,
         [
           {
             nodeKey: "episode",
@@ -240,7 +236,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/vox-mirror",
         "The Legend of Vox Machina (2022)",
-        2_000,
+        2000,
         [
           {
             nodeKey: "episode",
@@ -268,7 +264,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/movie-container",
         "The Sample Movie",
-        2_000,
+        2000,
         [
           {
             nodeKey: "quality",
@@ -302,7 +298,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/movie-year-container",
         "Sample Movie (2022)",
-        2_000,
+        2000,
         [
           {
             nodeKey: "quality",
@@ -333,7 +329,7 @@ describe("getGalleryGroups", () => {
 
   it("keeps unrecognizable labels as single-item groups without artwork", () => {
     const groups = getGalleryGroups([
-      createItem("https://example.com/random", "file", 2_000),
+      createItem("https://example.com/random", "file", 2000),
     ])
 
     expect(groups).toHaveLength(1)
@@ -347,7 +343,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://mirror.sample-site.cl/feature-2026-hindi-line-v2-hdtc-full-movie/",
           "Feature (2026) V2 HQ-HDTC [Hindi] (LiNE) 1080p 720p & 480p Multi Audio [x264/HEVC] | Full Movie",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -392,7 +388,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://mirror.sample-site.cl/feature-2026-hindi-line-v2-hdtc-full-movie/",
           "Feature (2026) V2 HQ-HDTC [Hindi] (LiNE) 1080p 720p & 480p Multi Audio [x264/HEVC] | Full Movie",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -450,7 +446,7 @@ describe("getGalleryGroups", () => {
   it("derives a tv identity from extracted children for show containers", () => {
     const groups = getGalleryGroups([
       {
-        ...createItem("https://example.com/warden", "Warden (2022)", 2_000),
+        ...createItem("https://example.com/warden", "Warden (2022)", 2000),
         metadata: {
           schemaVersion: 3,
           source: {},
@@ -502,7 +498,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/breaking-bad/",
         "Breaking Bad",
-        2_000,
+        2000,
         [
           {
             nodeKey: "show",
@@ -561,7 +557,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://example.com/oya-team-2026/",
           "OYA-TEAM 2026",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -627,7 +623,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://example.com/mentalist-complete/",
           "The Mentalist Complete",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -682,7 +678,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://sample-hd.example/show-series-164/",
           "Sample Show (2015)",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -731,7 +727,7 @@ describe("getGalleryGroups", () => {
         ...createItem(
           "https://sample-hd.example/the-samples-plan-series-632/",
           "The Sample's Plan (2023)",
-          2_000
+          2000
         ),
         metadata: {
           schemaVersion: 3,
@@ -799,7 +795,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/overlord/",
         "Overlord (2015)",
-        2_000,
+        2000,
         [
           {
             nodeKey: "season-1",
@@ -873,7 +869,7 @@ describe("getGalleryGroups", () => {
 
   it("keeps a numeral title apart when it does not match the release season", () => {
     const groups = getGalleryGroups([
-      createEpisodeItem("https://example.com/rocky/", "Rocky (2010)", 2_000, [
+      createEpisodeItem("https://example.com/rocky/", "Rocky (2010)", 2000, [
         {
           nodeKey: "season-1-episode-1",
           label: "Rocky.II.S01E01.1080p.mkv",
@@ -896,7 +892,7 @@ describe("getGalleryGroups", () => {
       createEpisodeItem(
         "https://example.com/overlord/",
         "Overlord (2015)",
-        2_000,
+        2000,
         [
           {
             nodeKey: "season-1-episode-1",
@@ -920,7 +916,7 @@ describe("getGalleryGroups", () => {
 
   it("keeps a roman numeral movie title when the release has no season marker", () => {
     const groups = getGalleryGroups([
-      createItem("https://example.com/rocky", "Rocky.II.1979.1080p.mkv", 2_000),
+      createItem("https://example.com/rocky", "Rocky.II.1979.1080p.mkv", 2000),
     ])
 
     expect(groups[0]?.artworkRequest).toEqual({
@@ -932,9 +928,9 @@ describe("getGalleryGroups", () => {
 
   it("orders groups by their newest item", () => {
     const groups = getGalleryGroups([
-      createItem("https://example.com/old", "Alpha.2017.mkv", 1_000),
-      createItem("https://example.com/new", "Beta.2009.mkv", 3_000),
-      createItem("https://example.com/mid", "Gamma.1979.mkv", 2_000),
+      createItem("https://example.com/old", "Alpha.2017.mkv", 1000),
+      createItem("https://example.com/new", "Beta.2009.mkv", 3000),
+      createItem("https://example.com/mid", "Gamma.1979.mkv", 2000),
     ])
 
     expect(groups.map((group) => group.displayTitle)).toEqual([
@@ -1044,7 +1040,7 @@ const fileLink = (label: string): ExtractedLink => ({
 
 const folderLink = (
   label: string,
-  children: ExtractedLink[]
+  children: Array<ExtractedLink>
 ): ExtractedLink => ({
   id: label,
   url: `https://example.com/${encodeURIComponent(label)}/`,

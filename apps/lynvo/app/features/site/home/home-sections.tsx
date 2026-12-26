@@ -39,9 +39,11 @@ type HomepageImageName = keyof typeof HOMEPAGE_IMAGE_SIZES
 
 const getHomepageImageSrcSet = (fileName: string, sourceWidth: number) =>
   [
-    ...HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS.filter(
-      (width) => width < sourceWidth
-    ).map((width) => `/images/homepage/${fileName}-${width}.webp ${width}w`),
+    ...HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS.flatMap((width) =>
+      width < sourceWidth
+        ? [`/images/homepage/${fileName}-${width}.webp ${width}w`]
+        : []
+    ),
     `/images/homepage/${fileName}.webp ${sourceWidth}w`,
   ].join(", ")
 

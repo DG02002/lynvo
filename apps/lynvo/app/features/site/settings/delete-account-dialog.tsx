@@ -1,6 +1,6 @@
 import { Alert01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { Field, FieldGroup } from "~/components/field"
 import { FormDialogContent } from "~/components/form-dialog-content"

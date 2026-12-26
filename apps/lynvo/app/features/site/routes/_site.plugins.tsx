@@ -1,10 +1,7 @@
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  type LoaderFunctionArgs,
-  useLoaderData,
-  useRevalidator,
-} from "react-router"
+import { useLoaderData, useRevalidator } from "react-router"
+import type { LoaderFunctionArgs } from "react-router"
 
 import { LoadErrorRetry } from "~/components/load-error-retry"
 import { PluginIcon } from "~/components/plugin-icon"
@@ -74,7 +71,7 @@ const Plugins = () => {
                     <LoadErrorRetry
                       message="Lynvo Plugin information is currently unavailable."
                       isRetrying={revalidator.state === "loading"}
-                      onRetry={() => revalidator.revalidate()}
+                      onRetry={() => void revalidator.revalidate()}
                     />
                   </div>
                 </TableCell>

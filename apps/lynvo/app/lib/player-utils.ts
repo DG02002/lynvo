@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect"
 
-import { PlayerIdSchema, type PlayerId } from "~/lib/api-contracts"
+import { PlayerIdSchema } from "~/lib/api-contracts"
+import type { PlayerId } from "~/lib/api-contracts"
 import { showPlayerLaunchError } from "~/lib/player-launch-events"
 
 export type { PlayerId } from "~/lib/api-contracts"
@@ -13,7 +14,7 @@ export interface PlayerDefinition {
   iconUrl: string
 }
 
-export const PLAYER_DEFINITIONS: readonly PlayerDefinition[] = [
+export const PLAYER_DEFINITIONS: ReadonlyArray<PlayerDefinition> = [
   {
     id: "just",
     name: "Just (Video) Player",

@@ -46,7 +46,7 @@ class MockWebSocket {
   }
 }
 
-const mockSockets: MockWebSocket[] = []
+const mockSockets: Array<MockWebSocket> = []
 
 // SAFETY: The socket only reads the close code from these test events.
 const createCloseEvent = (code: number): CloseEvent => ({ code }) as CloseEvent
@@ -64,8 +64,8 @@ const stubReconnectTiming = () => {
   const now = 1_000_000
   vi.spyOn(Date, "now").mockReturnValue(now)
   vi.spyOn(Math, "random").mockReturnValue(0.5)
-  const scheduledDelays: number[] = []
-  vi.spyOn(window, "setTimeout").mockImplementation(
+  const scheduledDelays: Array<number> = []
+  vi.spyOn(window as Window, "setTimeout").mockImplementation(
     (_handler: TimerHandler, timeout?: number) => {
       // jsdom dispatches storage events with zero-delay timers in CI.
       if ((timeout ?? 0) > 0) {
@@ -106,7 +106,7 @@ describe("realtime socket reconnect backoff", () => {
     const connection = openSocket()
     mockSockets[0]?.emit("close", createCloseEvent(1006))
 
-    expect(scheduledDelays).toEqual([4_000])
+    expect(scheduledDelays).toEqual([4000])
     expect(
       JSON.parse(
         window.sessionStorage.getItem(REALTIME_RECONNECT_FAILURE_STORAGE_KEY) ??
@@ -126,7 +126,7 @@ describe("realtime socket reconnect backoff", () => {
     const connection = openSocket()
     mockSockets[0]?.emit("close", createCloseEvent(1006))
 
-    expect(scheduledDelays).toEqual([1_000])
+    expect(scheduledDelays).toEqual([1000])
     expect(
       JSON.parse(
         window.sessionStorage.getItem(REALTIME_RECONNECT_FAILURE_STORAGE_KEY) ??
@@ -140,13 +140,13 @@ describe("realtime socket reconnect backoff", () => {
     const { now, scheduledDelays } = stubReconnectTiming()
     window.sessionStorage.setItem(
       REALTIME_RECONNECT_FAILURE_STORAGE_KEY,
-      JSON.stringify([now + 1_000])
+      JSON.stringify([now + 1000])
     )
 
     const connection = openSocket()
     mockSockets[0]?.emit("close", createCloseEvent(1006))
 
-    expect(scheduledDelays).toEqual([1_000])
+    expect(scheduledDelays).toEqual([1000])
     expect(
       JSON.parse(
         window.sessionStorage.getItem(REALTIME_RECONNECT_FAILURE_STORAGE_KEY) ??
@@ -160,7 +160,7 @@ describe("realtime socket reconnect backoff", () => {
     const { now } = stubReconnectTiming()
     window.sessionStorage.setItem(
       REALTIME_RECONNECT_FAILURE_STORAGE_KEY,
-      JSON.stringify([now - 1_000])
+      JSON.stringify([now - 1000])
     )
 
     const connection = openSocket()
@@ -179,7 +179,8 @@ describe("realtime socket reconnect backoff", () => {
     const sessionMeta = document.createElement("meta")
     sessionMeta.name = "lynvo-session-id"
     sessionMeta.content = "current-session"
-    document.head.append(userMeta, sessionMeta)
+    document.head.insertBefore(userMeta, null)
+    document.head.insertBefore(sessionMeta, null)
 
     const receiveMessage = vi.fn()
     const onSessionRevoked = vi.fn()
@@ -238,7 +239,7 @@ describe("realtime socket reconnect backoff", () => {
 
   it("checks the session when a reconnect handshake fails", () => {
     let reconnect: (() => void) | undefined
-    vi.spyOn(window, "setTimeout").mockImplementation(
+    vi.spyOn(window as Window, "setTimeout").mockImplementation(
       (handler: TimerHandler, timeout?: number) => {
         if ((timeout ?? 0) > 0) {
           // SAFETY: openRealtimeSocket always schedules this reconnect with a function callback.

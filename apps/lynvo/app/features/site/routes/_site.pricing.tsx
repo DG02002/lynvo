@@ -1,7 +1,8 @@
 import interLatinExtendedFontUrl from "@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2?url"
 import { ArrowUpRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useEffect, useRef, useState, type ComponentProps } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { ComponentProps } from "react"
 import { Link } from "react-router"
 
 import { PluginIcon } from "~/components/plugin-icon"
@@ -143,7 +144,7 @@ const planDetailSections = [
       { feature: "Remote Play control", allowance: "Included" },
     ],
   },
-] satisfies { title: string; details: PlanDetail[] }[]
+] satisfies Array<{ title: string; details: Array<PlanDetail> }>
 
 export function meta(_: Route.MetaArgs) {
   return [

@@ -1,10 +1,8 @@
 import { useEffect, useMemo } from "react"
 import { useLocation, useSearchParams } from "react-router"
 
-import {
-  getGalleryGroups,
-  type GalleryGroup,
-} from "~/features/links/media-artwork"
+import { getGalleryGroups } from "~/features/links/media-artwork"
+import type { GalleryGroup } from "~/features/links/media-artwork"
 import type { SavedLinkListItem } from "~/features/links/types"
 import { useMediaView } from "~/features/site/settings/media-view-preference"
 import { SAVE_GROUP_SEARCH_PARAM } from "~/lib/paths"
@@ -15,14 +13,14 @@ import {
 } from "./use-save-list-fullscreen"
 
 interface UseGalleryGroupRouteOptions {
-  links: SavedLinkListItem[]
+  links: Array<SavedLinkListItem>
   isFolderRoute: boolean
   isPending: boolean
 }
 
 interface GalleryGroupRouteState {
   isGalleryMediaView: boolean
-  galleryGroups: readonly GalleryGroup[] | undefined
+  galleryGroups: ReadonlyArray<GalleryGroup> | undefined
   openGalleryGroup: GalleryGroup | undefined
   isGroupRoute: boolean
   isImmersiveRoute: boolean

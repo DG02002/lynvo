@@ -19,7 +19,6 @@ export class ExtractionCommandError extends Schema.TaggedError<ExtractionCommand
   { failure: extractionCommandFailureSchema }
 ) {}
 
-// oxlint-disable-next-line typescript/consistent-return -- The switch is exhaustive over ExtractionCommandFailure; strictNullChecks (TS2366) proves the fall-through is unreachable, so no path implicitly returns undefined.
 export const presentExtractionFailure = (
   failure: ExtractionCommandFailure
 ): string => {
@@ -32,5 +31,7 @@ export const presentExtractionFailure = (
       return "Extraction is rate-limited. Wait a moment, then try again."
     case "plugin-server-down":
       return "The Plugin Server is unavailable. Try again later or choose another Plugin Server."
+    default:
+      throw new Error("Unexpected extraction failure")
   }
 }

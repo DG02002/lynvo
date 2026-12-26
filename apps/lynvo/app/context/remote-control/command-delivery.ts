@@ -51,9 +51,8 @@ declare global {
   }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- I/O boundary parser: input is an arbitrary unparsed remote-command wire payload, and anti-slop/no-unknown-parameters (error) bans spelling that parameter as `unknown`.
-export const parseRemoteCommandWirePayload = <Value>(
-  value: Value
+export const parseRemoteCommandWirePayload = (
+  value: unknown
 ): RemoteCommandDeliveryInput | undefined => {
   const parsed = Schema.decodeUnknownResult(remoteCommandFieldsSchema)(value)
   if (Result.isFailure(parsed)) {
@@ -131,7 +130,7 @@ export const createRemoteCommandDelivery = ({
         pendingAcknowledgements.delete(commandId)
         appliedCommands.delete(commandId)
         processedCommands.set(commandId, now())
-        persist()
+        return persist()
       })
       .catch(() => {
         persist()

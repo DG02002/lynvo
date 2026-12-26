@@ -16,7 +16,7 @@ import { readJsonInitBody } from "../support/request-inspection"
 import { SaveListSessionTestProvider } from "../support/save-list-session-provider"
 
 interface MediaArtworkBatchRequest {
-  readonly requests: readonly MediaArtworkRequest[]
+  readonly requests: ReadonlyArray<MediaArtworkRequest>
 }
 
 const episodeFilename = "Sample.Series.Name.S01E01.1080p.PROV.WEB-DL.mkv"
@@ -30,7 +30,7 @@ const localStorageStub = {
 }
 
 interface FinderBrowserHarnessProps {
-  readonly items: readonly LinkViewItem[]
+  readonly items: ReadonlyArray<LinkViewItem>
   readonly selectedItemUrl: string | null
   readonly onSelectedItemUrlChange: (url: string | null) => void
   readonly actions: LinkItemActions
@@ -87,7 +87,6 @@ const createMediaArtworkFetch = () =>
   })
 
 const item: LinkViewItem = {
-  kind: "saved",
   id: "sample-series-name",
   url: "https://media.example/sample-series-name",
   timestamp: Date.now(),
@@ -795,7 +794,7 @@ describe("FinderBrowser episode rows", () => {
             : {
                 posterPath: "/season-poster.jpg",
                 episodeTitle: `Found ${request.episodeNumber}`,
-                identity: { providerId: 207468, title: "Harbor Lights" },
+                identity: { providerId: 207_468, title: "Harbor Lights" },
               }
         )
         return new Response(JSON.stringify({ results }), {
@@ -856,7 +855,7 @@ describe("FinderBrowser episode rows", () => {
             ? {}
             : {
                 posterPath: "/season-poster.jpg",
-                identity: { providerId: 318001, title: "Lantern Coast" },
+                identity: { providerId: 318_001, title: "Lantern Coast" },
               }
         )
         return new Response(JSON.stringify({ results }), {

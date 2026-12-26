@@ -10,7 +10,7 @@ export interface DocumentationSection {
   readonly homeDescription: string
 }
 
-export const documentationSections: readonly DocumentationSection[] = [
+export const documentationSections: ReadonlyArray<DocumentationSection> = [
   {
     key: "user",
     otherKey: "developer",

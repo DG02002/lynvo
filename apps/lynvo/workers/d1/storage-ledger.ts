@@ -13,12 +13,14 @@ import {
   PROXY_PROVIDER_COLUMNS,
   USER_COLUMNS,
   profileStorageDocument,
-  type LinkRow,
-  type PluginCredentialRow,
-  type PluginDomainRow,
-  type PluginServerRow,
-  type ProfileUserRow,
-  type ProxyProviderRow,
+} from "./rows"
+import type {
+  LinkRow,
+  PluginCredentialRow,
+  PluginDomainRow,
+  PluginServerRow,
+  ProfileUserRow,
+  ProxyProviderRow,
 } from "./rows"
 import { SAVED_LINK_COLUMNS } from "./saved-link-storage"
 
@@ -79,11 +81,10 @@ const mapLedgerRow = (row: StorageLedgerRow): StorageLedgerRecord => ({
 
 const encoder = new TextEncoder()
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Measures every stored D1 document shape (profile, link, plugin server, domain, credential rows); anti-slop/no-unknown-parameters (error) bans `unknown`, and no single named type spans them.
-export const byteLength = <Document>(document: Document): number =>
+export const byteLength = (document: unknown): number =>
   encoder.encode(JSON.stringify(document)).length
 
-const sumDocumentBytes = (documents: readonly unknown[]): number =>
+const sumDocumentBytes = (documents: ReadonlyArray<unknown>): number =>
   documents.reduce<number>(
     (totalBytes, document) => totalBytes + byteLength(document),
     0
@@ -101,7 +102,7 @@ const readBoundedRows = async <Row>({
   table,
   columns,
   userId,
-}: ReadBoundedRowsInput): Promise<Row[]> => {
+}: ReadBoundedRowsInput): Promise<Array<Row>> => {
   const result = await database
     .prepare(`SELECT ${columns} FROM ${table} WHERE user_id = ?1 LIMIT ?2`)
     .bind(userId, STORAGE_RECONSTRUCTION_DOCUMENT_LIMIT + 1)
@@ -198,7 +199,7 @@ export const getStorageLedger = async (
 
 export interface StorageLedgerPreparation {
   readonly ledger: StorageLedgerRecord
-  readonly statements: readonly D1PreparedStatement[]
+  readonly statements: ReadonlyArray<D1PreparedStatement>
 }
 
 export const ensureStorageLedger = async (
@@ -246,7 +247,7 @@ interface LedgerMutationPlan {
 }
 
 export interface AppliedLedgerMutation {
-  readonly statements: readonly D1PreparedStatement[]
+  readonly statements: ReadonlyArray<D1PreparedStatement>
   readonly deltaBytes: number
   readonly totalEnforcedBytes: number
 }

@@ -26,7 +26,7 @@ const TMDB_SEASONS_GROUP_TYPE = 6
 const TMDB_TVDB_ORDER_GROUP_TYPE = 1
 
 interface TmdbSearchPayload {
-  readonly results?: readonly TmdbSearchPayloadItem[]
+  readonly results?: ReadonlyArray<TmdbSearchPayloadItem>
 }
 
 interface TmdbSearchPayloadItem {
@@ -48,24 +48,20 @@ interface TmdbContentRatingRegionPayload {
 
 interface TmdbReleaseDateRegionPayload {
   readonly iso_3166_1?: string | null
-  readonly release_dates?:
-    | readonly {
-        readonly certification?: string | null
-      }[]
-    | null
+  readonly release_dates?: ReadonlyArray<{
+    readonly certification?: string | null
+  }> | null
 }
 
 interface CollectionPayload {
   readonly id?: number
   readonly name?: string | null
   readonly poster_path?: string | null
-  readonly parts?:
-    | readonly {
-        readonly title?: string | null
-        readonly original_title?: string | null
-        readonly release_date?: string | null
-      }[]
-    | null
+  readonly parts?: ReadonlyArray<{
+    readonly title?: string | null
+    readonly original_title?: string | null
+    readonly release_date?: string | null
+  }> | null
 }
 
 interface TmdbDetailsPayload {
@@ -80,49 +76,49 @@ interface TmdbDetailsPayload {
   readonly still_path?: string | null
   readonly season_number?: number
   readonly episode_number?: number
-  readonly genres?: readonly { readonly name?: string | null }[]
-  readonly origin_country?: readonly (string | null)[] | null
-  readonly production_countries?:
-    | readonly {
-        readonly iso_3166_1?: string | null
-      }[]
-    | null
+  readonly genres?: ReadonlyArray<{ readonly name?: string | null }>
+  readonly origin_country?: ReadonlyArray<string | null> | null
+  readonly production_countries?: ReadonlyArray<{
+    readonly iso_3166_1?: string | null
+  }> | null
   readonly content_ratings?: {
-    readonly results?: readonly TmdbContentRatingRegionPayload[] | null
+    readonly results?: ReadonlyArray<TmdbContentRatingRegionPayload> | null
   }
   readonly release_dates?: {
-    readonly results?: readonly TmdbReleaseDateRegionPayload[] | null
+    readonly results?: ReadonlyArray<TmdbReleaseDateRegionPayload> | null
   }
-  readonly episodes?: readonly {
+  readonly episodes?: ReadonlyArray<{
     readonly name?: string | null
     readonly episode_number?: number
     readonly still_path?: string | null
-  }[]
+  }>
 }
 
 interface TmdbEpisodeGroupListPayload {
-  readonly results?: readonly {
+  readonly results?: ReadonlyArray<{
     readonly id?: string
     readonly name?: string | null
     readonly type?: number
-  }[]
+  }>
 }
 
 interface TvSeasonListPayload {
-  readonly seasons?: readonly {
+  readonly seasons?: ReadonlyArray<{
     readonly season_number?: number
     readonly name?: string | null
-  }[]
+  }>
 }
 
 interface TmdbEpisodeGroupPayload {
-  readonly groups?: readonly {
+  readonly groups?: ReadonlyArray<{
     readonly name?: string | null
     readonly order?: number
-    readonly episodes?: readonly (TmdbDetailsPayload & {
-      readonly order?: number
-    })[]
-  }[]
+    readonly episodes?: ReadonlyArray<
+      TmdbDetailsPayload & {
+        readonly order?: number
+      }
+    >
+  }>
 }
 
 export interface TmdbSearchResult {
@@ -148,7 +144,7 @@ interface TmdbSeasonEpisode {
 
 interface TmdbSeasonEpisodes {
   readonly posterPath?: string
-  readonly episodes: readonly TmdbSeasonEpisode[]
+  readonly episodes: ReadonlyArray<TmdbSeasonEpisode>
 }
 
 export interface TmdbCollectionPart {
@@ -161,7 +157,7 @@ export interface TmdbCollection {
   readonly providerId: number
   readonly title: string
   readonly posterPath?: string
-  readonly parts: readonly TmdbCollectionPart[]
+  readonly parts: ReadonlyArray<TmdbCollectionPart>
 }
 
 interface TmdbMediaMetadata {
@@ -173,7 +169,7 @@ interface TmdbMediaMetadata {
   readonly posterPath?: string
   readonly backdropPath?: string
   readonly stillPath?: string
-  readonly genres?: readonly string[]
+  readonly genres?: ReadonlyArray<string>
   readonly contentRating?: string
   readonly seasonNumber?: number
   readonly episodeNumber?: number
@@ -202,14 +198,14 @@ export interface TmdbAdapter {
   readonly searchMovie: (
     title: string,
     year?: number
-  ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>>
   readonly searchTv: (
     title: string,
     year?: number
-  ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>>
   readonly searchCollection: (
     query: string
-  ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>>
   readonly getCollection: (
     providerId: number
   ) => Promise<TmdbAdapterResult<TmdbCollection>>
@@ -218,7 +214,7 @@ export interface TmdbAdapter {
   ) => Promise<TmdbAdapterResult<TmdbMediaMetadata>>
   readonly getMovieAlternativeTitles: (
     providerId: number
-  ) => Promise<TmdbAdapterResult<readonly { readonly title: string }[]>>
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<{ readonly title: string }>>>
   readonly getTvDetails: (
     providerId: number
   ) => Promise<TmdbAdapterResult<TmdbMediaMetadata>>
@@ -228,7 +224,7 @@ export interface TmdbAdapter {
   ) => Promise<TmdbAdapterResult<TmdbMediaMetadata>>
   readonly getTvSeasonList: (
     providerId: number
-  ) => Promise<TmdbAdapterResult<readonly TmdbSeasonSummary[]>>
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<TmdbSeasonSummary>>>
   readonly getTvSeasonEpisodes: (
     providerId: number,
     seasonNumber: number
@@ -250,10 +246,10 @@ interface TvdbEpisodeOrderEpisode {
 interface TvdbEpisodeOrderGroup {
   readonly order: number
   readonly name?: string
-  readonly episodes: readonly TvdbEpisodeOrderEpisode[]
+  readonly episodes: ReadonlyArray<TvdbEpisodeOrderEpisode>
 }
 
-type TvdbEpisodeOrder = readonly TvdbEpisodeOrderGroup[]
+type TvdbEpisodeOrder = ReadonlyArray<TvdbEpisodeOrderGroup>
 
 interface TmdbEpisodeDetailsRequest {
   readonly providerId: number
@@ -546,7 +542,7 @@ const selectContentRating = (
     for (const region of payload.release_dates?.results ?? []) {
       const certification = (region.release_dates ?? [])
         .map((release) => release.certification?.trim())
-        .find((candidate) => Boolean(candidate))
+        .find(Boolean)
       if (region.iso_3166_1 && certification) {
         ratingsByRegion.set(region.iso_3166_1, certification)
       }
@@ -769,7 +765,7 @@ export const createTmdbAdapter = (
     endpoint: "movie" | "tv" | "collection",
     title: string,
     year?: number
-  ): Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>> => {
+  ): Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>> => {
     const query = new URLSearchParams({ query: title })
     if (year && endpoint !== "collection") {
       query.set(

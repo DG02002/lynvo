@@ -1,13 +1,12 @@
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import { getD1Database } from "../../../workers/d1/db"
-import {
-  resolveSessionContext,
-  type ResolvedSessionContext,
-} from "../../../workers/d1/sessions"
+import { resolveSessionContext } from "../../../workers/d1/sessions"
+import type { ResolvedSessionContext } from "../../../workers/d1/sessions"
 
+const isWebRequest = Schema.is(Schema.instanceOf(Request))
 export const webRequestFromSource = <Source>(source: Source) =>
-  source instanceof Request
+  isWebRequest(source)
     ? Effect.succeed(source)
     : Effect.die(new Error("HTTP server request source is not a Web Request"))
 

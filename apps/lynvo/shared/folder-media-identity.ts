@@ -1,12 +1,10 @@
-import {
-  MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT,
-  type MediaArtworkCollectionMember,
-} from "./api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT } from "./api-contracts"
+import type { MediaArtworkCollectionMember } from "./api-contracts"
 import { parseMediaFilename } from "./media-filename-parser"
 
 export interface DescendantMediaNode {
   readonly label?: string
-  readonly children?: readonly DescendantMediaNode[]
+  readonly children?: ReadonlyArray<DescendantMediaNode>
 }
 
 export interface GalleryIdentity {
@@ -100,9 +98,9 @@ export const hasConflictingDescendantIdentity = (
     )
   )
   const years = new Set(
-    [...identities.values()]
-      .map((identity) => identity.year)
-      .filter((year): year is number => year !== undefined)
+    [...identities.values()].flatMap(({ year }) =>
+      year === undefined ? [] : [year]
+    )
   )
   return titleIdentities.size > 1 || years.size > 1
 }
@@ -111,12 +109,12 @@ export const hasConflictingDescendantIdentity = (
 // conflict means: a wrapper may only borrow an identity when all descendants
 // agree, while a folder of several films of one franchise is a collection.
 export const collectConfidentDescendantIdentities = (
-  nodes: readonly DescendantMediaNode[],
+  nodes: ReadonlyArray<DescendantMediaNode>,
   parentFolderName?: string
 ): Map<string, GalleryIdentity> => {
   const identitiesByKey = new Map<string, GalleryIdentity>()
   const visitNodes = (
-    childNodes: readonly DescendantMediaNode[],
+    childNodes: ReadonlyArray<DescendantMediaNode>,
     childParentFolderName?: string
   ) => {
     for (const node of childNodes) {
@@ -151,8 +149,8 @@ export const collectConfidentDescendantIdentities = (
 // the Worker verifies each one, so a folder cut short could hide a stray film.
 // A folder too large for one request is therefore not a candidate.
 export const getFolderCollectionMembers = (
-  extractedLinks: readonly DescendantMediaNode[]
-): readonly MediaArtworkCollectionMember[] | undefined => {
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
+): ReadonlyArray<MediaArtworkCollectionMember> | undefined => {
   const identities = [
     ...collectConfidentDescendantIdentities(extractedLinks).values(),
   ]
@@ -175,7 +173,7 @@ export const getFolderCollectionMembers = (
 // Names a folder Saved link after the show or movie its confidently parsed
 // contents agree on, appending the season only when every file shares one.
 export const getFolderTitleFromContents = (
-  extractedLinks: readonly DescendantMediaNode[]
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): string | undefined => {
   const descendantIdentities =
     collectConfidentDescendantIdentities(extractedLinks)

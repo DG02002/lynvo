@@ -1,4 +1,5 @@
-import { useLoaderData, type LoaderFunctionArgs } from "react-router"
+import { useLoaderData } from "react-router"
+import type { LoaderFunctionArgs } from "react-router"
 
 import { loadLynvoPlugins } from "~/features/site/settings/lynvo-plugin-catalog.server"
 import { useSettingsUser } from "~/features/site/settings/settings-route"

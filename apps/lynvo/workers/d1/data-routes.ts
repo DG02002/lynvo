@@ -1,5 +1,6 @@
 import { Result, Schema } from "effect"
-import { Hono, type Context as HonoContext } from "hono"
+import { Hono } from "hono"
+import type { Context as HonoContext } from "hono"
 
 import { extractHttpBasicCredential } from "../../app/lib/plugins/http-basic-credential"
 import { MediaArtworkRequestSchema } from "../../shared/api-contracts"
@@ -16,10 +17,8 @@ import {
 } from "../constants"
 import { processSavedLinkExtraction } from "../link-extraction-runner"
 import { lookupMediaArtworkCached } from "../media-metadata/artwork-cache"
-import {
-  addRequestContext,
-  type RequestLoggingEnvironment,
-} from "../request-logging"
+import { addRequestContext } from "../request-logging"
+import type { RequestLoggingEnvironment } from "../request-logging"
 import { isSameOriginRequest } from "../same-origin"
 import { notifyAccountDataChangedSafely } from "./data-version-notification"
 import { getD1Database } from "./db"
@@ -41,15 +40,10 @@ import {
   listSavedLinksWithDataVersion,
   updateSavedLinkMeta,
 } from "./links"
-import {
-  encryptSavedLinkExtractionCredential,
-  type SavedLinkExtractionCredentialWrite,
-} from "./saved-link-extraction-credentials"
-import {
-  isDevelopmentAuthBypassEnabled,
-  resolveD1Session,
-  type SessionRecord,
-} from "./sessions"
+import { encryptSavedLinkExtractionCredential } from "./saved-link-extraction-credentials"
+import type { SavedLinkExtractionCredentialWrite } from "./saved-link-extraction-credentials"
+import { isDevelopmentAuthBypassEnabled, resolveD1Session } from "./sessions"
+import type { SessionRecord } from "./sessions"
 import {
   calculateAppOwnedStorageUsage,
   getStorageLedger,

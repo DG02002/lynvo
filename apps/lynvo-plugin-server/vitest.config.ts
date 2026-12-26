@@ -13,6 +13,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    fsModuleCache: true,
     include: ["tests/**/*.test.ts"],
   },
 })

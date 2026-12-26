@@ -5,6 +5,7 @@ import { CloudflareEnv } from "~/lib/effect/services/cloudflare-env"
 import { ExtractionService } from "~/lib/effect/services/extraction-service"
 import { PluginCredentialVault } from "~/lib/effect/services/plugin-credential-vault"
 
+import { testBindings } from "../support/bindings"
 import { createFakeD1Database } from "../support/fake-d1"
 
 // SAFETY: The shared test environment is intentionally empty; each test supplies the bindings it exercises.
@@ -28,7 +29,7 @@ const buildLayer = (testEnvironment: Env) =>
     )
   )
 
-const lynvoManifestResponse = (plugins: unknown[], hosts: string[]) =>
+const lynvoManifestResponse = (plugins: Array<unknown>, hosts: Array<string>) =>
   Response.json({
     protocolVersion: "1.0",
     pluginServerId: "dev.lynvo.plugin-server",
@@ -125,7 +126,7 @@ const createManagedExtractionEnvironment = (
   extractResponse: (request: Request) => Response | Promise<Response>,
   settlementError?: Error
 ) => {
-  const settlementOutcomes: string[] = []
+  const settlementOutcomes: Array<string> = []
   const operationReadCounts = new Map<string, number>()
   const database = createFakeD1Database((sql, args) => {
     if (
@@ -166,7 +167,7 @@ const createManagedExtractionEnvironment = (
     return undefined
   })
   // SAFETY: This fixture supplies the bindings used by the managed extraction tests.
-  const testEnvironment = {
+  const testEnvironment = testBindings({
     ...environment,
     MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
     LYNVO_PLUGIN_SERVER: {
@@ -178,7 +179,7 @@ const createManagedExtractionEnvironment = (
       },
     },
     DB: database,
-  } as Env
+  })
   return { settlementOutcomes, testEnvironment }
 }
 
@@ -195,9 +196,11 @@ const managedExtraction = (testEnvironment: Env, requestId: string) =>
 describe("Extraction interface routing", () => {
   it("routes an assigned Plugin before Direct Media probing", async () => {
     const coreFetch = vi.spyOn(globalThis, "fetch")
-    const pluginServerRequests: Request[] = []
+    const pluginServerRequests: Array<
+      Pick<Request, "url" | "method" | "headers" | "json" | "text">
+    > = []
     // SAFETY: This fixture supplies the Cloudflare bindings used by the routing test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -245,7 +248,7 @@ describe("Extraction interface routing", () => {
         },
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
     const result = await Effect.runPromise(
       ExtractionService.use((service) =>
         service.extract({
@@ -270,7 +273,7 @@ describe("Extraction interface routing", () => {
   it("reads unauthenticated Direct Media metadata from the Plugin Server manifest", async () => {
     const coreFetch = vi.spyOn(globalThis, "fetch")
     // SAFETY: This fixture supplies the Cloudflare bindings used by the metadata test.
-    const environmentWithLynvo = {
+    const environmentWithLynvo = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -289,7 +292,7 @@ describe("Extraction interface routing", () => {
             ["media.example"]
           ),
       },
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       ExtractionService.use((service) =>
@@ -310,10 +313,12 @@ describe("Extraction interface routing", () => {
   })
 
   it("uses inline Basic Auth without reading a stored Lynvo credential", async () => {
-    const pluginServerRequests: Request[] = []
-    const credentialQueries: string[] = []
+    const pluginServerRequests: Array<
+      Pick<Request, "url" | "method" | "headers" | "json" | "text">
+    > = []
+    const credentialQueries: Array<string> = []
     // SAFETY: This fixture supplies the Cloudflare bindings used by the credential test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -364,7 +369,7 @@ describe("Extraction interface routing", () => {
         }
         return undefined
       }),
-    } as Env
+    })
     await Effect.runPromise(
       ExtractionService.use((service) =>
         service.extract({
@@ -407,9 +412,9 @@ describe("Extraction interface routing", () => {
 
     expect(credentialQueries).toEqual([])
     const extractionBodies = await Promise.all(
-      pluginServerRequests
-        .filter((request) => request.url.endsWith("/extract"))
-        .map((request) => request.json())
+      pluginServerRequests.flatMap((request) =>
+        request.url.endsWith("/extract") ? [request.json()] : []
+      )
     )
     expect(extractionBodies).toEqual([
       expect.objectContaining({
@@ -430,7 +435,7 @@ describe("Extraction interface routing", () => {
   it("propagates the metadata request ID through Lynvo route selection", async () => {
     const manifestRequestIds: Array<string | null> = []
     // SAFETY: This fixture supplies the Cloudflare bindings used by the request ID test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -452,7 +457,7 @@ describe("Extraction interface routing", () => {
         },
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
 
     await Effect.runPromise(
       ExtractionService.use((service) =>
@@ -522,7 +527,7 @@ describe("Extraction interface routing", () => {
         return emptyExtractionResponse("Custom")
       })
     // SAFETY: This fixture supplies the Cloudflare bindings used by the custom routing test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
         getByName: () => ({
@@ -534,7 +539,7 @@ describe("Extraction interface routing", () => {
           ? { rows: [storedPluginServer] }
           : undefined
       ),
-    } as Env
+    })
 
     await Effect.runPromise(
       ExtractionService.use((service) =>
@@ -571,7 +576,7 @@ describe("Extraction interface routing", () => {
 
   it("preserves a Lynvo Plugin Server route failure", async () => {
     // SAFETY: This fixture supplies the Cloudflare bindings used by the failure test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -586,7 +591,7 @@ describe("Extraction interface routing", () => {
           ),
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -606,7 +611,7 @@ describe("Extraction interface routing", () => {
 
   it("names the Plugin when a recognized Source needs credentials", async () => {
     // SAFETY: This fixture supplies the Cloudflare bindings used by the sign-in test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -652,7 +657,7 @@ describe("Extraction interface routing", () => {
         },
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -740,7 +745,7 @@ describe("Extraction interface routing", () => {
         )
       )
     // SAFETY: This fixture supplies the Cloudflare bindings used by the Custom sign-in test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
         getByName: () => ({
@@ -752,7 +757,7 @@ describe("Extraction interface routing", () => {
           ? { rows: [storedPluginServer] }
           : undefined
       ),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -781,7 +786,7 @@ describe("Extraction interface routing", () => {
   it("stops a metered Lynvo route when quota reservation fails", async () => {
     let pluginExtractionCount = 0
     // SAFETY: This fixture supplies the Cloudflare bindings used by the metering test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -811,7 +816,7 @@ describe("Extraction interface routing", () => {
           ? { error: new Error("Daily quota reached") }
           : undefined
       ),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -862,7 +867,7 @@ describe("Extraction interface routing", () => {
       () => successfulManagedExtractionResponse(),
       settlementError
     )
-    const logs: unknown[] = []
+    const logs: Array<unknown> = []
     const logger = Logger.make(({ message }) => {
       logs.push(message)
     })
@@ -948,7 +953,7 @@ describe("Extraction interface routing", () => {
         return emptyExtractionResponse("Protected Custom")
       })
     // SAFETY: This fixture supplies the Cloudflare bindings used by the credential requirement test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
         getByName: () => ({
@@ -960,7 +965,7 @@ describe("Extraction interface routing", () => {
           ? { rows: [storedPluginServer] }
           : undefined
       ),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -1032,7 +1037,7 @@ describe("Extraction interface routing", () => {
         return emptyExtractionResponse("Discovery Custom")
       })
     // SAFETY: This fixture supplies the Cloudflare bindings used by the discovery failure test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
         getByName: () => ({
@@ -1044,7 +1049,7 @@ describe("Extraction interface routing", () => {
           ? { rows: [storedPluginServer] }
           : undefined
       ),
-    } as Env
+    })
 
     await expect(
       Effect.runPromise(
@@ -1065,9 +1070,11 @@ describe("Extraction interface routing", () => {
   })
 
   it("selects a matched Example Plugin before Direct Media probing", async () => {
-    const pluginServerRequests: Request[] = []
+    const pluginServerRequests: Array<
+      Pick<Request, "url" | "method" | "headers" | "json" | "text">
+    > = []
     // SAFETY: This fixture supplies the Cloudflare bindings used by the Example routing test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -1150,7 +1157,7 @@ describe("Extraction interface routing", () => {
         },
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       ExtractionService.use((service) =>
@@ -1178,9 +1185,11 @@ describe("Extraction interface routing", () => {
   })
 
   it("selects a matched Cloud Plugin before Direct Media probing", async () => {
-    const pluginServerRequests: Request[] = []
+    const pluginServerRequests: Array<
+      Pick<Request, "url" | "method" | "headers" | "json" | "text">
+    > = []
     // SAFETY: This fixture supplies the Cloudflare bindings used by the Cloud routing test.
-    const testEnvironment = {
+    const testEnvironment = testBindings({
       ...environment,
       MANAGED_PLUGIN_SERVER_API_KEY: "lynvo-test-key",
       LYNVO_PLUGIN_SERVER: {
@@ -1263,7 +1272,7 @@ describe("Extraction interface routing", () => {
         },
       },
       DB: createFakeD1Database(() => undefined),
-    } as Env
+    })
 
     const result = await Effect.runPromise(
       ExtractionService.use((service) =>

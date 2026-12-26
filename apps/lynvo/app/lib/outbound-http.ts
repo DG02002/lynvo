@@ -3,8 +3,10 @@ import {
   isBlockedIpUrl,
   isLocalUrl,
   ValidatedFetchError,
-  type ValidatedFetchErrorCode,
-  type ValidatedFetchResponseBodyMode,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  ValidatedFetchErrorCode,
+  ValidatedFetchResponseBodyMode,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
@@ -20,7 +22,7 @@ interface OutboundHttpTransportOptions {
 
 interface OutboundHttpRequestOptions extends RequestInit {
   protectedOrigin?: string
-  allowedProtocols?: readonly string[]
+  allowedProtocols?: ReadonlyArray<string>
   timeoutMs?: number
   maximumResponseBytes?: number
   responseBodyMode?: Exclude<ValidatedFetchResponseBodyMode, "stream">
@@ -46,7 +48,7 @@ export class OutboundHttpError extends Error {
 export const validateOutboundUrl = (
   value: string | URL,
   options: {
-    allowedProtocols?: readonly string[]
+    allowedProtocols?: ReadonlyArray<string>
     allowLocalDevelopment?: boolean
   } = {}
 ): URL => {

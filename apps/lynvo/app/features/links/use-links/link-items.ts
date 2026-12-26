@@ -22,7 +22,7 @@ export interface CreateLinkViewItemOptions {
 
 export interface CreateLinkUpdateOptions {
   item: LinkViewItem
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   debugLogEntry?: LinkDebugLogEntry
   selectionFinalized?: boolean
 }

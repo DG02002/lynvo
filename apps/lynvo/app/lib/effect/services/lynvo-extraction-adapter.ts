@@ -16,8 +16,8 @@ import {
   reserveManagedExtraction,
   settleManagedExtraction,
   UsageLimitExhaustedError,
-  type ManagedPluginId,
 } from "../../../../workers/d1/usage"
+import type { ManagedPluginId } from "../../../../workers/d1/usage"
 import {
   ExtractionError,
   getErrorMessage,

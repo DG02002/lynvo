@@ -1,4 +1,4 @@
-import { type PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
 import { Effect } from "effect"
 
 import { getErrorMessage } from "../app/lib/effect/errors"
@@ -96,7 +96,7 @@ const runProxyProviderBalanceRefreshStep = async <Value>({
 const groupRefreshRowsByUser = (
   rows: ReadonlyArray<RefreshablePluginServerRow>
 ): ReadonlyArray<ReadonlyArray<RefreshablePluginServerRow>> => {
-  const rowsByUser = new Map<string, RefreshablePluginServerRow[]>()
+  const rowsByUser = new Map<string, Array<RefreshablePluginServerRow>>()
   for (const row of rows) {
     const userRows = rowsByUser.get(row.user_id)
     if (userRows) {

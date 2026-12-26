@@ -14,10 +14,8 @@ import { Button } from "~/components/ui/button"
 import { linkCopy } from "~/features/links/link-copy"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkViewItemExtractedLinks } from "~/features/links/link-metadata-accessors"
-import {
-  type GalleryGroup,
-  useMediaArtworkLookup,
-} from "~/features/links/media-artwork"
+import { useMediaArtworkLookup } from "~/features/links/media-artwork"
+import type { GalleryGroup } from "~/features/links/media-artwork"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
@@ -36,8 +34,10 @@ import {
   getExtractionStatusTitleSpec,
   getItemExtractionState,
   isPendingExtractionState,
-  type LinkExtractionState,
-  type ExtractionStatusTitleSpec,
+} from "./extraction-status-utils"
+import type {
+  LinkExtractionState,
+  ExtractionStatusTitleSpec,
 } from "./extraction-status-utils"
 import {
   GalleryCardArtworkFrame,
@@ -509,7 +509,7 @@ const GallerySaveItem = ({
 }
 
 interface GallerySaveGridProps {
-  readonly groups: readonly GalleryGroup[]
+  readonly groups: ReadonlyArray<GalleryGroup>
   readonly currentTimeMs?: number
   readonly onOpenItem: (itemUrl: string) => void
   readonly onOpenGroup: (groupKey: string) => void

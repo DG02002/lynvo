@@ -11,6 +11,13 @@ export const csrfCookie = createCookie("csrf-token", {
   maxAge: 60 * 60 * 24, // 1 day
 })
 
+export const readCsrfCookie = async (
+  header: string | null
+): Promise<string | false> => {
+  const value: unknown = await csrfCookie.parse(header)
+  return typeof value === "string" && value.length > 0 ? value : false
+}
+
 const matchesRequestHost = (headerValue: string, host: string | null) =>
   URL.canParse(headerValue) && new URL(headerValue).host === host
 
@@ -42,7 +49,7 @@ const readSubmittedCsrfToken = async (
   formData?: FormData
 ): Promise<SubmittedCsrfToken> => {
   const cookieHeader = request.headers.get("Cookie")
-  const cookieToken = await csrfCookie.parse(cookieHeader)
+  const cookieToken = await readCsrfCookie(cookieHeader)
   let token = request.headers.get("X-CSRF-Token")
   if (!token && formData) {
     const formToken = Schema.decodeUnknownResult(Schema.String)(

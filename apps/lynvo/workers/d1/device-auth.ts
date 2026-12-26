@@ -473,7 +473,7 @@ export const cleanupExpiredDeviceCodes = async (
     .bind(now, DEVICE_CODE_CLEANUP_BATCH_SIZE)
     .all<DeviceCodeRow>()
   const records = expired.results.map(mapDeviceCodeRow)
-  const statements: D1PreparedStatement[] = []
+  const statements: Array<D1PreparedStatement> = []
   for (const record of records) {
     if (record.status !== "consumed" && record.exchangeSessionId) {
       statements.push(

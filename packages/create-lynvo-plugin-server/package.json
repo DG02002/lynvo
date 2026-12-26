@@ -42,7 +42,10 @@
     "fmt:check": "oxfmt bin scripts tests package.json template/package.json --check"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "catalog:"
+    "@cloudflare/workers-types": "catalog:",
+    "@dg02002/lynvo-plugin-server-protocol": "workspace:*",
+    "hono": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=26.12.0"

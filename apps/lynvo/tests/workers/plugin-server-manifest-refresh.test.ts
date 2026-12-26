@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { insertGoogleUser } from "../../workers/d1/users"
 import { refreshCustomPluginServerManifests } from "../../workers/plugin-server-manifest-refresh"
+import { testBindings } from "../support/bindings"
 
 const USER_COUNT = 5
 const SERVER_COUNT = 6
@@ -67,7 +68,9 @@ describe("plugin server manifest refresh", () => {
     const maximumActiveRefreshesByUser = new Map<string, number>()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (request) => {
       const url = new URL(
-        request instanceof Request ? request.url : String(request)
+        typeof request !== "string" && "url" in request
+          ? request.url
+          : String(request)
       )
       const userId = serverOwners.get(url.hostname)
       if (!userId) {
@@ -92,7 +95,7 @@ describe("plugin server manifest refresh", () => {
         : Response.json(manifest)
     })
     // SAFETY: The refresh path uses only the real D1 binding and the two test namespaces supplied below.
-    const environment = {
+    const environment = testBindings({
       ...env,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
         getByName: () => ({
@@ -102,7 +105,7 @@ describe("plugin server manifest refresh", () => {
       USER_REALTIME_ROOM: {
         getByName: () => ({ fetch: async () => new Response(null) }),
       },
-    } as Env
+    })
 
     const result = await refreshCustomPluginServerManifests(environment, env.DB)
     const storedServers = await env.DB.prepare(

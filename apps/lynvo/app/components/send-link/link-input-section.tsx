@@ -1,6 +1,6 @@
 import { ArrowRight02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { Spinner } from "~/components/spinner"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
@@ -157,8 +157,8 @@ export function LinkInputSection({
             }
             clearMatchedClipboardUrl(e.target.value)
           }}
-          onClick={checkClipboard}
-          onFocus={checkClipboard}
+          onClick={() => void checkClipboard()}
+          onFocus={() => void checkClipboard()}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               onSave()

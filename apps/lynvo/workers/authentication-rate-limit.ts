@@ -58,7 +58,7 @@ export const checkRateLimit = async ({
         body: JSON.stringify({
           limit,
           nowMs: Date.now(),
-          windowMs: windowSeconds * 1_000,
+          windowMs: windowSeconds * 1000,
         }),
       })
     if (response.status === 200) {

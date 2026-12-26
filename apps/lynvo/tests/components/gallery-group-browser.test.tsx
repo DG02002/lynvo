@@ -48,7 +48,7 @@ const GalleryGroupBrowser = ({
 )
 
 interface MediaArtworkBatchRequest {
-  readonly requests: readonly MediaArtworkRequest[]
+  readonly requests: ReadonlyArray<MediaArtworkRequest>
 }
 
 const episodeFilename =
@@ -118,7 +118,7 @@ const createEpisodeItem = (
 const createFolderItem = (
   itemId: string,
   title: string,
-  extractedLinks: ExtractedLink[]
+  extractedLinks: Array<ExtractedLink>
 ): LinkListItem => ({
   kind: "saved",
   id: itemId,
@@ -134,7 +134,7 @@ const createFolderItem = (
 })
 
 const renderBrowser = (
-  items: readonly LinkListItem[] = [createEpisodeItem()],
+  items: ReadonlyArray<LinkListItem> = [createEpisodeItem()],
   overrides: { actions?: LinkItemActions; onExit?: () => void } = {}
 ) => {
   const actions = overrides.actions ?? createLinkItemActions()
@@ -321,13 +321,13 @@ describe("GalleryGroupBrowser", () => {
     await waitFor(() => {
       const episodeRowLabels = [
         ...view.container.querySelectorAll("button[aria-label]"),
-      ]
-        .map((button) => button.getAttribute("aria-label"))
-        .filter(
-          (label): label is string =>
-            label?.includes("Episode") === true ||
-            label === "1. The Sample Battle, new"
-        )
+      ].flatMap((button) => {
+        const label = button.getAttribute("aria-label")
+        return label?.includes("Episode") ||
+          label === "1. The Sample Battle, new"
+          ? [label]
+          : []
+      })
 
       expect(episodeRowLabels).toEqual([
         "1. The Sample Battle, new",

@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 import {
   isLynvoPluginServerId,
   LYNVO_PLUGIN_SERVER_ID,
@@ -94,8 +94,8 @@ export interface ProxyProviderResource {
   readonly reload: () => Promise<void>
 }
 
-const EMPTY_PLUGIN_SERVERS: readonly CustomPluginServer[] = []
-const EMPTY_DOMAINS: readonly PluginDomain[] = []
+const EMPTY_PLUGIN_SERVERS: ReadonlyArray<CustomPluginServer> = []
+const EMPTY_DOMAINS: ReadonlyArray<PluginDomain> = []
 
 const NO_PROXY_PROVIDER_STATE: ProxyProviderState = {
   provider: "scrape-do",

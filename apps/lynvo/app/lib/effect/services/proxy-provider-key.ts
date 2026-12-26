@@ -10,12 +10,10 @@ import {
   readSealedProxyProviderToken,
   saveProxyProviderKey as persistProxyProviderKey,
   updateProxyProviderBalance,
-  type ProxyProviderState,
 } from "../../../../workers/d1/proxy-providers"
-import {
-  isDevelopmentAuthBypassEnabled,
-  type DevelopmentAuthEnvironment,
-} from "../../../../workers/d1/sessions"
+import type { ProxyProviderState } from "../../../../workers/d1/proxy-providers"
+import { isDevelopmentAuthBypassEnabled } from "../../../../workers/d1/sessions"
+import type { DevelopmentAuthEnvironment } from "../../../../workers/d1/sessions"
 import { isProxyTokenRemoval } from "../../plugin-server-proxy"
 import {
   BackendError,

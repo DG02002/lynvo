@@ -13,6 +13,7 @@ import {
 } from "~/lib/development-settings"
 
 import { createMemoryStorage } from "./memory-storage"
+import { runBootstrap } from "./support/bootstrap"
 
 beforeEach(() => {
   vi.stubGlobal("localStorage", createMemoryStorage())
@@ -100,7 +101,7 @@ describe("development freeze usage bootstrap", () => {
     localStorage.setItem(DEVELOPMENT_FREEZE_USAGE_STORAGE_KEY, "false")
     document.cookie = `${DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME}=true`
 
-    window.eval(DEVELOPMENT_FREEZE_USAGE_BOOTSTRAP_SCRIPT)
+    runBootstrap(DEVELOPMENT_FREEZE_USAGE_BOOTSTRAP_SCRIPT)
 
     expect(document.cookie).toContain(
       `${DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME}=false`
@@ -110,7 +111,7 @@ describe("development freeze usage bootstrap", () => {
   it("defaults a missing local preference to enabled", () => {
     document.cookie = `${DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME}=false`
 
-    window.eval(DEVELOPMENT_FREEZE_USAGE_BOOTSTRAP_SCRIPT)
+    runBootstrap(DEVELOPMENT_FREEZE_USAGE_BOOTSTRAP_SCRIPT)
 
     expect(document.cookie).toContain(
       `${DEVELOPMENT_FREEZE_USAGE_COOKIE_NAME}=true`

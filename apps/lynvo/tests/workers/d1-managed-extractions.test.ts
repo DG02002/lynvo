@@ -8,9 +8,9 @@ import {
   reserveManagedExtraction,
   resetUsageEpoch,
   settleManagedExtraction,
-  type ManagedPluginId,
   MANAGED_PLUGIN_IDS,
 } from "../../workers/d1/usage"
+import type { ManagedPluginId } from "../../workers/d1/usage"
 import { createDataChangedRecorder } from "../support/realtime-notifications"
 import { createUserFactory } from "../support/worker-fixtures"
 
@@ -67,13 +67,13 @@ describe("d1 managed extraction operations", () => {
     await settleManagedExtraction(env.DB, user.id, {
       operationId: "extract:released",
       outcome: "released",
-      now: BASE_NOW + 1_000,
+      now: BASE_NOW + 1000,
     })
     await reserve(user.id, "extract:consumed", "direct-media", BASE_NOW)
     await settleManagedExtraction(env.DB, user.id, {
       operationId: "extract:consumed",
       outcome: "consumed",
-      now: BASE_NOW + 1_000,
+      now: BASE_NOW + 1000,
     })
     const counters = await readUserCounters(user.id)
     expect(counters).toHaveLength(2)
@@ -86,12 +86,12 @@ describe("d1 managed extraction operations", () => {
     const first = await settleManagedExtraction(env.DB, user.id, {
       operationId: "extract:double-settle",
       outcome: "released",
-      now: BASE_NOW + 1_000,
+      now: BASE_NOW + 1000,
     })
     const second = await settleManagedExtraction(env.DB, user.id, {
       operationId: "extract:double-settle",
       outcome: "released",
-      now: BASE_NOW + 2_000,
+      now: BASE_NOW + 2000,
     })
     expect(first.status).toBe("released")
     expect(second.status).toBe("already-settled")
@@ -109,7 +109,7 @@ describe("d1 managed extraction operations", () => {
     )
       .bind(`user:${poisonedUser.id}`)
       .run()
-    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1_000
+    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1000
     await expect(
       releaseExpiredManagedExtractions(env.DB, sweepNow)
     ).resolves.toMatchObject({ released: expect.any(Number) })
@@ -131,7 +131,7 @@ describe("d1 managed extraction operations", () => {
       "UPDATE usage_counters SET used = 1 WHERE owner_key = 'global'"
     ).run()
 
-    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1_000
+    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1000
     await expect(
       releaseExpiredManagedExtractions(env.DB, sweepNow)
     ).resolves.toEqual({ released: 2 })
@@ -165,7 +165,7 @@ describe("d1 managed extraction operations", () => {
       )
     }
     await expect(
-      reserve(user.id, "daily:31", "direct-media", BASE_NOW + 1_000)
+      reserve(user.id, "daily:31", "direct-media", BASE_NOW + 1000)
     ).rejects.toThrow("Daily Lynvo Plugin extraction limit reached.")
   })
 
@@ -182,7 +182,7 @@ describe("d1 managed extraction operations", () => {
       operationId: "frozen:extra",
       pluginId: "direct-media",
       usageLimitsDisabled: true,
-      now: BASE_NOW + 1_000,
+      now: BASE_NOW + 1000,
     })
 
     expect(frozen).toMatchObject({
@@ -213,7 +213,7 @@ describe("d1 managed extraction operations", () => {
     expect(await getDataVersion(env.DB, user.id)).toBe(initialVersion)
     expect(recorder.deliveries).toEqual([])
 
-    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1_000
+    const sweepNow = BASE_NOW + 5 * 60 * 1000 + 1000
     const result = await releaseExpiredManagedExtractions(
       env.DB,
       sweepNow,
@@ -265,7 +265,7 @@ describe("d1 managed extraction operations", () => {
 
   it("rotates the usage epoch so stale counters stop applying", async () => {
     const firstReset = await resetUsageEpoch(env.DB, BASE_NOW)
-    const secondReset = await resetUsageEpoch(env.DB, BASE_NOW + 1_000)
+    const secondReset = await resetUsageEpoch(env.DB, BASE_NOW + 1000)
     expect(secondReset.epoch).toBe(firstReset.epoch + 1)
     const user = await createUser()
     const reservation = await reserve(

@@ -35,14 +35,14 @@ class ApiBodyReadTimedOutError extends Error {
 const cancelRequestBody = (request: Request): void => {
   try {
     const cancellation = request.body?.cancel()
-    void cancellation?.catch((cause: unknown) => {
+    void cancellation?.catch((error: unknown) => {
       console.warn("api_body_cancel_failed", {
-        error: cause instanceof Error ? cause.message : String(cause),
+        error: error instanceof Error ? error.message : String(error),
       })
     })
-  } catch (cause) {
+  } catch (error) {
     console.warn("api_body_cancel_failed", {
-      error: cause instanceof Error ? cause.message : String(cause),
+      error: error instanceof Error ? error.message : String(error),
     })
   }
 }
@@ -81,14 +81,14 @@ const requestBodyStreamExceedsApiBodyLimit = async (
       { signal }
     )
     return false
-  } catch (cause) {
-    if (cause === API_BODY_LIMIT_EXCEEDED) {
+  } catch (error) {
+    if (error === API_BODY_LIMIT_EXCEEDED) {
       return true
     }
-    if (signal.aborted && cause === signal.reason) {
+    if (signal.aborted && error === signal.reason) {
       throw new ApiBodyReadTimedOutError()
     }
-    throw cause
+    throw error
   } finally {
     signal.removeEventListener("abort", cancelBodyOnTimeout)
   }
@@ -120,9 +120,9 @@ export const createInboundApiBodyLimitMiddleware =
         readTimeoutMs,
         createReadSignal
       )
-    } catch (cause) {
-      if (!(cause instanceof ApiBodyReadTimedOutError)) {
-        throw cause
+    } catch (error) {
+      if (!(error instanceof ApiBodyReadTimedOutError)) {
+        throw error
       }
       return context.json(
         requestApiError(context, {

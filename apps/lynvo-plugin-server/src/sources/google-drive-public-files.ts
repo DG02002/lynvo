@@ -1,8 +1,8 @@
-import {
-  ProtocolError,
-  type MediaNode,
-  type ExtractSuccessResponse,
-  type RangeRequestCapability,
+import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  MediaNode,
+  ExtractSuccessResponse,
+  RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { load } from "cheerio"
 import { Result, Schema } from "effect"
@@ -15,8 +15,10 @@ import {
 import {
   createPluginResponseMetadata,
   getSourceRequestContext,
-  type PluginAdapterOptions,
-  type SourceRequestContext,
+} from "../plugin-adapter"
+import type {
+  PluginAdapterOptions,
+  SourceRequestContext,
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
@@ -33,8 +35,8 @@ import {
   createSourceFolderNodes,
   createSourcePlayableNode,
   readRangeRequestCapability,
-  type SourceFolderNodeInput,
 } from "./media-node"
+import type { SourceFolderNodeInput } from "./media-node"
 import { isVideoFile } from "./video-file"
 
 const GOOGLE_DRIVE_FILE_PATH_PATTERN = /^\/file\/d\/([^/]+)(?:\/|$)/
@@ -52,7 +54,7 @@ const googleDrivePublicFolderPayloadSchema = Schema.TupleWithRest(
 )
 
 export const extractGoogleDriveFileId = (value: string | URL): string => {
-  const url = value instanceof URL ? value : new URL(value)
+  const url = typeof value === "string" ? new URL(value) : value
   if (url.protocol !== "https:" || url.hostname !== "drive.google.com") {
     throw new ProtocolError(
       "UNSUPPORTED_URL",
@@ -85,7 +87,7 @@ export const createGoogleDriveDownloadUrl = (
 }
 
 export const extractGoogleDriveFolderId = (value: string | URL): string => {
-  const url = value instanceof URL ? value : new URL(value)
+  const url = typeof value === "string" ? new URL(value) : value
   if (url.protocol !== "https:" || url.hostname !== "drive.google.com") {
     throw new ProtocolError(
       "UNSUPPORTED_URL",
@@ -153,7 +155,7 @@ export interface GoogleDrivePublicFolderItem {
 }
 
 const decodeGoogleDriveFolderPayload = (payload: string): string => {
-  const bytes: number[] = []
+  const bytes: Array<number> = []
   let decoded = ""
   let index = 0
   const decoder = new TextDecoder()
@@ -179,7 +181,7 @@ const decodeGoogleDriveFolderPayload = (payload: string): string => {
     }
 
     flushBytes()
-    if (payload.startsWith("\\'", index)) {
+    if (payload.startsWith(String.raw`\'`, index)) {
       decoded += "'"
       index += 2
     } else {
@@ -193,7 +195,7 @@ const decodeGoogleDriveFolderPayload = (payload: string): string => {
 
 export const parseGoogleDrivePublicFolderItems = (
   html: string
-): GoogleDrivePublicFolderItem[] => {
+): Array<GoogleDrivePublicFolderItem> => {
   const encodedPayload = GOOGLE_DRIVE_FOLDER_PAYLOAD_PATTERN.exec(html)?.[1]
   if (!encodedPayload) {
     throw new Error("Google Drive folder is not publicly accessible.")
@@ -222,8 +224,8 @@ export const parseGoogleDrivePublicFolderItems = (
 }
 
 export const createGoogleDrivePublicFolderNodes = (
-  items: readonly GoogleDrivePublicFolderItem[]
-): MediaNode[] =>
+  items: ReadonlyArray<GoogleDrivePublicFolderItem>
+): Array<MediaNode> =>
   createSourceFolderNodes(
     items.flatMap<SourceFolderNodeInput>((item) => {
       if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME_TYPE) {
@@ -279,15 +281,17 @@ export const extractGoogleDrivePublicFolder = async ({
     await cancelUpstreamResponseBody(response)
     throw new Error("Google Drive public folder response is too large.")
   }
-  const html = await readBoundedUpstreamText(response).catch((error) => {
-    if (
-      error instanceof Error &&
-      error.message === "Upstream response exceeded its byte limit."
-    ) {
-      throw new Error("Google Drive public folder response is too large.")
+  const html = await readBoundedUpstreamText(response).catch(
+    (error: unknown) => {
+      if (
+        error instanceof Error &&
+        error.message === "Upstream response exceeded its byte limit."
+      ) {
+        throw new Error("Google Drive public folder response is too large.")
+      }
+      throw error
     }
-    throw error
-  })
+  )
   if (
     new TextEncoder().encode(html).byteLength >
     GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES

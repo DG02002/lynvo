@@ -84,10 +84,7 @@ const FinderBrowserRoute = () => (
     extractingItems={new Set()}
     shouldShowRowPosters
   >
-    <FinderBrowser
-      item={{ ...overlordItem, kind: "saved" }}
-      onExit={() => undefined}
-    />
+    <FinderBrowser item={overlordItem} onExit={() => undefined} />
   </SaveListSessionTestProvider>
 )
 
@@ -105,7 +102,7 @@ const SERVER_RENDERED_FOLDER_PATH_SEARCH = new URLSearchParams(
   FOLDER_PATH_SEARCH
 ).toString()
 
-const readHeaderTitle = (root: ParentNode): string | null =>
+const readHeaderTitle = (root: HTMLDivElement): string | null =>
   root.querySelector("h1")?.getAttribute("aria-label") ?? null
 
 describe("finder folder header hydration", () => {
@@ -151,9 +148,9 @@ describe("finder folder header hydration", () => {
 
     const container = document.createElement("div")
     container.innerHTML = serverHtml
-    document.body.append(container)
+    document.body.insertBefore(container, null)
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
-    const recoverableErrors: unknown[] = []
+    const recoverableErrors: Array<unknown> = []
 
     await act(async () => {
       hydrateRoot(

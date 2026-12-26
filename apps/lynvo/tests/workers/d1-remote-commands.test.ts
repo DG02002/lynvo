@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers"
 import { describe, expect, it } from "vitest"
 
 import { DATA_VERSION_RESPONSE_HEADER } from "../../app/lib/constants"
-import app from "../../workers/app"
 import {
   REMOTE_COMMAND_CLEANUP_BATCH_SIZE,
   REMOTE_COMMAND_CLAIM_LEASE_MS,
@@ -20,7 +19,9 @@ import {
 } from "../../workers/d1/remote-commands"
 import { createSession } from "../../workers/d1/sessions"
 import { insertGoogleUser } from "../../workers/d1/users"
+import { testBindings } from "../support/bindings"
 import { buildAuthenticatedWorkerRequest } from "../support/worker-route"
+import { dispatchRequest } from "./request"
 
 const NOW = 1_750_000_000_000
 
@@ -43,9 +44,9 @@ describe("d1 remote commands", () => {
     })
     const receiverId = `receiver-${crypto.randomUUID()}`
     const targetId = `${session.id}:${receiverId}`
-    const notificationPaths: string[] = []
+    const notificationPaths: Array<string> = []
 
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       await buildAuthenticatedWorkerRequest("/api/remote/send", {
         method: "POST",
         body: {
@@ -58,15 +59,13 @@ describe("d1 remote commands", () => {
         sessionCookieValue: session.id,
       }),
       // SAFETY: The route uses Miniflare D1 and a namespace double that models receiver lookup and inbox delivery.
-      {
+      testBindings({
         ...env,
         USER_REALTIME_ROOM: {
           getByName: () => ({
             fetch: async (input: RequestInfo | URL) => {
               const url = new URL(
-                input instanceof Request || input instanceof URL
-                  ? input.url
-                  : input
+                typeof input !== "string" && "url" in input ? input.url : input
               )
               notificationPaths.push(url.pathname)
               if (url.pathname.endsWith("/receivers")) {
@@ -91,7 +90,7 @@ describe("d1 remote commands", () => {
             },
           }),
         },
-      } as Env
+      })
     )
 
     expect(response.status).toBe(200)
@@ -169,7 +168,7 @@ describe("d1 remote commands", () => {
       targetReceiverId: "receiver",
       now: Date.now(),
     })
-    const response = await app.fetch(
+    const response = await dispatchRequest(
       new Request(`https://lynvo.test/api/remote/inbox?receiverId=receiver`, {
         headers: {
           Cookie: `lynvo_session=${pollSession.id}`,
@@ -181,10 +180,10 @@ describe("d1 remote commands", () => {
     )
     expect(response.status).toBe(200)
     // SAFETY: The route contract under test defines this response shape.
-    const body = (await response.json()) as {
+    const body = await response.json<{
       commands: Array<{ id: string }>
       dataVersion: number
-    }
+    }>()
     expect(body.commands).toHaveLength(1)
     expect(body.dataVersion).toBe(await getDataVersion(env.DB, owner.user.id))
     expect(response.headers.get(DATA_VERSION_RESPONSE_HEADER)).toBe(
@@ -342,14 +341,14 @@ describe("d1 remote commands", () => {
       command: "play",
       payload: "deliverable",
       targetReceiverId: "receiver",
-      now: NOW + 1_000,
+      now: NOW + 1000,
     })
     const claim = await claimNextRemoteCommand({
       database: env.DB,
       userId: owner.user.id,
       sessionId: owner.session.id,
       receiverId: "receiver",
-      now: NOW + 1_001,
+      now: NOW + 1001,
     })
     expect(claim?.id).toBe(enqueued.id)
     expect(claim?.payload).toBe("deliverable")

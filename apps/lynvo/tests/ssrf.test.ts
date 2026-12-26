@@ -85,7 +85,11 @@ describe("outbound HTTP safety boundary", () => {
       const intermediateRequest = fetch.mock.calls[1]?.[0]
       expect(intermediateRequest).toBeInstanceOf(Request)
       expect(intermediateRequest).toMatchObject({ method: "POST" })
-      if (!(intermediateRequest instanceof Request)) {
+      if (
+        !intermediateRequest ||
+        typeof intermediateRequest !== "object" ||
+        !("url" in intermediateRequest)
+      ) {
         throw new Error("Expected the intermediate fetch input to be a Request")
       }
       await expect(intermediateRequest.clone().text()).resolves.toBe(
@@ -94,7 +98,11 @@ describe("outbound HTTP safety boundary", () => {
       const finalRequest = fetch.mock.calls[2]?.[0]
       expect(finalRequest).toBeInstanceOf(Request)
       expect(finalRequest).toMatchObject({ method: "GET", body: null })
-      if (!(finalRequest instanceof Request)) {
+      if (
+        !finalRequest ||
+        typeof finalRequest !== "object" ||
+        !("url" in finalRequest)
+      ) {
         throw new Error("Expected the final fetch input to be a Request")
       }
       await expect(finalRequest.clone().text()).resolves.toBe("")
@@ -125,7 +133,10 @@ describe("outbound HTTP safety boundary", () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockImplementationOnce(async (request) => {
-        requestSignal = request instanceof Request ? request.signal : undefined
+        requestSignal =
+          typeof request === "object" && "signal" in request
+            ? request.signal
+            : undefined
         return new Response(body)
       })
     const transport = createOutboundHttpTransport({ fetch })
@@ -193,7 +204,10 @@ describe("outbound HTTP safety boundary", () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockImplementationOnce(async (request) => {
-        requestSignal = request instanceof Request ? request.signal : undefined
+        requestSignal =
+          typeof request === "object" && "signal" in request
+            ? request.signal
+            : undefined
         return new Response(body)
       })
     const transport = createOutboundHttpTransport({ fetch })
@@ -245,7 +259,10 @@ describe("outbound HTTP safety boundary", () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockImplementationOnce(async (request) => {
-        requestSignal = request instanceof Request ? request.signal : undefined
+        requestSignal =
+          typeof request === "object" && "signal" in request
+            ? request.signal
+            : undefined
         requestSignal?.addEventListener(
           "abort",
           () => {

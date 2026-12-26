@@ -3,7 +3,8 @@ import type {
   StoredProxyProviderCredential,
 } from "../../shared/proxy-provider-credentials"
 import { executeOwnedWrite } from "./data-version"
-import { PROXY_PROVIDER_COLUMNS, type ProxyProviderRow } from "./rows"
+import { PROXY_PROVIDER_COLUMNS } from "./rows"
+import type { ProxyProviderRow } from "./rows"
 import {
   applyStorageMutation,
   byteLength,

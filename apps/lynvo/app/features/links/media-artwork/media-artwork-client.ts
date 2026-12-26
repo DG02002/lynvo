@@ -2,9 +2,11 @@ import { Schema } from "effect"
 import {
   canonicalizeMediaArtworkTitle,
   MediaArtworkResponseSchema,
-  type MediaArtworkRequest,
-  type MediaArtworkResponse,
-  type MediaArtworkResult,
+} from "~shared/api-contracts"
+import type {
+  MediaArtworkRequest,
+  MediaArtworkResponse,
+  MediaArtworkResult,
 } from "~shared/api-contracts"
 import {
   getMediaArtworkCollectionCacheKeyParts,
@@ -78,7 +80,7 @@ const sweepExpiredMediaArtworkCache = (): void => {
     return
   }
   try {
-    const expiredKeys: string[] = []
+    const expiredKeys: Array<string> = []
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const storageKey = localStorage.key(index)
       if (!storageKey?.startsWith(MEDIA_ARTWORK_CACHE_STORAGE_PREFIX)) {
@@ -250,7 +252,7 @@ export const requestMediaArtwork = (
 }
 
 export const fetchMediaArtwork = async (
-  requests: readonly MediaArtworkRequest[],
+  requests: ReadonlyArray<MediaArtworkRequest>,
   signal?: AbortSignal
 ): Promise<MediaArtworkResponse> => {
   const response = await requestSameOrigin("/api/data/media-artwork", {

@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 
-const PLUGIN_SERVER_URL_MAX_LENGTH = 2_048
-const PLUGIN_SERVER_API_KEY_MAX_LENGTH = 4_096
+const PLUGIN_SERVER_URL_MAX_LENGTH = 2048
+const PLUGIN_SERVER_API_KEY_MAX_LENGTH = 4096
 
 const pluginServerUrlSchema = Schema.Trim.pipe(
   Schema.check(Schema.isMinLength(1, { message: "Base URL is required." })),

@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
 import { CLIPBOARD_WRITE_EVENT } from "~/lib/clipboard-events"
@@ -102,7 +102,7 @@ export const useClipboardUrl = ({
         permissionStatus = status
         permissionChangeHandler = () => setClipboardPermission(status.state)
         permissionChangeHandler()
-        status.addEventListener("change", permissionChangeHandler)
+        return status.addEventListener("change", permissionChangeHandler)
       })
       .catch(() => {
         if (isActive) {

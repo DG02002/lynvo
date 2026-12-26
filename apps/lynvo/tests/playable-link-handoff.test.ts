@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { createPlayableLinkHandoff } from "~/features/links/playable-link-handoff"
+import type { ExtractedLink } from "~/features/links/types"
 
 const PLAYABLE_LINK = {
   id: "playable-link",
-  name: "Video",
+  label: "Video",
+  mediaNodeKind: "playable",
   url: "https://example.com/video.mp4",
   rangeRequest: "unsupported",
 } satisfies ExtractedLink

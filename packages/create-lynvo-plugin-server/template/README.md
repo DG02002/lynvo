@@ -1,4 +1,4 @@
-# __PROJECT_DISPLAY_NAME__
+# {{PROJECT_DISPLAY_NAME}}
 
 A standalone Cloudflare Worker for a Lynvo-compatible Custom Plugin Server.
 

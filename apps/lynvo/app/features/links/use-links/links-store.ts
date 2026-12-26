@@ -5,12 +5,12 @@ import type {
 } from "~/features/links/types"
 
 export interface LinksSnapshotStore {
-  getSnapshot: () => LinkViewItem[]
+  getSnapshot: () => Array<LinkViewItem>
   getVersion: () => number
   shouldFetchVersion: (expectedVersion?: number, force?: boolean) => boolean
   hasServerSnapshot: () => boolean
   subscribe: (listener: () => void) => () => void
-  applyServerSnapshot: (items: LinkViewItem[], version: number) => boolean
+  applyServerSnapshot: (items: Array<LinkViewItem>, version: number) => boolean
   beginAdd: (item: LinkViewItem) => LinkViewItem & { readonly id: string }
   settleAdd: (temporaryId: string, serverId: string, version: number) => void
   discardPendingAdd: (temporaryId: string) => void
@@ -23,9 +23,12 @@ export interface LinksSnapshotStore {
     updateItem: (item: LinkViewItem) => LinkViewItem | undefined
   ) => LinkViewItem | undefined
   beginRemove: (linkId: string) => boolean
-  beginRemoveMany: (linkIds: readonly string[]) => string[]
-  settleRemove: (linkIds: readonly string[], settledAtVersion: number) => void
-  cancelRemove: (linkIds: readonly string[]) => void
+  beginRemoveMany: (linkIds: ReadonlyArray<string>) => Array<string>
+  settleRemove: (
+    linkIds: ReadonlyArray<string>,
+    settledAtVersion: number
+  ) => void
+  cancelRemove: (linkIds: ReadonlyArray<string>) => void
   beginClear: () => void
   resetOverlayToServerSnapshot: () => void
 }
@@ -42,9 +45,9 @@ declare global {
     linkUrl?: string
     linkKey?: string
     lazyItemUrl?: string
-    mirrors?: ExtractedLink[]
-    expectedExtraction?: ExtractedLink[]
-    extractedLinks?: ExtractedLink[]
+    mirrors?: Array<ExtractedLink>
+    expectedExtraction?: Array<ExtractedLink>
+    extractedLinks?: Array<ExtractedLink>
     debugLogEntry?: LinkDebugLogEntry
     selectionFinalized?: boolean
     providerId?: number
@@ -70,8 +73,8 @@ export const shouldFetchLinksVersion = (
   force || (expectedVersion !== undefined && expectedVersion > currentVersion)
 
 const haveSameServerItems = (
-  currentItems: LinkViewItem[],
-  nextItems: LinkViewItem[]
+  currentItems: Array<LinkViewItem>,
+  nextItems: Array<LinkViewItem>
 ): boolean =>
   currentItems.length === nextItems.length &&
   currentItems.every((currentItem, index) => {
@@ -95,7 +98,7 @@ export const isTemporaryLinkId = (linkId: string | undefined): boolean =>
   Boolean(linkId?.startsWith(TEMPORARY_ID_PREFIX))
 
 export const createLinksSnapshotStore = (
-  initialItems?: LinkViewItem[],
+  initialItems?: Array<LinkViewItem>,
   initialVersion = 0
 ): LinksSnapshotStore => {
   let version = initialVersion
@@ -103,14 +106,14 @@ export const createLinksSnapshotStore = (
   let settledItems = (initialItems ?? []).filter((item) => Boolean(item.id))
   let clearedFromVersion: number | null = null
   const pendingEntries = new Map<string, PendingEntry>()
-  const pendingAddOrder: string[] = []
+  const pendingAddOrder: Array<string> = []
   const listeners = new Set<() => void>()
 
   const publish = () => {
     listeners.forEach((listener) => listener())
   }
 
-  const deriveBaseItems = (): LinkViewItem[] => {
+  const deriveBaseItems = (): Array<LinkViewItem> => {
     if (clearedFromVersion !== null) {
       return []
     }
@@ -129,7 +132,7 @@ export const createLinksSnapshotStore = (
     })
   }
 
-  const deriveVisibleItems = (): LinkViewItem[] => {
+  const deriveVisibleItems = (): Array<LinkViewItem> => {
     const baseItems = deriveBaseItems()
     const baseUrls = new Set(baseItems.map((item) => item.url))
     const temporaryItems = pendingAddOrder.flatMap((temporaryId) => {
@@ -344,7 +347,7 @@ const clientLinksSnapshotStores = new Map<string, LinksSnapshotStore>()
 
 export const getLinksSnapshotStore = (
   userId: string,
-  initialItems?: LinkViewItem[],
+  initialItems?: Array<LinkViewItem>,
   initialVersion = 0
 ): LinksSnapshotStore => {
   if (!globalThis.window) {

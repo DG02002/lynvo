@@ -5,14 +5,11 @@ import {
   serializeHttpBasicCredential,
 } from "../../app/lib/plugins/http-basic-credential"
 import { SEALED_RECORD_KEY_VERSION } from "../../app/lib/security/constants"
-import {
-  sealRecord,
-  unsealRecord,
-  type SealedRecord,
-} from "../../app/lib/security/sealed-record"
+import { sealRecord, unsealRecord } from "../../app/lib/security/sealed-record"
+import type { SealedRecord } from "../../app/lib/security/sealed-record"
 import { createNullableColumnEqualityCondition } from "./saved-link-storage"
 
-export interface EncryptedSavedLinkExtractionCredential extends SealedRecord {}
+export type EncryptedSavedLinkExtractionCredential = SealedRecord
 
 export interface SavedLinkExtractionCredentialRow {
   readonly link_id: string

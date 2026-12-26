@@ -14,18 +14,18 @@ import {
   selectEpisodeByTitle,
   selectLeadingTitleMatch,
 } from "./search-result-selection"
-import {
-  createTmdbAdapter,
-  type TmdbAdapter,
-  type TmdbAdapterResult,
-  type TmdbCollection,
-  type TmdbCollectionPart,
-  type TmdbSearchResult,
+import { createTmdbAdapter } from "./tmdb-adapter"
+import type {
+  TmdbAdapter,
+  TmdbAdapterResult,
+  TmdbCollection,
+  TmdbCollectionPart,
+  TmdbSearchResult,
 } from "./tmdb-adapter"
 
 export type MediaArtworkLookupOutcome =
   | { status: "resolved"; result: MediaArtworkResult }
-  | { status: "empty"; candidates?: readonly MediaArtworkCandidate[] }
+  | { status: "empty"; candidates?: ReadonlyArray<MediaArtworkCandidate> }
   | { status: "failed" }
 
 interface MediaArtworkLookupEnvironment {
@@ -50,8 +50,8 @@ const toIdentity = (result: TmdbSearchResult): MediaArtworkIdentity =>
 
 const toCandidates = (
   mediaKind: "movie" | "tv",
-  results: readonly TmdbSearchResult[] | undefined
-): readonly MediaArtworkCandidate[] | undefined =>
+  results: ReadonlyArray<TmdbSearchResult> | undefined
+): ReadonlyArray<MediaArtworkCandidate> | undefined =>
   results?.length
     ? results.slice(0, 5).map((result) =>
         Object.assign({}, toIdentity(result), {
@@ -100,7 +100,7 @@ const lookupArtworkById = async (
  */
 const toEmptyOutcome = (
   mediaKind: "movie" | "tv",
-  results: readonly TmdbSearchResult[] | undefined
+  results: ReadonlyArray<TmdbSearchResult> | undefined
 ): MediaArtworkLookupOutcome => ({
   status: "empty",
   candidates: toCandidates(mediaKind, results),
@@ -116,7 +116,7 @@ const STRONG_TITLE_MATCH_SCORE = 0.9
 
 interface TmdbSearchResponse {
   readonly kind: "success"
-  readonly value: readonly TmdbSearchResult[]
+  readonly value: ReadonlyArray<TmdbSearchResult>
 }
 
 interface TitleSearchRequest {
@@ -165,9 +165,9 @@ const searchSelectingByTitle = async (
   search: (
     title: string,
     year?: number
-  ) => Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>>,
+  ) => Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>>,
   searchRequest: TitleSearchRequest
-): Promise<TmdbAdapterResult<readonly TmdbSearchResult[]>> => {
+): Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>> => {
   const { title, year, requireExactTitleMatch } = searchRequest
   const selectionOptions = { requireExactTitleMatch }
   const filteredSearch =
@@ -225,7 +225,7 @@ interface SubtitleSeasonArtworkOptions {
 interface SubtitleSeasonArtworkLookupRequest {
   readonly adapter: TmdbAdapter
   readonly title: string
-  readonly results: readonly TmdbSearchResult[]
+  readonly results: ReadonlyArray<TmdbSearchResult>
   readonly options?: SubtitleSeasonArtworkOptions
 }
 
@@ -298,7 +298,7 @@ const lookupSubtitleSeasonArtwork = async (
 
 const toSubtitleSeasonArtworkOutcome = (
   lookup: SubtitleSeasonArtworkLookup,
-  searchResults: readonly TmdbSearchResult[]
+  searchResults: ReadonlyArray<TmdbSearchResult>
 ): MediaArtworkLookupOutcome => {
   if (lookup.kind === "failed") {
     return failedOutcome
@@ -428,7 +428,7 @@ const toCanonicalTvCoordinates = async ({
 
 const toShowPosterOutcome = (
   show: TmdbSearchResult,
-  searchResults: readonly TmdbSearchResult[]
+  searchResults: ReadonlyArray<TmdbSearchResult>
 ): MediaArtworkLookupOutcome => ({
   status: "resolved",
   result: {
@@ -447,7 +447,7 @@ const lookupEpisodeArtworkWithoutSelectedShow = async ({
   readonly adapter: TmdbAdapter
   readonly request: MediaArtworkRequest
   readonly episodeNumber: number
-  readonly searchResults: readonly TmdbSearchResult[]
+  readonly searchResults: ReadonlyArray<TmdbSearchResult>
 }): Promise<MediaArtworkLookupOutcome> => {
   const subtitleSeason = await lookupSubtitleSeasonArtwork({
     adapter,
@@ -475,21 +475,19 @@ type TmdbSeasonEpisodesResult = Awaited<
 const getSeasonEpisodesInBatches = async (
   adapter: TmdbAdapter,
   providerId: number,
-  seasonNumbers: readonly number[]
-): Promise<TmdbSeasonEpisodesResult[]> => {
-  const results: TmdbSeasonEpisodesResult[] = []
-  for (
-    let index = 0;
-    index < seasonNumbers.length;
-    index += EPISODE_TITLE_SEASON_LOOKUP_BATCH_SIZE
-  ) {
+  seasonNumbers: ReadonlyArray<number>
+): Promise<Array<TmdbSeasonEpisodesResult>> => {
+  const results: Array<TmdbSeasonEpisodesResult> = []
+  async function readBatch(
+    index: number
+  ): Promise<Array<TmdbSeasonEpisodesResult>> {
+    if (index >= seasonNumbers.length) {
+      return results
+    }
     const batch = seasonNumbers.slice(
       index,
       index + EPISODE_TITLE_SEASON_LOOKUP_BATCH_SIZE
     )
-    // The awaited loop keeps the total number of concurrent TMDB requests
-    // within the configured fanout bound.
-    // oxlint-disable-next-line eslint/no-await-in-loop
     const batchResults = await Promise.all(
       batch.map((seasonNumber) =>
         adapter.getTvSeasonEpisodes(providerId, seasonNumber)
@@ -502,10 +500,11 @@ const getSeasonEpisodesInBatches = async (
           result.kind === "failure" && result.failureKind !== "permanent"
       )
     ) {
-      break
+      return results
     }
+    return readBatch(index + batch.length)
   }
-  return results
+  return readBatch(0)
 }
 
 interface TitledEpisode {
@@ -523,9 +522,9 @@ type EpisodeTitleSearch =
 
 const selectEpisodeFromSeasonResults = (
   episodeTitle: string,
-  seasons: readonly TmdbSeasonEpisodesResult[]
+  seasons: ReadonlyArray<TmdbSeasonEpisodesResult>
 ): EpisodeTitleSearch => {
-  const episodes: TitledEpisode[] = []
+  const episodes: Array<TitledEpisode> = []
   for (const season of seasons) {
     if (season.kind === "failure" && season.failureKind !== "permanent") {
       return { kind: "failed" }
@@ -581,7 +580,7 @@ const searchEpisodesByTitle = async (
 interface EpisodeArtworkForShowRequest {
   readonly adapter: TmdbAdapter
   readonly show: TmdbSearchResult
-  readonly searchResults: readonly TmdbSearchResult[]
+  readonly searchResults: ReadonlyArray<TmdbSearchResult>
   readonly episodeNumber: number
   readonly episodeTitle: string | undefined
   readonly releaseSeasonNumber: number
@@ -590,7 +589,7 @@ interface EpisodeArtworkForShowRequest {
 
 const toResolvedEpisodeOutcome = (
   show: TmdbSearchResult,
-  searchResults: readonly TmdbSearchResult[],
+  searchResults: ReadonlyArray<TmdbSearchResult>,
   episode: TitledEpisode
 ): MediaArtworkLookupOutcome => ({
   status: "resolved",
@@ -613,7 +612,7 @@ const lookupUnmappedEpisodeArtwork = async ({
 }: {
   readonly adapter: TmdbAdapter
   readonly show: TmdbSearchResult
-  readonly searchResults: readonly TmdbSearchResult[]
+  readonly searchResults: ReadonlyArray<TmdbSearchResult>
   readonly episodeTitle: string | undefined
 }): Promise<MediaArtworkLookupOutcome> => {
   if (episodeTitle === undefined) {
@@ -641,7 +640,7 @@ const lookupEpisodeArtworkByTitle = async ({
 }: {
   readonly adapter: TmdbAdapter
   readonly show: TmdbSearchResult
-  readonly searchResults: readonly TmdbSearchResult[]
+  readonly searchResults: ReadonlyArray<TmdbSearchResult>
   readonly episodeTitle: string
 }): Promise<MediaArtworkLookupOutcome | undefined> => {
   const titledSearch = await searchEpisodesByTitle(
@@ -921,7 +920,7 @@ const MAX_MOVIE_ALTERNATIVE_TITLE_LOOKUPS = 3
 const selectDatedMovie = async (
   adapter: TmdbAdapter,
   title: string,
-  candidates: readonly TmdbSearchResult[]
+  candidates: ReadonlyArray<TmdbSearchResult>
 ): Promise<TmdbAdapterResult<TmdbSearchResult | undefined>> => {
   const exactMatches = candidates.filter(
     (candidate) => scoreSearchResultTitle(title, candidate) === 1
@@ -958,7 +957,7 @@ const selectDatedMovie = async (
       adapter.getMovieAlternativeTitles(candidate.providerId)
     )
   )
-  const matches: TmdbSearchResult[] = []
+  const matches: Array<TmdbSearchResult> = []
   for (const [index, response] of alternativeTitles.entries()) {
     if (response.kind !== "success") {
       if (response.kind === "failure" && response.failureKind === "permanent") {
@@ -1097,7 +1096,7 @@ const isMemberPartOfCollection = (
 // Every member must be a part; the collection may hold parts the folder lacks.
 const isCollectionOfEveryMember = (
   collection: TmdbCollection,
-  members: readonly MediaArtworkCollectionMember[]
+  members: ReadonlyArray<MediaArtworkCollectionMember>
 ): boolean =>
   members.every((member) =>
     collection.parts.some((part) => isMemberPartOfCollection(member, part))
@@ -1106,7 +1105,7 @@ const isCollectionOfEveryMember = (
 const lookupCollectionForQuery = async (
   adapter: TmdbAdapter,
   query: string,
-  members: readonly MediaArtworkCollectionMember[]
+  members: ReadonlyArray<MediaArtworkCollectionMember>
 ): Promise<CollectionQueryOutcome> => {
   const search = await adapter.searchCollection(query)
   if (search.kind !== "success") {
@@ -1145,8 +1144,8 @@ const lookupCollectionForQuery = async (
 // Schema caps collectionQueries at 2, bounding lookups to 2 searches + 2 reads.
 const lookupCollectionQueries = async (
   adapter: TmdbAdapter,
-  queries: readonly string[],
-  members: readonly MediaArtworkCollectionMember[]
+  queries: ReadonlyArray<string>,
+  members: ReadonlyArray<MediaArtworkCollectionMember>
 ): Promise<MediaArtworkLookupOutcome> => {
   const [query, ...remainingQueries] = queries
   if (query === undefined) {
@@ -1220,11 +1219,11 @@ export const mediaArtworkOutcomeToResult = (
 
 export const lookupMediaArtworkOutcomes = async (
   environment: MediaArtworkLookupEnvironment,
-  requests: readonly MediaArtworkRequest[],
+  requests: ReadonlyArray<MediaArtworkRequest>,
   dependencies: MediaArtworkLookupDependencies = {
     fetch: globalThis.fetch.bind(globalThis),
   }
-): Promise<readonly MediaArtworkLookupOutcome[]> => {
+): Promise<ReadonlyArray<MediaArtworkLookupOutcome>> => {
   const token = environment.TMDB_API_READ_ACCESS_TOKEN?.trim() || undefined
   if (!token || requests.length === 0) {
     return requests.map(() => emptyOutcome)
@@ -1235,11 +1234,11 @@ export const lookupMediaArtworkOutcomes = async (
 
 export const lookupMediaArtwork = async (
   environment: MediaArtworkLookupEnvironment,
-  requests: readonly MediaArtworkRequest[],
+  requests: ReadonlyArray<MediaArtworkRequest>,
   dependencies: MediaArtworkLookupDependencies = {
     fetch: globalThis.fetch.bind(globalThis),
   }
-): Promise<readonly MediaArtworkResult[]> => {
+): Promise<ReadonlyArray<MediaArtworkResult>> => {
   const outcomes = await lookupMediaArtworkOutcomes(
     environment,
     requests,

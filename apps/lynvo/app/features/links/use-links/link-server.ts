@@ -4,7 +4,7 @@ import { metadataSchema } from "~/features/links/storage-schemas"
 import type { MetaData } from "~/features/links/types"
 import { requestSameOrigin } from "~/lib/api/client"
 
-const FETCH_METADATA_TIMEOUT_MS = 20000
+const FETCH_METADATA_TIMEOUT_MS = 20_000
 
 export const fetchMetaInternal = async (
   targetUrl: string

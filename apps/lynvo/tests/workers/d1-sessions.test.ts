@@ -38,23 +38,23 @@ describe("d1 sessions", () => {
     const session = await createSession(env.DB, {
       userId: user.id,
       now: NOW,
-      ttlMs: 1_000,
+      ttlMs: 1000,
     })
-    const found = await findActiveSessionById(env.DB, session.id, NOW + 2_000)
+    const found = await findActiveSessionById(env.DB, session.id, NOW + 2000)
     expect(found).toBeNull()
   })
 
   it("touches last seen only for active sessions", async () => {
     const user = await createUser()
     const session = await createSession(env.DB, { userId: user.id, now: NOW })
-    const touched = await touchSessionLastSeen(env.DB, session.id, NOW + 5_000)
+    const touched = await touchSessionLastSeen(env.DB, session.id, NOW + 5000)
     expect(touched).toBe(true)
-    const revoked = await revokeSessionById(env.DB, session.id, NOW + 6_000)
+    const revoked = await revokeSessionById(env.DB, session.id, NOW + 6000)
     expect(revoked).toBe(true)
     const touchedAfterRevocation = await touchSessionLastSeen(
       env.DB,
       session.id,
-      NOW + 7_000
+      NOW + 7000
     )
     expect(touchedAfterRevocation).toBe(false)
   })
@@ -81,14 +81,14 @@ describe("d1 sessions", () => {
     const revokedCount = await revokeAllSessionsForUser(
       env.DB,
       firstUser.id,
-      NOW + 1_000
+      NOW + 1000
     )
     expect(revokedCount).toBe(1)
     expect(
-      await findActiveSessionById(env.DB, firstSession.id, NOW + 2_000)
+      await findActiveSessionById(env.DB, firstSession.id, NOW + 2000)
     ).toBeNull()
     expect(
-      await findActiveSessionById(env.DB, secondSession.id, NOW + 2_000)
+      await findActiveSessionById(env.DB, secondSession.id, NOW + 2000)
     ).not.toBeNull()
   })
 
@@ -97,7 +97,7 @@ describe("d1 sessions", () => {
     const expiredSession = await createSession(env.DB, {
       userId: user.id,
       now: NOW,
-      ttlMs: 1_000,
+      ttlMs: 1000,
     })
     const revokedSession = await createSession(env.DB, {
       userId: user.id,
@@ -107,7 +107,7 @@ describe("d1 sessions", () => {
       userId: user.id,
       now: NOW,
     })
-    await revokeSessionById(env.DB, revokedSession.id, NOW + 1_000)
+    await revokeSessionById(env.DB, revokedSession.id, NOW + 1000)
     const deleted = await deleteStaleSessions(env.DB, NOW + 10_000)
     expect(deleted).toBeGreaterThanOrEqual(2)
     expect(

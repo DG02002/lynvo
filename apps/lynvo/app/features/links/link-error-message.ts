@@ -1,7 +1,5 @@
-import {
-  SavedLinkCommandError,
-  type SavedLinkCommandFailure,
-} from "~/features/links/saved-link-command-failure"
+import { SavedLinkCommandError } from "~/features/links/saved-link-command-failure"
+import type { SavedLinkCommandFailure } from "~/features/links/saved-link-command-failure"
 import { presentExtractionFailure } from "~/lib/extraction/errors"
 import {
   csrfExpiredMessage,

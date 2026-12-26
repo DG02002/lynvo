@@ -30,7 +30,7 @@ const readSavedLinkIdFromSplat = (splat: string | undefined): string | null => {
 }
 
 export const useSaveFolderRoute = (
-  items: LinkListItem[],
+  items: Array<LinkListItem>,
   isPending: boolean
 ) => {
   const { "*": splat } = useParams<"*">()

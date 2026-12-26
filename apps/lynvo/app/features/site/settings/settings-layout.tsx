@@ -1,7 +1,8 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
-import { Link, type LinkProps } from "react-router"
+import React from "react"
+import { Link } from "react-router"
+import type { LinkProps } from "react-router"
 
 import { SelectTrigger as LynvoSelectTrigger } from "~/components/select-trigger"
 import { Button } from "~/components/ui/button"

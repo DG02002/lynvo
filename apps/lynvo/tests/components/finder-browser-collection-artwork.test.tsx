@@ -15,7 +15,7 @@ import { readJsonInitBody } from "../support/request-inspection"
 import { SaveListSessionTestProvider } from "../support/save-list-session-provider"
 
 interface MediaArtworkBatchRequest {
-  readonly requests: readonly MediaArtworkRequest[]
+  readonly requests: ReadonlyArray<MediaArtworkRequest>
 }
 
 const localStorageValues = new Map<string, string>()

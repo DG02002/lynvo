@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { ReactNode } from "react"
 
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
-import { PLAYER_DEFINITIONS, type PlayerId } from "~/lib/player-utils"
+import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import type { PlayerId } from "~/lib/player-utils"
 import { cn } from "~/lib/utils"
 
 import { HOME_SECTION_PY_CLASS } from "./home-sections"
@@ -60,7 +62,7 @@ const LinksIllustration = () => (
 
 // Each card is drawn in its own rotated group around a shared pivot, so the
 // four cards fan out from one point. Angles are in degrees, clockwise.
-const PLAYER_FAN: readonly { playerId: PlayerId; angle: number }[] = [
+const PLAYER_FAN: ReadonlyArray<{ playerId: PlayerId; angle: number }> = [
   { playerId: "mpv", angle: -24 },
   { playerId: "mx", angle: 24 },
   { playerId: "just", angle: -8 },
@@ -140,11 +142,11 @@ const RemotePlayIllustration = () => (
   </svg>
 )
 
-const INTRO_COLUMNS: readonly {
+const INTRO_COLUMNS: ReadonlyArray<{
   title: string
   description: string
   Illustration: () => ReactNode
-}[] = [
+}> = [
   {
     title: "Links",
     description:

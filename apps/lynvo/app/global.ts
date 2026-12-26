@@ -10,7 +10,7 @@ declare global {
   const __BUILD_TIME__: string
 
   interface UsageReadInput {
-    lynvoPlugins: readonly LynvoPlugin[]
+    lynvoPlugins: ReadonlyArray<LynvoPlugin>
   }
 
   interface UsageReadTotal {
@@ -31,8 +31,8 @@ declare global {
   interface UsageReadSection {
     total: UsageReadTotal
     resetsAt?: string
-    entries: readonly UsageReadEntry[]
-    failures: readonly string[]
+    entries: ReadonlyArray<UsageReadEntry>
+    failures: ReadonlyArray<string>
   }
 
   interface UsageReadCustomGroup {
@@ -40,12 +40,12 @@ declare global {
     serverName: string
     usedPercent: number
     resetsAt?: string
-    entries: readonly UsageReadEntry[]
+    entries: ReadonlyArray<UsageReadEntry>
   }
 
   interface UsageReadCustomSection {
-    groups: readonly UsageReadCustomGroup[]
-    failures: readonly string[]
+    groups: ReadonlyArray<UsageReadCustomGroup>
+    failures: ReadonlyArray<string>
   }
 
   interface UsageReadSnapshot {
@@ -79,12 +79,12 @@ declare global {
 
   interface DocumentationChapterGroup {
     group: string
-    pages: readonly DocumentationPage[]
+    pages: ReadonlyArray<DocumentationPage>
   }
 
   interface DocumentationPageContext {
     page: DocumentationPage
-    groups: readonly DocumentationChapterGroup[]
+    groups: ReadonlyArray<DocumentationChapterGroup>
     group: string
     section: "user" | "developer"
     previous?: DocumentationPage
@@ -98,6 +98,6 @@ declare global {
 
   interface DocumentationMetaGroup {
     title: string
-    pages: readonly string[]
+    pages: ReadonlyArray<string>
   }
 }

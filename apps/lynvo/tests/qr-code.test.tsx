@@ -8,7 +8,7 @@ import { encodeQrCode } from "~/lib/qr-code"
 const activationUrl = "https://lynvo.example/auth/device?user_code=ABCD-EFGH"
 
 const rasterizeModules = (
-  modules: readonly (readonly boolean[])[],
+  modules: ReadonlyArray<ReadonlyArray<boolean>>,
   margin: number,
   scale: number
 ) => {
@@ -39,7 +39,7 @@ const rasterizeModules = (
   return { data, size }
 }
 
-const decodeModules = (modules: readonly (readonly boolean[])[]) => {
+const decodeModules = (modules: ReadonlyArray<ReadonlyArray<boolean>>) => {
   const { data, size } = rasterizeModules(modules, 4, 4)
   return jsQR(data, size, size)?.data
 }

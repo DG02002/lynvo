@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto"
-import { createRequire } from "node:module"
 import {
   mkdir,
   readFile,
@@ -10,6 +9,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises"
+import { createRequire } from "node:module"
 import path from "node:path"
 import process from "node:process"
 
@@ -183,7 +183,9 @@ const main = async () => {
   }
 }
 
-main().catch((error) => {
+try {
+  await main()
+} catch (error) {
   console.error(error)
   process.exit(1)
-})
+}

@@ -3,10 +3,7 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": [
-      "ESNext",
-      "WebWorker"
-    ],
+    "lib": ["ESNext", "WebWorker"],
     "types": [
       "vite/client",
       "@cloudflare/vitest-plugin/types",
@@ -21,10 +18,5 @@
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "src",
-    "tests",
-    "vitest.config.ts",
-    "worker-configuration.d.ts"
-  ]
+  "include": ["src", "tests", "vitest.config.ts", "worker-configuration.d.ts"]
 }

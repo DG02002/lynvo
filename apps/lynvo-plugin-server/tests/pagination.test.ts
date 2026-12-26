@@ -4,7 +4,7 @@ import { paginateUpstream } from "../src/sources/pagination"
 
 describe("paginateUpstream", () => {
   it("collects nodes across continuation pages", async () => {
-    const calls: string[] = []
+    const calls: Array<string> = []
     const result = await paginateUpstream(
       async (token) => {
         calls.push(token)
@@ -45,7 +45,7 @@ describe("paginateUpstream", () => {
   it("rejects a page that exceeds the node limit", async () => {
     await expect(
       paginateUpstream(
-        async () => ({ value: Array.from({ length: 5_001 }, (_, i) => i) }),
+        async () => ({ value: Array.from({ length: 5001 }, (_, i) => i) }),
         (page) => page,
         { sourceName: "Test Index" }
       )

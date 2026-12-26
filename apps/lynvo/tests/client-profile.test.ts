@@ -12,6 +12,7 @@ import {
 import { DEVELOPMENT_TVBRO_UI_STORAGE_KEY } from "~/lib/development-settings"
 
 import { createMemoryStorage } from "./memory-storage"
+import { runBootstrap } from "./support/bootstrap"
 
 const defaultUserAgent = navigator.userAgent
 
@@ -79,7 +80,7 @@ describe("client profile bootstrap", () => {
     })
     document.documentElement.removeAttribute(CLIENT_PROFILE_ATTRIBUTE)
 
-    window.eval(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
+    runBootstrap(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
 
     expect(document.documentElement.dataset.lynvoClientProfile).toBe(
       TVBRO_ANDROID_TV_PROFILE
@@ -90,7 +91,7 @@ describe("client profile bootstrap", () => {
     localStorage.setItem(DEVELOPMENT_TVBRO_UI_STORAGE_KEY, "true")
     document.documentElement.removeAttribute(CLIENT_PROFILE_ATTRIBUTE)
 
-    window.eval(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
+    runBootstrap(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
 
     expect(document.documentElement.dataset.lynvoClientProfile).toBe(
       TVBRO_ANDROID_TV_PROFILE
@@ -101,7 +102,7 @@ describe("client profile bootstrap", () => {
     setUserAgent("TV Bro/1.0 Mozilla/5.0 (Linux; Android 11; Android TV)")
     document.documentElement.removeAttribute(CLIENT_PROFILE_ATTRIBUTE)
 
-    window.eval(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
+    runBootstrap(CLIENT_PROFILE_BOOTSTRAP_SCRIPT)
 
     expect(document.documentElement.dataset.lynvoClientProfile).toBe(
       TVBRO_ANDROID_TV_PROFILE
@@ -112,7 +113,7 @@ describe("client profile bootstrap", () => {
     localStorage.setItem(DEVELOPMENT_TVBRO_UI_STORAGE_KEY, "true")
     document.documentElement.removeAttribute(CLIENT_PROFILE_ATTRIBUTE)
 
-    window.eval(createClientProfileBootstrapScript(false))
+    runBootstrap(createClientProfileBootstrapScript(false))
 
     expect(document.documentElement.dataset.lynvoClientProfile).toBeUndefined()
   })
@@ -121,7 +122,7 @@ describe("client profile bootstrap", () => {
     setUserAgent("TV Bro/1.0 Mozilla/5.0 (Linux; Android 11; Android TV)")
     document.documentElement.removeAttribute(CLIENT_PROFILE_ATTRIBUTE)
 
-    window.eval(createClientProfileBootstrapScript(false))
+    runBootstrap(createClientProfileBootstrapScript(false))
 
     expect(document.documentElement.dataset.lynvoClientProfile).toBeUndefined()
   })

@@ -15,8 +15,8 @@ import {
   extractBhadooGoogleDriveIndex,
   formatBhadooFileSize,
   getBhadooPathFilename,
-  type BhadooGoogleDriveListResponse,
 } from "../src/sources/bhadoo-google-drive-index"
+import type { BhadooGoogleDriveListResponse } from "../src/sources/bhadoo-google-drive-index"
 import { extractDirectMedia } from "../src/sources/direct-media"
 import {
   createGoogleDriveDownloadUrl,
@@ -44,21 +44,23 @@ const calledUrl = (call: FetchCall | undefined): string => {
   if (input === undefined) {
     throw new Error("Expected a recorded fetch call")
   }
-  if (input instanceof Request) {
-    return input.url
+  if (typeof input === "string") {
+    return input
   }
-  return input instanceof URL ? input.href : input
+  return "url" in input ? input.url : input.href
 }
 
 /** Parse a JSON string body from a recorded fetch call. */
 const calledJsonBody = (call: FetchCall | undefined) => {
   const body = call?.[1]?.body
-  if (body === null || body === undefined) {
+  if (typeof body !== "string") {
     throw new Error("Expected a JSON string fetch body")
   }
-  // SAFETY: source adapters serialize their JSON request bodies as strings.
-  const jsonBody = body as string
-  return JSON.parse(jsonBody)
+  const value: unknown = JSON.parse(body)
+  if (!value || typeof value !== "object") {
+    throw new Error("Expected an object")
+  }
+  return value
 }
 
 const createBhadooReverseEnvelope = (
@@ -1262,7 +1264,7 @@ describe("OneDrive source adapter", () => {
           id: "file-1",
           name: "playable-item.mp4",
           file: {},
-          size: 203059200,
+          size: 203_059_200,
         },
         { id: "image-1", name: "cover.jpg", file: {} },
       ],
@@ -1404,8 +1406,8 @@ describe("OneDrive source adapter", () => {
           plugin,
           publicAssetOrigin: "https://lynvo.example",
         })
-      } catch (cause) {
-        error = cause
+      } catch (error_) {
+        error = error_
       }
 
       expect(error).toBeInstanceOf(ProtocolError)
@@ -1492,7 +1494,7 @@ describe("Google Drive public files source adapter", () => {
     null,
     null,
     null,
-    1105713,
+    1_105_713,
   ]
   const unrelatedItem = [
     "document-id",
@@ -1594,7 +1596,10 @@ describe("Google Drive public files source adapter", () => {
   })
 
   it("decodes both cases of hex-escaped public folder payloads", () => {
-    const uppercasePayload = createFolderHtml().replaceAll("\\x", "\\X")
+    const uppercasePayload = createFolderHtml().replaceAll(
+      String.raw`\x`,
+      String.raw`\X`
+    )
 
     expect(parseGoogleDrivePublicFolderItems(uppercasePayload)).toEqual(
       parseGoogleDrivePublicFolderItems(createFolderHtml())

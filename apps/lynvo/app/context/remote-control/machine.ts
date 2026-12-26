@@ -7,7 +7,7 @@ import {
   REMOTE_POLL_INTERVAL_MS,
 } from "./constants"
 
-const REMOTE_POLL_BASE_BACKOFF_MS = 1_000
+const REMOTE_POLL_BASE_BACKOFF_MS = 1000
 const REMOTE_POLL_MAX_BACKOFF_MS = 30_000
 const ALWAYS_POLL = () => true
 const NEVER_POLL = () => false
@@ -23,26 +23,27 @@ declare global {
     connectedDeviceName: string | null
     controlledBy: string | null
     controllingDeviceName: string | null
-    controllingDevices: readonly RemoteDevice[]
+    controllingDevices: ReadonlyArray<RemoteDevice>
     lastCommand: RemoteCommand | null
   }
 
   interface RemotePollResponse {
     readonly controlledBy?: string | null
     readonly controllerName?: string | null
-    readonly controllingDevices?: readonly RemoteDevice[]
-    readonly activeTargets?: readonly string[]
-    readonly commands?: readonly RemoteCommandWireFields[]
+    readonly controllingDevices?: ReadonlyArray<RemoteDevice>
+    readonly activeTargets?: ReadonlyArray<string>
+    readonly commands?: ReadonlyArray<RemoteCommandWireFields>
   }
 
   interface RemoteRealtimeEvent {
+    claimToken?: string
     kind?: string
     id?: string
     command?: string
     payload?: unknown
     createdAt?: number
-    controllingDevices?: readonly RemoteDevice[]
-    activeTargets?: readonly string[]
+    controllingDevices?: ReadonlyArray<RemoteDevice>
+    activeTargets?: ReadonlyArray<string>
     targetSessionId?: string
   }
 
@@ -126,8 +127,8 @@ const EMPTY_STATE: RemoteControlMachineState = {
 }
 
 const haveSameDevices = (
-  currentDevices: readonly RemoteDevice[],
-  nextDevices: readonly RemoteDevice[]
+  currentDevices: ReadonlyArray<RemoteDevice>,
+  nextDevices: ReadonlyArray<RemoteDevice>
 ) => {
   if (currentDevices.length !== nextDevices.length) {
     return false
@@ -198,7 +199,8 @@ const createRemotePollController = ({
 
   const poll = async (): Promise<void> => {
     if (request || retryTimer !== undefined) {
-      return request
+      await request
+      return
     }
     const currentRequest = (async () => {
       try {
@@ -301,7 +303,7 @@ export const createRemoteControlMachine = ({
     return didReceive
   }
 
-  const syncDevices = (nextDevices: readonly RemoteDevice[]) => {
+  const syncDevices = (nextDevices: ReadonlyArray<RemoteDevice>) => {
     if (haveSameDevices(state.controllingDevices, nextDevices)) {
       return
     }
@@ -322,7 +324,7 @@ export const createRemoteControlMachine = ({
     }
   }
 
-  const disconnectMissingTarget = (activeTargets?: readonly string[]) => {
+  const disconnectMissingTarget = (activeTargets?: ReadonlyArray<string>) => {
     if (
       activeTargets !== undefined &&
       state.activeSessionId &&

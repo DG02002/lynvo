@@ -13,7 +13,6 @@ describe("ResolvableLinkMenu", () => {
         onCopyLink={vi.fn()}
         onRefresh={onRefresh}
         onRemove={vi.fn()}
-        triggerClassName=""
       />
     )
 

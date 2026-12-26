@@ -331,7 +331,7 @@ export interface PendingRemoteCommandNotification {
 
 export const listPendingRemoteCommandNotifications = async (
   database: D1Database
-): Promise<PendingRemoteCommandNotification[]> => {
+): Promise<Array<PendingRemoteCommandNotification>> => {
   const { results } = await database
     .prepare(
       "SELECT id, user_id, target_receiver_id FROM remote_commands WHERE notification_pending = 1 ORDER BY created_at ASC LIMIT ?1"

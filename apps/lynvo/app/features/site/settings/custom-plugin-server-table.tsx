@@ -5,7 +5,7 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { PluginIcon, PluginServerAvatar } from "~/components/plugin-icon"
@@ -218,7 +218,7 @@ export const CustomPluginServerTable = ({
   onRefreshPluginServer,
   onTogglePluginServer,
 }: {
-  pluginServers: readonly CustomPluginServer[]
+  pluginServers: ReadonlyArray<CustomPluginServer>
   requestOrigin: string
   onDeletePluginServer: (pluginServerId: string) => Promise<void>
   onRefreshPluginServer: (pluginServerId: string) => void

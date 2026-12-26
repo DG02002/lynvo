@@ -18,7 +18,7 @@ interface HomeFaqEntry {
 
 // Each answer is checked against the in-app docs (app/features/site/docs) or
 // the plan data in pricing-content.ts. Keep them in step with those sources.
-const HOME_FAQ_ENTRIES: readonly HomeFaqEntry[] = [
+const HOME_FAQ_ENTRIES: ReadonlyArray<HomeFaqEntry> = [
   {
     question: "What is Lynvo?",
     answer:

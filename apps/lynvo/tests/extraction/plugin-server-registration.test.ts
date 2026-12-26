@@ -9,6 +9,7 @@ import {
   preparePluginServerRegistration,
 } from "~/lib/effect/services/plugin-server-registration"
 
+import { testBindings } from "../support/bindings"
 import { createFakeD1Database } from "../support/fake-d1"
 
 const createManifest = (
@@ -68,7 +69,7 @@ describe("Plugin Server registration", () => {
 
   it("fetches, validates, verifies, and serializes pluginServer manifests", async () => {
     const fetchMock = vi
-      .fn()
+      .fn<(request: Request) => Promise<Response>>()
       .mockResolvedValueOnce(Response.json(createManifest()))
       .mockResolvedValueOnce(Response.json({ ok: true }))
       .mockResolvedValueOnce(Response.json(createUsage()))
@@ -206,10 +207,10 @@ describe("Plugin Server registration", () => {
       return undefined
     })
     // SAFETY: Registration only uses the DB and credential-vault bindings supplied here.
-    const environment = {
+    const environment = testBindings({
       PLUGIN_SERVER_CREDENTIAL_VAULT: credentialVault,
       DB: database,
-    } as Env
+    })
     const layer = Layer.mergeAll(
       Layer.succeed(CloudflareEnv, CloudflareEnv.of(environment))
     )
@@ -231,7 +232,7 @@ describe("Plugin Server registration", () => {
 
   it("refreshes a registered pluginServer manifest using the stored API key", async () => {
     const fetchMock = vi
-      .fn()
+      .fn<(request: Request) => Promise<Response>>()
       .mockResolvedValueOnce(Response.json(createManifest()))
       .mockResolvedValueOnce(Response.json({ ok: true }))
       .mockResolvedValueOnce(Response.json(createUsage()))

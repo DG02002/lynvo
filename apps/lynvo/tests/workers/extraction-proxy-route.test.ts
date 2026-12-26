@@ -1,7 +1,9 @@
 import { validPluginServerManifestFixture } from "@dg02002/lynvo-plugin-server-protocol"
+import { createExecutionContext } from "cloudflare:test"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { csrfCookie } from "../../app/lib/csrf"
+import { testBindings } from "../support/bindings"
 import { createFakeD1Database } from "../support/fake-d1"
 
 const pluginServerManifest = JSON.stringify({
@@ -61,7 +63,7 @@ const proxyProviderRow = {
   token_algorithm: "AES-256-GCM",
   token_version: 1,
   balance_remaining: 973,
-  balance_limit: 1_000,
+  balance_limit: 1000,
   balance_checked_at: 1,
   created_at: 1,
   updated_at: 1,
@@ -120,7 +122,7 @@ describe("public Extraction proxy behavior", () => {
       })
     )
     // SAFETY: This route test supplies only the bindings used by public extraction.
-    const environment = {
+    const environment = testBindings({
       ENVIRONMENT: "development",
       DB: database,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
@@ -128,9 +130,9 @@ describe("public Extraction proxy behavior", () => {
           fetch: async () => Response.json({ apiKey: "stored-credential" }),
         }),
       },
-    } as Env
+    })
     // SAFETY: The Worker only calls waitUntil while recording request logs.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const requestUrl = new URL("https://lynvo.test/api/extract")
     requestUrl.searchParams.set("url", "https://source.example/title")
     requestUrl.searchParams.set("pluginServerId", "plugin-server-1")
@@ -152,7 +154,7 @@ describe("public Extraction proxy behavior", () => {
     await expect(response.json()).resolves.toMatchObject({ links: [] })
     expect(pluginServerFetch).toHaveBeenCalledOnce()
     const request = pluginServerFetch.mock.calls[0]?.[0]
-    if (!(request instanceof Request)) {
+    if (!request || typeof request !== "object" || !("url" in request)) {
       throw new Error("Expected the custom Plugin Server request")
     }
     expect(await request.json()).not.toHaveProperty("proxy")
@@ -173,7 +175,7 @@ describe("public Extraction proxy behavior", () => {
       })
     )
     // SAFETY: This route test supplies only the bindings used by public extraction.
-    const environment = {
+    const environment = testBindings({
       ENVIRONMENT: "development",
       DB: enabledDatabase,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
@@ -181,9 +183,9 @@ describe("public Extraction proxy behavior", () => {
           fetch: async () => Response.json({ apiKey: "stored-credential" }),
         }),
       },
-    } as Env
+    })
     // SAFETY: The Worker only calls waitUntil while recording request logs.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const requestUrl = new URL("https://lynvo.test/api/extract")
     requestUrl.searchParams.set("url", "https://source.example/title")
     requestUrl.searchParams.set("pluginServerId", "plugin-server-1")
@@ -205,7 +207,7 @@ describe("public Extraction proxy behavior", () => {
     await expect(response.json()).resolves.toMatchObject({ links: [] })
     expect(pluginServerFetch).toHaveBeenCalledOnce()
     const request = pluginServerFetch.mock.calls[0]?.[0]
-    if (!(request instanceof Request)) {
+    if (!request || typeof request !== "object" || !("url" in request)) {
       throw new Error("Expected the custom Plugin Server request")
     }
     expect(await request.json()).toMatchObject({
@@ -220,7 +222,7 @@ describe("public Extraction proxy behavior", () => {
     const { default: app } = await import("../../workers/app")
     const csrfCookieHeader = await csrfCookie.serialize("test-csrf-token")
     // SAFETY: This route test supplies only the bindings used by the API handler.
-    const environment = {
+    const environment = testBindings({
       ENVIRONMENT: "development",
       DB: database,
       PLUGIN_SERVER_CREDENTIAL_VAULT: {
@@ -228,9 +230,9 @@ describe("public Extraction proxy behavior", () => {
           fetch: async () => Response.json({ apiKey: "stored-credential" }),
         }),
       },
-    } as Env
+    })
     // SAFETY: The Worker only calls waitUntil while recording request logs.
-    const executionContext = { waitUntil: () => undefined } as ExecutionContext
+    const executionContext = createExecutionContext()
     const response = await app.fetch(
       new Request(
         "https://lynvo.test/api/plugin-servers/plugin-server-1/proxy/toggle",

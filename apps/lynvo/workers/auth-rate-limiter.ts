@@ -9,7 +9,21 @@ const rateLimitPayloadSchema = Schema.Struct({
 })
 
 export class AuthRateLimiter implements DurableObject {
-  constructor(private readonly state: DurableObjectState) {}
+  constructor(
+    private readonly state: {
+      storage: {
+        transaction<T>(
+          callback: (storage: {
+            get<Value>(key: string): Promise<Value | undefined>
+            put(
+              key: string,
+              value: { count: number; expiresAt: number }
+            ): Promise<void>
+          }) => Promise<T>
+        ): Promise<T>
+      }
+    }
+  ) {}
 
   fetch = async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {

@@ -1,7 +1,7 @@
-import {
-  ProtocolError,
-  type MediaNode,
-  type ExtractSuccessResponse,
+import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  MediaNode,
+  ExtractSuccessResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { load } from "cheerio"
 import { Result, Schema } from "effect"
@@ -9,8 +9,10 @@ import { Result, Schema } from "effect"
 import {
   createPluginResponseMetadata,
   getSourceRequestContext,
-  type PluginAdapterOptions,
-  type SourceRequestContext,
+} from "../plugin-adapter"
+import type {
+  PluginAdapterOptions,
+  SourceRequestContext,
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
@@ -25,11 +27,10 @@ import {
 import { fetchWithSourceRetries } from "./fetch-with-retries"
 import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
-import {
-  createSourceFolderNodes,
-  type SourceFolderNodeInput,
-} from "./media-node"
-import { paginateUpstream, type UpstreamPage } from "./pagination"
+import { createSourceFolderNodes } from "./media-node"
+import type { SourceFolderNodeInput } from "./media-node"
+import { paginateUpstream } from "./pagination"
+import type { UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
 interface OneDriveItem {
@@ -41,14 +42,14 @@ interface OneDriveItem {
 }
 
 interface OneDriveApiResponse {
-  readonly folder?: { readonly value: readonly OneDriveItem[] }
+  readonly folder?: { readonly value: ReadonlyArray<OneDriveItem> }
   readonly file?: OneDriveItem
   readonly next?: string
   readonly error?: string
 }
 
 export interface OneDriveNodeOptions {
-  readonly items: readonly OneDriveItem[]
+  readonly items: ReadonlyArray<OneDriveItem>
   readonly currentPath: string
   readonly origin: string
   readonly hashedPassword: string
@@ -131,7 +132,7 @@ export const createOneDriveNodes = ({
   currentPath,
   origin,
   hashedPassword,
-}: OneDriveNodeOptions): MediaNode[] =>
+}: OneDriveNodeOptions): Array<MediaNode> =>
   createSourceFolderNodes(
     items.flatMap<SourceFolderNodeInput>((item) => {
       if (item.folder) {
@@ -246,7 +247,7 @@ const createOneDriveResponseNodes = ({
   path,
   origin,
   hashedPassword,
-}: OneDriveResponseNodeOptions): MediaNode[] => {
+}: OneDriveResponseNodeOptions): Array<MediaNode> => {
   if (result.folder && Array.isArray(result.folder.value)) {
     return createOneDriveNodes({
       items: result.folder.value,
@@ -274,7 +275,7 @@ const fetchOneDrivePage = async ({
   hashedPassword,
   initialToken = "",
   sourceRequestContext,
-}: OneDrivePageOptions): Promise<MediaNode[]> => {
+}: OneDrivePageOptions): Promise<Array<MediaNode>> => {
   const fetchPage = async (
     nextToken: string
   ): Promise<UpstreamPage<OneDriveApiResponse>> => {
@@ -315,7 +316,7 @@ const extractOneDriveInitialNodes = async ({
   headers,
   hashedPassword,
   sourceRequestContext,
-}: OneDriveInitialResponseOptions): Promise<MediaNode[] | undefined> => {
+}: OneDriveInitialResponseOptions): Promise<Array<MediaNode> | undefined> => {
   const nextData = extractOneDriveNextData(
     await readBoundedUpstreamText(response)
   )

@@ -6,7 +6,7 @@
  * one error-correction level.
  */
 
-export type QrCodeModules = readonly (readonly boolean[])[]
+export type QrCodeModules = ReadonlyArray<ReadonlyArray<boolean>>
 
 const MEDIUM_ECC_CODEWORDS_PER_BLOCK = [
   0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26,
@@ -19,7 +19,7 @@ const MEDIUM_BLOCKS = [
   18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
 ] as const
 
-const appendBits = (value: number, length: number, bits: number[]) => {
+const appendBits = (value: number, length: number, bits: Array<number>) => {
   if (length < 0 || length > 31 || value < 0 || value >= 2 ** length) {
     throw new RangeError("QR bit value is out of range")
   }
@@ -52,7 +52,7 @@ const getNumDataCodewords = (version: number) =>
 
 const encodeDataCodewords = (bytes: Uint8Array, version: number) => {
   const capacityBits = getNumDataCodewords(version) * 8
-  const bits: number[] = []
+  const bits: Array<number> = []
 
   appendBits(0b0100, 4, bits)
   appendBits(bytes.length, version < 10 ? 8 : 16, bits)
@@ -82,7 +82,7 @@ const reedSolomonMultiply = (left: number, right: number) => {
   let result = 0
 
   for (let index = 7; index >= 0; index -= 1) {
-    result = (result << 1) ^ ((result >>> 7) * 0x11d)
+    result = (result << 1) ^ ((result >>> 7) * 0x1_1d)
     result ^= ((right >>> index) & 1) * left
   }
 
@@ -109,7 +109,10 @@ const reedSolomonDivisor = (degree: number) => {
   return result
 }
 
-const reedSolomonRemainder = (data: readonly number[], divisor: number[]) => {
+const reedSolomonRemainder = (
+  data: ReadonlyArray<number>,
+  divisor: Array<number>
+) => {
   const result = Array.from({ length: divisor.length }, () => 0)
 
   for (const byte of data) {
@@ -125,7 +128,7 @@ const reedSolomonRemainder = (data: readonly number[], divisor: number[]) => {
 }
 
 interface ErrorCorrectionBlocks {
-  readonly blocks: number[][]
+  readonly blocks: Array<Array<number>>
   readonly rawCodewords: number
   readonly layout: ErrorCorrectionLayout
 }
@@ -137,7 +140,7 @@ interface ErrorCorrectionLayout {
 }
 
 const buildErrorCorrectionBlocks = (
-  data: readonly number[],
+  data: ReadonlyArray<number>,
   version: number
 ): ErrorCorrectionBlocks => {
   const rawCodewords = Math.floor(getNumRawDataModules(version) / 8)
@@ -146,7 +149,7 @@ const buildErrorCorrectionBlocks = (
   const shortBlockCount = blockCount - (rawCodewords % blockCount)
   const shortBlockLength = Math.floor(rawCodewords / blockCount)
   const divisor = reedSolomonDivisor(eccCodewordsPerBlock)
-  const blocks: number[][] = []
+  const blocks: Array<Array<number>> = []
   let dataOffset = 0
 
   for (let blockIndex = 0; blockIndex < blockCount; blockIndex += 1) {
@@ -177,10 +180,10 @@ const buildErrorCorrectionBlocks = (
 }
 
 const interleaveErrorCorrectionBlocks = (
-  blocks: readonly number[][],
+  blocks: ReadonlyArray<Array<number>>,
   layout: ErrorCorrectionLayout
 ) => {
-  const result: number[] = []
+  const result: Array<number> = []
   const [firstBlock] = blocks
   for (let index = 0; index < firstBlock.length; index += 1) {
     blocks.forEach((block, blockIndex) => {
@@ -196,7 +199,7 @@ const interleaveErrorCorrectionBlocks = (
 }
 
 const addErrorCorrectionAndInterleave = (
-  data: readonly number[],
+  data: ReadonlyArray<number>,
   version: number
 ) => {
   const { rawCodewords, blocks, layout } = buildErrorCorrectionBlocks(
@@ -236,22 +239,21 @@ const alignmentPatternPositions = (version: number) => {
   return positions
 }
 
-// oxlint-disable-next-line max-params -- QR layout primitives keep both matrix buffers and coordinates explicit.
+interface QrGrid {
+  modules: Array<Array<boolean>>
+  functionModules: Array<Array<boolean>>
+}
 const drawFunctionModule = (
-  modules: boolean[][],
-  functionModules: boolean[][],
-  x: number,
-  y: number,
+  { modules, functionModules }: QrGrid,
+  [x, y]: readonly [number, number],
   dark: boolean
 ) => {
   modules[y][x] = dark
   functionModules[y][x] = true
 }
 
-// oxlint-disable-next-line max-params -- QR layout primitives keep both matrix buffers and coordinates explicit.
 const drawFinderPattern = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  { modules, functionModules }: QrGrid,
   centerX: number,
   centerY: number
 ) => {
@@ -266,30 +268,24 @@ const drawFinderPattern = (
 
       const distance = Math.max(Math.abs(dx), Math.abs(dy))
       drawFunctionModule(
-        modules,
-        functionModules,
-        x,
-        y,
+        { modules, functionModules },
+        [x, y],
         distance !== 2 && distance !== 4
       )
     }
   }
 }
 
-// oxlint-disable-next-line max-params -- QR layout primitives keep both matrix buffers and coordinates explicit.
 const drawAlignmentPattern = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  { modules, functionModules }: QrGrid,
   centerX: number,
   centerY: number
 ) => {
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
       drawFunctionModule(
-        modules,
-        functionModules,
-        centerX + dx,
-        centerY + dy,
+        { modules, functionModules },
+        [centerX + dx, centerY + dy],
         Math.max(Math.abs(dx), Math.abs(dy)) !== 1
       )
     }
@@ -297,61 +293,59 @@ const drawAlignmentPattern = (
 }
 
 const drawFormatBits = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>,
   mask: number
 ) => {
   let remainder = mask
   for (let index = 0; index < 10; index += 1) {
-    remainder = (remainder << 1) ^ ((remainder >>> 9) * 0x537)
+    remainder = (remainder << 1) ^ ((remainder >>> 9) * 0x5_37)
   }
 
-  const bits = ((mask << 10) | remainder) ^ 0x5412
+  const bits = ((mask << 10) | remainder) ^ 0x54_12
   const size = modules.length
 
   for (let index = 0; index <= 5; index += 1) {
-    drawFunctionModule(modules, functionModules, 8, index, getBit(bits, index))
+    drawFunctionModule(
+      { modules, functionModules },
+      [8, index],
+      getBit(bits, index)
+    )
   }
-  drawFunctionModule(modules, functionModules, 8, 7, getBit(bits, 6))
-  drawFunctionModule(modules, functionModules, 8, 8, getBit(bits, 7))
-  drawFunctionModule(modules, functionModules, 7, 8, getBit(bits, 8))
+  drawFunctionModule({ modules, functionModules }, [8, 7], getBit(bits, 6))
+  drawFunctionModule({ modules, functionModules }, [8, 8], getBit(bits, 7))
+  drawFunctionModule({ modules, functionModules }, [7, 8], getBit(bits, 8))
 
   for (let index = 9; index < 15; index += 1) {
     drawFunctionModule(
-      modules,
-      functionModules,
-      14 - index,
-      8,
+      { modules, functionModules },
+      [14 - index, 8],
       getBit(bits, index)
     )
   }
 
   for (let index = 0; index < 8; index += 1) {
     drawFunctionModule(
-      modules,
-      functionModules,
-      size - 1 - index,
-      8,
+      { modules, functionModules },
+      [size - 1 - index, 8],
       getBit(bits, index)
     )
   }
 
   for (let index = 8; index < 15; index += 1) {
     drawFunctionModule(
-      modules,
-      functionModules,
-      8,
-      size - 15 + index,
+      { modules, functionModules },
+      [8, size - 15 + index],
       getBit(bits, index)
     )
   }
 
-  drawFunctionModule(modules, functionModules, 8, size - 8, true)
+  drawFunctionModule({ modules, functionModules }, [8, size - 8], true)
 }
 
 const drawVersionBits = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>,
   version: number
 ) => {
   if (version < 7) {
@@ -360,7 +354,7 @@ const drawVersionBits = (
 
   let remainder = version
   for (let index = 0; index < 12; index += 1) {
-    remainder = (remainder << 1) ^ ((remainder >>> 11) * 0x1f25)
+    remainder = (remainder << 1) ^ ((remainder >>> 11) * 0x1f_25)
   }
 
   const bits = (version << 12) | remainder
@@ -370,26 +364,34 @@ const drawVersionBits = (
     const dark = getBit(bits, index)
     const x = size - 11 + (index % 3)
     const y = Math.floor(index / 3)
-    drawFunctionModule(modules, functionModules, x, y, dark)
-    drawFunctionModule(modules, functionModules, y, x, dark)
+    drawFunctionModule({ modules, functionModules }, [x, y], dark)
+    drawFunctionModule({ modules, functionModules }, [y, x], dark)
   }
 }
 
 const drawFunctionPatterns = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>,
   version: number
 ) => {
   const size = modules.length
 
   for (let index = 0; index < size; index += 1) {
-    drawFunctionModule(modules, functionModules, 6, index, index % 2 === 0)
-    drawFunctionModule(modules, functionModules, index, 6, index % 2 === 0)
+    drawFunctionModule(
+      { modules, functionModules },
+      [6, index],
+      index % 2 === 0
+    )
+    drawFunctionModule(
+      { modules, functionModules },
+      [index, 6],
+      index % 2 === 0
+    )
   }
 
-  drawFinderPattern(modules, functionModules, 3, 3)
-  drawFinderPattern(modules, functionModules, size - 4, 3)
-  drawFinderPattern(modules, functionModules, 3, size - 4)
+  drawFinderPattern({ modules, functionModules }, 3, 3)
+  drawFinderPattern({ modules, functionModules }, size - 4, 3)
+  drawFinderPattern({ modules, functionModules }, 3, size - 4)
 
   const positions = alignmentPatternPositions(version)
   for (let row = 0; row < positions.length; row += 1) {
@@ -401,8 +403,7 @@ const drawFunctionPatterns = (
 
       if (!isCorner) {
         drawAlignmentPattern(
-          modules,
-          functionModules,
+          { modules, functionModules },
           positions[column],
           positions[row]
         )
@@ -415,9 +416,9 @@ const drawFunctionPatterns = (
 }
 
 const drawCodewords = (
-  modules: boolean[][],
-  functionModules: boolean[][],
-  codewords: readonly number[]
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>,
+  codewords: ReadonlyArray<number>
 ) => {
   const size = modules.length
   let bitIndex = 0
@@ -470,8 +471,8 @@ const shouldMaskModule = (mask: number, x: number, y: number) => {
 }
 
 const applyMask = (
-  modules: boolean[][],
-  functionModules: boolean[][],
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>,
   mask: number
 ) => {
   for (let y = 0; y < modules.length; y += 1) {
@@ -483,7 +484,7 @@ const applyMask = (
   }
 }
 
-const countFinderPatterns = (history: readonly number[]) => {
+const countFinderPatterns = (history: ReadonlyArray<number>) => {
   const [, moduleCount] = history
   const core =
     moduleCount > 0 &&
@@ -502,7 +503,7 @@ const countFinderPatterns = (history: readonly number[]) => {
 
 const addFinderHistory = (
   runLength: number,
-  history: number[],
+  history: Array<number>,
   lineLength: number
 ) => {
   if (history[0] === 0) {
@@ -513,7 +514,7 @@ const addFinderHistory = (
   history.unshift(runLength)
 }
 
-const scoreLine = (line: readonly boolean[]) => {
+const scoreLine = (line: ReadonlyArray<boolean>) => {
   let score = 0
   let runColor = false
   let runLength = 0
@@ -546,7 +547,7 @@ const scoreLine = (line: readonly boolean[]) => {
   return score + countFinderPatterns(history) * 40
 }
 
-const scoreAdjacentSquares = (modules: boolean[][]) => {
+const scoreAdjacentSquares = (modules: Array<Array<boolean>>) => {
   let score = 0
   const size = modules.length
 
@@ -566,7 +567,7 @@ const scoreAdjacentSquares = (modules: boolean[][]) => {
   return score
 }
 
-const scoreDarkBalance = (modules: boolean[][]) => {
+const scoreDarkBalance = (modules: Array<Array<boolean>>) => {
   let darkModules = 0
   const size = modules.length
 
@@ -586,7 +587,7 @@ const scoreDarkBalance = (modules: boolean[][]) => {
   )
 }
 
-const getMaskPenalty = (modules: boolean[][]) => {
+const getMaskPenalty = (modules: Array<Array<boolean>>) => {
   let score = 0
   const size = modules.length
 
@@ -602,7 +603,10 @@ const getMaskPenalty = (modules: boolean[][]) => {
   return score + scoreAdjacentSquares(modules) + scoreDarkBalance(modules)
 }
 
-const chooseMask = (modules: boolean[][], functionModules: boolean[][]) => {
+const chooseMask = (
+  modules: Array<Array<boolean>>,
+  functionModules: Array<Array<boolean>>
+) => {
   let bestMask = 0
   let bestScore = Number.POSITIVE_INFINITY
 

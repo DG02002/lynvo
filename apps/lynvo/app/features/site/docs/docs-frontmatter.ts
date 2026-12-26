@@ -41,9 +41,9 @@ export const parseDocumentationFrontmatter = (
   let parsedFrontmatter: unknown
   try {
     parsedFrontmatter = parseYaml(frontmatter.serialized)
-  } catch (cause) {
+  } catch (error) {
     throw new Error(`Documentation frontmatter is invalid: ${sourcePath}`, {
-      cause,
+      cause: error,
     })
   }
 

@@ -8,7 +8,8 @@ import {
   useAsyncResource,
 } from "~/hooks/use-async-resource"
 import { PlayerIdSchema } from "~/lib/api-contracts"
-import { PLAYER_DEFINITIONS, type PlayerId } from "~/lib/player-utils"
+import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import type { PlayerId } from "~/lib/player-utils"
 import {
   loadCloudPlayerPreferences,
   saveCloudPlayerPreferences,

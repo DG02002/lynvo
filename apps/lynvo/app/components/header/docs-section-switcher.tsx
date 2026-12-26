@@ -1,23 +1,23 @@
 import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { KeyboardEvent } from "react"
 import { useNavigate } from "react-router"
 
-import {
-  getDocumentationSection,
-  type DocumentationSectionKey,
-} from "~/features/site/docs/docs-sections"
+import { getDocumentationSection } from "~/features/site/docs/docs-sections"
+import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
 import { cn } from "~/lib/utils"
 
 const moveDocsSectionMenuFocus = (
   event: KeyboardEvent<HTMLDivElement>,
   menuItemRefs: Array<HTMLButtonElement | null>
 ) => {
-  if (!(event.target instanceof HTMLButtonElement)) {
+  const buttons: ReadonlyArray<EventTarget | null> = menuItemRefs
+  const focusedIndex = buttons.indexOf(event.target)
+  if (focusedIndex < 0) {
     return
   }
 
-  const focusedIndex = Number(event.target.dataset.sectionIndex)
   let nextIndex: number
   switch (event.key) {
     case "ArrowDown":
@@ -109,6 +109,7 @@ export const DocsSectionSwitcher = ({
           <div
             id="docs-section-menu"
             role="menu"
+            tabIndex={-1}
             aria-label="Documentation sections"
             className="docs-section-switcher absolute -top-[5px] -left-[5px] z-50 flex flex-col rounded-lg border border-foreground/15 bg-background p-1 shadow-lg"
             onKeyDown={(event) => {

@@ -5,39 +5,52 @@
   "scripts": {
     "build": "pnpm -r --if-present run build",
     "capture:screenshots": "pnpm --filter @lynvo/app capture:screenshots",
-    "check": "pnpm run fmt:check && oxlint scripts && pnpm run lint:markdown && pnpm -r --if-present run check && knip && pnpm run knip:production",
+    "check": "pnpm run fmt:check && pnpm run lint && pnpm run lint:markdown && pnpm run check:styles && pnpm run lint:boundaries && knip && knip --production --include files,dependencies",
     "check:plugin-server-release": "node scripts/verify-plugin-server-release.mjs",
     "dev": "pnpm --filter @lynvo/app dev",
-    "test": "pnpm --workspace-concurrency=1 -r --if-present run test --run",
+    "test": "pnpm -r --parallel --if-present run test",
     "test:workers": "pnpm --filter @lynvo/app test:workers",
     "images:optimize": "node scripts/optimize-images.mjs apps/lynvo/public/icons/players",
-    "lint": "oxlint scripts && pnpm run lint:markdown && pnpm -r --if-present run lint",
+    "lint": "oxlint --type-aware --type-check",
     "lint:markdown": "markdownlint-cli2",
     "prepare": "husky",
     "seed": "pnpm --filter @lynvo/app seed",
-    "sync:repos": "tsx scripts/sync-repos.ts",
     "knip": "knip",
-    "fmt": "oxfmt package.json knip.json lint-staged.config.mjs .oxlintrc.json .oxfmtrc.json",
-    "fmt:check": "oxfmt package.json knip.json lint-staged.config.mjs .oxlintrc.json .oxfmtrc.json --check",
-    "knip:production": "knip --production --include files,dependencies"
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
+    "knip:production": "knip --production --include files,dependencies",
+    "lint:boundaries": "BOUNDARY_TSCONFIG=apps/lynvo/tsconfig.json depcruise --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json apps/lynvo/app apps/lynvo/shared apps/lynvo/workers apps/lynvo/tests && BOUNDARY_TSCONFIG=apps/lynvo-plugin-server/tsconfig.json depcruise --config .dependency-cruiser.cjs apps/lynvo-plugin-server/src apps/lynvo-plugin-server/tests && BOUNDARY_TSCONFIG=packages/plugin-server-protocol/tsconfig.json depcruise --config .dependency-cruiser.cjs packages/plugin-server-protocol/src packages/plugin-server-protocol/tests packages/create-lynvo-plugin-server/template/src",
+    "typecheck": "pnpm -r --parallel --if-present run typecheck",
+    "check:styles": "node scripts/check-styles.mjs",
+    "cf:preview": "pnpm --dir apps/lynvo-plugin-server exec cf migrate --dry-run && pnpm --dir apps/lynvo exec cf migrate --dry-run"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.4.0",
     "@oxlint/plugins": "catalog:",
     "@shadcn/lint": "^0.2.5",
-    "eslint-plugin-sonarjs": "^4.2.3",
+    "cf": "1.4.0",
+    "dependency-cruiser": "18.9.1",
     "husky": "catalog:",
-    "knip": "^6.49.0",
+    "knip": "6.56.0",
     "lint-staged": "catalog:",
     "markdownlint-cli2": "^0.24.2",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "postcss": "^8.5.35",
     "sharp": "catalog:",
-    "tsx": "catalog:",
+    "tsrs": "7.1.0",
     "typescript": "catalog:"
   },
-  "engines": {
-    "node": "26.13.1"
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "download"
+    }
   },
-  "packageManager": "pnpm@12.26.0"
+  "engines": {
+    "node": "26.15.1"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

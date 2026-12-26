@@ -13,7 +13,8 @@ import remarkGfm from "remark-gfm"
 import remarkMdxFrontmatter from "remark-mdx-frontmatter"
 import { createHighlighterCore } from "shiki/core"
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript"
-import { defineConfig, type Plugin, type ViteDevServer } from "vite"
+import { defineConfig } from "vite"
+import type { Plugin, ViteDevServer } from "vite"
 
 import { parseDocumentationFrontmatter } from "./app/features/site/docs/docs-frontmatter.ts"
 
@@ -172,7 +173,7 @@ const localCron = (): Plugin => ({
       const shutdown = new AbortController()
       let running = false
       // Miniflare exposes scheduled handlers but does not run them on a clock.
-      const interval = setInterval(async () => {
+      const runScheduled = async () => {
         if (running) {
           return
         }
@@ -197,6 +198,9 @@ const localCron = (): Plugin => ({
         } finally {
           running = false
         }
+      }
+      const interval = setInterval(() => {
+        void runScheduled()
       }, 60_000)
       interval.unref?.()
       httpServer.once("close", () => {

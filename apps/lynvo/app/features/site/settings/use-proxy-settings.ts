@@ -1,12 +1,12 @@
-import * as React from "react"
+import React from "react"
 
 import {
   usePluginServersResource,
   usePluginSettingsCommands,
   useProxyProviderCommands,
   useProxyProviderResource,
-  type PluginSettingsCommands,
 } from "./plugin-settings-interaction"
+import type { PluginSettingsCommands } from "./plugin-settings-interaction"
 import { usePluginSettingsOperations } from "./use-plugin-settings-operations"
 
 interface UseProxySettingsOptions {

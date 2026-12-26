@@ -1,5 +1,4 @@
-import { Result, Schema } from "effect"
-import { HttpApiSchema } from "effect/http-api"
+import { Result, Schema, SchemaAST } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -20,6 +19,10 @@ import {
   ValidationApiError,
 } from "~/lib/effect/errors"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
+
+const errorStatus = (ast: SchemaAST.AST) =>
+  ast.context?.annotations?.httpApiStatus ??
+  SchemaAST.resolveAt<number>("httpApiStatus")(ast)
 
 describe("API errors", () => {
   it("decodes trusted API errors and ignores malformed server responses", async () => {
@@ -119,21 +122,15 @@ describe("API errors", () => {
   })
 
   it("assigns semantic HTTP statuses to Effect errors", () => {
-    expect(HttpApiSchema.getStatusError(ValidationApiError.ast)).toBe(400)
-    expect(HttpApiSchema.getStatusError(UnauthorizedApiError.ast)).toBe(401)
-    expect(HttpApiSchema.getStatusError(CsrfApiError.ast)).toBe(403)
-    expect(HttpApiSchema.getStatusError(NotFoundApiError.ast)).toBe(404)
-    expect(HttpApiSchema.getStatusError(UsageLimitApiError.ast)).toBe(429)
-    expect(HttpApiSchema.getStatusError(BackendApiError.ast)).toBe(503)
-    expect(HttpApiSchema.getStatusError(PluginDomainNotFoundApiError.ast)).toBe(
-      404
-    )
-    expect(
-      HttpApiSchema.getStatusError(PluginServerUnavailableApiError.ast)
-    ).toBe(503)
-    expect(
-      HttpApiSchema.getStatusError(PluginCredentialChangeSupersededApiError.ast)
-    ).toBe(409)
+    expect(errorStatus(ValidationApiError.ast)).toBe(400)
+    expect(errorStatus(UnauthorizedApiError.ast)).toBe(401)
+    expect(errorStatus(CsrfApiError.ast)).toBe(403)
+    expect(errorStatus(NotFoundApiError.ast)).toBe(404)
+    expect(errorStatus(UsageLimitApiError.ast)).toBe(429)
+    expect(errorStatus(BackendApiError.ast)).toBe(503)
+    expect(errorStatus(PluginDomainNotFoundApiError.ast)).toBe(404)
+    expect(errorStatus(PluginServerUnavailableApiError.ast)).toBe(503)
+    expect(errorStatus(PluginCredentialChangeSupersededApiError.ast)).toBe(409)
   })
 
   it("rejects unknown error codes at the HTTP boundary", () => {

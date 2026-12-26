@@ -148,7 +148,7 @@ While iterating, apply the touched package's `fmt` script and its `lint:fix`
 script where provided. `apps/lynvo` has the only `lint:fix` script; every
 workspace package and the root workspace expose `fmt`/`fmt:check` for their
 checked files. Warnings fail every lint run through `denyWarnings` in the root
-`.oxlintrc.json`, so a warning is a failure everywhere, editors included via
+`oxlint.config.ts`, so a warning is a failure everywhere, editors included via
 the committed `.vscode` settings. When feeding lint output back into an agent
 loop, run `oxlint --format=agent <paths>` for one compact line per finding.
 
@@ -300,13 +300,7 @@ Playable links to an external Android player.
 - `apps/lynvo/app/lib/api-contracts.ts` contains app-only route and settings
   contracts. Keep browser/Worker contracts in `apps/lynvo/shared` so Worker
   code does not import from the app tree.
-- `tools/oxlint/anti-slop/` - vendored Oxlint plugin installed by the
-  `install-anti-slop` skill. Never edit or reformat it; update it by re-running
-  the skill. Project-specific lint rules live in their own plugin.
-- `.repos/` - vendored read-only references. Prefer their patterns over
-  invented ones. Never edit or import from them. Sync with
-  `pnpm run sync:repos` when bumping the matching dependency. Read
-  `.repos/effect/LLMS.md` before writing Effect code.
+- Run `pnpm lint:boundaries` after moving modules or changing imports.
 
 ## Taste
 
@@ -354,4 +348,4 @@ Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Use a single-context layout with root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
-  instead of automating a personal browser session.
+instead of automating a personal browser session.

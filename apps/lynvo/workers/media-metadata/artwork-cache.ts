@@ -1,7 +1,7 @@
-import {
-  canonicalizeMediaArtworkTitle,
-  type MediaArtworkRequest,
-  type MediaArtworkResult,
+import { canonicalizeMediaArtworkTitle } from "../../shared/api-contracts"
+import type {
+  MediaArtworkRequest,
+  MediaArtworkResult,
 } from "../../shared/api-contracts"
 import {
   getMediaArtworkCollectionCacheKeyParts,
@@ -122,9 +122,9 @@ const writeCachedResult = async ({
 
 export const lookupMediaArtworkCached = async (
   environment: MediaArtworkLookupEnvironment,
-  requests: readonly MediaArtworkRequest[],
+  requests: ReadonlyArray<MediaArtworkRequest>,
   dependencies: MediaArtworkCacheDependencies
-): Promise<readonly MediaArtworkResult[]> => {
+): Promise<ReadonlyArray<MediaArtworkResult>> => {
   // SAFETY: Workers exposes caches.default (the colo cache) beyond the
   // standard CacheStorage interface; it is absent in some test runtimes.
   const cacheWithDefault = globalThis.caches as CacheStorage & {
@@ -142,7 +142,7 @@ export const lookupMediaArtworkCached = async (
   const cachedResults = await Promise.all(
     cacheUrls.map(async (url) => await readCachedResult(cache, url))
   )
-  const missedIndexes: number[] = []
+  const missedIndexes: Array<number> = []
   cachedResults.forEach((cachedResult, resultIndex) => {
     if (cachedResult === undefined) {
       missedIndexes.push(resultIndex)

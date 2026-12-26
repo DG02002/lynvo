@@ -1,8 +1,6 @@
 import { Schema } from "effect"
-import {
-  type MediaArtworkIdentity,
-  SAVED_LINK_BULK_DELETE_LIMIT,
-} from "~shared/api-contracts"
+import { SAVED_LINK_BULK_DELETE_LIMIT } from "~shared/api-contracts"
+import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
@@ -20,7 +18,8 @@ import type {
 import { showErrorToast } from "~/lib/toast-notifications"
 
 import type { UpdateLinksOptions } from "./actions"
-import { linksDataApi, type SavedLinkApiMetadataOperation } from "./api"
+import { linksDataApi } from "./api"
+import type { SavedLinkApiMetadataOperation } from "./api"
 import {
   buildLinkViewItem,
   buildQueuedLinkViewItem,
@@ -32,16 +31,15 @@ import {
   createUpdatedItemWithLinks,
 } from "./link-items"
 import { createOpenedLinkItem } from "./link-playback"
-import { isTemporaryLinkId, type LinksSnapshotStore } from "./links-store"
+import { isTemporaryLinkId } from "./links-store"
+import type { LinksSnapshotStore } from "./links-store"
 
 const toJsonMetadata = (metadata: LinkMetadata): LinkMetadata =>
-  Schema.decodeUnknownSync(linkMetadataSchema)(
-    JSON.parse(JSON.stringify(metadata))
-  )
+  Schema.decodeUnknownSync(linkMetadataSchema)(structuredClone(metadata))
 
 const toApiOperation = (
   operation: LinkMetadataOperation,
-  expectedExtraction: readonly ExtractedLink[] | undefined
+  expectedExtraction: ReadonlyArray<ExtractedLink> | undefined
 ): SavedLinkApiMetadataOperation | undefined => {
   switch (operation.kind) {
     case "markOpened": {
@@ -105,10 +103,10 @@ export interface LinksMutationTargets {
 }
 
 const chunkIds = (
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
   size: number
-): readonly (readonly string[])[] => {
-  const chunks: string[][] = []
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const chunks: Array<Array<string>> = []
   for (let index = 0; index < ids.length; index += size) {
     chunks.push(ids.slice(index, index + size))
   }
@@ -168,7 +166,7 @@ export const createLinksMutations = ({
   // Hides every item before the request queue is entered, so a group disappears
   // at once instead of one item per serial round trip.
   const removeMany = async (
-    items: readonly SavedLinkRemovalTarget[]
+    items: ReadonlyArray<SavedLinkRemovalTarget>
   ): Promise<void> => {
     const candidateIds = new Set<string>()
     for (const { url, id } of items) {
@@ -190,10 +188,12 @@ export const createLinksMutations = ({
     try {
       await runExclusive(async () => {
         let lastVersion: number | undefined
-        for (const [chunkIndex, chunk] of chunks.entries()) {
+        async function deleteChunk(chunkIndex: number): Promise<void> {
+          const chunk = chunks[chunkIndex]
+          if (!chunk) {
+            return
+          }
           try {
-            // SAFETY: Chunks run sequentially so each delete's data version settles in order.
-            // oxlint-disable-next-line eslint/no-await-in-loop
             const result = await linksDataApi.deleteByIds({ ids: chunk })
             if (!result.success) {
               throw new Error("Bulk delete did not complete")
@@ -205,7 +205,9 @@ export const createLinksMutations = ({
             settleAndRefetch()
             throw error
           }
+          return deleteChunk(chunkIndex + 1)
         }
+        await deleteChunk(0)
         settleAndRefetch(lastVersion)
       })
     } catch {
@@ -259,7 +261,7 @@ export const createLinksMutations = ({
   const addLink = async (
     targetUrl: string,
     meta?: MetaData,
-    extractedLinks?: ExtractedLink[]
+    extractedLinks?: Array<ExtractedLink>
   ): Promise<LinkWriteResult> => {
     try {
       const { item } = await buildLinkViewItem({
@@ -319,12 +321,12 @@ export const createLinksMutations = ({
         settleAndRefetch()
         throw error
       }
-    }).catch((error) => console.error(error))
+    }).catch((error: unknown) => console.error(error))
   }
 
   const updateLinks = (
     targetUrl: string,
-    links: ExtractedLink[],
+    links: Array<ExtractedLink>,
     { debugLogEntry, selectionFinalized }: UpdateLinksOptions = {}
   ): void => {
     void runMetadataUpdate(
@@ -365,7 +367,7 @@ export const createLinksMutations = ({
   const cacheResolvedMirrors = (
     itemUrl: string,
     lazyItemUrl: string,
-    mirrors: ExtractedLink[]
+    mirrors: Array<ExtractedLink>
   ): void => {
     void runMetadataUpdate(
       itemUrl,

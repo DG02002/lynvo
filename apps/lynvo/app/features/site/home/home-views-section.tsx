@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react"
+import { useId, useRef, useState } from "react"
+import type { KeyboardEvent } from "react"
 import { Link } from "react-router"
 
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
@@ -10,12 +11,12 @@ import { HOME_SECTION_PY_CLASS } from "./home-sections"
 
 type HomeViewName = "gallery" | "list"
 
-const VIEW_TABS: {
+const VIEW_TABS: Array<{
   view: HomeViewName
   label: string
   capture: string
   alt: string
-}[] = [
+}> = [
   {
     view: "gallery",
     label: "Gallery",

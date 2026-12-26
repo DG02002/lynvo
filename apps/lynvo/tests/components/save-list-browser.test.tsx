@@ -3,7 +3,8 @@ import {
   PackageSearchIcon,
   PlayIcon,
 } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -27,7 +28,7 @@ import { renderWithMemoryRouter as render } from "../support/render-with-memory-
 import { SaveListSessionTestProvider } from "../support/save-list-session-provider"
 
 interface SaveListBrowserHarnessProps {
-  readonly items: LinkListItem[]
+  readonly items: Array<LinkListItem>
   readonly selectedItemUrl: string | null
   readonly onSelectedItemUrlChange: (url: string | null) => void
   readonly actions: LinkItemActions
@@ -312,7 +313,7 @@ describe("SaveListBrowser", () => {
     fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(
-        "/save/folder/saved-collection"
+        /^\/save\/folder\/saved-collection$/u
       )
     )
     expect(screen.queryByText("Episode One")).not.toBeInTheDocument()
@@ -1003,7 +1004,7 @@ describe("SaveListBrowser", () => {
       configurable: true,
       value: vi.fn(),
     })
-    const resolvedLinks: ExtractedLink[] = [
+    const resolvedLinks: Array<ExtractedLink> = [
       {
         id: "folder-alpha",
         url: "https://index.example.com/0:/Collections/Folder%20Alpha/",
@@ -1085,8 +1086,8 @@ describe("SaveListBrowser", () => {
   })
 
   it("does not reopen a folder when unresolved item expansion resolves after browser back", async () => {
-    let finishExpansion: ((links: ExtractedLink[]) => void) | undefined
-    const resolvedLinks: ExtractedLink[] = [
+    let finishExpansion: ((links: Array<ExtractedLink>) => void) | undefined
+    const resolvedLinks: Array<ExtractedLink> = [
       {
         id: "resolved-file",
         url: "https://media.example/resolved-file",
@@ -1097,7 +1098,7 @@ describe("SaveListBrowser", () => {
     ]
     const expandFolder = vi.fn(
       () =>
-        new Promise<ExtractedLink[]>((resolve) => {
+        new Promise<Array<ExtractedLink>>((resolve) => {
           finishExpansion = resolve
         })
     )
@@ -1309,10 +1310,7 @@ describe("SaveListBrowser", () => {
           markOpened(itemUrl, linkUrl)
           setCurrentItem((previousItem) => ({
             ...previousItem,
-            metadata: withOpenedUrl(
-              previousItem.metadata ?? previousItem.meta,
-              linkUrl
-            ),
+            metadata: withOpenedUrl(previousItem.metadata, linkUrl),
           }))
         },
         expandMirror,
@@ -1618,10 +1616,10 @@ describe("SaveListBrowser", () => {
     }
 
     it("resolves through the plugin server and plays the single playable result", async () => {
-      let finishResolution: ((links: ExtractedLink[]) => void) | undefined
+      let finishResolution: ((links: Array<ExtractedLink>) => void) | undefined
       const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
         () =>
-          new Promise<ExtractedLink[] | null>((resolve) => {
+          new Promise<Array<ExtractedLink> | null>((resolve) => {
             finishResolution = (links) => resolve(links)
           })
       )
@@ -1759,7 +1757,7 @@ describe("SaveListBrowser", () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(globalThis, "ClipboardItem", {
         configurable: true,
-        value: function () {
+        value: function UnsupportedClipboardItem() {
           throw new TypeError("Promise clipboard data is unsupported")
         },
       })
@@ -1837,7 +1835,7 @@ describe("SaveListBrowser", () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(globalThis, "ClipboardItem", {
         configurable: true,
-        value: function () {},
+        value: vi.fn(),
       })
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -2185,11 +2183,11 @@ describe("SaveListBrowser", () => {
   it("keeps fresh mirrors expanded when an older resolution finishes", async () => {
     const lazyItemUrl = "https://resolver-beta.example/stale-resolution"
     let finishResolution:
-      | ((mirrors: ExtractedLink[] | null) => void)
+      | ((mirrors: Array<ExtractedLink> | null) => void)
       | undefined
     const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
       () =>
-        new Promise<ExtractedLink[] | null>((resolve) => {
+        new Promise<Array<ExtractedLink> | null>((resolve) => {
           finishResolution = (mirrors) => resolve(mirrors)
         })
     )
@@ -2242,7 +2240,7 @@ describe("SaveListBrowser", () => {
     let rejectResolution: (() => void) | undefined
     const expandMirror = vi.fn<LinkItemActions["expandMirror"]>(
       () =>
-        new Promise<ExtractedLink[] | null>((_resolve, reject) => {
+        new Promise<Array<ExtractedLink> | null>((_resolve, reject) => {
           rejectResolution = () => reject(new Error("stale resolution"))
         })
     )
@@ -2469,7 +2467,7 @@ describe("SaveListBrowser", () => {
         schemaVersion: 3,
         source: { sourceName: "Direct Media" },
         extraction: { extractedLinks: [directLink] },
-        playback: { openedUrls: [directLink.url] },
+        playback: { openedUrls: [directLink.url ?? ""] },
       },
     }
 
