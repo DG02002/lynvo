@@ -48,7 +48,10 @@ export const toProtocolErrorResponse = (error: ProtocolError): Response => {
     error.message,
     error.retryAfterSeconds
   )
-  const headers = new Headers({ "content-type": "application/json" })
+  const headers = new Headers({
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  })
   if (error.retryAfterSeconds !== undefined) {
     headers.set("retry-after", String(error.retryAfterSeconds))
   }

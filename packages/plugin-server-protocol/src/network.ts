@@ -71,6 +71,7 @@ interface StreamingResponseState {
 }
 
 interface FetchValidatedRedirectInput {
+  readonly deadline: FetchDeadline
   readonly requestFetch: typeof globalThis.fetch
   readonly state: RequestState
   readonly options: RequestInit
@@ -93,7 +94,6 @@ const createFetchDeadline = (timeoutMs: number): FetchDeadline => {
   const timeoutPromise = new Promise<never>((_, reject) => {
     rejectTimeout = reject
   })
-  // The streaming response mode does not await this promise directly.
   void timeoutPromise.catch(() => undefined)
   const timer = setTimeout(() => {
     timedOut = true
@@ -216,7 +216,12 @@ const getRedirectRequestState = ({
     }
   }
   if (isCrossOrigin) {
-    for (const headerName of configuration.stripHeadersOnCrossOrigin ?? []) {
+    for (const headerName of [
+      "authorization",
+      "cookie",
+      "proxy-authorization",
+      ...(configuration.stripHeadersOnCrossOrigin ?? []),
+    ]) {
       headers.delete(headerName)
     }
   }
@@ -235,7 +240,7 @@ const createResponseTooLargeError = (): ValidatedFetchError =>
   )
 
 const hasDeclaredResponseOverLimit = (
-  response: Response,
+  response: Response | Request,
   maximumResponseBytes: number
 ): boolean => {
   const declaredLength = Number(response.headers.get("Content-Length"))
@@ -258,7 +263,7 @@ const combineResponseChunks = (
 }
 
 const ensureDeclaredResponseWithinLimit = async (
-  response: Response,
+  response: Response | Request,
   maximumResponseBytes: number,
   deadline?: FetchDeadline
 ): Promise<void> => {
@@ -317,7 +322,7 @@ const readResponseChunks = async (
 }
 
 const readResponseBytes = async (
-  response: Response,
+  response: Response | Request,
   maximumResponseBytes: number,
   deadline?: FetchDeadline
 ): Promise<ArrayBuffer> => {
@@ -493,48 +498,36 @@ const fetchValidatedRedirect = async ({
   options,
   configuration,
   redirectCount,
+  deadline,
 }: FetchValidatedRedirectInput): Promise<Response> => {
-  const deadline = createFetchDeadline(configuration.timeoutMs)
-  let response: Response
-  try {
-    response = await requestFetch(
+  const response = await Promise.race([
+    requestFetch(
       state.currentUrl,
       createRequestInit(state, options, deadline.signal)
-    )
-  } catch (error) {
-    deadline.dispose()
-    throw error
+    ),
+    deadline.timeoutPromise,
+  ])
+  if (!REDIRECT_STATUSES.has(response.status)) {
+    return readFinalResponse({ response, deadline, configuration })
   }
-
-  if (REDIRECT_STATUSES.has(response.status)) {
-    let nextState: RequestState
-    try {
-      nextState = getRedirectRequestState({
-        response,
-        redirectCount,
-        state,
-        configuration,
-      })
-    } finally {
-      try {
-        await response.body?.cancel()
-      } finally {
-        deadline.dispose()
-      }
-    }
-    return fetchValidatedRedirect({
-      requestFetch,
-      state: nextState,
-      options,
+  let nextState: RequestState
+  try {
+    nextState = getRedirectRequestState({
+      response,
+      redirectCount,
+      state,
       configuration,
-      redirectCount: redirectCount + 1,
     })
+  } finally {
+    await Promise.race([response.body?.cancel(), deadline.timeoutPromise])
   }
-
-  return readFinalResponse({
-    response,
-    deadline,
+  return fetchValidatedRedirect({
+    requestFetch,
+    state: nextState,
+    options,
     configuration,
+    deadline,
+    redirectCount: redirectCount + 1,
   })
 }
 
@@ -549,12 +542,17 @@ export const fetchValidatedRedirects = (
     options,
     configuration.validateUrl
   )
+  const deadline = createFetchDeadline(configuration.timeoutMs)
   return fetchValidatedRedirect({
+    deadline,
     requestFetch,
     state,
     options,
     configuration,
     redirectCount: 0,
+  }).catch((error: unknown) => {
+    deadline.dispose()
+    throw error
   })
 }
 
@@ -563,7 +561,7 @@ export interface ReadBoundedResponseOptions {
 }
 
 export const readBoundedResponseText = async (
-  response: Response,
+  response: Response | Request,
   options: ReadBoundedResponseOptions
 ): Promise<string> => {
   const bytes = await readResponseBytes(response, options.maximumResponseBytes)
@@ -571,12 +569,11 @@ export const readBoundedResponseText = async (
 }
 
 export const readBoundedResponseJson = async (
-  response: Response,
+  response: Response | Request,
   options: ReadBoundedResponseOptions
 ): Promise<JsonValue> => {
   const value: unknown = JSON.parse(
     await readBoundedResponseText(response, options)
   )
-  // SAFETY: JSON.parse returns a value from the JSON data model.
   return value as JsonValue
 }

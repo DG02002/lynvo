@@ -20,7 +20,6 @@ import type {
   ProxyCredential,
   UsageResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
 
 import {
   PLUGIN_SERVER_INTERNAL_ORIGIN,
@@ -120,8 +119,8 @@ const parseJson = async (response: Response): Promise<JsonValue> => {
 }
 
 const throwResponseFailure = (value: unknown, status: number): never => {
-  const extractError = Schema.decodeUnknownResult(extractErrorSchema)(value)
-  if (Result.isSuccess(extractError)) {
+  const extractError = extractErrorSchema.decode(value)
+  if (extractError.ok) {
     throw new PluginServerClientError({
       code: extractError.success.error.code,
       message: extractError.success.error.message,
@@ -129,12 +128,10 @@ const throwResponseFailure = (value: unknown, status: number): never => {
       retryAfterSeconds: extractError.success.error.retryAfterSeconds,
     })
   }
-  const verifyError = Schema.decodeUnknownResult(verifyErrorSchema)(value)
+  const verifyError = verifyErrorSchema.decode(value)
   throw new PluginServerClientError({
-    code: Result.isSuccess(verifyError)
-      ? verifyError.success.error.code
-      : "PROTOCOL_MISMATCH",
-    message: Result.isSuccess(verifyError)
+    code: verifyError.ok ? verifyError.success.error.code : "PROTOCOL_MISMATCH",
+    message: verifyError.ok
       ? verifyError.success.error.message
       : `Plugin Server request failed with HTTP ${status}.`,
     status,
@@ -211,9 +208,7 @@ export class PluginServerClient {
     if (!response.ok) {
       throwResponseFailure(value, response.status)
     }
-    if (
-      Result.isFailure(Schema.decodeUnknownResult(verifySuccessSchema)(value))
-    ) {
+    if (!verifySuccessSchema.decode(value).ok) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
         message: "Plugin Server verification response is invalid.",
@@ -260,8 +255,8 @@ export class PluginServerClient {
     if (!response.ok) {
       throwResponseFailure(value, response.status)
     }
-    const parsed = Schema.decodeUnknownResult(discoverResponseSchema)(value)
-    if (Result.isFailure(parsed)) {
+    const parsed = discoverResponseSchema.decode(value)
+    if (!parsed.ok) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
         message: "Plugin Server discovery response does not match protocol v1.",

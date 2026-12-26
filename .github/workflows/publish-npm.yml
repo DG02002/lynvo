@@ -88,6 +88,8 @@ jobs:
           pnpm images:optimize
           pnpm --filter @lynvo/lynvo-plugin-server images:optimize
           git diff --exit-code
+          pnpm --filter @dg02002/lynvo-plugin-server-protocol build
+          pnpm typecheck
           pnpm check
           pnpm test
           pnpm test:workers

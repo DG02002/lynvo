@@ -28,3 +28,14 @@ describe("Plugin Server URL matching", () => {
     ).toBe(false)
   })
 })
+
+it("rejects repeated wildcard prefixes without backtracking", () => {
+  expect(
+    matchPluginServerUrl("https://source.example/" + "a".repeat(128), [
+      {
+        hosts: ["source.example"],
+        pathPatterns: ["/" + "*a".repeat(64) + "*b"],
+      },
+    ])
+  ).toBe(false)
+})

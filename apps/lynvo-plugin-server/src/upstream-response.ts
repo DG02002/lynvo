@@ -1,4 +1,5 @@
 import {
+  ProtocolError,
   fetchValidatedRedirects,
   readBoundedResponseJson,
   readBoundedResponseText,
@@ -22,7 +23,11 @@ const REDIRECT_CREDENTIAL_HEADERS = [
   "od-protected-token",
 ] as const
 
-export class UpstreamPolicyError extends Error {}
+export class UpstreamPolicyError extends ProtocolError {
+  constructor(message: string) {
+    super("UNSUPPORTED_URL", message)
+  }
+}
 
 export class UpstreamRedirectLimitError extends Error {}
 

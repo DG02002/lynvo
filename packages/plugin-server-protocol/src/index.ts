@@ -39,4 +39,6 @@ export {
   type ValidatedFetchErrorCode,
   type ValidatedFetchResponseBodyMode,
   type ValidatedRedirectFetchOptions,
-} from "./validated-fetch.js"
+} from "./network.js"
+export { collectHtml, decodeHtmlEntities } from "./html.js"
+export { manifestResponse, OPERATION_ID_HEADER } from "./contracts.js"

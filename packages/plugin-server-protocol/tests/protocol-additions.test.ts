@@ -1,4 +1,3 @@
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -79,9 +78,7 @@ describe("node factories", () => {
       expiry: Date.now() + 60_000,
       expirySource: "signed-url",
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 
   it("produces schema-conforming resolvable nodes", () => {
@@ -90,9 +87,7 @@ describe("node factories", () => {
       nodeUrl: "https://media.example/folder",
       resolutionKind: "folder",
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 
   it("produces schema-conforming group nodes with nested children", () => {
@@ -105,9 +100,7 @@ describe("node factories", () => {
         }),
       ],
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 })
 
@@ -122,41 +115,29 @@ describe("usage resetsAt validation", () => {
       period: "daily",
       resetsAt: new Date(Date.UTC(2026, 7, 28)).toISOString(),
     }
+    expect(usageResponseSchema.decode({ metrics: [metric] }).ok).toBe(true)
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(usageResponseSchema)({ metrics: [metric] })
-      )
-    ).toBe(true)
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(usageResponseSchema)({
-          metrics: [{ ...metric, resetsAt: "tomorrow" }],
-        })
-      )
+      usageResponseSchema.decode({
+        metrics: [{ ...metric, resetsAt: "tomorrow" }],
+      }).ok
     ).toBe(false)
   })
 })
 
 describe("deferred extraction", () => {
   it("accepts a pending response with retry guidance", () => {
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(
-          validExtractPendingFixture
-        )
-      )
-    ).toBe(true)
+    expect(extractSuccessSchema.decode(validExtractPendingFixture).ok).toBe(
+      true
+    )
     expect(validExtractPendingFixture.pending?.retryAfterSeconds).toBe(30)
   })
 
   it("rejects pending responses without a positive retry interval", () => {
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)({
-          ...validExtractPendingFixture,
-          pending: { retryAfterSeconds: 0 },
-        })
-      )
+      extractSuccessSchema.decode({
+        ...validExtractPendingFixture,
+        pending: { retryAfterSeconds: 0 },
+      }).ok
     ).toBe(false)
   })
 })
@@ -251,11 +232,7 @@ describe("usage deltas and node extensions", () => {
       extensions: {},
       usageDelta: [{ id: "proxy-credits", used: 2, unit: "credits" }],
     }
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(response)
-      )
-    ).toBe(true)
+    expect(extractSuccessSchema.decode(response).ok).toBe(true)
   })
 
   it("rejects negative usage deltas", () => {
@@ -268,11 +245,7 @@ describe("usage deltas and node extensions", () => {
       extensions: {},
       usageDelta: [{ id: "proxy-credits", used: -1 }],
     }
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(response)
-      )
-    ).toBe(false)
+    expect(extractSuccessSchema.decode(response).ok).toBe(false)
   })
 })
 
@@ -283,5 +256,50 @@ describe("protocol version compatibility", () => {
     expect(isCompatibleProtocolVersion("2.0")).toBe(false)
     expect(isCompatibleProtocolVersion("1")).toBe(false)
     expect(isCompatibleProtocolVersion("1.x")).toBe(false)
+  })
+})
+
+describe("private runtime responses", () => {
+  const request = (padding = 0) =>
+    new Request("https://server.example/extract", {
+      method: "POST",
+      body:
+        JSON.stringify({
+          input: {
+            kind: "source",
+            sourceUrl: "https://media.example.com/video",
+          },
+        }) + " ".repeat(padding),
+    })
+  it("rejects oversized valid JSON before extraction", async () => {
+    const response = await createRuntime().handleExtract(request(65_536), {})
+    expect(response.status).toBe(413)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+  it("reports a typed failure once with its retry guidance", async () => {
+    const outcomes: Array<object> = []
+    const runtime = createPluginServerRuntime({
+      manifest: validPluginServerManifestFixture,
+      auth: { validate: () => true },
+      usage: () => validUsageResponseFixture,
+      extract: () => {
+        throw new ProtocolError("RATE_LIMITED", "Busy", {
+          retryAfterSeconds: 5,
+        })
+      },
+      onExtractResult: ({ result }) => {
+        outcomes.push(result)
+      },
+    })
+    const response = await runtime.handleExtract(request(), {})
+    expect(response.status).toBe(429)
+    expect(outcomes).toEqual([await response.json()])
+    for (const result of [
+      response,
+      await runtime.handleVerify(request(), {}),
+      await runtime.handleUsage(request(), {}),
+    ]) {
+      expect(result.headers.get("cache-control")).toBe("no-store")
+    }
   })
 })

@@ -1,5 +1,3 @@
-import { Result, Schema } from "effect"
-
 import { requireNodeIdentity } from "./models.js"
 import type {
   ExtractRequest,
@@ -11,44 +9,35 @@ import type {
 } from "./models.js"
 import { lynvoPluginCatalogSchema } from "./schemas.js"
 
-const REGULAR_EXPRESSION_SPECIAL_CHARACTERS = new Set([
-  "\\",
-  "^",
-  "$",
-  "+",
-  "?",
-  ".",
-  "(",
-  ")",
-  "[",
-  "]",
-  "{",
-  "}",
-  "|",
-])
-
-const patternToExpression = (
+const matchesGlob = (
   pattern: string,
-  segmentWildcard: string
-): RegExp => {
-  let expression = ""
-  for (let patternIndex = 0; patternIndex < pattern.length; patternIndex += 1) {
-    const character = pattern[patternIndex]
-    if (character === "*") {
-      if (pattern[patternIndex + 1] === "*") {
-        expression += ".*"
-        patternIndex += 1
-      } else {
-        expression += segmentWildcard
+  input: string,
+  segmentOnly: boolean
+): boolean => {
+  const value = input.toLowerCase()
+  const glob = pattern.toLowerCase()
+  const reachable = new Uint8Array(value.length + 1)
+  reachable[0] = 1
+  for (let i = 0; i < glob.length; i += 1) {
+    const token = glob[i]
+    if (token === "*") {
+      const recursive = glob[i + 1] === "*"
+      if (recursive) {
+        i += 1
       }
-      continue
+      for (let end = 1; end <= value.length; end += 1) {
+        if (recursive || !segmentOnly || value[end - 1] !== "/") {
+          reachable[end] ||= reachable[end - 1]
+        }
+      }
+    } else {
+      for (let end = value.length; end > 0; end -= 1) {
+        reachable[end] = value[end - 1] === token ? reachable[end - 1] : 0
+      }
+      reachable[0] = 0
     }
-
-    expression += REGULAR_EXPRESSION_SPECIAL_CHARACTERS.has(character)
-      ? "\\" + character
-      : character
   }
-  return new RegExp(`^${expression}$`, "i")
+  return reachable[value.length] === 1
 }
 
 const matchesPluginServerMatcher = (
@@ -68,7 +57,7 @@ const matchesPluginServerMatcher = (
     hosts.has(normalizedHostname) ||
     Boolean(
       matcher.hostPatterns?.some((pattern) =>
-        patternToExpression(pattern, ".*").test(normalizedHostname)
+        matchesGlob(pattern, normalizedHostname, false)
       )
     )
   if (!matchesHost) {
@@ -76,9 +65,7 @@ const matchesPluginServerMatcher = (
   }
 
   const pathPatterns = matcher.pathPatterns ?? ["/**"]
-  return pathPatterns.some((pattern) =>
-    patternToExpression(pattern, "[^/]*").test(pathname)
-  )
+  return pathPatterns.some((pattern) => matchesGlob(pattern, pathname, true))
 }
 
 export const matchPluginServerUrl = (
@@ -107,25 +94,14 @@ export const getExtractTarget = (request: ExtractRequest): ExtractTarget => {
   return { kind: "resourceId", resourceId: identity.resourceId }
 }
 
-const extensionsContainerSchema = Schema.Struct({
-  extensions: Schema.optional(
-    Schema.Struct({
-      lynvo: Schema.optional(Schema.Unknown),
-    })
-  ),
-})
-
-const readLynvoExtension = (manifest: PluginServerManifest) => {
-  const result = Schema.decodeUnknownResult(extensionsContainerSchema)(manifest)
-  return Result.isSuccess(result) ? result.success.extensions?.lynvo : undefined
-}
-
+const readLynvoExtension = ({ extensions }: PluginServerManifest) =>
+  "lynvo" in extensions ? extensions.lynvo : undefined
 export const getLynvoManifestExtension = (
   manifest: PluginServerManifest
 ): LynvoManifestExtension => {
   const extension = readLynvoExtension(manifest)
-  const result = Schema.decodeUnknownResult(lynvoPluginCatalogSchema)(extension)
-  return Result.isSuccess(result) ? result.success : { plugins: [] }
+  const result = lynvoPluginCatalogSchema.decode(extension)
+  return result.ok ? result.success : { plugins: [] }
 }
 
 export const getMatchedPlugin = (

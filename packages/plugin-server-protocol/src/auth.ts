@@ -1,9 +1,9 @@
 const BEARER_CREDENTIAL_PATTERN = /^Bearer\s+(.+)$/i
 
-export const validateBearerCredential = (
+export const validateBearerCredential = async (
   request: Request,
   expectedApiKey: string | undefined
-): boolean => {
+): Promise<boolean> => {
   const authorization = request.headers.get("authorization")
   if (!authorization || !expectedApiKey) {
     return false
@@ -14,12 +14,13 @@ export const validateBearerCredential = (
     return false
   }
 
-  const actualBytes = new TextEncoder().encode(match[1])
-  const expectedBytes = new TextEncoder().encode(expectedApiKey)
-  if (actualBytes.length !== expectedBytes.length) {
-    return false
-  }
-
+  const encoder = new TextEncoder()
+  const digest = async (value: string) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)))
+  const [actualBytes, expectedBytes] = await Promise.all([
+    digest(match[1]),
+    digest(expectedApiKey),
+  ])
   let difference = 0
   for (let index = 0; index < actualBytes.length; index += 1) {
     difference |= actualBytes[index] ^ expectedBytes[index]

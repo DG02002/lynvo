@@ -63,7 +63,17 @@ for (const [section, dependencies] of Object.entries(packageJson)) {
   }
 }
 
+assert(
+  Object.keys(packageJson.dependencies ?? {}).length === 0,
+  "Protocol must have no runtime dependencies"
+)
+assert(
+  packageJson.exports?.["./wide-event"]?.import === "./dist/wide-event.js",
+  "Missing wide event subpath"
+)
 const requiredFiles = [
+  "dist/wide-event.js",
+  "dist/wide-event.d.ts",
   "dist/index.js",
   "dist/index.d.ts",
   "README.md",
@@ -89,6 +99,12 @@ for (const path of distFiles) {
   }
   const content = readFileSync(path, "utf8")
   const relativePath = relative(packageRoot, path)
+  if (path.endsWith(".js") && !path.endsWith("wide-event.js")) {
+    assert(
+      !/["'](?:node:|effect["'])/.test(content),
+      relativePath + " imports a server-only dependency"
+    )
+  }
   assert(
     !/(?:workspace:|link:|file:(?:\.\.?[/\\]|[/\\]))/.test(content),
     `${relativePath} contains a local dependency reference`

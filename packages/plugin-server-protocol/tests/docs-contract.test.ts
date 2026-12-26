@@ -1,17 +1,17 @@
 import { readFile } from "node:fs/promises"
 
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
+import { struct, list, fields, Decoder } from "../src/decoder.js"
 import {
   ERROR_CODES,
   PROTOCOL_ERROR_STATUS,
   parseExtractSuccessContract,
 } from "../src/index"
 
-const documentedSuccessResponseSchema = Schema.Struct({
-  nodes: Schema.Array(Schema.Unknown),
-  extensions: Schema.Record(Schema.String, Schema.Unknown),
+const documentedSuccessResponseSchema = struct({
+  nodes: list(new Decoder((value) => value)),
+  extensions: fields,
 })
 
 type DocumentationAssertion =
@@ -93,10 +93,8 @@ describe("published Plugin Server documentation", () => {
         const jsonBlocks = [...source.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
         for (const jsonBlock of jsonBlocks) {
           const parsedJson = JSON.parse(jsonBlock[1])
-          const result = Schema.decodeUnknownResult(
-            documentedSuccessResponseSchema
-          )(parsedJson)
-          if (Result.isSuccess(result)) {
+          const result = documentedSuccessResponseSchema.decode(parsedJson)
+          if (result.ok) {
             expect(parseExtractSuccessContract(parsedJson).ok).toBe(true)
           }
         }

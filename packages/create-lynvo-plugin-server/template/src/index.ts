@@ -6,11 +6,11 @@ import {
   validateBearerCredential,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
-import { Hono } from "hono"
+import { Hono } from "hono/tiny"
 
 import { extractExampleSource } from "./plugins/example.js"
 
-export interface Env {
+interface Env {
   LYNVO_PLUGIN_SERVER_API_KEY?: string
 }
 

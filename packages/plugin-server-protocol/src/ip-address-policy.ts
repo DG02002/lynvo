@@ -141,6 +141,6 @@ export const isBlockedIpUrl = (url: URL): boolean => {
 
 /** Returns whether a URL has a localhost or localhost-subdomain hostname. */
 export const isLocalUrl = (url: URL): boolean => {
-  const hostname = url.hostname.toLowerCase()
+  const hostname = url.hostname.toLowerCase().replace(/\.$/u, "")
   return hostname === "localhost" || hostname.endsWith(".localhost")
 }

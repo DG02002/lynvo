@@ -8,36 +8,36 @@ const requestWithAuthorization = (authorization?: string) =>
   })
 
 describe("validateBearerCredential", () => {
-  it("accepts the configured credential", () => {
+  it("accepts the configured credential", async () => {
     expect(
-      validateBearerCredential(
+      await validateBearerCredential(
         requestWithAuthorization("Bearer secret-key"),
         "secret-key"
       )
     ).toBe(true)
   })
 
-  it("rejects missing, malformed, and wrong credentials", () => {
+  it("rejects missing, malformed, and wrong credentials", async () => {
     expect(
-      validateBearerCredential(requestWithAuthorization(), "secret-key")
+      await validateBearerCredential(requestWithAuthorization(), "secret-key")
     ).toBe(false)
     expect(
-      validateBearerCredential(
+      await validateBearerCredential(
         requestWithAuthorization("Basic secret-key"),
         "secret-key"
       )
     ).toBe(false)
     expect(
-      validateBearerCredential(
+      await validateBearerCredential(
         requestWithAuthorization("Bearer wrong-key"),
         "secret-key"
       )
     ).toBe(false)
   })
 
-  it("accepts a case-insensitive Bearer scheme and repeated whitespace", () => {
+  it("accepts a case-insensitive Bearer scheme and repeated whitespace", async () => {
     expect(
-      validateBearerCredential(
+      await validateBearerCredential(
         requestWithAuthorization("bEaReR\tsecret-key"),
         "secret-key"
       )

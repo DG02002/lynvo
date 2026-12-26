@@ -8,7 +8,6 @@ import {
   ProtocolError,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type { ExtractTarget } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
 import { initLogger } from "evlog"
 import { useLogger } from "evlog/hono"
 import { Hono } from "hono"
@@ -166,9 +165,8 @@ app.post("/extract", async (context) => {
     .clone()
     .json()
     .catch(() => undefined)
-  const parsedRequest =
-    Schema.decodeUnknownResult(extractRequestSchema)(requestBody)
-  const isRequestValid = Result.isSuccess(parsedRequest)
+  const parsedRequest = extractRequestSchema.decode(requestBody)
+  const isRequestValid = parsedRequest.ok
   const target = isRequestValid
     ? getExtractTarget(parsedRequest.success)
     : undefined
@@ -186,10 +184,10 @@ app.post("/extract", async (context) => {
     .clone()
     .json()
     .catch(() => undefined)
-  const success = Schema.decodeUnknownResult(extractSuccessSchema)(responseBody)
-  const failure = Schema.decodeUnknownResult(extractErrorSchema)(responseBody)
-  const isSuccess = Result.isSuccess(success)
-  const isFailure = Result.isSuccess(failure)
+  const success = extractSuccessSchema.decode(responseBody)
+  const failure = extractErrorSchema.decode(responseBody)
+  const isSuccess = success.ok
+  const isFailure = failure.ok
   context.get("log").set({
     extraction: {
       input_kind: isRequestValid ? parsedRequest.success.input.kind : "invalid",

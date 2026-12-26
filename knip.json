@@ -36,14 +36,14 @@
       "ignoreDependencies": [
         "@dg02002/lynvo-plugin-server-protocol",
         "hono",
+        "@cloudflare/vite-plugin",
+        "vite",
         "vitest"
       ]
     },
     "packages/create-lynvo-plugin-server/template": {
-      "entry": ["scripts/*.mjs"],
-      "project": ["src/**/*.{ts,tsx}!", "*.ts"],
-      "ignoreBinaries": ["wrangler"],
-      "ignoreDependencies": ["wrangler"]
+      "entry": ["scripts/*.mjs", "cloudflare.config.ts", "src/index.ts!"],
+      "project": ["src/**/*.{ts,tsx}!", "*.ts"]
     }
   }
 }

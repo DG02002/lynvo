@@ -274,7 +274,6 @@
   "packages/plugin-server-protocol/src/retry.ts": 3,
   "packages/plugin-server-protocol/src/runtime.ts": 1,
   "packages/plugin-server-protocol/src/schemas.ts": 3,
-  "packages/plugin-server-protocol/src/validated-fetch.ts": 3,
   "packages/plugin-server-protocol/tests/node-identity.test.ts": 2,
   "packages/plugin-server-protocol/tests/protocol-additions.test.ts": 2,
   "scripts/optimize-images.mjs": 1

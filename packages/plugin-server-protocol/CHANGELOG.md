@@ -11,6 +11,17 @@ bump is a breaking change that requires a new major of this package.
 
 ## [Unreleased]
 
+### 0.3.0
+
+The wire protocol remains at `1.0`. The JavaScript API has changed.
+
+- Replace Effect schema calls with `schema.decode(value)` for a result or
+  `schema.parse(value)` for a throwing decoder. Await `validateBearerCredential`.
+- Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
+- Import request logging from the separate `./wide-event` entry point.
+- Redirects share one deadline. Private endpoints return `no-store` and
+  reject request bodies larger than 64 KiB before decoding.
+
 ## [0.2.0] (2026-12-08)
 
 Highest supported wire version: `1.0`.

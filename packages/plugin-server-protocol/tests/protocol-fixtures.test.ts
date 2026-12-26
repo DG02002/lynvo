@@ -1,4 +1,3 @@
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -21,31 +20,13 @@ import type { ExtractTarget } from "../src/index"
 describe("Plugin Server protocol fixtures", () => {
   it("keeps every canonical fixture executable", () => {
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(pluginServerManifestSchema)(
-          validPluginServerManifestFixture
-        )
-      )
+      pluginServerManifestSchema.decode(validPluginServerManifestFixture).ok
     ).toBe(true)
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(usageResponseSchema)(
-          validUsageResponseFixture
-        )
-      )
-    ).toBe(true)
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(
-          validExtractSuccessFixture
-        )
-      )
-    ).toBe(true)
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractErrorSchema)(validExtractErrorFixture)
-      )
-    ).toBe(true)
+    expect(usageResponseSchema.decode(validUsageResponseFixture).ok).toBe(true)
+    expect(extractSuccessSchema.decode(validExtractSuccessFixture).ok).toBe(
+      true
+    )
+    expect(extractErrorSchema.decode(validExtractErrorFixture).ok).toBe(true)
   })
 
   it("allows an explicitly selected probe Plugin to inspect an unmatched URL", async () => {
@@ -182,13 +163,11 @@ describe("Plugin Server protocol fixtures", () => {
 
   it("rejects the obsolete source response envelope", () => {
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)({
-          source: validExtractSuccessFixture.plugin,
-          nodes: [],
-          extensions: {},
-        })
-      )
+      extractSuccessSchema.decode({
+        source: validExtractSuccessFixture.plugin,
+        nodes: [],
+        extensions: {},
+      }).ok
     ).toBe(false)
   })
 
@@ -208,11 +187,7 @@ describe("Plugin Server protocol fixtures", () => {
       ],
     }
 
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(response)
-      )
-    ).toBe(true)
+    expect(extractSuccessSchema.decode(response).ok).toBe(true)
   })
 
   it("accepts only usage responses within their declared finite limits", () => {

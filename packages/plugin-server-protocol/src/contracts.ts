@@ -1,5 +1,3 @@
-import { Result, Schema, SchemaIssue } from "effect"
-
 import { getLynvoManifestExtension } from "./matching.js"
 import type {
   ContractIssue,
@@ -21,36 +19,14 @@ const issue = (path: string, message: string): ContractIssue => ({
   message,
 })
 
-/**
- * Render a Standard Schema issue path segment. A wrapped `PathSegment` renders
- * its `key`; bare property keys render through their own string conversion,
- * never the "[object Object]" default stringification.
- */
-const formatPathSegment = (
-  segment: PropertyKey | { readonly key: PropertyKey }
-): string =>
-  typeof segment === "object" ? segment.key.toString() : segment.toString()
-
-const isSupportedIconUrl = (url: string): boolean =>
-  url.endsWith(".webp") || url.endsWith(".svg") || url.endsWith(".png")
-
-const formatStandardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
-
-const mapSchemaIssues = (
-  schemaIssue: SchemaIssue.Issue,
-  fallbackPath: string
-): Array<ContractIssue> => {
-  const result = formatStandardIssues(schemaIssue)
-  return result.issues.map((standardIssue) =>
-    issue(
-      standardIssue.path
-        ? standardIssue.path.map(formatPathSegment).join(".") || fallbackPath
-        : fallbackPath,
-      standardIssue.message
-    )
-  )
+const isSupportedIconUrl = (value: string): boolean => {
+  const url = URL.parse(value)
+  return url !== null && /\.(?:webp|png|svg)$/iu.test(url.pathname)
 }
 
+const mapSchemaIssues = (failure: ContractIssue, fallback: string) => [
+  issue(failure.path || fallback, failure.message),
+]
 const validateParsedPluginServerManifestContract = (
   didDeclareUsage: boolean,
   manifest: PluginServerManifest
@@ -143,21 +119,16 @@ const validateParsedPluginServerManifestContract = (
   }
 }
 
-const usageDeclarationSchema = Schema.Struct({
-  usage: Schema.Unknown,
-})
-
 export const parsePluginServerManifestContract = (
   value: unknown
 ): ContractParseResult<PluginServerManifest> => {
-  const didDeclareUsage = Result.isSuccess(
-    Schema.decodeUnknownResult(usageDeclarationSchema)(value)
-  )
-  const result = Schema.decodeUnknownResult(pluginServerManifestSchema)(value)
-  if (Result.isFailure(result)) {
+  const didDeclareUsage =
+    typeof value === "object" && value !== null && Object.hasOwn(value, "usage")
+  const result = pluginServerManifestSchema.decode(value)
+  if (!result.ok) {
     return {
       ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "manifest"),
+      issues: mapSchemaIssues(result.issue, "manifest"),
     }
   }
   const manifestData = result.success
@@ -201,11 +172,11 @@ const validateParsedExtractSuccessContract = (
 export const parseExtractSuccessContract = (
   value: unknown
 ): ContractParseResult<ExtractSuccessResponse> => {
-  const result = Schema.decodeUnknownResult(extractSuccessSchema)(value)
-  if (Result.isFailure(result)) {
+  const result = extractSuccessSchema.decode(value)
+  if (!result.ok) {
     return {
       ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "extract"),
+      issues: mapSchemaIssues(result.issue, "extract"),
     }
   }
   const extractData = result.success
@@ -245,11 +216,11 @@ const validateParsedUsageContract = (
 export const parseUsageResponseContract = (
   value: unknown
 ): ContractParseResult<UsageResponse> => {
-  const result = Schema.decodeUnknownResult(usageResponseSchema)(value)
-  if (Result.isFailure(result)) {
+  const result = usageResponseSchema.decode(value)
+  if (!result.ok) {
     return {
       ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "usage"),
+      issues: mapSchemaIssues(result.issue, "usage"),
     }
   }
   const usageData = result.success
@@ -267,11 +238,40 @@ export const validateUsageContract = (
 export const validateVerifyErrorContract = (
   value: unknown
 ): ContractValidationResult => {
-  const result = Schema.decodeUnknownResult(verifyErrorSchema)(value)
-  return Result.isSuccess(result)
+  const result = verifyErrorSchema.decode(value)
+  return result.ok
     ? { ok: true, issues: [] }
     : {
         ok: false,
-        issues: mapSchemaIssues(result.failure.issue, "verifyError"),
+        issues: mapSchemaIssues(result.issue, "verifyError"),
       }
+}
+
+export const OPERATION_ID_HEADER = "x-operation-id"
+
+export async function manifestResponse(
+  request: Request,
+  manifest: object
+): Promise<Response> {
+  const body = JSON.stringify(manifest)
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(body)
+  )
+  const etag = '"' + new Uint8Array(digest).toHex() + '"'
+  const headers = {
+    etag,
+    "content-type": "application/json",
+    "cache-control": "public, max-age=0, must-revalidate",
+  }
+  const matches = request.headers
+    .get("if-none-match")
+    ?.split(",")
+    .some(
+      (value) =>
+        value.trim() === "*" || value.trim().replace(/^W\//u, "") === etag
+    )
+  return matches
+    ? new Response(null, { status: 304, headers })
+    : new Response(body, { headers })
 }

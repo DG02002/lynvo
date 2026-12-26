@@ -186,3 +186,13 @@ describe("fetchWithSourceRetries", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 })
+
+it("preserves the protocol error for a blocked redirect", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.redirect("https://127.0.0.1/internal"))
+  await expect(
+    fetchWithSourceRetries("https://media.example/", {})
+  ).rejects.toMatchObject({ code: "UNSUPPORTED_URL" })
+  expect(fetch).toHaveBeenCalledOnce()
+})

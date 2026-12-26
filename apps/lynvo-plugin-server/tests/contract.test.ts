@@ -6,7 +6,6 @@ import {
   validateUsageContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { exports } from "cloudflare:workers"
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import { GLOBAL_DAILY_OPERATION_LIMIT } from "../src/constants"
@@ -136,9 +135,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
     expect(response.ok).toBe(false)
     expect(response.headers.get("content-type")).toContain("application/json")
     const result: unknown = await response.json()
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(extractErrorSchema)(result))
-    ).toBe(true)
+    expect(extractErrorSchema.decode(result).ok).toBe(true)
   })
 
   it("returns a distinct protocol error for unsupported opaque targets", async () => {

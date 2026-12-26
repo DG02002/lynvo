@@ -1,4 +1,3 @@
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -16,7 +15,7 @@ import {
 describe("Lynvo manifest source credentials", () => {
   it("preserves optional resolvable-node semantics", () => {
     expect(
-      Schema.decodeUnknownSync(resolvableNodeSchema)({
+      resolvableNodeSchema.parse({
         kind: "resolvable",
         label: "Unresolved item",
         nodeUrl: "https://example.com/folder/",
@@ -26,7 +25,7 @@ describe("Lynvo manifest source credentials", () => {
   })
 
   it("accepts backward-compatible source capability metadata", () => {
-    const manifest = Schema.decodeUnknownSync(pluginServerManifestSchema)({
+    const manifest = pluginServerManifestSchema.parse({
       protocolVersion: "1.0",
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
@@ -68,7 +67,7 @@ describe("Lynvo manifest source credentials", () => {
   })
 
   it("rejects Plugin icon capabilities that disagree with iconUrl", () => {
-    const manifest = Schema.decodeUnknownSync(pluginServerManifestSchema)({
+    const manifest = pluginServerManifestSchema.parse({
       protocolVersion: "1.0",
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
@@ -188,7 +187,7 @@ describe("Lynvo manifest source credentials", () => {
   })
 
   it("keeps the new fields optional for existing manifests", () => {
-    const manifest = Schema.decodeUnknownSync(pluginServerManifestSchema)({
+    const manifest = pluginServerManifestSchema.parse({
       protocolVersion: "1.0",
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
@@ -202,7 +201,7 @@ describe("Lynvo manifest source credentials", () => {
   })
 
   it("preserves Plugin usageMultiplier metadata through the manifest contract", () => {
-    const manifest = Schema.decodeUnknownSync(pluginServerManifestSchema)({
+    const manifest = pluginServerManifestSchema.parse({
       protocolVersion: "1.0",
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
@@ -231,19 +230,17 @@ describe("Lynvo manifest source credentials", () => {
       proxyCreditUsage: "Uses 5 proxy credits for rendering.",
     })
     expect(
-      Result.isFailure(
-        Schema.decodeUnknownResult(pluginMetadataSchema)({
-          id: "render-plugin",
-          displayName: "Render Plugin",
-          hosts: ["example.com"],
-          usageMultiplier: 0,
-        })
-      )
+      !pluginMetadataSchema.decode({
+        id: "render-plugin",
+        displayName: "Render Plugin",
+        hosts: ["example.com"],
+        usageMultiplier: 0,
+      }).ok
     ).toBe(true)
   })
 
   it("preserves the server-level proxyProvider capability through the extension", () => {
-    const manifest = Schema.decodeUnknownSync(pluginServerManifestSchema)({
+    const manifest = pluginServerManifestSchema.parse({
       protocolVersion: "1.0",
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
@@ -340,4 +337,28 @@ describe("Lynvo manifest source credentials", () => {
       ],
     })
   })
+})
+
+it("checks the icon pathname independently of case, query and fragment", () => {
+  const check = (iconUrl: string) =>
+    validatePluginServerManifestContract({
+      ...validPluginServerManifestFixture,
+      extensions: {
+        lynvo: {
+          plugins: [
+            {
+              id: "example",
+              displayName: "Example",
+              status: "active",
+              version: "1.0.0",
+              matchStrategy: "static",
+              hosts: ["media.example.com"],
+              iconUrl,
+            },
+          ],
+        },
+      },
+    }).ok
+  expect(check("https://icons.example/mark.PNG?v=2#icon")).toBe(true)
+  expect(check("https://icons.example/file.jpg?name=mark.png")).toBe(false)
 })
