@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignoreDependencies": ["@cloudflare/workers-types", "sharp"],
+  "ignoreDependencies": ["@cloudflare/workers-types", "cf", "sharp"],
   "workspaces": {
     ".": {
       "entry": ["scripts/**/*.{ts,mjs}"],
@@ -58,8 +58,7 @@
     },
     "packages/create-lynvo-plugin-server/template": {
       "entry": ["scripts/*.mjs", "cloudflare.config.ts", "src/index.ts!"],
-      "project": ["src/**/*.{ts,tsx}!", "*.ts"],
-      "ignoreBinaries": ["cf"]
+      "project": ["src/**/*.{ts,tsx}!", "*.ts"]
     }
   }
 }

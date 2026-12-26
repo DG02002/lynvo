@@ -26,6 +26,7 @@
     "@cloudflare/oxlint-config": "0.4.0",
     "@oxlint/plugins": "catalog:",
     "@shadcn/lint": "^0.2.5",
+    "cf": "1.4.0",
     "dependency-cruiser": "18.9.1",
     "husky": "catalog:",
     "knip": "6.56.0",

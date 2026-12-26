@@ -19,10 +19,5 @@
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "src",
-    "tests",
-    "vitest.config.ts",
-    "cloudflare.config.ts"
-  ]
+  "include": ["src", "tests", "vitest.config.ts", "cloudflare.config.ts"]
 }
