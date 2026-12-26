@@ -53,7 +53,35 @@ const getFilename = (targetUrl: string, headers: Headers): string => {
 }
 
 const getSignedUrlExpiry = (targetUrl: string, now: number) => {
-  const value = new URL(targetUrl).searchParams.get("Expires")
+  const params = new URL(targetUrl).searchParams
+  const se = params.get("se")
+  if (se) {
+    const expiry = Date.parse(se)
+    return expiry > now ? { expiry, expirySource: "signed-url" as const } : {}
+  }
+  for (const provider of ["X-Amz", "X-Goog"]) {
+    const seconds = Number(params.get(provider + "-Expires"))
+    if (!(seconds > 0 && seconds <= MAX_SIGNED_URL_DURATION_SECONDS)) {
+      continue
+    }
+    const date = params.get(provider + "-Date")
+    const start = date
+      ? Date.parse(
+          date.replace(
+            /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+            "$1-$2-$3T$4:$5:$6Z"
+          )
+        )
+      : now
+    const expiry = start + seconds * MILLISECONDS_PER_SECOND
+    return expiry > now ? { expiry, expirySource: "signed-url" as const } : {}
+  }
+  const value =
+    params.get("Expires") ?? params.get("expires") ?? params.get("exp")
+  return epochExpiry(value, now)
+}
+
+const epochExpiry = (value: string | null, now: number) => {
   const timestamp = Number(value)
   if (!value || !Number.isFinite(timestamp) || timestamp <= 0) {
     return {}

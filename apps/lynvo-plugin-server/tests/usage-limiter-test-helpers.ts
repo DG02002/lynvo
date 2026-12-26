@@ -8,7 +8,7 @@ import type { LynvoPluginServerUsageLimiter } from "../src/usage-limiter"
 type UsagePeriodKey = string
 type UsagePeriodKeys = readonly [UsagePeriodKey, UsagePeriodKey]
 
-export const getUsageLimiterStub = (): DurableObjectStub => {
+export const getUsageLimiterStub = () => {
   const namespace = env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER
   const id = namespace.idFromName(USAGE_LIMITER_NAME)
   return namespace.get(id)

@@ -6,7 +6,7 @@ import {
   validateUsageContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { exports } from "cloudflare:workers"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { GLOBAL_DAILY_OPERATION_LIMIT } from "../src/constants"
 import {
@@ -14,6 +14,8 @@ import {
   currentUsagePeriodKeys,
   setUsageCounters,
 } from "./usage-limiter-test-helpers"
+
+afterEach(() => vi.restoreAllMocks())
 
 const authenticatedHeaders = {
   Authorization: "Bearer test-api-key",
@@ -85,6 +87,9 @@ describe("Lynvo Plugin Server protocol routes", () => {
   })
 
   it("does not claim unrelated URLs during discovery", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("<html></html>")
+    )
     const response = await fetchRoute("/discover", {
       method: "POST",
       headers: authenticatedHeaders,
@@ -160,6 +165,15 @@ describe("Lynvo Plugin Server protocol routes", () => {
 
   it("returns retry guidance when extraction capacity is exhausted", async () => {
     const periodKeys = currentUsagePeriodKeys()
+    const outbound = vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init?.signal
+          signal?.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          })
+        })
+    )
     try {
       await setUsageCounters(periodKeys, GLOBAL_DAILY_OPERATION_LIMIT)
       const response = await fetchRoute("/extract", {
@@ -184,7 +198,9 @@ describe("Lynvo Plugin Server protocol routes", () => {
           retryAfterSeconds: expect.any(Number),
         },
       })
+      expect(outbound.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
     } finally {
+      outbound.mockRestore()
       await clearUsageCounters(periodKeys)
     }
   })

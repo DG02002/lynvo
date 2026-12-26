@@ -1,16 +1,20 @@
 import {
   createPluginServerRuntime,
-  extractErrorSchema,
-  extractRequestSchema,
-  extractSuccessSchema,
+  createProtocolError,
   getExtractTarget,
   PROTOCOL_ERROR_STATUS,
   ProtocolError,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import type { ExtractTarget } from "@dg02002/lynvo-plugin-server-protocol"
-import { initLogger } from "evlog"
-import { useLogger } from "evlog/hono"
-import { Hono } from "hono"
+import type {
+  ExtractRequest,
+  PluginServerRuntimeExtractOptions,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  enrichEvent,
+  withWideEvent,
+} from "@dg02002/lynvo-plugin-server-protocol/wide-event"
+import { waitUntil, WorkerEntrypoint } from "cloudflare:workers"
+import { Hono } from "hono/tiny"
 
 import { validateBearerCredential } from "./auth"
 import {
@@ -27,182 +31,108 @@ import {
   settleUsage,
 } from "./usage-limiter"
 
-initLogger({
-  env: { service: "lynvo-plugin-server" },
-  sampling: {
-    rates: { info: 10, warn: 100, error: 100 },
-    keep: [{ status: 400 }],
-  },
-})
+const buildManifest = (env: LynvoPluginServerBindings) => {
+  const isDevelopmentEnvironment = env.ENVIRONMENT === "development"
+  const docsSeedProxyFixtureFlag: string | undefined =
+    env.DOCS_SEED_PROXY_FIXTURE
+  return createLynvoPluginServerManifest(env.PUBLIC_ASSET_ORIGIN, {
+    docsSeedProxyFixture:
+      isDevelopmentEnvironment && docsSeedProxyFixtureFlag === "true",
+    displayName: isDevelopmentEnvironment
+      ? env.PLUGIN_SERVER_DISPLAY_NAME
+      : undefined,
+  })
+}
+
+const manifests = new WeakMap<
+  LynvoPluginServerBindings,
+  ReturnType<typeof buildManifest>
+>()
+const manifestFor = (env: LynvoPluginServerBindings) => {
+  const cached = manifests.get(env)
+  if (cached) {
+    return cached
+  }
+  const manifest = buildManifest(env)
+  manifests.set(env, manifest)
+  return manifest
+}
+
+const extract = async ({
+  request,
+  target,
+  env,
+}: PluginServerRuntimeExtractOptions<LynvoPluginServerBindings>) => {
+  enrichEvent({
+    inputKind: request.input.kind,
+    targetKind: target.kind,
+    targetHost:
+      target.kind === "url" ? URL.parse(target.url)?.hostname : undefined,
+  })
+  const controller = new AbortController()
+  const pending = reserveUsage(env)
+  const extraction = extractWithLynvoPlugin(request, target, {
+    publicAssetOrigin: env.PUBLIC_ASSET_ORIGIN,
+    signal: controller.signal,
+  }).then(
+    (result) => ({ result }),
+    (error: unknown) => ({ error })
+  )
+  const reservation = await pending.catch((error: unknown) => {
+    controller.abort()
+    throw error
+  })
+  if (!reservation.reserved || !reservation.reservationId) {
+    controller.abort()
+    throw new ProtocolError(
+      "RATE_LIMITED",
+      "The Plugin Server has no remaining capacity for this period.",
+      { retryAfterSeconds: reservation.retryAfterSeconds }
+    )
+  }
+  let succeeded = false
+  try {
+    const outcome = await extraction
+    if ("error" in outcome) {
+      throw outcome.error
+    }
+    const { result } = outcome
+    succeeded = true
+    enrichEvent({
+      nodeCount: result.nodes.length,
+      pluginId: result.plugin.pluginId,
+    })
+    return result
+  } finally {
+    waitUntil(settleUsage(env, succeeded, reservation.reservationId))
+  }
+}
 
 const runtime = createPluginServerRuntime<LynvoPluginServerBindings>({
-  manifest: ({ env }) => {
-    const isDevelopmentEnvironment = env.ENVIRONMENT === "development"
-    const docsSeedProxyFixtureFlag: string | undefined =
-      env.DOCS_SEED_PROXY_FIXTURE
-    return createLynvoPluginServerManifest(env.PUBLIC_ASSET_ORIGIN, {
-      docsSeedProxyFixture:
-        isDevelopmentEnvironment && docsSeedProxyFixtureFlag === "true",
-      displayName: isDevelopmentEnvironment
-        ? env.PLUGIN_SERVER_DISPLAY_NAME
-        : undefined,
-    })
-  },
+  manifest: ({ env }) => manifestFor(env),
   auth: {
-    validate: ({ request, env }) => {
-      const apiKey = env.PLUGIN_SERVER_AUTH_KEY
-      return apiKey ? validateBearerCredential(request, apiKey) : false
-    },
+    validate: ({ request, env }) =>
+      validateBearerCredential(request, env.PLUGIN_SERVER_AUTH_KEY),
   },
   usage: ({ env }) => readUsage(env),
   discover: ({ targetUrl }) => discoverLynvoPlugin(targetUrl),
-  extract: async ({ request, target, env }) => {
-    const log = useLogger()
-    const reservation = await reserveUsage(env)
-    log.set({
-      extraction: {
-        allowance_reservation_outcome: reservation.reserved
-          ? "reserved"
-          : "rejected",
-      },
-    })
-    if (!reservation.reserved) {
-      throw new ProtocolError(
-        "RATE_LIMITED",
-        "The Plugin Server has no remaining capacity for this period.",
-        {
-          retryAfterSeconds: reservation.retryAfterSeconds,
-        }
-      )
+  extract,
+  onExtractResult: ({ result }) => {
+    if ("error" in result) {
+      enrichEvent({ errorCode: result.error.code })
     }
-
-    try {
-      const result = await extractWithLynvoPlugin(
-        request,
-        target,
-        env.PUBLIC_ASSET_ORIGIN
-      )
-      if (reservation.reservationId) {
-        await settleUsage(env, true, reservation.reservationId)
-        log.set({
-          extraction: { allowance_settlement_outcome: "consumed" },
-        })
-      }
-      return result
-    } catch (extractionError) {
-      if (reservation.reservationId) {
-        try {
-          await settleUsage(env, false, reservation.reservationId)
-          log.set({
-            extraction: { allowance_settlement_outcome: "released" },
-          })
-        } catch (settlementError) {
-          log.set({
-            extraction: { allowance_settlement_outcome: "failed" },
-          })
-          throw settlementError
-        }
-      }
-      throw extractionError
-    }
-  },
-  onError: (error) => {
-    console.error("Plugin extraction failed", {
-      error:
-        error instanceof Error
-          ? {
-              name: error.name,
-              message: error.message,
-              stack: error.stack,
-              cause:
-                error.cause instanceof Error
-                  ? {
-                      name: error.cause.name,
-                      message: error.cause.message,
-                    }
-                  : error.cause,
-            }
-          : String(error),
-    })
   },
 })
-
-const getTargetHost = (
-  target: ExtractTarget | undefined
-): string | undefined => {
-  if (!target || target.kind !== "url") {
-    return undefined
-  }
-  try {
-    return new URL(target.url).hostname
-  } catch {
-    return undefined
-  }
-}
 
 const app = new Hono<PluginServerRequestLoggingEnvironment>()
 
 app.use("*", pluginServerRequestLogging())
 
-app.get("/manifest", (context) => {
-  context.get("log").set({ operation: "manifest" })
-  return runtime.handleManifest(context.req.raw, context.env)
-})
-app.post("/verify", (context) => {
-  context.get("log").set({ operation: "verify" })
-  return runtime.handleVerify(context.req.raw, context.env)
-})
-app.get("/usage", (context) => {
-  context.get("log").set({ operation: "usage" })
-  return runtime.handleUsage(context.req.raw, context.env)
-})
-app.post("/discover", (context) => {
-  context.get("log").set({ operation: "discover" })
-  return runtime.handleDiscover(context.req.raw, context.env)
-})
-app.post("/extract", async (context) => {
-  const requestBody = await context.req.raw
-    .clone()
-    .json()
-    .catch(() => undefined)
-  const parsedRequest = extractRequestSchema.decode(requestBody)
-  const isRequestValid = parsedRequest.ok
-  const target = isRequestValid
-    ? getExtractTarget(parsedRequest.success)
-    : undefined
-  const targetHost = getTargetHost(target)
-  context.get("log").set({
-    operation: "extract",
-    extraction: {
-      input_kind: isRequestValid ? parsedRequest.success.input.kind : "invalid",
-      target_kind: target?.kind,
-      target_host: targetHost,
-    },
-  })
-  const response = await runtime.handleExtract(context.req.raw, context.env)
-  const responseBody = await response
-    .clone()
-    .json()
-    .catch(() => undefined)
-  const success = extractSuccessSchema.decode(responseBody)
-  const failure = extractErrorSchema.decode(responseBody)
-  const isSuccess = success.ok
-  const isFailure = failure.ok
-  context.get("log").set({
-    extraction: {
-      input_kind: isRequestValid ? parsedRequest.success.input.kind : "invalid",
-      target_kind: target?.kind,
-      target_host: targetHost,
-      node_count: isSuccess ? success.success.nodes.length : undefined,
-      plugin_server_id: isSuccess
-        ? success.success.plugin.pluginServerId
-        : undefined,
-      plugin_id: isSuccess ? success.success.plugin.pluginId : undefined,
-      error_code: isFailure ? failure.success.error.code : undefined,
-    },
-  })
-  return response
-})
+app.get("/manifest", (c) => runtime.handleManifest(c.req.raw, c.env))
+app.post("/verify", (c) => runtime.handleVerify(c.req.raw, c.env))
+app.get("/usage", (c) => runtime.handleUsage(c.req.raw, c.env))
+app.post("/discover", (c) => runtime.handleDiscover(c.req.raw, c.env))
+app.post("/extract", (c) => runtime.handleExtract(c.req.raw, c.env))
 app.notFound(() =>
   Response.json(
     {
@@ -214,5 +144,54 @@ app.notFound(() =>
   )
 )
 
+export { ArtworkCache } from "./artwork-cache"
 export { LynvoPluginServerUsageLimiter }
-export default app
+export default class ManagedPluginServer extends WorkerEntrypoint<LynvoPluginServerBindings> {
+  override fetch(request: Request) {
+    return app.fetch(request, this.env, this.ctx)
+  }
+  manifest() {
+    return manifestFor(this.env)
+  }
+  discover(targetUrl: string) {
+    return discoverLynvoPlugin(targetUrl)
+  }
+  extract(request: ExtractRequest) {
+    return withWideEvent(
+      {
+        event: "rpc.call",
+        requestId: crypto.randomUUID(),
+        service: "lynvo-plugin-server",
+        route: "extract",
+      },
+      0.1,
+      async () => {
+        try {
+          return await extract({
+            request,
+            target: getExtractTarget(request),
+            env: this.env,
+          })
+        } catch (error) {
+          const failure =
+            error instanceof ProtocolError
+              ? error
+              : new ProtocolError(
+                  "TEMPORARY_FAILURE",
+                  "Source extraction failed."
+                )
+          enrichEvent({
+            ok: false,
+            status: PROTOCOL_ERROR_STATUS[failure.code],
+            errorCode: failure.code,
+          })
+          return createProtocolError(
+            failure.code,
+            failure.message,
+            failure.retryAfterSeconds
+          )
+        }
+      }
+    )
+  }
+}

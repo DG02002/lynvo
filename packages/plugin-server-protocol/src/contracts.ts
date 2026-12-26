@@ -249,16 +249,26 @@ export const validateVerifyErrorContract = (
 
 export const OPERATION_ID_HEADER = "x-operation-id"
 
-export async function manifestResponse(
-  request: Request,
-  manifest: object
-): Promise<Response> {
-  const body = JSON.stringify(manifest)
+let lastManifest: { body: string; etag: string } | undefined
+const manifestTag = async (body: string) => {
+  if (lastManifest?.body === body) {
+    return lastManifest.etag
+  }
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(body)
   )
   const etag = '"' + new Uint8Array(digest).toHex() + '"'
+  lastManifest = { body, etag }
+  return etag
+}
+
+export async function manifestResponse(
+  request: Request,
+  manifest: object
+): Promise<Response> {
+  const body = JSON.stringify(manifest)
+  const etag = await manifestTag(body)
   const headers = {
     etag,
     "content-type": "application/json",

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm run prepare:protocol && wrangler deploy --dry-run --config wrangler.jsonc --env=\"\"",
-    "dev": "pnpm run prepare:protocol && wrangler dev --config wrangler.jsonc --env local",
+    "build": "pnpm run prepare:protocol && cf build",
+    "dev": "pnpm run prepare:protocol && cf dev --mode local",
     "deploy": "pnpm run images:optimize && pnpm run check && pnpm run test && node scripts/deploy.mjs",
     "images:optimize": "node ../../scripts/optimize-images.mjs public/icons/sources",
     "cf-typegen": "wrangler types --env-interface LynvoPluginServerBindings",
@@ -20,15 +20,15 @@
   },
   "dependencies": {
     "@dg02002/lynvo-plugin-server-protocol": "workspace:*",
-    "cheerio": "catalog:",
-    "effect": "catalog:",
-    "evlog": "catalog:",
     "hono": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/vitest-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
+    "cf": "^1.4.0",
+    "fast-check": "5.0.1",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "sharp": "catalog:",

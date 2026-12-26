@@ -13,7 +13,7 @@ import {
 
 export const DEFAULT_SOURCE_RETRY_POLICY: PluginRetryPolicy = {
   maxRetries: 2,
-  delayMs: 2000,
+  delayMs: 250,
 }
 
 export interface FetchWithSourceRetriesOptions extends Partial<SourceRequestContext> {
@@ -33,6 +33,9 @@ export const isRetryableSourceStatus = (response: Response): boolean =>
   !response.ok &&
   (response.status === 429 || (response.status >= 500 && response.status < 600))
 
+const serverDelay = (header: string, now: number) =>
+  /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now
+
 const isRetryableFailure = (cause: unknown): boolean => {
   if (cause instanceof UpstreamPolicyError) {
     return false
@@ -45,7 +48,7 @@ const isRetryableFailure = (cause: unknown): boolean => {
 
 /**
  * Retries transport failures (`TypeError` and `TimeoutError`) plus 429/5xx
- * responses, with a fixed delay and no jitter. Bodyless idempotent methods are
+ * responses, with bounded exponential backoff and jitter. Bodyless idempotent methods are
  * replayed by default. Other requests need an explicit `requestReplaySafe: true`
  * because their operation and body must both be safe to repeat. A retryable
  * response body is canceled only when another attempt will run; callers retain
@@ -86,20 +89,39 @@ export const fetchWithSourceRetries = (
       throw new Error("Source extraction exceeded its time limit.")
     }
 
-    const response = await fetchValidatedUpstream(targetUrl, requestOptions, {
-      timeoutMs,
-      maxRedirects: options.maxRedirects,
-    })
+    options.signal?.throwIfAborted()
+    const response = await fetchValidatedUpstream(
+      targetUrl,
+      options.signal
+        ? { ...requestOptions, signal: options.signal }
+        : requestOptions,
+      {
+        timeoutMs,
+        maxRedirects: options.maxRedirects,
+      }
+    )
     return response
   }
   const retryOptions: SourceRetryRunOptions = {
     maxRetries,
-    decide: (outcome) => {
+    decide: (outcome, attempt) => {
       const retryable =
         outcome._tag === "failure"
           ? isRetryableFailure(outcome.cause)
           : isRetryableSourceStatus(outcome.value)
-      if (!retryable || getRemainingTimeMs() <= retry.delayMs) {
+      if (!retryable || options.signal?.aborted) {
+        return { retry: false } as const
+      }
+      const header =
+        outcome._tag === "success" && outcome.value.headers.get("Retry-After")
+      const minimum = header ? serverDelay(header, now()) : 0
+      const delayMs = Math.max(
+        minimum || 0,
+        Math.floor(
+          retry.delayMs * 2 ** (attempt - 1) * (1 + Math.random() * 0.25)
+        )
+      )
+      if (getRemainingTimeMs() <= delayMs) {
         return { retry: false } as const
       }
       if (outcome._tag === "success") {
@@ -107,7 +129,7 @@ export const fetchWithSourceRetries = (
           outcome.value
         )
       }
-      return { retry: true, delayMs: retry.delayMs } as const
+      return { retry: true, delayMs } as const
     },
   }
   if (options.sleep !== undefined) {

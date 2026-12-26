@@ -13,20 +13,9 @@ if (missingVariables.length > 0) {
   )
 }
 
-const wranglerCommand =
-  process.platform === "win32" ? "wrangler.cmd" : "wrangler"
 const child = spawn(
-  wranglerCommand,
-  [
-    "deploy",
-    "--config",
-    "wrangler.jsonc",
-    "--env=",
-    "--var",
-    `SERVICE_VERSION:${serviceVersion}`,
-    "--var",
-    `COMMIT_HASH:${commitHash}`,
-  ],
+  process.platform === "win32" ? "cf.cmd" : "cf",
+  ["deploy"],
   { shell: process.platform === "win32", stdio: "inherit" }
 )
 
@@ -37,7 +26,7 @@ const exitCode = await new Promise((resolve) => {
   })
   child.once("exit", (code, signal) => {
     if (signal) {
-      console.error(`Wrangler exited after receiving ${signal}.`)
+      console.error(`cf exited after receiving ${signal}.`)
       resolve(1)
       return
     }

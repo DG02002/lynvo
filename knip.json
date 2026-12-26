@@ -23,7 +23,7 @@
       }
     },
     "apps/lynvo-plugin-server": {
-      "entry": ["scripts/*.mjs"],
+      "entry": ["scripts/*.mjs", "cloudflare.config.ts"],
       "project": ["src/**/*.ts!", "*.ts"]
     },
     "packages/plugin-server-protocol": {

@@ -148,7 +148,7 @@ const createRequestInit = (
   body: state.body,
   headers: state.headers,
   redirect: "manual",
-  signal,
+  signal: options.signal ? AbortSignal.any([signal, options.signal]) : signal,
 })
 
 const getValidatedRedirectTarget = (

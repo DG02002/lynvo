@@ -1,16 +1,11 @@
+import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
 import { env } from "cloudflare:workers"
-import { initLogger } from "evlog"
-import type { DrainContext } from "evlog"
-import { Hono } from "hono"
-import { beforeAll, describe, expect, it } from "vitest"
+import { Hono } from "hono/tiny"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { pluginServerRequestLogging } from "../src/request-logging"
 import type { PluginServerRequestLoggingEnvironment } from "../src/request-logging"
-
-beforeAll(() => {
-  initLogger({ env: { service: "lynvo-plugin-server" }, silent: true })
-})
-
+afterEach(() => vi.restoreAllMocks())
 const environment: LynvoPluginServerBindings = {
   ENVIRONMENT: "production",
   SERVICE_VERSION: "0.1.0",
@@ -26,86 +21,50 @@ const environment: LynvoPluginServerBindings = {
 }
 
 describe("Plugin Server request logging", () => {
-  it("emits one canonical hop event with propagated correlation IDs", async () => {
-    const drained: Array<DrainContext> = []
-    const app = new Hono<PluginServerRequestLoggingEnvironment>()
-    app.use(
-      "*",
-      pluginServerRequestLogging({
-        drain: (context) => {
-          drained.push(context)
-        },
+  it.each([200, 429])(
+    "emits one correlated event for status %i",
+    async (status) => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => {})
+      const app = new Hono<PluginServerRequestLoggingEnvironment>()
+      app.use("*", pluginServerRequestLogging(status === 200 ? 1 : 0))
+      app.post("/extract", () => {
+        if (status === 429) {
+          enrichEvent({ errorCode: "RATE_LIMITED" })
+        }
+        return new Response(null, { status })
       })
-    )
-    app.post("/extract", (context) => context.json({ ok: true }))
-
-    const response = await app.request(
-      new Request("https://plugin.example/extract", {
-        method: "POST",
-        headers: {
-          "x-request-id": "request-one",
-          "x-operation-id": "request-one:source",
-        },
-      }),
-      undefined,
-      environment
-    )
-
-    expect(response.headers.get("x-request-id")).toBe("request-one")
-    expect(drained).toHaveLength(1)
-    expect(drained[0]?.event).toMatchObject({
-      request_id: "request-one",
-      operation_id: "request-one:source",
-      operation: "extract",
-      outcome: "success",
-      status: 200,
-      duration_ms: expect.any(Number),
-      service_version: "0.1.0",
-      commit_hash: "unknown",
-      instance_id: "plugin-version",
-    })
-  })
-
-  it("records protocol failure diagnostics and force-retains the event", async () => {
-    const drained: Array<DrainContext> = []
-    let shouldKeep: boolean | undefined
-    const app = new Hono<PluginServerRequestLoggingEnvironment>()
-    app.use(
-      "*",
-      pluginServerRequestLogging({
-        drain: (context) => {
-          drained.push(context)
-        },
-        keep: ({ shouldKeep: nextShouldKeep }) => {
-          shouldKeep = nextShouldKeep
-        },
-      })
-    )
-    app.post("/extract", (context) =>
-      context.json(
-        {
-          ok: false,
-          error: { code: "RATE_LIMITED", message: "Retry later." },
-          extensions: {},
-        },
-        429
+      const response = await app.request(
+        new Request("https://plugin.example/extract", {
+          method: "POST",
+          headers: {
+            "x-request-id": "request-one",
+            "x-operation-id": "request-one:source",
+          },
+        }),
+        undefined,
+        environment
       )
-    )
-
-    await app.request(
-      new Request("https://plugin.example/extract", { method: "POST" }),
-      undefined,
-      environment
-    )
-
-    expect(shouldKeep).toBe(true)
-    expect(drained[0]?.event).toMatchObject({
-      outcome: "failure",
-      status: 429,
-      retryable: true,
-      failure_stage: "response",
-      error_code: "RATE_LIMITED",
-      duration_ms: expect.any(Number),
-    })
-  })
+      expect(response.headers.get("x-request-id")).toBe("request-one")
+      expect(log).toHaveBeenCalledOnce()
+      const event: unknown = JSON.parse(String(log.mock.calls[0][0]))
+      expect(event).toMatchObject({
+        requestId: "request-one",
+        operationId: "request-one:source",
+        operation: "extract",
+        status,
+        durationMs: expect.any(Number),
+        serviceVersion: "0.1.0",
+        commitHash: "unknown",
+        versionId: "plugin-version",
+        outcome: status === 200 ? "success" : "failure",
+      })
+      if (status === 429) {
+        expect(event).toMatchObject({
+          retryable: true,
+          failureStage: "response",
+          errorCode: "RATE_LIMITED",
+        })
+      }
+    }
+  )
 })

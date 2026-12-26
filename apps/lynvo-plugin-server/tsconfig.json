@@ -13,10 +13,17 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "tests", "vitest.config.ts", "worker-configuration.d.ts"]
+  "include": [
+    "src",
+    "tests",
+    "vitest.config.ts",
+    "worker-configuration.d.ts",
+    ".cloudflare/types"
+  ]
 }

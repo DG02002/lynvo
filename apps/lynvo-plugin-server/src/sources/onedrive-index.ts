@@ -1,10 +1,11 @@
-import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  collectHtml,
+  ProtocolError,
+} from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   MediaNode,
   ExtractSuccessResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { load } from "cheerio"
-import { Result, Schema } from "effect"
 
 import {
   createPluginResponseMetadata,
@@ -16,7 +17,6 @@ import type {
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
-  readBoundedUpstreamJson,
   readBoundedUpstreamText,
 } from "../upstream-response"
 import {
@@ -79,40 +79,37 @@ interface OneDriveResponseNodeOptions {
   readonly hashedPassword: string
 }
 
-interface OneDriveInitialResponseOptions {
-  readonly response: Response
-  readonly path: string
-  readonly origin: string
-  readonly headers: HeadersInit
-  readonly hashedPassword: string
-  readonly sourceRequestContext: SourceRequestContext
+const isItem = (value: unknown): value is OneDriveItem =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  value !== null &&
+  "id" in value &&
+  typeof value.id === "string" &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  (!("size" in value) ||
+    typeof value.size === "string" ||
+    typeof value.size === "number")
+const isPage = (value: unknown): value is OneDriveApiResponse => {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    ("next" in value && typeof value.next !== "string")
+  ) {
+    return false
+  }
+  if ("folder" in value) {
+    const { folder } = value
+    return (
+      !!folder &&
+      typeof folder === "object" &&
+      "value" in folder &&
+      Array.isArray(folder.value) &&
+      folder.value.every(isItem)
+    )
+  }
+  return "file" in value && isItem(value.file)
 }
-
-const oneDriveItemSchema: Schema.Codec<OneDriveItem> = Schema.Struct({
-  name: Schema.String,
-  id: Schema.String,
-  folder: Schema.optional(Schema.Unknown),
-  file: Schema.optional(Schema.Unknown),
-  size: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
-})
-
-const oneDriveApiResponseSchema: Schema.Codec<OneDriveApiResponse> =
-  Schema.Struct({
-    folder: Schema.optional(
-      Schema.Struct({ value: Schema.Array(oneDriveItemSchema) })
-    ),
-    file: Schema.optional(oneDriveItemSchema),
-    next: Schema.optional(Schema.String),
-    error: Schema.optional(Schema.String),
-  })
-
-const oneDriveNextDataSchema = Schema.Struct({
-  props: Schema.Struct({ pageProps: oneDriveApiResponseSchema }),
-})
-
-const passwordRequiredResponseSchema = Schema.Struct({
-  error: Schema.Literal("Password required."),
-})
 
 const sha256 = async (message: string): Promise<string> => {
   const hashBuffer = await crypto.subtle.digest(
@@ -177,18 +174,31 @@ export const createOneDriveNodes = ({
     })
   )
 
-const extractOneDriveNextData = (
-  html: string
-): OneDriveApiResponse | undefined => {
-  const document = load(html)
-  const nextData = document("#__NEXT_DATA__").html()
-  if (!nextData) {
+const extractOneDriveNextData = async (html: string) => {
+  const parts: Array<string> = []
+  await collectHtml(html, {
+    "script#__NEXT_DATA__": {
+      text(chunk) {
+        parts.push(chunk.text)
+      },
+    },
+  })
+  if (!parts.length) {
     return undefined
   }
-  const parsed = Schema.decodeUnknownResult(oneDriveNextDataSchema)(
-    JSON.parse(nextData)
-  )
-  return Result.isSuccess(parsed) ? parsed.success.props.pageProps : undefined
+  const data: unknown = JSON.parse(parts.join(""))
+  if (
+    data &&
+    typeof data === "object" &&
+    "props" in data &&
+    data.props &&
+    typeof data.props === "object" &&
+    "pageProps" in data.props &&
+    isPage(data.props.pageProps)
+  ) {
+    return data.props.pageProps
+  }
+  return undefined
 }
 
 const passwordRequiredError = (): ProtocolError =>
@@ -212,34 +222,45 @@ const readOneDrivePage = async ({
   if (nextToken) {
     apiUrl.searchParams.set("next", nextToken)
   }
-  const response = await fetchWithSourceRetries(
-    apiUrl.toString(),
-    { headers },
-    sourceRequestContext
-  )
-  if (response.status === 401) {
-    const errorBody = await readBoundedUpstreamJson(response).catch(
-      () => undefined
+  const fetchPage = async (url: URL) => {
+    const response = await fetchWithSourceRetries(
+      url.toString(),
+      { headers },
+      sourceRequestContext
     )
-    const parsedPasswordError = Schema.decodeUnknownResult(
-      passwordRequiredResponseSchema
-    )(errorBody)
-    if (Result.isSuccess(parsedPasswordError)) {
-      throw passwordRequiredError()
+    if (response.status === 401) {
+      await cancelUpstreamResponseBody(response)
+      throw new Headers(headers).has("od-protected-token")
+        ? invalidPasswordError()
+        : passwordRequiredError()
     }
-    throw invalidPasswordError()
+    if (!response.ok) {
+      await cancelUpstreamResponseBody(response)
+      if (!nextToken && (response.status === 404 || response.status === 405)) {
+        return undefined
+      }
+      throw new Error("OneDrive Index upstream request failed.")
+    }
+    const body = await readBoundedUpstreamText(response)
+    if (body.trimStart().startsWith("<")) {
+      return extractOneDriveNextData(body)
+    }
+    const data: unknown = JSON.parse(body)
+    return isPage(data) ? data : undefined
   }
-  if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("OneDrive Index upstream request failed.")
+  const page = await fetchPage(apiUrl)
+  if (page) {
+    return page
   }
-  const data = Schema.decodeUnknownResult(oneDriveApiResponseSchema)(
-    await readBoundedUpstreamJson(response)
-  )
-  if (Result.isFailure(data)) {
-    throw new Error("OneDrive Index returned malformed JSON.")
+  if (!nextToken) {
+    const fallback = new URL(origin)
+    fallback.pathname = path
+    const htmlPage = await fetchPage(fallback)
+    if (htmlPage) {
+      return htmlPage
+    }
   }
-  return data.success
+  throw new Error("OneDrive Index returned malformed JSON.")
 }
 
 const createOneDriveResponseNodes = ({
@@ -309,50 +330,6 @@ const fetchOneDrivePage = async ({
   )
 }
 
-const extractOneDriveInitialNodes = async ({
-  response,
-  path,
-  origin,
-  headers,
-  hashedPassword,
-  sourceRequestContext,
-}: OneDriveInitialResponseOptions): Promise<Array<MediaNode> | undefined> => {
-  const nextData = extractOneDriveNextData(
-    await readBoundedUpstreamText(response)
-  )
-  if (nextData?.folder && Array.isArray(nextData.folder.value)) {
-    const nodes = createOneDriveNodes({
-      items: nextData.folder.value,
-      currentPath: path,
-      origin,
-      hashedPassword,
-    })
-    if (nextData.next) {
-      nodes.push(
-        ...(await fetchOneDrivePage({
-          origin,
-          path,
-          headers,
-          hashedPassword,
-          initialToken: nextData.next,
-          sourceRequestContext,
-        }))
-      )
-    }
-    return nodes
-  }
-  if (nextData?.file) {
-    const parentPath = path.slice(0, Math.max(0, path.lastIndexOf("/")))
-    return createOneDriveNodes({
-      items: [nextData.file],
-      currentPath: parentPath,
-      origin,
-      hashedPassword,
-    })
-  }
-  return undefined
-}
-
 export const extractOneDriveIndex = async ({
   request,
   targetUrl,
@@ -372,28 +349,7 @@ export const extractOneDriveIndex = async ({
     ? { "od-protected-token": hashedPassword }
     : undefined
   const requestHeaders = headers ?? {}
-  const initialResponse = await fetchWithSourceRetries(
-    parsedUrl.toString(),
-    { headers },
-    sourceRequestContext
-  )
-  if (!initialResponse.ok) {
-    await cancelUpstreamResponseBody(initialResponse)
-    if (initialResponse.status === 401) {
-      throw password ? invalidPasswordError() : passwordRequiredError()
-    }
-  }
-  let nodes = initialResponse.ok
-    ? await extractOneDriveInitialNodes({
-        response: initialResponse,
-        path,
-        origin: parsedUrl.origin,
-        headers: requestHeaders,
-        hashedPassword,
-        sourceRequestContext,
-      })
-    : undefined
-  nodes ??= await fetchOneDrivePage({
+  const nodes = await fetchOneDrivePage({
     origin: parsedUrl.origin,
     path,
     headers: requestHeaders,

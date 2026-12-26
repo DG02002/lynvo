@@ -1,11 +1,13 @@
-import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  collectHtml,
+  decodeHtmlEntities,
+  ProtocolError,
+} from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   MediaNode,
   ExtractSuccessResponse,
   RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { load } from "cheerio"
-import { Result, Schema } from "effect"
 
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
@@ -41,17 +43,29 @@ import { isVideoFile } from "./video-file"
 
 const GOOGLE_DRIVE_FILE_PATH_PATTERN = /^\/file\/d\/([^/]+)(?:\/|$)/
 const GOOGLE_DRIVE_FOLDER_PATH_PATTERN = /^\/drive\/folders\/([^/]+)(?:\/|$)/
-const GOOGLE_DRIVE_FOLDER_PAYLOAD_PATTERN =
-  /window\['_DRIVE_ivd'\]\s*=\s*'((?:\\.|[^'\\])*)'/
-
-const googleDrivePublicFolderItemSchema = Schema.TupleWithRest(
-  Schema.Tuple([Schema.String, Schema.Unknown, Schema.String, Schema.String]),
-  [Schema.Unknown]
-)
-const googleDrivePublicFolderPayloadSchema = Schema.TupleWithRest(
-  Schema.Tuple([Schema.Array(googleDrivePublicFolderItemSchema)]),
-  [Schema.Unknown]
-)
+const readPayload = (html: string) => {
+  const marker = "window['_DRIVE_ivd']"
+  const first = html.indexOf(marker)
+  const position = first < 0 ? html.indexOf('window["_DRIVE_ivd"]') : first
+  if (position < 0) {
+    return undefined
+  }
+  const assignment = /\s*=\s*(["'])/uy
+  assignment.lastIndex = position + marker.length
+  const match = assignment.exec(html)
+  if (!match) {
+    return undefined
+  }
+  const start = assignment.lastIndex
+  for (let index = start; index < html.length; index += 1) {
+    if (html[index] === "\\") {
+      index += 1
+    } else if (html[index] === match[1]) {
+      return html.slice(start, index)
+    }
+  }
+  return undefined
+}
 
 export const extractGoogleDriveFileId = (value: string | URL): string => {
   const url = typeof value === "string" ? new URL(value) : value
@@ -154,70 +168,71 @@ export interface GoogleDrivePublicFolderItem {
   size?: number
 }
 
-const decodeGoogleDriveFolderPayload = (payload: string): string => {
-  const bytes: Array<number> = []
-  let decoded = ""
-  let index = 0
-  const decoder = new TextDecoder()
-
-  const flushBytes = (): void => {
-    if (bytes.length === 0) {
-      return
-    }
-    decoded += decoder.decode(Uint8Array.from(bytes))
-    bytes.length = 0
+const decoder = new TextDecoder()
+const hex = (byte: number) => {
+  if (byte >= 48 && byte <= 57) {
+    return byte - 48
   }
-
-  while (index < payload.length) {
-    const hexadecimalByte =
-      payload[index] === "\\" &&
-      (payload[index + 1] === "x" || payload[index + 1] === "X")
-        ? payload.slice(index + 2, index + 4)
-        : ""
-    if (/^[0-9a-f]{2}$/i.test(hexadecimalByte)) {
-      bytes.push(Number.parseInt(hexadecimalByte, 16))
-      index += 4
-      continue
-    }
-
-    flushBytes()
-    if (payload.startsWith(String.raw`\'`, index)) {
-      decoded += "'"
-      index += 2
-    } else {
-      decoded += payload[index]
-      index += 1
-    }
-  }
-  flushBytes()
-  return decoded
+  const lower = byte | 32
+  return lower >= 97 && lower <= 102 ? lower - 87 : -1
 }
-
+const decodeGoogleDriveFolderPayload = (payload: string) => {
+  const bytes = new TextEncoder().encode(payload)
+  let written = 0
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 92 && bytes[i + 1] === 39) {
+      i += 1
+    } else if (
+      bytes[i] === 92 &&
+      (bytes[i + 1] | 32) === 120 &&
+      i + 3 < bytes.length
+    ) {
+      const high = hex(bytes[i + 2])
+      const low = hex(bytes[i + 3])
+      if (high >= 0 && low >= 0) {
+        bytes[written++] = (high << 4) | low
+        i += 3
+        continue
+      }
+    }
+    bytes[written++] = bytes[i]
+  }
+  return decoder.decode(bytes.subarray(0, written))
+}
 export const parseGoogleDrivePublicFolderItems = (
   html: string
 ): Array<GoogleDrivePublicFolderItem> => {
-  const encodedPayload = GOOGLE_DRIVE_FOLDER_PAYLOAD_PATTERN.exec(html)?.[1]
+  const encodedPayload = readPayload(html)
   if (!encodedPayload) {
     throw new Error("Google Drive folder is not publicly accessible.")
   }
-  const parsedPayload = Schema.decodeUnknownResult(
-    googleDrivePublicFolderPayloadSchema
-  )(JSON.parse(decodeGoogleDriveFolderPayload(encodedPayload)))
-  if (Result.isFailure(parsedPayload)) {
+  const payload: unknown = JSON.parse(
+    decodeGoogleDriveFolderPayload(encodedPayload)
+  )
+  if (!Array.isArray(payload) || !Array.isArray(payload[0])) {
     throw new Error("Google Drive returned a malformed public folder.")
   }
-  if (parsedPayload.success[0].length > GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS) {
+  const items: Array<unknown> = payload[0]
+  if (items.length > GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS) {
     throw new Error("Google Drive public folder contains too many items.")
   }
-  return parsedPayload.success[0].map<GoogleDrivePublicFolderItem>((item) => {
+  return items.map((item) => {
+    if (
+      !Array.isArray(item) ||
+      typeof item[0] !== "string" ||
+      typeof item[2] !== "string" ||
+      typeof item[3] !== "string"
+    ) {
+      throw new Error("Google Drive returned a malformed public folder.")
+    }
     const result: GoogleDrivePublicFolderItem = {
       id: item[0],
       name: item[2],
       mimeType: item[3],
     }
-    const size = Schema.decodeUnknownResult(Schema.Number)(item[13])
-    if (Result.isSuccess(size)) {
-      result.size = size.success
+    const size: unknown = item.at(13)
+    if (typeof size === "number") {
+      result.size = size
     }
     return result
   })
@@ -292,17 +307,19 @@ export const extractGoogleDrivePublicFolder = async ({
       throw error
     }
   )
-  if (
-    new TextEncoder().encode(html).byteLength >
-    GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES
-  ) {
-    throw new Error("Google Drive public folder response is too large.")
-  }
+  const fragments: Array<string> = []
+  await collectHtml(html, {
+    title: {
+      text(chunk) {
+        fragments.push(chunk.text)
+      },
+    },
+  })
   const title =
-    load(html)("title")
-      .first()
-      .text()
-      .replace(/\s+[–-]\s+Google Drive$/, "") || "Google Drive folder"
+    decodeHtmlEntities(fragments.join("")).replace(
+      /\s+[–-]\s+Google Drive$/u,
+      ""
+    ) || "Google Drive folder"
   return {
     plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, title),
     nodes: createGoogleDrivePublicFolderNodes(

@@ -11,6 +11,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe("fetchWithSourceRetries", () => {
   it("retries network failures and 5xx responses with the shared default", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0)
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValueOnce(new TypeError("network unavailable"))
@@ -34,8 +35,23 @@ describe("fetchWithSourceRetries", () => {
     )
     expect(sleep).toHaveBeenNthCalledWith(
       2,
-      DEFAULT_SOURCE_RETRY_POLICY.delayMs
+      2 * DEFAULT_SOURCE_RETRY_POLICY.delayMs
     )
+  })
+
+  it("respects a server retry delay", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { "Retry-After": "3" } })
+      )
+      .mockResolvedValueOnce(new Response(null))
+    const sleep = vi.fn(async () => undefined)
+    await fetchWithSourceRetries(
+      "https://media.example/video.mp4",
+      {},
+      { sleep }
+    )
+    expect(sleep).toHaveBeenCalledWith(3000)
   })
 
   it.each([429, 503])("retries HTTP %s responses", async (status) => {

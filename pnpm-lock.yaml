@@ -469,19 +469,13 @@ importers:
       '@dg02002/lynvo-plugin-server-protocol':
         specifier: workspace:*
         version: link:../../packages/plugin-server-protocol
-      cheerio:
-        specifier: 'catalog:'
-        version: 1.2.0
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
-      evlog:
-        specifier: 'catalog:'
-        version: 2.37.1(effect@4.1.7)(hono@4.13.23)(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       hono:
         specifier: 'catalog:'
         version: 4.13.23
     devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: ^2.2.3
+        version: 2.2.3(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(workerd@1.20261217.1)
       '@cloudflare/vitest-plugin':
         specifier: 'catalog:'
         version: 1.13.2(@types/node@26.6.11)(vitest@5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
@@ -491,6 +485,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      cf:
+        specifier: ^1.4.0
+        version: 1.4.0(@types/node@26.6.11)
+      fast-check:
+        specifier: 5.0.1
+        version: 5.0.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.83.0

@@ -14,6 +14,7 @@ export interface PluginRetryPolicy {
 
 export interface SourceRequestContext {
   readonly retry?: PluginRetryPolicy | undefined
+  readonly signal?: AbortSignal
   readonly startedAtMs: number
 }
 

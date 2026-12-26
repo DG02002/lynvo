@@ -12,17 +12,26 @@ import {
   setUsageCounters,
 } from "./usage-limiter-test-helpers"
 
-const requestAt = (
+const requestAt = async (
   path: string,
   timestampMs: number,
   init?: RequestInit
 ): Promise<Response> => {
-  const headers = new Headers(init?.headers)
-  headers.set("x-lynvo-now-ms", String(timestampMs))
-  return getUsageLimiterStub().fetch(`https://usage.internal${path}`, {
-    ...init,
-    headers,
-  })
+  const stub = getUsageLimiterStub()
+  if (path === "/reserve") {
+    return Response.json(await stub.reserve(timestampMs))
+  }
+  if (path === "/usage") {
+    return Response.json(await stub.usage(timestampMs))
+  }
+  if (path !== "/settle" || typeof init?.body !== "string") {
+    throw new Error("Unknown quota operation")
+  }
+  const body: { reservationId: string; succeeded: boolean } = JSON.parse(
+    init.body
+  )
+  await stub.settle(body.reservationId, body.succeeded)
+  return new Response(null, { status: 204 })
 }
 
 describe("usage limiter", () => {

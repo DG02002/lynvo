@@ -1,4 +1,5 @@
 import {
+  collectHtml,
   matchPluginServerUrl,
   ProtocolError,
 } from "@dg02002/lynvo-plugin-server-protocol"
@@ -11,7 +12,6 @@ import type {
   ExtractTarget,
   DiscoverResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { load } from "cheerio"
 
 import {
   BHADOO_SOURCE_ID,
@@ -225,8 +225,17 @@ export const discoverLynvoPlugin = async (
       await response.body?.cancel()
       return { matched: false }
     }
-    const document = load(await readBoundedUpstreamText(response))
-    if (document(`a[href="${ONEDRIVE_INDEX_REPOSITORY_URL}"]`).length > 0) {
+    const links = new Set<string>()
+    await collectHtml(await readBoundedUpstreamText(response), {
+      "a[href]": {
+        element(anchor) {
+          if (anchor.getAttribute("href") === ONEDRIVE_INDEX_REPOSITORY_URL) {
+            links.add(ONEDRIVE_INDEX_REPOSITORY_URL)
+          }
+        },
+      },
+    })
+    if (links.size > 0) {
       return {
         matched: true,
         pluginId: ONEDRIVE_SOURCE_ID,
@@ -243,7 +252,10 @@ export const discoverLynvoPlugin = async (
 export const extractWithLynvoPlugin = async (
   request: ExtractRequest,
   target: ExtractTarget,
-  publicAssetOrigin?: string
+  {
+    publicAssetOrigin,
+    signal,
+  }: { publicAssetOrigin?: string; signal?: AbortSignal } = {}
 ): Promise<ExtractSuccessResponse> => {
   if (target.kind !== "url") {
     throw new ProtocolError(
@@ -266,6 +278,7 @@ export const extractWithLynvoPlugin = async (
     sourceRequestContext: {
       retry: plugin.retry,
       startedAtMs: Date.now(),
+      signal,
     },
   })
 }
