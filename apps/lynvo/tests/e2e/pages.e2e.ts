@@ -58,6 +58,14 @@ for (const path of PUBLIC_PAGES) {
   })
 }
 
+test("page styles win over the base styles after a direct visit", async ({
+  page,
+}) => {
+  await page.goto("/developer/authentication")
+  const paragraph = page.locator(".typeset p").nth(1)
+  await expect(paragraph).not.toHaveCSS("margin-top", "0px")
+})
+
 for (const { name, colorScheme, stored, isDark } of HERO_VARIANTS) {
   test(`home downloads one hero image: ${name}`, async ({ page }) => {
     const downloads = new Set<string>()

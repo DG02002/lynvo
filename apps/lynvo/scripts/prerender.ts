@@ -161,19 +161,21 @@ const main = async (): Promise<void> => {
       ...(isApp
         ? ['<link rel="preconnect" href="https://image.tmdb.org" />']
         : []),
-      ...assets.styles
-        .filter((href) => !template.includes(href))
-        .map((href) => `<link rel="stylesheet" crossorigin href="${href}" />`),
       ...assets.scripts
         .filter((href) => !template.includes(href))
         .map(
           (href) => `<link rel="modulepreload" crossorigin href="${href}" />`
         ),
     ].join("\n    ")
+    const pageStyles = assets.styles
+      .filter((href) => !template.includes(href))
+      .map((href) => `<link rel="stylesheet" crossorigin href="${href}" />\n  `)
+      .join("")
     const html = template
       .replace("<!--page-head-->", () => head)
       .replace("<!--page-preload-->", () => preload)
       .replace("<!--page-body-->", () => body)
+      .replace("</head>", () => `${pageStyles}</head>`)
       .replace('<div id="root"', `<div id="root" data-prerendered="${kind}"`)
     return { html, assets, isFound }
   }
