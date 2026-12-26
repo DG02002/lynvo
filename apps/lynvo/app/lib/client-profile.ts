@@ -1,11 +1,6 @@
 // TV-Bro-specific UI mechanisms and extension guidance live in
 // docs/internals/tv-bro-ui.md.
-import { useSyncExternalStore } from "react"
-
-import {
-  getDevelopmentTvBroUiEnabled,
-  subscribeToDevelopmentSettings,
-} from "./development-settings"
+import { getDevelopmentTvBroUiEnabled } from "./development-settings"
 
 export const TVBRO_ANDROID_TV_PROFILE = "tvbro-android-tv"
 export const CLIENT_PROFILE_ATTRIBUTE = "data-lynvo-client-profile"
@@ -34,27 +29,8 @@ export const getCurrentClientProfile = () =>
       getDevelopmentTvBroUiEnabled(),
   })
 
-const subscribeToClientProfile = (onStoreChange: () => void) =>
-  subscribeToDevelopmentSettings(onStoreChange)
-
-const getIsTvBroAndroidTv = () =>
+export const getIsTvBroAndroidTv = () =>
   getCurrentClientProfile() === TVBRO_ANDROID_TV_PROFILE
-
-export const getViewTransitionEnabled = () => !getIsTvBroAndroidTv()
-
-export const useIsTvBroAndroidTv = () =>
-  useSyncExternalStore(
-    subscribeToClientProfile,
-    getIsTvBroAndroidTv,
-    () => false
-  )
-
-export const useViewTransition = () =>
-  useSyncExternalStore(
-    subscribeToClientProfile,
-    getViewTransitionEnabled,
-    () => true
-  )
 
 export const syncClientProfileAttribute = (): void => {
   if (globalThis.document === undefined) {

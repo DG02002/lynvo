@@ -6,7 +6,7 @@ import type {
 import { WorkerEntrypoint } from "cloudflare:workers"
 
 const tmdbPath =
-  /^\/tmdb\/(?:search\/(?:movie|tv|multi)|collection\/\d+|tv\/episode_group\/[\da-f]+|(?:movie|tv)\/\d+(?:\/(?:alternative_titles|episode_groups|content_ratings|external_ids|release_dates|season\/\d+(?:\/episode\/\d+)?))?)$/
+  /^\/tmdb\/(?:search\/(?:movie|tv|multi|collection)|collection\/\d+|tv\/episode_group\/[\da-f]+|(?:movie|tv)\/\d+(?:\/(?:alternative_titles|episode_groups|content_ratings|external_ids|release_dates|season\/\d+(?:\/episode\/\d+)?))?)$/
 const mazePath =
   /^\/tvmaze\/(?:lookup\/shows|search\/shows|shows\/\d+(?:\/episodes)?)$/
 const details = new Set(

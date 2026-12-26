@@ -1,9 +1,9 @@
 import { useId } from "react"
 import { Link, useLocation } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { policyPaths, savePaths, sitePaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 interface FooterLink {

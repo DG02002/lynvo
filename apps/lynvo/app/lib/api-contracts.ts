@@ -1,7 +1,16 @@
-import { Schema } from "effect"
+import {
+  choices,
+  flag,
+  list,
+  literal,
+  nullable,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { PluginServerUsageSchema } from "~shared/usage-contracts"
 
-import { remoteCommandFieldsSchema } from "./remote-play/wire"
 export { LynvoUsageSnapshotSchema } from "~shared/usage-contracts"
 export type {
   LynvoUsageSnapshot,
@@ -9,191 +18,150 @@ export type {
   UsageMetric,
 } from "~shared/usage-contracts"
 
-export const MutationResultSchema = Schema.Struct({
-  success: Schema.Boolean,
+export const MutationResultSchema = struct({
+  success: flag,
 })
 
 export type MutationResult = typeof MutationResultSchema.Type
 
-export const VersionedMutationBodySchema = Schema.Struct({
-  success: Schema.Boolean,
-  dataVersion: Schema.Number,
+export const VersionedMutationBodySchema = struct({
+  success: flag,
+  dataVersion: numeric,
 })
 
 export type VersionedMutationBody = typeof VersionedMutationBodySchema.Type
 
-const CustomPluginServerSchema = Schema.Struct({
-  id: Schema.String,
-  userId: Schema.String,
-  baseUrl: Schema.String,
-  manifest: Schema.String,
-  enabled: Schema.Boolean,
-  priority: Schema.Number,
-  verificationStatus: Schema.String,
-  proxyEnabled: Schema.Boolean,
-  lastVerifiedAt: Schema.optional(Schema.NullOr(Schema.Number)),
-  lastManifestRefreshAt: Schema.optional(Schema.NullOr(Schema.Number)),
-  createdAt: Schema.Number,
-  updatedAt: Schema.Number,
+const CustomPluginServerSchema = struct({
+  id: text,
+  userId: text,
+  baseUrl: text,
+  manifest: text,
+  enabled: flag,
+  priority: numeric,
+  verificationStatus: text,
+  proxyEnabled: flag,
+  lastVerifiedAt: optional(nullable(numeric)),
+  lastManifestRefreshAt: optional(nullable(numeric)),
+  createdAt: numeric,
+  updatedAt: numeric,
 })
 
-export const CreatePluginServerPayloadSchema = Schema.Struct({
-  baseUrl: Schema.String,
-  apiKey: Schema.String,
+export const CreatePluginServerPayloadSchema = struct({
+  baseUrl: text,
+  apiKey: text,
 })
 
-export const TogglePluginServerPayloadSchema = Schema.Struct({
-  enabled: Schema.Boolean,
+export const TogglePluginServerPayloadSchema = struct({
+  enabled: flag,
 })
 
-export const SetProxyKeyPayloadSchema = Schema.Struct({
-  token: Schema.String,
+export const SetProxyKeyPayloadSchema = struct({
+  token: text,
 })
 
-export const SetProxyKeyResponseSchema = Schema.Struct({
-  success: Schema.Boolean,
-  remaining: Schema.NullOr(Schema.Number),
-  limit: Schema.NullOr(Schema.Number),
-  dataVersion: Schema.Number,
+export const SetProxyKeyResponseSchema = struct({
+  success: flag,
+  remaining: nullable(numeric),
+  limit: nullable(numeric),
+  dataVersion: numeric,
 })
 
-export const RefreshProxyBalanceResponseSchema = Schema.Struct({
-  success: Schema.Boolean,
-  remaining: Schema.Number,
-  limit: Schema.Number,
-  checkedAt: Schema.Number,
-  dataVersion: Schema.Number,
+export const RefreshProxyBalanceResponseSchema = struct({
+  success: flag,
+  remaining: numeric,
+  limit: numeric,
+  checkedAt: numeric,
+  dataVersion: numeric,
 })
 
-export const ProxyProviderStateSchema = Schema.Struct({
-  provider: Schema.Literal("scrape-do"),
-  hasKey: Schema.Boolean,
-  balanceRemaining: Schema.NullOr(Schema.Number),
-  balanceLimit: Schema.NullOr(Schema.Number),
-  balanceCheckedAt: Schema.NullOr(Schema.Number),
+export const ProxyProviderStateSchema = struct({
+  provider: literal("scrape-do"),
+  hasKey: flag,
+  balanceRemaining: nullable(numeric),
+  balanceLimit: nullable(numeric),
+  balanceCheckedAt: nullable(numeric),
 })
 
-export const CreatePluginDomainPayloadSchema = Schema.Struct({
-  domain: Schema.String,
-  pluginServerId: Schema.String,
-  pluginId: Schema.String,
-  username: Schema.optional(Schema.String),
-  password: Schema.optional(Schema.String),
+export const CreatePluginDomainPayloadSchema = struct({
+  domain: text,
+  pluginServerId: text,
+  pluginId: text,
+  username: optional(text),
+  password: optional(text),
 })
 
-export const SetCredentialPayloadSchema = Schema.Struct({
-  username: Schema.optional(Schema.String),
-  password: Schema.String,
+export const SetCredentialPayloadSchema = struct({
+  username: optional(text),
+  password: text,
 })
 
-const PluginDomainSchema = Schema.Struct({
-  id: Schema.String,
-  userId: Schema.String,
-  pluginServerId: Schema.String,
-  domain: Schema.String,
-  pluginId: Schema.String,
-  hasCredential: Schema.Boolean,
+const PluginDomainSchema = struct({
+  id: text,
+  userId: text,
+  pluginServerId: text,
+  domain: text,
+  pluginId: text,
+  hasCredential: flag,
 })
 
-export const StorageSettingsSnapshotSchema = Schema.Struct({
-  enforcedBytes: Schema.Number,
-  linkBytes: Schema.Number,
-  pluginServerBytes: Schema.Number,
-  pluginDomainBytes: Schema.Number,
-  profileBytes: Schema.Number,
-  savedLinkCount: Schema.Number,
-  averageLinkBytes: Schema.Number,
-  storageLimitBytes: Schema.Number,
-  storageWarningBytes: Schema.Number,
-  linkLimitBytes: Schema.Number,
-  retentionDays: Schema.Number,
-  retentionDayOptions: Schema.Array(Schema.Number),
-  defaultRetentionDays: Schema.Number,
-  maxRetentionDays: Schema.Number,
+export const StorageSettingsSnapshotSchema = struct({
+  enforcedBytes: numeric,
+  linkBytes: numeric,
+  savedLinkCount: numeric,
+  averageLinkBytes: numeric,
+  storageLimitBytes: numeric,
+  storageWarningBytes: numeric,
+  linkLimitBytes: numeric,
+  retentionDays: numeric,
+  retentionDayOptions: list(numeric),
+  defaultRetentionDays: numeric,
+  maxRetentionDays: numeric,
 })
 
-export const RetentionPreviewResponseSchema = Schema.Struct({
-  expiredLinkCount: Schema.Number,
+export const RetentionPreviewResponseSchema = struct({
+  expiredLinkCount: numeric,
 })
 
-export const UpdateRetentionResponseSchema = Schema.Struct({
-  success: Schema.Boolean,
-  deletedLinks: Schema.Number,
-  dataVersion: Schema.Number,
+export const UpdateRetentionResponseSchema = struct({
+  success: flag,
+  deletedLinks: numeric,
+  dataVersion: numeric,
 })
 
-export const ClearLinksResponseSchema = Schema.Struct({
-  success: Schema.Boolean,
-  replayed: Schema.Boolean,
-  deletedLinks: Schema.Number,
-  dataVersion: Schema.Number,
+export const ClearLinksResponseSchema = struct({
+  success: flag,
+  replayed: flag,
+  deletedLinks: numeric,
+  dataVersion: numeric,
 })
 
-export const RemoteSendPayloadSchema = Schema.Struct({
-  target_session_id: Schema.String,
-  command: Schema.Literal("play"),
-  data: Schema.optional(Schema.Unknown),
+export const ExtractQuerySchema = struct({
+  url: text,
+  pluginServerId: optional(text),
+  pluginId: optional(text),
+  kind: optional(choices(["source", "node"])),
 })
 
-export const ExtractQuerySchema = Schema.Struct({
-  url: Schema.String,
-  pluginServerId: Schema.optional(Schema.String),
-  pluginId: Schema.optional(Schema.String),
-  kind: Schema.optional(Schema.String),
+export const ActivityPayloadSchema = struct({
+  deviceName: text,
 })
 
-export const MetadataQuerySchema = Schema.Struct({
-  url: Schema.String,
-  pluginServerId: Schema.optional(Schema.String),
-  pluginId: Schema.optional(Schema.String),
+const UserSessionSchema = struct({
+  id: text,
+  deviceName: text,
+  lastActiveAt: numeric,
+  createdAt: numeric,
+  isCurrent: flag,
 })
 
-export const RemotePollQuerySchema = Schema.Struct({
-  receiverId: Schema.String,
+export const DeleteAccountPayloadSchema = struct({
+  confirmEmail: text,
 })
 
-const RemoteCommandSchema = remoteCommandFieldsSchema
-
-export const RemotePollResponseSchema = Schema.Struct({
-  commands: Schema.Array(RemoteCommandSchema),
-  dataVersion: Schema.Number,
-})
-
-export const RemoteResultPayloadSchema = Schema.Struct({
-  id: Schema.String,
-  claimToken: Schema.String,
-  receiverId: Schema.String,
-  result: Schema.Union([Schema.Literal("applied"), Schema.Literal("failed")]),
-  message: Schema.optional(Schema.String),
-})
-
-export const ActivityPayloadSchema = Schema.Struct({
-  deviceName: Schema.String,
-})
-
-export const PlayerIdSchema = Schema.Literals(["just", "vlc", "mpv", "mx"])
-
-export const PlayerPreferencesSchema = Schema.Struct({
-  rangeSupportedPlayerId: Schema.optional(PlayerIdSchema),
-  rangeUnsupportedPlayerId: Schema.optional(PlayerIdSchema),
-})
-
-const UserSessionSchema = Schema.Struct({
-  id: Schema.String,
-  deviceName: Schema.String,
-  lastActiveAt: Schema.Number,
-  createdAt: Schema.Number,
-  isCurrent: Schema.Boolean,
-})
-
-export const DeleteAccountPayloadSchema = Schema.Struct({
-  confirmEmail: Schema.String,
-})
-
-export const PluginServerListSchema = Schema.Array(CustomPluginServerSchema)
-export const PluginServerUsageListSchema = Schema.Array(PluginServerUsageSchema)
-export const PluginDomainListSchema = Schema.Array(PluginDomainSchema)
-export const UserSessionListSchema = Schema.Array(UserSessionSchema)
+export const PluginServerListSchema = list(CustomPluginServerSchema)
+export const PluginServerUsageListSchema = list(PluginServerUsageSchema)
+export const PluginDomainListSchema = list(PluginDomainSchema)
+export const UserSessionListSchema = list(UserSessionSchema)
 
 export type CreatePluginServerPayload =
   typeof CreatePluginServerPayloadSchema.Type
@@ -210,15 +178,8 @@ export type SetCredentialPayload = typeof SetCredentialPayloadSchema.Type
 export type StorageSettingsSnapshot = typeof StorageSettingsSnapshotSchema.Type
 export type UpdateRetentionResponse = typeof UpdateRetentionResponseSchema.Type
 export type ClearLinksResponse = typeof ClearLinksResponseSchema.Type
-export type RemoteSendPayload = typeof RemoteSendPayloadSchema.Type
 export type ExtractQuery = typeof ExtractQuerySchema.Type
-export type MetadataQuery = typeof MetadataQuerySchema.Type
-export type RemotePollQuery = typeof RemotePollQuerySchema.Type
-export type RemotePollResponse = typeof RemotePollResponseSchema.Type
-export type RemoteResultPayload = typeof RemoteResultPayloadSchema.Type
 export type ActivityPayload = typeof ActivityPayloadSchema.Type
-export type PlayerId = typeof PlayerIdSchema.Type
-export type PlayerPreferences = typeof PlayerPreferencesSchema.Type
 export type DeleteAccountPayload = typeof DeleteAccountPayloadSchema.Type
 export type PluginServerList = typeof PluginServerListSchema.Type
 export type PluginServerUsageList = typeof PluginServerUsageListSchema.Type

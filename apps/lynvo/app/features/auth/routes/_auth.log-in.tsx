@@ -11,8 +11,8 @@ import { LynvoLink } from "~/components/lynvo-link"
 import { Button } from "~/components/ui/button"
 import { authCopy } from "~/features/auth/auth.copy"
 import { normalizeReturnTo } from "~/lib/auth-cookie"
-import { useViewTransition } from "~/lib/client-profile"
 import { authPaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 
 export const meta = () => [
   { title: authCopy.signin.metaTitle },

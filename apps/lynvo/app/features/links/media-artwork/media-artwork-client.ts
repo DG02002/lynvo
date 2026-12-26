@@ -1,4 +1,3 @@
-import { Schema } from "effect"
 import {
   canonicalizeMediaArtworkTitle,
   MediaArtworkResponseSchema,
@@ -267,9 +266,7 @@ export const fetchMediaArtwork = async (
     throw new Error("Media artwork lookup failed.")
   }
   try {
-    return Schema.decodeUnknownSync(MediaArtworkResponseSchema)(
-      await response.json()
-    )
+    return MediaArtworkResponseSchema.parse(await response.json())
   } catch {
     throw new Error("Media artwork response was invalid.")
   }

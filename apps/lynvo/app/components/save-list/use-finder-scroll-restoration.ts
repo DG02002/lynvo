@@ -1,8 +1,8 @@
-import { Result, Schema } from "effect"
+import { numeric, record } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useEffect, useRef } from "react"
 import type { RefObject } from "react"
 
-const scrollPositionsSchema = Schema.Record(Schema.String, Schema.Number)
+const scrollPositionsSchema = record(numeric)
 
 interface UseFinderScrollRestorationOptions {
   contentRef: RefObject<HTMLDivElement | null>
@@ -22,10 +22,10 @@ export const useFinderScrollRestoration = ({
       return
     }
     try {
-      const storedPositions = Schema.decodeUnknownResult(scrollPositionsSchema)(
+      const storedPositions = scrollPositionsSchema.decode(
         JSON.parse(window.sessionStorage.getItem(storageKey) ?? "{}")
       )
-      if (Result.isFailure(storedPositions)) {
+      if (!storedPositions.ok) {
         return
       }
       for (const [folderKey, position] of Object.entries(

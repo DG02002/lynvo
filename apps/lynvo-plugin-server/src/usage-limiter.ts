@@ -1,5 +1,5 @@
 import type { UsageResponse } from "@dg02002/lynvo-plugin-server-protocol"
-import { DurableObject } from "cloudflare:workers"
+import { DurableObject, exports } from "cloudflare:workers"
 
 import {
   GLOBAL_DAILY_OPERATION_LIMIT,
@@ -55,8 +55,8 @@ const secondsUntilReset = (timestampMs: number): number =>
     (nextResetAtMs(timestampMs) - timestampMs) / MILLISECONDS_PER_SECOND
   )
 
-export class LynvoPluginServerUsageLimiter extends DurableObject<LynvoPluginServerBindings> {
-  constructor(ctx: DurableObjectState, env: LynvoPluginServerBindings) {
+export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS usage_counters (period_key TEXT PRIMARY KEY, used INTEGER NOT NULL)"
@@ -196,20 +196,20 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<LynvoPluginServ
   }
 }
 
-const getUsageLimiterStub = (env: LynvoPluginServerBindings) =>
-  env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER.getByName(USAGE_LIMITER_NAME)
-export const reserveUsage = (env: LynvoPluginServerBindings) =>
-  getUsageLimiterStub(env).reserve()
+const getUsageLimiterStub = () =>
+  exports.LynvoPluginServerUsageLimiter.getByName(USAGE_LIMITER_NAME)
+
+export const reserveUsage = () => getUsageLimiterStub().reserve()
+
 export const settleUsage = async (
-  env: LynvoPluginServerBindings,
   succeeded: boolean,
   reservationId: string
 ): Promise<void> => {
-  await getUsageLimiterStub(env).settle(reservationId, succeeded)
+  await getUsageLimiterStub().settle(reservationId, succeeded)
 }
-export const readUsage = async (
-  env: LynvoPluginServerBindings
-): Promise<UsageResponse> => getUsageLimiterStub(env).usage()
+
+export const readUsage = (): Promise<UsageResponse> =>
+  getUsageLimiterStub().usage()
 
 export const usagePeriodForTesting = {
   currentPeriodKey,

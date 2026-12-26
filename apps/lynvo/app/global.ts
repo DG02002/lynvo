@@ -7,8 +7,6 @@ import type { DocumentationFrontmatter } from "./features/site/docs/docs-frontma
 import type { PluginIconSource } from "./lib/plugin-icons"
 
 declare global {
-  const __BUILD_TIME__: string
-
   interface UsageReadInput {
     lynvoPlugins: ReadonlyArray<LynvoPlugin>
   }

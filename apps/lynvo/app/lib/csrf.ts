@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { createCookie } from "react-router"
 
 const isProd = import.meta.env.PROD
@@ -52,10 +52,8 @@ const readSubmittedCsrfToken = async (
   const cookieToken = await readCsrfCookie(cookieHeader)
   let token = request.headers.get("X-CSRF-Token")
   if (!token && formData) {
-    const formToken = Schema.decodeUnknownResult(Schema.String)(
-      formData.get("csrf-token")
-    )
-    token = Result.isSuccess(formToken) ? formToken.success : null
+    const formToken = text.decode(formData.get("csrf-token"))
+    token = formToken.ok ? formToken.success : null
   }
   return { cookieHeader, cookieToken, token }
 }

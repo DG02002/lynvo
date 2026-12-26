@@ -1,5 +1,3 @@
-import { Schema } from "effect"
-
 import { getLinkSourceFields } from "./link-source-fields"
 import { stripOpenedFlags } from "./link-tree-metadata"
 import { linkMetadataSchema } from "./storage-schemas"
@@ -11,7 +9,7 @@ import type {
 } from "./types"
 
 export const parseLinkMetadata = (metadata: string): LinkMetadata =>
-  Schema.decodeUnknownSync(linkMetadataSchema)(JSON.parse(metadata))
+  linkMetadataSchema.parse(JSON.parse(metadata))
 
 export const toFlatMeta = (metadata: LinkMetadata): MetaData => {
   const source = getLinkSourceFields(metadata)
@@ -78,6 +76,9 @@ export const createLinkMetadata = (input: {
       openedUrls: [],
       resolvedMirrors: {},
     },
+  }
+  if (input.previous?.artwork) {
+    metadata.artwork = input.previous.artwork
   }
   if (input.debugLog ?? input.previous?.debugLog) {
     metadata.debugLog = input.debugLog ?? input.previous?.debugLog

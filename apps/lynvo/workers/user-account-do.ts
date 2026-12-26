@@ -1,0 +1,1065 @@
+import {
+  choices,
+  flag,
+  list,
+  nonempty,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import {
+  enrichEvent,
+  withWideEvent,
+} from "@dg02002/lynvo-plugin-server-protocol/wide-event"
+import { DurableObject } from "cloudflare:workers"
+import { Hono } from "hono/tiny"
+import {
+  DeleteSavedLinksByIdsPayloadSchema,
+  MediaArtworkRequestSchema,
+} from "~shared/api-contracts"
+import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "~shared/docs-seed-constants"
+import { savedLinkMetadataOperationSchema } from "~shared/link-operations"
+import { getFilenameFromUrl } from "~shared/link-title"
+import { playerPreferencesSchema } from "~shared/player-preferences"
+import type { PlayerPreferences } from "~shared/player-preferences"
+import {
+  clientMessageSchema,
+  remotePlayRequestSchema,
+} from "~shared/realtime-messages"
+import type {
+  ClientMessage,
+  Receiver,
+  RemotePlaybackIntent,
+  ServerMessage,
+} from "~shared/realtime-messages"
+
+import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
+import {
+  CreatePluginDomainPayloadSchema,
+  CreatePluginServerPayloadSchema,
+  ExtractQuerySchema,
+  SetCredentialPayloadSchema,
+  SetProxyKeyPayloadSchema,
+  TogglePluginServerPayloadSchema,
+} from "~/lib/api-contracts"
+import { isDevelopmentFreezeUsageEnabled } from "~/lib/development-settings"
+import { createRemoteTargetId, parseRemoteTargetId } from "~/lib/remote-target"
+
+import {
+  createAccountTables,
+  readAccountFromD1,
+  readMeta,
+  storeAccountCopy,
+  writeMeta,
+} from "./account-schema"
+import { AccountStore } from "./account-store"
+import {
+  createLinkArtworkRequest,
+  findArtwork,
+  toSavedArtwork,
+} from "./artwork"
+import { createArtworkReader } from "./artwork/reader"
+import { Extractor, toExtractionError } from "./extraction"
+import {
+  failure,
+  failureResponse,
+  linkFailure,
+  LINK_MISSING_MESSAGE,
+} from "./failure"
+import { Library } from "./library"
+import type { SaveLinkInput } from "./library"
+import {
+  LIBRARY_LIMIT_BYTES,
+  LINK_LIMIT_BYTES,
+  readLibraryUsage,
+} from "./library-storage"
+import { EXTRACTION_DEADLINE_MS, LinkRunner } from "./link-runner"
+import { ManagedUsage } from "./managed-usage"
+import { PluginRegistry } from "./plugin-servers"
+import { ProxyKeys } from "./proxy"
+
+const RETENTION_DAY_OPTIONS = [7, 15, 30]
+const MAX_RETENTION_DAYS = 30
+const WARNING_RATIO = 0.8
+const CLAIM_BATCH = 10
+const MAX_LINKS_PER_DELETE = 50
+const REMOTE_COMMAND_TTL_MS = 5 * 60 * 1000
+const REMOTE_PAYLOAD_LIMIT_BYTES = 16 * 1024
+const MAX_ARTWORK_REQUESTS = 12
+const SOCKET_MESSAGE_LIMIT = 4096
+const DEVICE_NAME_LIMIT = 80
+
+export const REVOKED_SOCKET_CODE = 4001
+export const ERASED_SOCKET_CODE = 4401
+
+export type AccountState = "ready" | "account_gone"
+
+const saveLinkSchema = struct({
+  operationId: nonempty,
+  url: nonempty,
+  title: optional(text),
+  meta: text,
+  extractionState: optional(choices(["queued"])),
+  seedFixture: optional(
+    struct({ createdAt: numeric, extractionFailure: optional(text) })
+  ),
+})
+
+const linkIdSchema = struct({ operationId: nonempty, id: nonempty })
+const operationSchema = struct({ operationId: nonempty })
+
+interface SocketIdentity {
+  readonly sessionId: string
+  readonly receiverId: string
+  readonly deviceName: string
+  readonly connectedAt: number
+}
+
+interface RemoteCommandRow {
+  readonly [column: string]: SqlStorageValue
+  readonly id: string
+  readonly target_session_id: string
+  readonly target_receiver_id: string
+  readonly payload: string
+  readonly status: string
+}
+
+const isDevelopment = (env: Env): boolean =>
+  import.meta.env.DEV && env.ENVIRONMENT === "development"
+
+const readBody = async <Value>(
+  request: Request,
+  schema: Decoder<Value>
+): Promise<Value> => {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    throw failure("ValidationError", "Send a valid request.")
+  }
+  const decoded = schema.decode(body)
+  if (!decoded.ok) {
+    throw failure("ValidationError", "Send a valid request.")
+  }
+  return decoded.success
+}
+
+const readRetentionDays = (value: number): number => {
+  if (!RETENTION_DAY_OPTIONS.includes(value)) {
+    throw failure("ValidationError", "Choose an available auto-delete period")
+  }
+  return value
+}
+
+const readLinkUrl = (value: string): string => {
+  const url = URL.parse(value.trim())
+  if (!url || !["http:", "https:"].includes(url.protocol)) {
+    throw linkFailure(400, "Enter a valid URL.")
+  }
+  return url.href
+}
+
+export class UserRealtimeRoom extends DurableObject<Env> {
+  private readonly store: AccountStore
+  private readonly library: Library
+  private readonly usage: ManagedUsage
+  private readonly registry: PluginRegistry
+  private readonly proxyKeys: ProxyKeys
+  private readonly extractor: Extractor
+  private readonly runner: LinkRunner
+  private readonly readArtwork: ReturnType<typeof createArtworkReader>
+  private readonly routes: Hono
+  private isUsageFrozen: boolean
+  private isHydrated = false
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair("ping", "pong")
+    )
+    this.isUsageFrozen = isDevelopment(env)
+    this.routes = this.createRoutes()
+    this.store = new AccountStore(ctx.storage, Date.now, (delta) =>
+      this.broadcast({ type: "sync.delta", ...delta })
+    )
+    this.library = new Library(this.store)
+    this.usage = new ManagedUsage(this.store)
+    this.registry = new PluginRegistry(this.store, env)
+    this.proxyKeys = new ProxyKeys(this.store, env)
+    this.readArtwork = createArtworkReader(env.ARTWORK_CACHE)
+    this.extractor = new Extractor({
+      env,
+      registry: this.registry,
+      proxyKeys: this.proxyKeys,
+      usage: this.usage,
+    })
+    this.runner = new LinkRunner({
+      clock: {
+        now: Date.now,
+        sleep: (delayMs) => scheduler.wait(delayMs),
+        random: Math.random,
+      },
+      env,
+      userId: () => this.store.userId,
+      library: this.library,
+      extractor: this.extractor,
+      broadcast: this.broadcast,
+      isUsageFrozen: () => this.isUsageFrozen,
+      findArtwork: this.findLinkArtwork,
+    })
+  }
+
+  async ensureHydrated(userId: string): Promise<AccountState> {
+    if (this.isHydrated) {
+      return "ready"
+    }
+    return await this.ctx.blockConcurrencyWhile(async () => {
+      const { sql } = this.ctx.storage
+      const isStored =
+        sql
+          .exec("SELECT 1 FROM sqlite_master WHERE name = 'account_meta'")
+          .toArray().length > 0 && readMeta(sql, "user_id") === userId
+      if (!isStored) {
+        const copy = await readAccountFromD1(this.env.DB, userId)
+        if (!copy) {
+          return "account_gone"
+        }
+        storeAccountCopy(this.ctx.storage, copy, { userId, now: Date.now() })
+        await this.env.DB.prepare(
+          "UPDATE users SET do_migrated_at = ?2 WHERE id = ?1 AND do_migrated_at IS NULL"
+        )
+          .bind(userId, Date.now())
+          .run()
+      }
+      createAccountTables(sql)
+      this.isHydrated = true
+      await this.scheduleAlarm()
+      return "ready"
+    })
+  }
+
+  async revokeSession(
+    userId: string,
+    sessionId: string,
+    expiresAt: number
+  ): Promise<void> {
+    if ((await this.ensureHydrated(userId)) === "account_gone") {
+      return
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO revoked_sessions (session_id, expires_at) VALUES (?, ?)",
+      sessionId,
+      expiresAt
+    )
+    for (const socket of this.ctx.getWebSockets(sessionId)) {
+      socket.close(REVOKED_SOCKET_CODE, "Session revoked")
+    }
+    this.announcePresence()
+    await this.scheduleAlarm()
+  }
+
+  async isSessionActive(userId: string, sessionId: string): Promise<boolean> {
+    return (
+      (await this.ensureHydrated(userId)) === "ready" &&
+      this.ctx.storage.sql
+        .exec("SELECT 1 FROM revoked_sessions WHERE session_id = ?", sessionId)
+        .toArray().length === 0
+    )
+  }
+
+  async eraseAll(): Promise<void> {
+    for (const socket of this.ctx.getWebSockets()) {
+      socket.close(ERASED_SOCKET_CODE, "Account deleted")
+    }
+    this.isHydrated = false
+    await this.ctx.storage.deleteAlarm()
+    await this.ctx.storage.deleteAll()
+  }
+
+  async saveShared(
+    userId: string,
+    sessionId: string,
+    url: string
+  ): Promise<boolean> {
+    if (!(await this.isSessionActive(userId, sessionId))) {
+      return false
+    }
+    await this.saveLink({
+      operationId: crypto.randomUUID(),
+      url,
+      metaJson: JSON.stringify(
+        createLinkMetadata({ meta: { title: getFilenameFromUrl(url) } })
+      ),
+      queued: true,
+    })
+    return true
+  }
+
+  async refreshPluginServer(
+    userId: string,
+    serverId: string
+  ): Promise<"verified" | "down" | "missing"> {
+    if (
+      (await this.ensureHydrated(userId)) === "account_gone" ||
+      !this.registry.servers().some(({ id }) => id === serverId)
+    ) {
+      return "missing"
+    }
+    try {
+      await this.registry.refresh(serverId)
+      return "verified"
+    } catch {
+      return "down"
+    }
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    const userId = request.headers.get("X-Lynvo-User-Id")
+    const sessionId = request.headers.get("X-Lynvo-Session-Id")
+    if (
+      !userId ||
+      !sessionId ||
+      !(await this.isSessionActive(userId, sessionId))
+    ) {
+      return failureResponse(failure("UnauthorizedError", "Session expired"))
+    }
+    this.isUsageFrozen =
+      isDevelopment(this.env) && isDevelopmentFreezeUsageEnabled(request)
+    return await this.routes.fetch(request)
+  }
+
+  override async alarm(): Promise<void> {
+    const { sql } = this.ctx.storage
+    if (!this.isHydrated) {
+      const hasTables =
+        sql
+          .exec("SELECT 1 FROM sqlite_master WHERE name = 'account_meta'")
+          .toArray().length > 0
+      const userId = hasTables ? readMeta(sql, "user_id") : undefined
+      if (!userId || (await this.ensureHydrated(userId)) === "account_gone") {
+        return
+      }
+    }
+    try {
+      const now = Date.now()
+      this.library.deleteExpired()
+      this.expireRemoteCommands(now)
+      sql.exec("DELETE FROM revoked_sessions WHERE expires_at <= ?", now)
+      const proxyRefresh = this.proxyKeys.nextRefresh()
+      await Promise.allSettled([
+        this.runClaims(this.library.claimDue(CLAIM_BATCH)),
+        proxyRefresh !== null && proxyRefresh <= now
+          ? this.proxyKeys.refreshBalance()
+          : undefined,
+      ])
+    } finally {
+      await this.scheduleAlarm()
+    }
+  }
+
+  override webSocketMessage(
+    socket: WebSocket,
+    raw: ArrayBuffer | string
+  ): void {
+    if (typeof raw !== "string" || raw.length > SOCKET_MESSAGE_LIMIT) {
+      socket.close(1003, "Unsupported message")
+      return
+    }
+    let message: ClientMessage
+    try {
+      message = clientMessageSchema.parse(JSON.parse(raw))
+    } catch {
+      socket.close(1003, "Unsupported message")
+      return
+    }
+    if (message.type === "sync.resync") {
+      this.send(socket, {
+        type: "sync.snapshot",
+        version: this.store.readVersion(),
+        links: this.library.list(),
+      })
+      return
+    }
+    const identity = this.readIdentity(socket)
+    if (identity) {
+      this.acknowledgeRemotePlay(identity, message)
+    }
+  }
+
+  override webSocketClose(): void {
+    this.announcePresence()
+  }
+
+  override webSocketError(): void {
+    this.announcePresence()
+  }
+
+  private createRoutes = () => {
+    const app = new Hono()
+    app.onError((error) => failureResponse(error))
+    app.notFound(() =>
+      failureResponse(failure("NotFoundError", "Route not found."))
+    )
+    this.addLinkRoutes(app)
+    this.addStorageRoutes(app)
+    this.addPluginRoutes(app)
+    this.addProxyRoutes(app)
+    this.addPlaybackRoutes(app)
+    return app
+  }
+
+  private addLinkRoutes = (app: Hono): void => {
+    app.get("/api/data/links", (c) =>
+      c.json({ links: this.library.list() }, 200, {
+        "X-Lynvo-Data-Version": String(this.store.readVersion()),
+      })
+    )
+    app.get("/api/data/links/:id/debug-log", (c) => {
+      const id = c.req.param("id")
+      if (this.library.read(id) === undefined) {
+        throw linkFailure(404, LINK_MISSING_MESSAGE)
+      }
+      return c.json({ entries: this.library.debugLog(id) })
+    })
+    app.post("/api/data/links/create-or-update", async (c) => {
+      const input = await readBody(c.req.raw, saveLinkSchema)
+      if (input.seedFixture && !isDevelopment(this.env)) {
+        throw failure("ForbiddenError", "Seed data is not available here.")
+      }
+      const outcome = await this.saveLink({
+        operationId: input.operationId,
+        url: readLinkUrl(input.url),
+        title: input.title,
+        metaJson: input.meta,
+        queued: input.extractionState === "queued",
+        fixture: input.seedFixture,
+      })
+      return c.json({
+        id: outcome.result.id,
+        replayed: outcome.replayed,
+        dataVersion: outcome.dataVersion,
+      })
+    })
+    app.post("/api/data/links/update-meta", async (c) => {
+      const input = await readBody(
+        c.req.raw,
+        struct({ operationId: nonempty, id: nonempty, meta: text })
+      )
+      const outcome = this.library.replaceMeta(
+        input.operationId,
+        input.id,
+        input.meta
+      )
+      return c.json({
+        success: true,
+        replayed: outcome.replayed,
+        dataVersion: outcome.dataVersion,
+      })
+    })
+    app.post("/api/data/links/apply-metadata-operation", async (c) => {
+      const input = await readBody(
+        c.req.raw,
+        struct({
+          operationId: nonempty,
+          id: nonempty,
+          operation: savedLinkMetadataOperationSchema,
+        })
+      )
+      const outcome = this.library.applyOperation(
+        input.operationId,
+        input.id,
+        input.operation
+      )
+      if (
+        !outcome.replayed &&
+        (input.operation.kind === "setArtwork" ||
+          input.operation.kind === "replaceExtraction")
+      ) {
+        this.ctx.waitUntil(this.saveLinkArtwork(input.id))
+      }
+      return c.json({
+        success: true,
+        replayed: outcome.replayed,
+        dataVersion: outcome.dataVersion,
+      })
+    })
+    const removeLinks = (operationId: string, ids: ReadonlyArray<string>) => {
+      const outcome = this.library.remove(operationId, ids)
+      return {
+        success: true,
+        replayed: outcome.replayed,
+        deletedLinks: outcome.result.deletedLinks,
+        dataVersion: outcome.dataVersion,
+      }
+    }
+    app.post("/api/data/links/delete", async (c) => {
+      const input = await readBody(c.req.raw, linkIdSchema)
+      return c.json(removeLinks(input.operationId, [input.id]))
+    })
+    app.post("/api/data/links/delete-many", async (c) => {
+      const input = await readBody(
+        c.req.raw,
+        DeleteSavedLinksByIdsPayloadSchema
+      )
+      return c.json(
+        removeLinks(input.operationId, input.ids.slice(0, MAX_LINKS_PER_DELETE))
+      )
+    })
+    app.post("/api/data/links/clear", async (c) => {
+      const { operationId } = await readBody(c.req.raw, operationSchema)
+      const outcome = this.library.clear(operationId)
+      return c.json({
+        success: true,
+        replayed: outcome.replayed,
+        deletedLinks: outcome.result.deletedLinks,
+        dataVersion: outcome.dataVersion,
+      })
+    })
+    app.post("/api/data/media-artwork", async (c) => {
+      const { requests } = await readBody(
+        c.req.raw,
+        struct({
+          requests: list(MediaArtworkRequestSchema).refine(
+            (items) => items.length > 0 && items.length <= MAX_ARTWORK_REQUESTS,
+            "Send between 1 and 12 artwork requests"
+          ),
+        })
+      )
+      return c.json({
+        results: await Promise.all(
+          requests.map((item) => findArtwork(this.readArtwork, item))
+        ),
+      })
+    })
+  }
+
+  private addStorageRoutes = (app: Hono): void => {
+    app.get("/api/data/storage-settings", (c) => {
+      const usage = readLibraryUsage(this.store.sql)
+      return c.json({
+        enforcedBytes: usage.bytes,
+        linkBytes: usage.bytes,
+        savedLinkCount: usage.links,
+        averageLinkBytes:
+          usage.links === 0 ? 0 : Math.round(usage.bytes / usage.links),
+        storageLimitBytes: LIBRARY_LIMIT_BYTES,
+        storageWarningBytes: LIBRARY_LIMIT_BYTES * WARNING_RATIO,
+        linkLimitBytes: LINK_LIMIT_BYTES,
+        retentionDays: this.library.retentionDays(),
+        retentionDayOptions: RETENTION_DAY_OPTIONS,
+        defaultRetentionDays: MAX_RETENTION_DAYS,
+        maxRetentionDays: MAX_RETENTION_DAYS,
+      })
+    })
+    app.get("/api/data/storage-settings/retention-preview", (c) =>
+      c.json({
+        expiredLinkCount: this.library.countExpiredAt(
+          readRetentionDays(Number(c.req.query("days")))
+        ),
+      })
+    )
+    app.patch("/api/data/storage-settings", async (c) => {
+      const input = await readBody(
+        c.req.raw,
+        struct({ days: numeric, deleteExpiredLinks: optional(flag) })
+      )
+      const outcome = this.library.setRetention(
+        readRetentionDays(input.days),
+        input.deleteExpiredLinks === true
+      )
+      await this.scheduleAlarm()
+      return c.json({
+        success: true,
+        deletedLinks: outcome.result.deletedLinks,
+        dataVersion: outcome.dataVersion,
+      })
+    })
+    app.get("/api/data/usage", (c) => c.json(this.usage.snapshot()))
+    app.post("/api/data/usage/docs-seed", async (c) => {
+      const input = await readBody(
+        c.req.raw,
+        struct({ operationId: nonempty, used: optional(numeric) })
+      )
+      if (
+        !isDevelopment(this.env) ||
+        !input.operationId.startsWith(
+          DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX
+        )
+      ) {
+        throw failure("ForbiddenError", "Seed data is not available here.")
+      }
+      this.usage.setForSeed(input.used ?? 0)
+      return c.json({ success: true })
+    })
+    app.get("/api/settings/player", (c) => c.json(this.playerPreferences()))
+    app.patch("/api/settings/player", async (c) => {
+      const preferences = await readBody(c.req.raw, playerPreferencesSchema)
+      const outcome = this.store.mutate(() => {
+        const { sql } = this.store
+        sql.exec(
+          "DELETE FROM account_meta WHERE key IN ('range_supported_player_id', 'range_unsupported_player_id')"
+        )
+        if (preferences.rangeSupportedPlayerId) {
+          writeMeta(
+            sql,
+            "range_supported_player_id",
+            preferences.rangeSupportedPlayerId
+          )
+        }
+        if (preferences.rangeUnsupportedPlayerId) {
+          writeMeta(
+            sql,
+            "range_unsupported_player_id",
+            preferences.rangeUnsupportedPlayerId
+          )
+        }
+        return {
+          op: { kind: "settings", scope: "player" },
+          result: preferences,
+        }
+      })
+      return c.json({ ...outcome.result, dataVersion: outcome.dataVersion })
+    })
+  }
+
+  private addPluginRoutes = (app: Hono): void => {
+    app.get("/api/plugin-servers", (c) => c.json(this.registry.list()))
+    app.post("/api/plugin-servers", async (c) => {
+      const input = await readBody(c.req.raw, CreatePluginServerPayloadSchema)
+      const { result, dataVersion } = await this.registry.register(
+        input.baseUrl,
+        input.apiKey
+      )
+      return c.json({ success: true, id: result.id, dataVersion })
+    })
+    app.get("/api/plugin-servers/usage", async (c) =>
+      c.json(await this.registry.usage())
+    )
+    app.delete("/api/plugin-servers/:id", async (c) => {
+      const { dataVersion } = await this.registry.remove(c.req.param("id"))
+      return c.json({ success: true, dataVersion })
+    })
+    app.post("/api/plugin-servers/:id/refresh", async (c) => {
+      const { dataVersion } = await this.registry.refresh(c.req.param("id"))
+      return c.json({ success: true, dataVersion })
+    })
+    app.post("/api/plugin-servers/:id/toggle", async (c) => {
+      const { enabled } = await readBody(
+        c.req.raw,
+        TogglePluginServerPayloadSchema
+      )
+      const { dataVersion } = this.registry.setFlag(
+        c.req.param("id"),
+        "enabled",
+        enabled
+      )
+      return c.json({ success: true, dataVersion })
+    })
+    app.post("/api/plugin-servers/:id/proxy/toggle", async (c) => {
+      const { enabled } = await readBody(
+        c.req.raw,
+        TogglePluginServerPayloadSchema
+      )
+      const { dataVersion } = this.registry.setFlag(
+        c.req.param("id"),
+        "proxy_enabled",
+        enabled
+      )
+      return c.json({ success: true, dataVersion })
+    })
+    app.get("/api/plugin-domains", (c) => c.json(this.registry.domains()))
+    app.post("/api/plugin-domains", async (c) => {
+      const { dataVersion } = await this.registry.saveDomain(
+        await readBody(c.req.raw, CreatePluginDomainPayloadSchema)
+      )
+      return c.json({ success: true, dataVersion })
+    })
+    app.delete("/api/plugin-domains/:id", (c) => {
+      const { dataVersion } = this.registry.removeDomain(c.req.param("id"))
+      return c.json({ success: true, dataVersion })
+    })
+    app.patch("/api/plugin-domains/:id/credential", async (c) => {
+      const { dataVersion } = await this.registry.setDomainCredential(
+        c.req.param("id"),
+        await readBody(c.req.raw, SetCredentialPayloadSchema)
+      )
+      return c.json({ success: true, dataVersion })
+    })
+  }
+
+  private addProxyRoutes = (app: Hono): void => {
+    app.get("/api/proxy", (c) => c.json(this.proxyKeys.state()))
+    app.post("/api/proxy/key", async (c) => {
+      const { token } = await readBody(c.req.raw, SetProxyKeyPayloadSchema)
+      const { result, dataVersion } = await this.proxyKeys.save(token)
+      await this.scheduleAlarm()
+      return c.json({ success: true, ...result, dataVersion })
+    })
+    app.post("/api/proxy/balance/refresh", async (c) => {
+      const { result, dataVersion } = await this.proxyKeys.refreshBalance()
+      return c.json({ success: true, ...result, dataVersion })
+    })
+  }
+
+  private addPlaybackRoutes = (app: Hono): void => {
+    app.get("/api/realtime", (c) => this.openSocket(c.req.raw))
+    app.post("/api/remote/play", async (c) => {
+      const input = await readBody(c.req.raw, remotePlayRequestSchema)
+      const status = this.sendRemotePlay(input)
+      await this.scheduleAlarm()
+      return c.json({ success: true, commandId: input.commandId, status })
+    })
+    app.post("/api/extract", async (c) => {
+      const input = await readBody(c.req.raw, ExtractQuerySchema)
+      try {
+        const extracted = await this.extractor.extract({
+          url: input.url,
+          kind: input.kind ?? "source",
+          operationId: crypto.randomUUID(),
+          pluginServerId: input.pluginServerId,
+          pluginId: input.pluginId,
+          freezeUsage: this.isUsageFrozen,
+          signal: AbortSignal.any([
+            c.req.raw.signal,
+            AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
+          ]),
+        })
+        return c.json(extracted)
+      } catch (error) {
+        const known = toExtractionError(error)
+        return c.json(
+          {
+            _tag: "ExtractionError",
+            message: known.message,
+            detail: known.detail,
+            status: known.status,
+            retryAfterSeconds: known.retryAfterSeconds,
+            credentialSource: known.credentialSource,
+          },
+          422
+        )
+      }
+    })
+  }
+
+  private saveLink = async (input: SaveLinkInput) => {
+    const receivedAt = Date.now()
+    const outcome = this.library.save(input)
+    if (outcome.claimedId) {
+      const claim = this.library.claimFor(outcome.claimedId)
+      if (claim) {
+        this.ctx.waitUntil(this.runClaims([claim], receivedAt))
+      }
+    }
+    await this.scheduleAlarm()
+    return outcome
+  }
+
+  private runClaims = async (
+    claims: Parameters<LinkRunner["runAll"]>[0],
+    saveReceivedMs = Date.now()
+  ): Promise<void> => {
+    if (claims.length === 0) {
+      return
+    }
+    try {
+      await Promise.allSettled(
+        claims.map((claim) =>
+          withWideEvent(
+            {
+              event: "rpc.call",
+              requestId: `link:${claim.id}`,
+              service: "lynvo",
+              route: "extract-link",
+            },
+            Number(this.env.LOG_SAMPLE_RATE),
+            async () => {
+              enrichEvent({ saveReceivedMs, attempt: claim.attempt })
+              await this.runner.run(claim)
+            }
+          )
+        )
+      )
+    } finally {
+      await this.scheduleAlarm()
+    }
+  }
+
+  private findLinkArtwork = async (linkId: string) => {
+    const row = this.library.read(linkId)
+    if (!row) {
+      return undefined
+    }
+    const request = createLinkArtworkRequest(
+      row.title ?? getFilenameFromUrl(row.url),
+      this.library.metadata(row)
+    )
+    return request
+      ? toSavedArtwork(request, await findArtwork(this.readArtwork, request))
+      : undefined
+  }
+
+  private saveLinkArtwork = async (linkId: string): Promise<void> => {
+    const artwork = await this.findLinkArtwork(linkId)
+    if (artwork) {
+      this.library.setResolvedArtwork(linkId, artwork)
+    }
+  }
+
+  private playerPreferences = (): PlayerPreferences => {
+    const decoded = playerPreferencesSchema.decode({
+      rangeSupportedPlayerId: readMeta(
+        this.store.sql,
+        "range_supported_player_id"
+      ),
+      rangeUnsupportedPlayerId: readMeta(
+        this.store.sql,
+        "range_unsupported_player_id"
+      ),
+    })
+    return decoded.ok ? decoded.success : {}
+  }
+
+  private openSocket = (request: Request): Response => {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      throw failure("ValidationError", "Open this address as a WebSocket.")
+    }
+    const params = new URL(request.url).searchParams
+    const receiverId = params.get("receiverId") ?? ""
+    if (!/^[\w-]{1,64}$/.test(receiverId)) {
+      throw failure("ValidationError", "Send a valid request.")
+    }
+    const sinceVersion = Number(params.get("sinceVersion") ?? Number.NaN)
+    const identity: SocketIdentity = {
+      sessionId: request.headers.get("X-Lynvo-Session-Id") ?? "",
+      receiverId,
+      deviceName: (params.get("deviceName")?.trim() || "Unknown device").slice(
+        0,
+        DEVICE_NAME_LIMIT
+      ),
+      connectedAt: Date.now(),
+    }
+    for (const socket of this.ctx.getWebSockets(receiverId)) {
+      if (this.readIdentity(socket)?.sessionId === identity.sessionId) {
+        socket.close(1000, "Receiver replaced")
+      }
+    }
+    const { 0: client, 1: server } = new WebSocketPair()
+    this.ctx.acceptWebSocket(server, [identity.sessionId, receiverId])
+    server.serializeAttachment(identity)
+    this.send(server, {
+      type: "session_hello",
+      userId: this.store.userId,
+      sessionId: identity.sessionId,
+      buildTime: __BUILD_TIME__,
+      playerPreferences: this.playerPreferences(),
+      receivers: this.receivers(),
+      sync: this.store.syncSince(
+        Number.isSafeInteger(sinceVersion) ? sinceVersion : undefined,
+        this.library.list
+      ),
+      pendingRemoteCommands: this.pendingCommands(identity),
+    })
+    this.announcePresence(server)
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  private readIdentity = (socket: WebSocket): SocketIdentity | null =>
+    // SAFETY: only openSocket writes the attachment, and it writes a SocketIdentity.
+    socket.deserializeAttachment() as SocketIdentity | null
+
+  private receivers = (): Array<Receiver> => {
+    const receivers = new Map<string, Receiver>()
+    for (const socket of this.ctx.getWebSockets()) {
+      const identity = this.readIdentity(socket)
+      if (identity && socket.readyState === WebSocket.OPEN) {
+        const id = createRemoteTargetId(identity.sessionId, identity.receiverId)
+        receivers.set(id, {
+          id,
+          receiverId: identity.receiverId,
+          sessionId: identity.sessionId,
+          deviceName: identity.deviceName,
+          lastActiveAt: identity.connectedAt,
+        })
+      }
+    }
+    return [...receivers.values()]
+  }
+
+  private announcePresence = (except?: WebSocket): void => {
+    const message: ServerMessage = {
+      type: "presence.changed",
+      receivers: this.receivers(),
+    }
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket !== except) {
+        this.send(socket, message)
+      }
+    }
+  }
+
+  private broadcast = (message: ServerMessage): void => {
+    for (const socket of this.ctx.getWebSockets()) {
+      this.send(socket, message)
+    }
+  }
+
+  private send = (socket: WebSocket, message: ServerMessage): boolean => {
+    if (socket.readyState !== WebSocket.OPEN) {
+      return false
+    }
+    try {
+      socket.send(JSON.stringify(message))
+      return true
+    } catch {
+      socket.close(1011, "Unreachable")
+      return false
+    }
+  }
+
+  private sendRemotePlay = (input: {
+    readonly commandId: string
+    readonly targetId: string
+    readonly intent: RemotePlaybackIntent
+  }): string => {
+    const target = parseRemoteTargetId(input.targetId)
+    if (!target) {
+      throw failure("ValidationError", "Remote receiver target is invalid")
+    }
+    const payload = JSON.stringify(input.intent)
+    if (
+      new TextEncoder().encode(payload).byteLength > REMOTE_PAYLOAD_LIMIT_BYTES
+    ) {
+      throw failure("ValidationError", "Send a valid request.")
+    }
+    const { sql } = this.store
+    const [previous] = sql
+      .exec<RemoteCommandRow>(
+        "SELECT * FROM remote_commands WHERE id = ?",
+        input.commandId
+      )
+      .toArray()
+    if (previous) {
+      return previous.status
+    }
+    const sockets = this.ctx
+      .getWebSockets(target.receiverId)
+      .filter(
+        (socket) => this.readIdentity(socket)?.sessionId === target.sessionId
+      )
+    if (sockets.length === 0) {
+      throw failure("ValidationError", "Remote receiver is offline")
+    }
+    const now = Date.now()
+    sql.exec(
+      `INSERT INTO remote_commands (id, target_session_id, target_receiver_id, payload, status, created_at, expires_at)
+       VALUES (?, ?, ?, ?, 'queued', ?, ?)`,
+      input.commandId,
+      target.sessionId,
+      target.receiverId,
+      payload,
+      now,
+      now + REMOTE_COMMAND_TTL_MS
+    )
+    for (const socket of sockets) {
+      this.send(socket, {
+        type: "remote.play",
+        commandId: input.commandId,
+        intent: input.intent,
+      })
+    }
+    return "queued"
+  }
+
+  private pendingCommands = (identity: SocketIdentity) =>
+    this.store.sql
+      .exec<RemoteCommandRow>(
+        `SELECT * FROM remote_commands
+         WHERE target_session_id = ? AND target_receiver_id = ? AND status = 'queued' AND expires_at > ?
+         ORDER BY created_at`,
+        identity.sessionId,
+        identity.receiverId,
+        Date.now()
+      )
+      .toArray()
+      .map((row) => ({
+        commandId: row.id,
+        // SAFETY: only sendRemotePlay writes payload, and it takes a RemotePlaybackIntent.
+        intent: JSON.parse(row.payload) as RemotePlaybackIntent,
+      }))
+
+  private acknowledgeRemotePlay = (
+    identity: SocketIdentity,
+    message: Extract<ClientMessage, { type: "remote.ack" }>
+  ): void => {
+    const status = message.ok ? "applied" : "failed"
+    const { rowsWritten } = this.store.sql.exec(
+      `UPDATE remote_commands SET status = ?, result_message = ?
+       WHERE id = ? AND target_session_id = ? AND target_receiver_id = ? AND status = 'queued'`,
+      status,
+      message.error ?? null,
+      message.commandId,
+      identity.sessionId,
+      identity.receiverId
+    )
+    if (rowsWritten > 0) {
+      this.broadcast({
+        type: "remote.status",
+        commandId: message.commandId,
+        status,
+        error: message.error,
+      })
+    }
+  }
+
+  private expireRemoteCommands = (now: number): void => {
+    const expired = this.store.sql
+      .exec<RemoteCommandRow>(
+        "SELECT * FROM remote_commands WHERE expires_at <= ?",
+        now
+      )
+      .toArray()
+    for (const command of expired) {
+      if (command.status === "queued") {
+        this.broadcast({
+          type: "remote.status",
+          commandId: command.id,
+          status: "failed",
+          error: "The device did not respond",
+        })
+      }
+    }
+    this.store.sql.exec(
+      "DELETE FROM remote_commands WHERE expires_at <= ?",
+      now
+    )
+  }
+
+  private scheduleAlarm = async (): Promise<void> => {
+    if (!this.isHydrated) {
+      return
+    }
+    const other = this.ctx.storage.sql
+      .exec<{ due: number | null }>(
+        `SELECT min(due) AS due FROM (
+           SELECT min(expires_at) AS due FROM remote_commands
+           UNION ALL SELECT min(expires_at) FROM revoked_sessions
+         )`
+      )
+      .one().due
+    const deadlines = [
+      this.library.nextDeadline(),
+      this.proxyKeys.nextRefresh(),
+      other,
+    ].filter((deadline) => deadline !== null)
+    if (deadlines.length === 0) {
+      await this.ctx.storage.deleteAlarm()
+      return
+    }
+    await this.ctx.storage.setAlarm(
+      Math.max(Date.now(), Math.min(...deadlines))
+    )
+  }
+}

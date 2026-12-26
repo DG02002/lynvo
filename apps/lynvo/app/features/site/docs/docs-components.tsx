@@ -1,5 +1,10 @@
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
 import {
+  numeric,
+  text,
+  union,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import {
   Cancel01Icon,
   ApiIcon,
   ArrowDown01Icon,
@@ -12,7 +17,6 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Result, Schema } from "effect"
 import type { MDXComponents } from "mdx/types.js"
 import {
   isValidElement,
@@ -475,11 +479,11 @@ function DocsNote({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-const primitiveSchema = Schema.Union([Schema.String, Schema.Number])
+const primitiveSchema = union([text, numeric])
 
 const getNodeText = (node: ReactNode): string => {
-  const primitive = Schema.decodeUnknownResult(primitiveSchema)(node)
-  if (Result.isSuccess(primitive)) {
+  const primitive = primitiveSchema.decode(node)
+  if (primitive.ok) {
     return String(primitive.success)
   }
 

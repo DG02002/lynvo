@@ -1,6 +1,12 @@
-import { Result, Schema } from "effect"
+import {
+  choices,
+  flag,
+  nonempty,
+  optional,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
-const apiErrorCodeSchema = Schema.Literals([
+const apiErrorCodeSchema = choices([
   "invalid_request",
   "forbidden",
   "invalid_credentials",
@@ -10,11 +16,11 @@ const apiErrorCodeSchema = Schema.Literals([
   "service_unavailable",
 ])
 
-export const apiErrorResponseSchema = Schema.Struct({
+export const apiErrorResponseSchema = struct({
   code: apiErrorCodeSchema,
-  error: Schema.NonEmptyString,
-  retryable: Schema.optional(Schema.Boolean),
-  requestId: Schema.optional(Schema.NonEmptyString),
+  error: nonempty,
+  retryable: optional(flag),
+  requestId: optional(nonempty),
 })
 
 export type ApiErrorCode = typeof apiErrorCodeSchema.Type
@@ -48,7 +54,7 @@ export class ApiResponseError extends Error {
 
 export const createApiErrorResponse = (
   error: ApiErrorResponse
-): ApiErrorResponse => Schema.decodeUnknownSync(apiErrorResponseSchema)(error)
+): ApiErrorResponse => apiErrorResponseSchema.parse(error)
 
 export const readApiResponseError = async (
   response: Response,
@@ -65,8 +71,8 @@ export const readApiResponseError = async (
     })
   }
 
-  const result = Schema.decodeUnknownResult(apiErrorResponseSchema)(value)
-  if (Result.isFailure(result)) {
+  const result = apiErrorResponseSchema.decode(value)
+  if (!result.ok) {
     return new ApiResponseError({
       code: "unknown",
       message: fallback,

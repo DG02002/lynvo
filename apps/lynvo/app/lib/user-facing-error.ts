@@ -1,5 +1,9 @@
 import { UNSUPPORTED_URL_CODE } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
+import {
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { ApiResponseError } from "./api-errors"
 import {
@@ -41,14 +45,14 @@ export const getSaveIntentErrorMessage = (
   }
 }
 
-const taggedErrorSchema = Schema.Struct({
-  _tag: Schema.String,
-  message: Schema.optional(Schema.String),
+const taggedErrorSchema = struct({
+  _tag: text,
+  message: optional(text),
 })
 
 const taggedErrorMessage = (cause: unknown): string | undefined => {
-  const parsed = Schema.decodeUnknownResult(taggedErrorSchema)(cause)
-  if (Result.isFailure(parsed)) {
+  const parsed = taggedErrorSchema.decode(cause)
+  if (!parsed.ok) {
     return undefined
   }
 

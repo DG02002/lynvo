@@ -1,11 +1,15 @@
 ALTER TABLE users ADD COLUMN do_migrated_at INTEGER;
-CREATE INDEX users_awaiting_migration ON users(id) WHERE do_migrated_at IS NULL;
+CREATE INDEX users_awaiting_migration ON users(do_migrated_at) WHERE do_migrated_at IS NULL;
+CREATE INDEX remote_commands_by_session ON remote_commands(target_session_id);
+CREATE INDEX device_codes_by_exchange_session ON device_codes(exchange_session_id) WHERE exchange_session_id IS NOT NULL;
+CREATE INDEX device_codes_by_consumed_session ON device_codes(consumed_session_id) WHERE consumed_session_id IS NOT NULL;
 CREATE INDEX sessions_revoked ON sessions(revoked_at) WHERE revoked_at IS NOT NULL;
 
 CREATE TABLE pending_erasures (
   user_id TEXT PRIMARY KEY NOT NULL,
   requested_at INTEGER NOT NULL
 );
+CREATE INDEX pending_erasures_requested ON pending_erasures(requested_at);
 
 CREATE TABLE custom_server_refresh_index (
   server_id TEXT PRIMARY KEY NOT NULL,

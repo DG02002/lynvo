@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { useNavigate, useRouteLoaderData } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
 import { signOut } from "~/lib/session-http"
+import { useViewTransition } from "~/lib/use-client-profile"
 
 import { GuestNavActions } from "./guest-nav-actions"
 import { LogoutDialog } from "./logout-dialog"

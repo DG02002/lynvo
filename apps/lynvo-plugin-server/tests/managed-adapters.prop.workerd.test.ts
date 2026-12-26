@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers"
+import { exports } from "cloudflare:workers"
 import {
   assert,
   property,
@@ -68,7 +68,7 @@ it("conserves quota across outstanding, consumed and released reservations", asy
     asyncProperty(
       array(boolean(), { minLength: 1, maxLength: 12 }),
       async (outcomes) => {
-        const stub = env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER.getByName(
+        const stub = exports.LynvoPluginServerUsageLimiter.getByName(
           crypto.randomUUID()
         )
         const reservations = await Promise.all(

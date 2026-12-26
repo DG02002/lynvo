@@ -28,7 +28,6 @@ import {
   formatPlanCount,
 } from "~/features/site/pricing/pricing-content"
 import { PricingFaq } from "~/features/site/pricing/pricing-faq"
-import { useViewTransition } from "~/lib/client-profile"
 import {
   MOBILE_PRICING_CONTROLS_HEIGHT_PX,
   PAGE_GUTTER_CLASS,
@@ -36,6 +35,7 @@ import {
 import { authPaths, policyPaths, sitePaths } from "~/lib/paths"
 import { DIRECT_MEDIA_ICON } from "~/lib/plugin-icons"
 import type { CSSVariableStyle } from "~/lib/style"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import type { Route } from "./+types/_site.pricing"

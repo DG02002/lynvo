@@ -1,12 +1,22 @@
-import { Schema } from "effect"
+import {
+  nonempty,
+  numeric,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
-export const deviceCodeRequestSchema = Schema.Struct({
-  deviceName: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+export const deviceCodeRequestSchema = struct({
+  deviceName: text
+    .map((name) => name.trim())
+    .refine(
+      (name) => name.length > 0 && name.length <= 256,
+      "Expected a device name"
+    ),
 })
 
-export const deviceCodeResponseSchema = Schema.Struct({
-  code: Schema.NonEmptyString,
-  pollSecret: Schema.NonEmptyString,
-  expiresAt: Schema.Number,
-  deviceName: Schema.NonEmptyString,
+export const deviceCodeResponseSchema = struct({
+  code: nonempty,
+  pollSecret: nonempty,
+  expiresAt: numeric,
+  deviceName: nonempty,
 })

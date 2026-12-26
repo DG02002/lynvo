@@ -1,4 +1,5 @@
 import type {
+  MediaNode,
   PluginServerMatcher,
   PluginCredential,
   ExtractSuccessResponse,
@@ -16,6 +17,7 @@ export interface SourceRequestContext {
   readonly retry?: PluginRetryPolicy | undefined
   readonly signal?: AbortSignal
   readonly startedAtMs: number
+  readonly onFirstPages?: (nodes: ReadonlyArray<MediaNode>) => void
 }
 
 export interface PluginAdapterOptions {

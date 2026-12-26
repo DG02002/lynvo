@@ -1,10 +1,10 @@
-import { Result, Schema } from "effect"
+import { struct, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { requestSameOrigin } from "~/lib/api/client"
 
 import { deviceAuthCopy } from "./device-copy"
 
-const authorizeErrorResponseSchema = Schema.Struct({ error: Schema.String })
+const authorizeErrorResponseSchema = struct({ error: text })
 const DEVICE_JSON_HEADERS = { "Content-Type": "application/json" }
 
 export interface DeviceCodeApproval {
@@ -34,13 +34,11 @@ export const authorizeDeviceCode = async (code: string): Promise<void> => {
     payload: { code },
   })
   if (!response.ok) {
-    const payload = Schema.decodeUnknownResult(authorizeErrorResponseSchema)(
+    const payload = authorizeErrorResponseSchema.decode(
       await response.json().catch(() => null)
     )
     throw new Error(
-      Result.isSuccess(payload)
-        ? payload.success.error
-        : deviceAuthCopy.approvalFailure
+      payload.ok ? payload.success.error : deviceAuthCopy.approvalFailure
     )
   }
 }

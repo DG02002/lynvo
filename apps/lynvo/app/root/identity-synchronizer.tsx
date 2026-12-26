@@ -1,13 +1,18 @@
-import { Result, Schema } from "effect"
+import {
+  literal,
+  struct,
+  text,
+  union,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { createContext, use, useCallback, useEffect, useRef } from "react"
 import type { ReactNode } from "react"
 
 import { clearUserScopedStorage } from "~/context/remote-control/storage"
 import { requestNoStoreSameOriginWithSessionIdentity } from "~/lib/api/client"
 
-const identityStatusSchema = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("unauthenticated") }),
-  Schema.Struct({ userId: Schema.String, sessionId: Schema.String }),
+const identityStatusSchema = union([
+  struct({ status: literal("unauthenticated") }),
+  struct({ userId: text, sessionId: text }),
 ])
 
 interface IdentitySynchronizerProps {
@@ -50,12 +55,12 @@ const useSessionValidation = (user: IdentitySynchronizerProps["user"]) => {
         ) {
           return true
         }
-        const payload = Schema.decodeUnknownResult(identityStatusSchema)(
+        const payload = identityStatusSchema.decode(
           await response.json().catch(() => null)
         )
         const matches =
           response.ok &&
-          Result.isSuccess(payload) &&
+          payload.ok &&
           ((!userId &&
             "status" in payload.success &&
             payload.success.status === "unauthenticated") ||

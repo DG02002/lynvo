@@ -2,7 +2,15 @@ import {
   ERROR_CODES,
   runWithRetries,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
+import {
+  choices,
+  list,
+  literal,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { parseRetryAfterMs } from "~shared/retry"
 
 import {
@@ -15,25 +23,25 @@ import { ApiClientError, requestJson } from "~/lib/api/client"
 import { ExtractionCommandError } from "./errors"
 import { resolveMetadataIconUrls } from "./metadata-icon-urls"
 
-const extractionResultSchema = Schema.Struct({
-  links: Schema.Array(extractedLinkSchema),
-  meta: Schema.optional(metadataSchema),
+const extractionResultSchema = struct({
+  links: list(extractedLinkSchema),
+  meta: optional(metadataSchema),
 })
 
-const unauthorizedErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("UnauthorizedError"),
-  message: Schema.String,
+const unauthorizedErrorSchema = struct({
+  _tag: literal("UnauthorizedError"),
+  message: text,
 })
 
-const extractionErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("ExtractionError"),
-  message: Schema.Literals(ERROR_CODES),
+const extractionErrorSchema = struct({
+  _tag: literal("ExtractionError"),
+  message: choices(ERROR_CODES),
 })
 
-const usageLimitErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("UsageLimitError"),
-  message: Schema.String,
-  retryAfterSeconds: Schema.Number,
+const usageLimitErrorSchema = struct({
+  _tag: literal("UsageLimitError"),
+  message: text,
+  retryAfterSeconds: numeric,
 })
 
 const EXTRACTION_REQUEST_TIMEOUT_MS = 20_000
@@ -62,8 +70,8 @@ const getApiResponse = (
 type UsageLimitError = typeof usageLimitErrorSchema.Type
 
 const decodeUsageLimitError = (cause: unknown): UsageLimitError | undefined => {
-  const usageLimit = Schema.decodeUnknownResult(usageLimitErrorSchema)(cause)
-  return Result.isSuccess(usageLimit) ? usageLimit.success : undefined
+  const usageLimit = usageLimitErrorSchema.decode(cause)
+  return usageLimit.ok ? usageLimit.success : undefined
 }
 
 const getRetryAfterMs = (
@@ -142,18 +150,13 @@ const toExtractionCommandError = (
     return new ExtractionCommandError({ failure: { kind: "transient" } })
   }
 
-  const unauthorized = Schema.decodeUnknownResult(unauthorizedErrorSchema)(
-    cause
-  )
-  if (Result.isSuccess(unauthorized)) {
+  const unauthorized = unauthorizedErrorSchema.decode(cause)
+  if (unauthorized.ok) {
     return new ExtractionCommandError({ failure: { kind: "session-expired" } })
   }
 
-  const extraction = Schema.decodeUnknownResult(extractionErrorSchema)(cause)
-  if (
-    Result.isSuccess(extraction) &&
-    extraction.success.message === "TEMPORARY_FAILURE"
-  ) {
+  const extraction = extractionErrorSchema.decode(cause)
+  if (extraction.ok && extraction.success.message === "TEMPORARY_FAILURE") {
     return new ExtractionCommandError({
       failure: { kind: "plugin-server-down" },
     })

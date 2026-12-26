@@ -1,0 +1,284 @@
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
+import { afterEach, expect, it, vi } from "vitest"
+import type { SavedLinkApiRecord } from "~shared/api-contracts"
+
+import { connect, createUser, openRoom, saveBody } from "./support/account"
+import {
+  extracted,
+  mirror,
+  playable,
+  pluginServer,
+  SERVER_ORIGIN,
+} from "./support/plugin-server"
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const MEDIAN_RUNS = 9
+const UPSTREAM_DELAY_MS = 20
+const OVERHEAD_LIMIT_MS = 100
+
+const openAccount = async () => {
+  const userId = await createUser()
+  const room = openRoom(userId)
+  const tab = await connect(userId)
+  const read = async (url: string): Promise<SavedLinkApiRecord> => {
+    const response = await room.send("/api/data/links")
+    const { links } = await response.json<{
+      links: Array<SavedLinkApiRecord>
+    }>()
+    const link = links.find((candidate) => candidate.url === url)
+    if (!link) {
+      throw new Error("The link was not saved")
+    }
+    return link
+  }
+  const save = async (url: string): Promise<string> => {
+    const response = await room.send("/api/data/links/create-or-update", {
+      ...saveBody(url),
+      extractionState: "queued",
+    })
+    const { id } = await response.json<{ id: string }>()
+    return id
+  }
+  const reaches = (id: string, state: "complete" | "failed" | "pending") =>
+    tab.find(
+      (message) =>
+        message.type === "extraction.progress" &&
+        message.linkId === id &&
+        message.state === state
+    )
+  const usage = async () => {
+    const response = await room.send("/api/data/usage")
+    const { metrics } = await response.json<{
+      metrics: Array<{ used: number; limit: number }>
+    }>()
+    return metrics
+  }
+  return { ...room, userId, tab, read, save, reaches, usage }
+}
+
+const openCustomAccount = async (
+  ...[extract]: Parameters<typeof pluginServer>
+) => {
+  const upstream = pluginServer(extract)
+  vi.stubGlobal("fetch", upstream.fetchUpstream)
+  const account = await openAccount()
+  const response = await account.send("/api/plugin-servers", {
+    baseUrl: SERVER_ORIGIN,
+    apiKey: "server-key",
+  })
+  expect(await response.json()).toMatchObject({ success: true })
+  return { ...account, calls: upstream.calls }
+}
+
+it("saves through the managed server and fills in links and artwork", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/Heat.1995.1080p.mkv"
+  const id = await account.save(url)
+  await account.reaches(id, "complete")
+  const artwork = await account.tab.until(() =>
+    account.tab.received.find(
+      (message) =>
+        message.type === "sync.delta" &&
+        message.op.kind === "links" &&
+        message.op.upsert.some((link) => link.artwork !== undefined)
+    )
+  )
+  expect(artwork).toMatchObject({
+    op: { upsert: [{ id, artwork: { posterPath: "/heat.jpg" } }] },
+  })
+  const link = await account.read(url)
+  expect(link.extractionState).toBe("complete")
+  expect(JSON.parse(link.metaJson)).toMatchObject({
+    extraction: { extractedLinks: [{ url: "https://cdn.example/heat.mkv" }] },
+  })
+  expect((await account.usage()).map(({ used }) => used)).toEqual([1, 1])
+})
+
+it("refunds a failed managed extraction and explains the failure", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/fail/UNSUPPORTED_URL"
+  await account.reaches(await account.save(url), "failed")
+  expect(await account.read(url)).toMatchObject({
+    extractionState: "failed",
+    extractionError: "The URL does not point at playable media.",
+  })
+  expect((await account.usage()).map(({ used }) => used)).toEqual([0, 0])
+})
+
+it("resumes a deferred extraction at the exact time with the same step", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/pending"
+  const id = await account.save(url)
+  await account.reaches(id, "pending")
+  await runInDurableObject(account.stub, (_instance, state) => {
+    expect(
+      state.storage.sql
+        .exec("SELECT extraction_state, resume_node_id FROM links")
+        .one()
+    ).toEqual({ extraction_state: "queued", resume_node_id: "step-2" })
+    state.storage.sql.exec("UPDATE links SET extraction_available_at = 0")
+  })
+  await runDurableObjectAlarm(account.stub)
+  await account.reaches(id, "complete")
+  expect(await account.read(url)).toMatchObject({
+    extractionState: "complete",
+  })
+})
+
+it("shows the first page of a folder before the rest has loaded", async () => {
+  const account = await openAccount()
+  const id = await account.save("https://media.example/folder/")
+  await account.reaches(id, "complete")
+  const views = account.tab.received.flatMap((message) => {
+    if (message.type !== "sync.delta" || message.op.kind !== "links") {
+      return []
+    }
+    return message.op.upsert.map(
+      ({ extractionState, metaJson }) =>
+        `${extractionState} ${metaJson.match(/cdn\.example/g)?.length ?? 0}`
+    )
+  })
+  expect(views.slice(0, 3)).toEqual(["running 0", "running 1", "complete 2"])
+})
+
+it("stops at the daily limit before it calls the managed server", async () => {
+  const account = await openAccount()
+  await account.send("/api/data/usage")
+  await runInDurableObject(account.stub, (_instance, state) => {
+    const today = new Date().toISOString().slice(0, 10)
+    state.storage.sql.exec(
+      "INSERT INTO user_quota VALUES ('lynvo-plugin-server-operations', ?, 30)",
+      today
+    )
+  })
+  const id = await account.save("https://media.example/limit.mkv")
+  await account.reaches(id, "failed")
+  const [daily] = await account.usage()
+  expect(daily).toMatchObject({ used: 30, limit: 30 })
+})
+
+it("keeps one operation id while it retries a temporary failure", async () => {
+  const account = await openCustomAccount((_call, attempt) =>
+    attempt === 1
+      ? new Response("busy", { status: 503 })
+      : extracted([playable("film.mkv")])
+  )
+  const id = await account.save("https://films.example/film")
+  await account.reaches(id, "complete")
+  expect(account.calls).toHaveLength(2)
+  expect(new Set(account.calls.map((call) => call.operationId)).size).toBe(1)
+  expect(account.calls[0]).toMatchObject({
+    authorization: "Bearer server-key",
+    body: {
+      pluginId: "films",
+      input: { kind: "source", sourceUrl: "https://films.example/film" },
+    },
+  })
+})
+
+it("does not retry an answer that will not change", async () => {
+  const account = await openCustomAccount(() =>
+    Response.json(
+      { ok: false, error: { code: "SOURCE_NOT_FOUND", message: "Gone." } },
+      { status: 404 }
+    )
+  )
+  const id = await account.save("https://films.example/gone")
+  await account.reaches(id, "failed")
+  expect(account.calls).toHaveLength(1)
+})
+
+it("resolves the only mirror ahead of the first tap", async () => {
+  const account = await openCustomAccount((call) =>
+    call.body.input?.kind === "source"
+      ? extracted([mirror("server-1")])
+      : extracted([playable("film.mkv")])
+  )
+  const url = "https://films.example/film"
+  const id = await account.save(url)
+  await account.reaches(id, "complete")
+  await account.tab.until(() =>
+    account.tab.received.find(
+      (message) =>
+        message.type === "sync.delta" &&
+        message.op.kind === "links" &&
+        message.op.upsert.some(({ metaJson }) =>
+          metaJson.includes("https://cdn.example/film.mkv")
+        )
+    )
+  )
+  expect(JSON.parse((await account.read(url)).metaJson)).toMatchObject({
+    playback: {
+      resolvedMirrors: {
+        "https://mirrors.example/server-1": [
+          { url: "https://cdn.example/film.mkv" },
+        ],
+      },
+    },
+  })
+})
+
+it("runs a tapped mirror and reports failures the client can read", async () => {
+  const account = await openCustomAccount((call) =>
+    call.body.input?.nodeUrl?.endsWith("/server-1")
+      ? extracted([playable("film.mkv")])
+      : Response.json(
+          { ok: false, error: { code: "NODE_EXPIRED", message: "Expired." } },
+          { status: 410 }
+        )
+  )
+  const tap = (name: string) =>
+    account.send("/api/extract", {
+      url: `https://mirrors.example/${name}`,
+      kind: "node",
+    })
+  const played = await tap("server-1")
+  expect(await played.json()).toMatchObject({
+    links: [{ url: "https://cdn.example/film.mkv" }],
+  })
+  const expired = await tap("server-2")
+  expect(expired.status).toBe(422)
+  expect(await expired.json()).toMatchObject({
+    _tag: "ExtractionError",
+    message: "NODE_EXPIRED",
+    detail: "Expired.",
+    status: 410,
+  })
+})
+
+it("never sends a saved link to a private address", async () => {
+  const account = await openCustomAccount(() => extracted([]))
+  const responses = await Promise.all(
+    ["http://127.0.0.1/a.mkv", "http://169.254.169.254/latest"].map((url) =>
+      account.send("/api/extract", { url })
+    )
+  )
+  expect(responses.map(({ status }) => status)).toEqual([422, 422])
+  expect(account.calls).toEqual([])
+})
+
+it("adds less than 100 ms on top of the plugin server", async () => {
+  const account = await openCustomAccount(async () => {
+    await scheduler.wait(UPSTREAM_DELAY_MS)
+    return extracted([playable("film.mkv")])
+  })
+  const durations: Array<number> = []
+  const measure = async (run: number): Promise<void> => {
+    if (run === MEDIAN_RUNS) {
+      return
+    }
+    const startedAt = performance.now()
+    const id = await account.save(`https://films.example/${run}`)
+    await account.reaches(id, "complete")
+    durations.push(performance.now() - startedAt - UPSTREAM_DELAY_MS)
+    await measure(run + 1)
+  }
+  await measure(0)
+  const median = durations.toSorted((a, b) => a - b)[
+    Math.floor(MEDIAN_RUNS / 2)
+  ]
+  expect(median).toBeLessThan(OVERHEAD_LIMIT_MS)
+})

@@ -24,7 +24,10 @@ import {
   ONEDRIVE_SOURCE_ID,
   SOURCE_IMPLEMENTATION_VERSION,
 } from "./constants"
-import type { LynvoPluginDefinition } from "./plugin-adapter"
+import type {
+  LynvoPluginDefinition,
+  SourceRequestContext,
+} from "./plugin-adapter"
 import { extractBhadooGoogleDriveIndex } from "./sources/bhadoo-google-drive-index"
 import { extractDirectMedia } from "./sources/direct-media"
 import { DEFAULT_SOURCE_RETRY_POLICY } from "./sources/fetch-with-retries"
@@ -255,7 +258,11 @@ export const extractWithLynvoPlugin = async (
   {
     publicAssetOrigin,
     signal,
-  }: { publicAssetOrigin?: string; signal?: AbortSignal } = {}
+    onFirstPages,
+  }: { publicAssetOrigin?: string } & Pick<
+    SourceRequestContext,
+    "signal" | "onFirstPages"
+  > = {}
 ): Promise<ExtractSuccessResponse> => {
   if (target.kind !== "url") {
     throw new ProtocolError(
@@ -279,6 +286,7 @@ export const extractWithLynvoPlugin = async (
       retry: plugin.retry,
       startedAtMs: Date.now(),
       signal,
+      onFirstPages,
     },
   })
 }

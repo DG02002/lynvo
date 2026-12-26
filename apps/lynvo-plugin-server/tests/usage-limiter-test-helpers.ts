@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test"
-import { env } from "cloudflare:workers"
+import { exports } from "cloudflare:workers"
 
 import { USAGE_LIMITER_NAME } from "../src/constants"
 import { usagePeriodForTesting } from "../src/usage-limiter"
@@ -9,7 +9,7 @@ type UsagePeriodKey = string
 type UsagePeriodKeys = readonly [UsagePeriodKey, UsagePeriodKey]
 
 export const getUsageLimiterStub = () => {
-  const namespace = env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER
+  const namespace = exports.LynvoPluginServerUsageLimiter
   const id = namespace.idFromName(USAGE_LIMITER_NAME)
   return namespace.get(id)
 }

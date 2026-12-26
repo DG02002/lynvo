@@ -1,23 +1,23 @@
-import { Schema } from "effect"
-
 import { sessionExpiredCopy } from "~/lib/session-copy"
 
-export const extractionCommandFailureSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("session-expired") }),
-  Schema.Struct({ kind: Schema.Literal("transient") }),
-  Schema.Struct({
-    kind: Schema.Literal("rate-limited"),
-  }),
-  Schema.Struct({ kind: Schema.Literal("plugin-server-down") }),
-])
+export interface ExtractionCommandFailure {
+  readonly kind:
+    | "session-expired"
+    | "transient"
+    | "rate-limited"
+    | "plugin-server-down"
+}
 
-export type ExtractionCommandFailure =
-  typeof extractionCommandFailureSchema.Type
+export class ExtractionCommandError extends Error {
+  readonly _tag = "ExtractionCommandError"
+  readonly failure: ExtractionCommandFailure
 
-export class ExtractionCommandError extends Schema.TaggedError<ExtractionCommandError>()(
-  "ExtractionCommandError",
-  { failure: extractionCommandFailureSchema }
-) {}
+  constructor({ failure }: { readonly failure: ExtractionCommandFailure }) {
+    super(failure.kind)
+    this.name = this._tag
+    this.failure = failure
+  }
+}
 
 export const presentExtractionFailure = (
   failure: ExtractionCommandFailure

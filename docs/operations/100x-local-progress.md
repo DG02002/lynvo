@@ -2,11 +2,19 @@
 
 Physical Android phone and TV baselines remain intentionally deferred.
 
-Phase 4 backend baseline
+## Phase 4: account Durable Object and plain Hono backend
 
-- apps/lynvo Worker suite passes with 30 files and 242 tests.
-- cf migrate dry-run requires manual retention of D1 migrations_dir.
-- Existing UserRealtimeRoom WebSocket tests remain green.
+`UserRealtimeRoom` now owns each account's library, plugin servers, credentials,
+remote commands and usage. D1 keeps users, sessions, device codes, pending
+erasures and the custom server refresh index. The managed Plugin Server is
+called over Workers RPC and returns the first folder page before the rest.
+
+The minified Worker is 174 KB (58 KB gzipped), down from 5.7 MB. The target was
+150 KB. About 8 KB of it is the D1 copy code that the follow-up release removes
+once every account has moved.
+
+The web client moves to the new API in Phase 5. The app does not run between
+these two commits.
 
 ## Account transition and Android sharing
 

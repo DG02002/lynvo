@@ -7,13 +7,21 @@
     "app/**/.client/**/*",
     "shared/**/*",
     "workers/**/*",
-    "worker-configuration.d.ts"
+    "cloudflare.config.ts",
+    "tests/**/*"
   ],
   "compilerOptions": {
     "composite": true,
     "strict": true,
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
-    "types": ["vite/client", "@cloudflare/workers-types", "mdx"],
+    "types": [
+      "./.cloudflare/types/index.d.ts",
+      "@cloudflare/vitest-plugin/types",
+      "vite/client",
+      "node",
+      "mdx"
+    ],
+    "allowImportingTsExtensions": true,
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",

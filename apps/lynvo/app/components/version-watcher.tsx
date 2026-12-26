@@ -1,11 +1,11 @@
-import { Result, Schema } from "effect"
+import { nonempty, struct } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import React from "react"
 
 import { requestSameOrigin } from "~/lib/api/client"
 import { VERSION_WATCH_INTERVAL_MS } from "~/lib/constants"
 
-const versionResponseSchema = Schema.Struct({
-  buildTime: Schema.NonEmptyString,
+const versionResponseSchema = struct({
+  buildTime: nonempty,
 })
 
 type VersionWatcherProps = {
@@ -28,10 +28,8 @@ export function VersionWatcher({ buildTime }: VersionWatcherProps) {
         if (!response.ok) {
           throw new Error("Unable to check the current version")
         }
-        const result = Schema.decodeUnknownResult(versionResponseSchema)(
-          await response.json()
-        )
-        if (Result.isFailure(result)) {
+        const result = versionResponseSchema.decode(await response.json())
+        if (!result.ok) {
           throw new Error("The version endpoint returned an invalid response")
         }
         if (!didCancel) {

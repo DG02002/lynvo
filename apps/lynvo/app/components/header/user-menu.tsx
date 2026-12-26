@@ -14,8 +14,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { useViewTransition } from "~/lib/client-profile"
 import { sitePaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 
 export const UserMenu = ({
   name,

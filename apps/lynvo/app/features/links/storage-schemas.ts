@@ -1,4 +1,18 @@
-import { Schema } from "effect"
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import {
+  choices,
+  flag,
+  json,
+  lazy,
+  list,
+  literal,
+  nonempty,
+  numeric,
+  optional,
+  record,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type {
   ExtractedLink,
@@ -7,152 +21,107 @@ import type {
   MetaData,
 } from "./types"
 
-export const extractedLinkSchema: Schema.Codec<ExtractedLink> = Schema.suspend(
-  (): Schema.Codec<ExtractedLink> =>
-    Schema.Struct({
-      nodeKey: Schema.optional(Schema.NonEmptyString),
-      url: Schema.optional(Schema.NonEmptyString),
-      nodeUrl: Schema.optional(Schema.NonEmptyString),
-      resourceId: Schema.optional(Schema.NonEmptyString),
-      label: Schema.String,
-      id: Schema.optional(Schema.String),
-      badge: Schema.optional(Schema.String),
-      type: Schema.optional(Schema.Literals(["file", "folder"])),
-      children: Schema.optional(
-        Schema.mutable(
-          Schema.Array(
-            Schema.suspend(
-              (): Schema.Codec<ExtractedLink> => extractedLinkSchema
-            )
-          )
-        )
-      ),
-      childrenResolved: Schema.optional(Schema.Boolean),
-      rangeRequest: Schema.optional(
-        Schema.Literals(["supported", "unsupported", "unknown"])
-      ),
-      expiry: Schema.optional(Schema.Number),
-      expirySource: Schema.optional(
-        Schema.Literals(["signed-url", "expires-header", "cache-control"])
-      ),
-      status: Schema.optional(Schema.Literals(["up", "down"])),
-      opened: Schema.optional(Schema.Boolean),
-      size: Schema.optional(Schema.String),
-      sourceName: Schema.optional(Schema.String),
-      selectable: Schema.optional(Schema.Boolean),
-      copyOnly: Schema.optional(Schema.Boolean),
-      mediaNodeKind: Schema.Literals(["group", "resolvable", "playable"]),
-      resolutionKind: Schema.optional(Schema.Literals(["folder", "mirrors"])),
-    }).pipe(
-      Schema.refine(
-        (link): link is ExtractedLink => {
-          if (link.mediaNodeKind === "playable" && !link.url) {
-            return false
-          }
-          if (link.mediaNodeKind === "playable" && link.type !== "file") {
-            return false
-          }
-          if (
-            link.mediaNodeKind === "resolvable" &&
-            !link.nodeUrl &&
-            !link.resourceId
-          ) {
-            return false
-          }
-          if (link.mediaNodeKind === "group" && link.url) {
-            return false
-          }
-          if (link.mediaNodeKind !== "playable" && link.type !== "folder") {
-            return false
-          }
-          if (
-            link.mediaNodeKind !== "resolvable" &&
-            (link.nodeUrl || link.resourceId)
-          ) {
-            return false
-          }
-          return true
-        },
-        { message: "Invalid media node invariants" }
-      )
-    )
-)
+const hasConsistentNodeKind = (link: ExtractedLink): boolean => {
+  const canResolve = Boolean(link.nodeUrl || link.resourceId)
+  switch (link.mediaNodeKind) {
+    case "playable":
+      return Boolean(link.url) && link.type === "file" && !canResolve
+    case "resolvable":
+      return canResolve && link.type === "folder"
+    default:
+      return !link.url && link.type === "folder" && !canResolve
+  }
+}
 
-export const metadataSchema: Schema.Codec<MetaData> = Schema.Struct({
-  filename: Schema.optional(Schema.String),
-  contentType: Schema.optional(Schema.String),
-  contentLength: Schema.optional(Schema.Number),
-  lastModified: Schema.optional(Schema.String),
-  rangeRequest: Schema.optional(
-    Schema.Literals(["supported", "unsupported", "unknown"])
+export const extractedLinkSchema: Decoder<ExtractedLink> = struct({
+  nodeKey: optional(nonempty),
+  url: optional(nonempty),
+  nodeUrl: optional(nonempty),
+  resourceId: optional(nonempty),
+  label: text,
+  id: optional(text),
+  badge: optional(text),
+  type: optional(choices(["file", "folder"])),
+  children: optional(list(lazy(() => extractedLinkSchema))),
+  childrenResolved: optional(flag),
+  rangeRequest: optional(choices(["supported", "unsupported", "unknown"])),
+  expiry: optional(numeric),
+  expirySource: optional(
+    choices(["signed-url", "expires-header", "cache-control"])
   ),
-  pluginName: Schema.optional(Schema.String),
-  pluginIcon: Schema.optional(Schema.String),
-  pluginId: Schema.optional(Schema.String),
-  sourceName: Schema.optional(Schema.String),
-  sourceIconUrl: Schema.optional(Schema.String),
-  sourceStatus: Schema.optional(
-    Schema.Literals(["active", "maintenance", "degraded", "down"])
+  status: optional(choices(["up", "down"])),
+  opened: optional(flag),
+  size: optional(text),
+  sourceName: optional(text),
+  selectable: optional(flag),
+  copyOnly: optional(flag),
+  mediaNodeKind: choices(["group", "resolvable", "playable"]),
+  resolutionKind: optional(choices(["folder", "mirrors"])),
+}).refine(hasConsistentNodeKind, "Invalid media node invariants")
+
+export const metadataSchema: Decoder<MetaData> = struct({
+  filename: optional(text),
+  contentType: optional(text),
+  contentLength: optional(numeric),
+  lastModified: optional(text),
+  rangeRequest: optional(choices(["supported", "unsupported", "unknown"])),
+  pluginName: optional(text),
+  pluginIcon: optional(text),
+  pluginId: optional(text),
+  sourceName: optional(text),
+  sourceIconUrl: optional(text),
+  sourceStatus: optional(
+    choices(["active", "maintenance", "degraded", "down"])
   ),
-  sourceVersion: Schema.optional(Schema.String),
-  sourceCredentialKind: Schema.optional(
-    Schema.Literals(["domain-password", "http-basic"])
-  ),
-  routeSourceName: Schema.optional(Schema.String),
-  routeSourceIconUrl: Schema.optional(Schema.String),
-  audio: Schema.optional(Schema.String),
-  pageTitle: Schema.optional(Schema.String),
-  title: Schema.optional(Schema.String),
-  badge: Schema.optional(Schema.String),
-  pluginServerId: Schema.optional(Schema.String),
+  sourceVersion: optional(text),
+  sourceCredentialKind: optional(choices(["domain-password", "http-basic"])),
+  routeSourceName: optional(text),
+  routeSourceIconUrl: optional(text),
+  audio: optional(text),
+  pageTitle: optional(text),
+  title: optional(text),
+  badge: optional(text),
+  pluginServerId: optional(text),
 })
 
-export const linkDebugLogEntrySchema: Schema.Codec<LinkDebugLogEntry> =
-  Schema.Struct({
-    at: Schema.Number,
-    pluginServerId: Schema.optional(Schema.String),
-    pluginId: Schema.optional(Schema.String),
-    outcome: Schema.Literals(["complete", "failed", "pending", "requeued"]),
-    requestId: Schema.optional(Schema.String),
-    errorCode: Schema.optional(Schema.String),
-    detail: Schema.optional(Schema.String),
-    httpStatus: Schema.optional(Schema.Number),
-    nodeCount: Schema.optional(Schema.Number),
-    durationMs: Schema.optional(Schema.Number),
-    attempt: Schema.optional(Schema.Number),
-  })
+export const linkDebugLogEntrySchema: Decoder<LinkDebugLogEntry> = struct({
+  at: numeric,
+  pluginServerId: optional(text),
+  pluginId: optional(text),
+  outcome: choices(["complete", "failed", "pending", "requeued"]),
+  requestId: optional(text),
+  errorCode: optional(text),
+  detail: optional(text),
+  httpStatus: optional(numeric),
+  nodeCount: optional(numeric),
+  durationMs: optional(numeric),
+  attempt: optional(numeric),
+})
 
-export const linkMetadataSchema: Schema.Codec<LinkMetadata> = Schema.Struct({
-  schemaVersion: Schema.Literal(3),
-  source: Schema.Record(Schema.String, Schema.Json),
-  extraction: Schema.Struct({
-    extractedLinks: Schema.mutable(Schema.Array(extractedLinkSchema)),
-    extractedAt: Schema.optional(Schema.Number),
-    selectionFinalized: Schema.optional(Schema.Boolean),
+export const linkMetadataSchema: Decoder<LinkMetadata> = struct({
+  schemaVersion: literal(3),
+  source: record(json),
+  extraction: struct({
+    extractedLinks: list(extractedLinkSchema),
+    extractedAt: optional(numeric),
+    selectionFinalized: optional(flag),
   }),
-  playback: Schema.Struct({
-    openedUrls: Schema.mutable(Schema.Array(Schema.String)),
-    resolvedMirrors: Schema.optional(
-      Schema.Record(
-        Schema.String,
-        Schema.mutable(Schema.Array(extractedLinkSchema))
-      )
-    ),
+  playback: struct({
+    openedUrls: list(text),
+    resolvedMirrors: optional(record(list(extractedLinkSchema))),
   }),
-  debugLog: Schema.optional(
-    Schema.mutable(Schema.Array(linkDebugLogEntrySchema))
-  ),
-  artwork: Schema.optional(
-    Schema.Struct({
-      providerId: Schema.Number,
-      title: Schema.String,
-      year: Schema.optional(Schema.Number),
+  debugLog: optional(list(linkDebugLogEntrySchema)),
+  artwork: optional(
+    struct({
+      providerId: numeric,
+      title: text,
+      year: optional(numeric),
       /** TMDB movie and tv ids are separate namespaces; by-id lookups
           need the kind to pick the right details endpoint. */
-      mediaKind: Schema.optional(Schema.Literals(["movie", "tv"])),
+      mediaKind: optional(choices(["movie", "tv"])),
     })
   ),
 })
 
 export const parseCanonicalLinkMetadataJson = (metadataJson: string) =>
-  Schema.decodeUnknownSync(linkMetadataSchema)(JSON.parse(metadataJson))
+  linkMetadataSchema.parse(JSON.parse(metadataJson))

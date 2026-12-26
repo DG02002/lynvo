@@ -1,5 +1,3 @@
-import { Result, Schema } from "effect"
-
 import { metadataSchema } from "~/features/links/storage-schemas"
 import type { MetaData } from "~/features/links/types"
 import { requestSameOrigin } from "~/lib/api/client"
@@ -16,10 +14,8 @@ export const fetchMetaInternal = async (
       timeoutMs: FETCH_METADATA_TIMEOUT_MS,
     })
     if (response.ok) {
-      const result = Schema.decodeUnknownResult(metadataSchema)(
-        await response.json()
-      )
-      return Result.isSuccess(result) ? result.success : {}
+      const result = metadataSchema.decode(await response.json())
+      return result.ok ? result.success : {}
     }
   } catch (error) {
     console.warn("Unable to fetch link metadata", error)

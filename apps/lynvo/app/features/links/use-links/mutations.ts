@@ -1,4 +1,3 @@
-import { Schema } from "effect"
 import { SAVED_LINK_BULK_DELETE_LIMIT } from "~shared/api-contracts"
 import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
@@ -35,7 +34,7 @@ import { isTemporaryLinkId } from "./links-store"
 import type { LinksSnapshotStore } from "./links-store"
 
 const toJsonMetadata = (metadata: LinkMetadata): LinkMetadata =>
-  Schema.decodeUnknownSync(linkMetadataSchema)(structuredClone(metadata))
+  linkMetadataSchema.parse(structuredClone(metadata))
 
 const toApiOperation = (
   operation: LinkMetadataOperation,

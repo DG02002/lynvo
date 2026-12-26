@@ -1,34 +1,41 @@
-import { Schema } from "effect"
+import {
+  choices,
+  list,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
-const UsageMetricSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  used: Schema.Number,
-  limit: Schema.Number,
-  unit: Schema.String,
-  period: Schema.Literals(["daily", "monthly"]),
-  resetsAt: Schema.String,
-  pluginId: Schema.optional(Schema.String),
+const UsageMetricSchema = struct({
+  id: text,
+  label: text,
+  used: numeric,
+  limit: numeric,
+  unit: text,
+  period: choices(["daily", "monthly"]),
+  resetsAt: text,
+  pluginId: optional(text),
 })
 
-export const PluginServerUsageSchema = Schema.Struct({
-  pluginServerId: Schema.String,
-  name: Schema.String,
-  plugins: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String,
-        name: Schema.String,
-        iconUrl: Schema.optional(Schema.String),
+export const PluginServerUsageSchema = struct({
+  pluginServerId: text,
+  name: text,
+  plugins: optional(
+    list(
+      struct({
+        id: text,
+        name: text,
+        iconUrl: optional(text),
       })
     )
   ),
-  metrics: Schema.Array(UsageMetricSchema),
-  error: Schema.optional(Schema.String),
+  metrics: list(UsageMetricSchema),
+  error: optional(text),
 })
 
-export const LynvoUsageSnapshotSchema = Schema.Struct({
-  metrics: Schema.Array(UsageMetricSchema),
+export const LynvoUsageSnapshotSchema = struct({
+  metrics: list(UsageMetricSchema),
 })
 
 export type UsageMetric = typeof UsageMetricSchema.Type

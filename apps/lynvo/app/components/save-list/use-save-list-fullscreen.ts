@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useCallback, useEffect, useRef } from "react"
 
 import { savePaths } from "~/lib/paths"
@@ -34,12 +34,12 @@ export const createSaveListScrollLocationState = (
 export const getSaveListReturnTo = (state: unknown): string | undefined => {
   // SAFETY: history state is untrusted navigation input, decoded here at its
   // boundary like every other external value.
-  const decoded = Schema.decodeUnknownResult(Schema.String)(
+  const decoded = text.decode(
     state && typeof state === "object" && "lynvoSaveListReturnTo" in state
       ? state.lynvoSaveListReturnTo
       : undefined
   )
-  if (Result.isFailure(decoded)) {
+  if (!decoded.ok) {
     return undefined
   }
   const returnTo = decoded.success

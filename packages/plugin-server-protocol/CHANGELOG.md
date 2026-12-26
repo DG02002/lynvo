@@ -19,6 +19,7 @@ The wire protocol remains at `1.0`. The JavaScript API has changed.
   `schema.parse(value)` for a throwing decoder. Await `validateBearerCredential`.
 - Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
 - Import request logging from the separate `./wide-event` entry point.
+- Build your own validators with the small `./decoder` entry point.
 - Redirects share one deadline. Private endpoints return `no-store` and
   reject request bodies larger than 64 KiB before decoding.
 

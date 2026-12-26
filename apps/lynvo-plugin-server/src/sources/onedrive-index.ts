@@ -326,6 +326,7 @@ const fetchOneDrivePage = async ({
       sourceName: "OneDrive Index",
       initialToken,
       startedAtMs: sourceRequestContext.startedAtMs,
+      onFirstPages: sourceRequestContext.onFirstPages,
     }
   )
 }

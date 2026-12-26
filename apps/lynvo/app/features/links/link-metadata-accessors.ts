@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { DIRECT_MEDIA_PLUGIN_ID } from "~/lib/constants"
 
@@ -13,10 +13,8 @@ export const getLinkViewItemSourceId = (item: LinkViewItem | undefined) => {
   if (!item) {
     return undefined
   }
-  const pluginId = Schema.decodeUnknownResult(Schema.String)(
-    getLinkViewItemMetadata(item).source.pluginId
-  )
-  return Result.isSuccess(pluginId) ? pluginId.success : undefined
+  const pluginId = text.decode(getLinkViewItemMetadata(item).source.pluginId)
+  return pluginId.ok ? pluginId.success : undefined
 }
 
 // Direct Media items are the playable URL itself: re-extraction would probe

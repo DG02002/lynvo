@@ -40,6 +40,11 @@
       "types": "./dist/wide-event.d.ts",
       "import": "./dist/wide-event.js",
       "default": "./dist/wide-event.js"
+    },
+    "./decoder": {
+      "types": "./dist/decoder.d.ts",
+      "import": "./dist/decoder.js",
+      "default": "./dist/decoder.js"
     }
   },
   "publishConfig": {

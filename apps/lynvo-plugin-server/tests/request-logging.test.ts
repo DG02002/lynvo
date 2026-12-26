@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { pluginServerRequestLogging } from "../src/request-logging"
 import type { PluginServerRequestLoggingEnvironment } from "../src/request-logging"
 afterEach(() => vi.restoreAllMocks())
-const environment: LynvoPluginServerBindings = {
+const environment: Env = {
+  ...env,
   ENVIRONMENT: "production",
   SERVICE_VERSION: "0.1.0",
   COMMIT_HASH: "unknown",
@@ -15,9 +16,6 @@ const environment: LynvoPluginServerBindings = {
     tag: "",
     timestamp: "2026-08-18T00:00:00.000Z",
   },
-  PUBLIC_ASSET_ORIGIN: "http://localhost:5173/lynvo-plugin-server-assets",
-  PLUGIN_SERVER_AUTH_KEY: "test-api-key",
-  LYNVO_PLUGIN_SERVER_USAGE_LIMITER: env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER,
 }
 
 describe("Plugin Server request logging", () => {

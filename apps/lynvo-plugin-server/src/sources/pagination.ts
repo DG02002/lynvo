@@ -9,17 +9,18 @@ export interface UpstreamPage<Page> {
   readonly nextToken?: string
 }
 
-export interface PaginateUpstreamOptions {
+export interface PaginateUpstreamOptions<Node> {
   readonly sourceName: string
   readonly initialToken?: string
   readonly startedAtMs?: number
   readonly now?: () => number
+  readonly onFirstPages?: (nodes: ReadonlyArray<Node>) => void
 }
 
 export const paginateUpstream = async <Page, Node>(
   fetchPage: (token: string) => Promise<UpstreamPage<Page>>,
   toNodes: (page: Page) => ReadonlyArray<Node>,
-  options: PaginateUpstreamOptions
+  options: PaginateUpstreamOptions<Node>
 ): Promise<Array<Node>> => {
   const nodes: Array<Node> = []
   const seenTokens = new Set<string>()
@@ -46,6 +47,7 @@ export const paginateUpstream = async <Page, Node>(
       throw new Error(`${options.sourceName} returned too many nodes.`)
     }
     if (result.nextToken) {
+      options.onFirstPages?.([...nodes])
       await visitPage(result.nextToken, pageCount + 1)
     }
   }

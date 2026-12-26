@@ -1,8 +1,8 @@
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Link } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import { docsCatalog } from "./docs-catalog"

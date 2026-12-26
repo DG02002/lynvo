@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { numeric, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { LinkMetadata, MetaData } from "./types"
 
@@ -10,10 +10,8 @@ export const getMetadataPluginServerId = (
   }
 
   if ("source" in metadata) {
-    const pluginServerId = Schema.decodeUnknownResult(Schema.String)(
-      metadata.source.pluginServerId
-    )
-    return Result.isSuccess(pluginServerId) ? pluginServerId.success : undefined
+    const pluginServerId = text.decode(metadata.source.pluginServerId)
+    return pluginServerId.ok ? pluginServerId.success : undefined
   }
 
   return metadata.pluginServerId
@@ -44,16 +42,16 @@ const getSourceString = (
   source: LinkMetadata["source"] | undefined,
   key: string
 ) => {
-  const result = Schema.decodeUnknownResult(Schema.String)(source?.[key])
-  return Result.isSuccess(result) ? result.success : undefined
+  const result = text.decode(source?.[key])
+  return result.ok ? result.success : undefined
 }
 
 const getSourceNumber = (
   source: LinkMetadata["source"] | undefined,
   key: string
 ) => {
-  const result = Schema.decodeUnknownResult(Schema.Number)(source?.[key])
-  return Result.isSuccess(result) ? result.success : undefined
+  const result = numeric.decode(source?.[key])
+  return result.ok ? result.success : undefined
 }
 
 const getRangeRequest = (source: LinkMetadata["source"] | undefined) => {

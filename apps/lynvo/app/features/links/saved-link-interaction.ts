@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { list, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 
@@ -140,7 +140,7 @@ export interface PluginDomainIdentity {
 
 const PLUGIN_DOMAIN_SUGGESTION_DISMISSALS_STORAGE_KEY =
   "lynvo:plugin-domain-suggestion-dismissals"
-const pluginDomainSuggestionDismissalsSchema = Schema.Array(Schema.String)
+const pluginDomainSuggestionDismissalsSchema = list(text)
 
 const getPluginDomainSuggestionKey = (
   suggestion: PluginDomainIdentity
@@ -159,10 +159,10 @@ const readDismissedPluginDomainSuggestions = (): Set<string> => {
     if (!stored) {
       return new Set()
     }
-    const parsed = Schema.decodeUnknownResult(
-      pluginDomainSuggestionDismissalsSchema
-    )(JSON.parse(stored))
-    return Result.isFailure(parsed) ? new Set() : new Set(parsed.success)
+    const parsed = pluginDomainSuggestionDismissalsSchema.decode(
+      JSON.parse(stored)
+    )
+    return !parsed.ok ? new Set() : new Set(parsed.success)
   } catch {
     // SAFETY: Private browsing and server rendering can make sessionStorage
     // unavailable; an in-memory offer remains safe in those environments.

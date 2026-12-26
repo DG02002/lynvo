@@ -5,8 +5,8 @@ import {
   SupportChannelLinks,
   TelegramSupportLink,
 } from "~/components/support-channel-links"
-import { useViewTransition } from "~/lib/client-profile"
 import { policyPaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 
 const TMDB_API_TERMS_URL = "https://www.themoviedb.org/api-terms-of-use"
 

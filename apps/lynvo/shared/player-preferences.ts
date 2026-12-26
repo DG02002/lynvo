@@ -1,0 +1,15 @@
+import {
+  choices,
+  optional,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+
+export const playerIdSchema = choices(["just", "vlc", "mpv", "mx"])
+
+export const playerPreferencesSchema = struct({
+  rangeSupportedPlayerId: optional(playerIdSchema),
+  rangeUnsupportedPlayerId: optional(playerIdSchema),
+})
+
+export type PlayerId = typeof playerIdSchema.Type
+export type PlayerPreferences = typeof playerPreferencesSchema.Type

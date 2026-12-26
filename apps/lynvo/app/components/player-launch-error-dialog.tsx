@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { struct, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useEffect, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
@@ -6,9 +6,9 @@ import { PluginIcon } from "~/components/plugin-icon"
 import { PLAYER_LAUNCH_ERROR_EVENT } from "~/lib/player-launch-events"
 import type { PlayerLaunchErrorDetail } from "~/lib/player-launch-events"
 
-const playerLaunchErrorDetailSchema = Schema.Struct({
-  playerName: Schema.String,
-  playerIconUrl: Schema.String,
+const playerLaunchErrorDetailSchema = struct({
+  playerName: text,
+  playerIconUrl: text,
 })
 
 export function PlayerLaunchErrorDialog() {
@@ -18,10 +18,8 @@ export function PlayerLaunchErrorDialog() {
   useEffect(() => {
     const handleLaunchError = (event: Event) => {
       if ("detail" in event) {
-        const detail = Schema.decodeUnknownResult(
-          playerLaunchErrorDetailSchema
-        )(event.detail)
-        if (Result.isFailure(detail)) {
+        const detail = playerLaunchErrorDetailSchema.decode(event.detail)
+        if (!detail.ok) {
           return
         }
         setError(detail.success)

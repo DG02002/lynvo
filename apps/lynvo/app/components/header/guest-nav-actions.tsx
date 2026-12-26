@@ -2,8 +2,8 @@ import { Link } from "react-router"
 
 import { buttonVariants } from "~/components/ui/button"
 import { authCopy } from "~/features/auth/auth.copy"
-import { useViewTransition } from "~/lib/client-profile"
 import { authPaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 export const GuestNavActions = () => {

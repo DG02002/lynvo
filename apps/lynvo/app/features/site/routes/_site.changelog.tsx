@@ -1,7 +1,7 @@
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
+import { choices } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { ChevronRightIcon, Share08Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Result, Schema } from "effect"
 import { Fragment, useState } from "react"
 import { data, Link, useParams, useSearchParams } from "react-router"
 
@@ -72,7 +72,7 @@ const changelogAreaTones = {
   Changelog: "neutral",
 } satisfies Record<ChangelogUpdateItem["area"], ChangelogAreaTone>
 
-const changelogTabSchema = Schema.Literals(["all", "general", "plugin-server"])
+const changelogTabSchema = choices(["all", "general", "plugin-server"])
 
 const INITIAL_ENTRY_COUNT = 5
 const ENTRY_BATCH_SIZE = 5
@@ -774,8 +774,8 @@ export default function Changelog() {
   const selectedTab = getSelectedTab(searchParams.get("type"))
 
   const handleTabChange = (value: string | number) => {
-    const nextTab = Schema.decodeUnknownResult(changelogTabSchema)(value)
-    if (Result.isSuccess(nextTab)) {
+    const nextTab = changelogTabSchema.decode(value)
+    if (nextTab.ok) {
       setSearchParams(
         nextTab.success === "all" ? {} : { type: nextTab.success }
       )

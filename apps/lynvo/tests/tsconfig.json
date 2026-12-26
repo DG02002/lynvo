@@ -2,13 +2,13 @@
   "extends": "../tsconfig.cloudflare.json",
   "compilerOptions": {
     "composite": false,
-    "types": ["node", "vite/client", "vitest/globals", "mdx"]
+    "types": [
+      "../.cloudflare/types/index.d.ts",
+      "@cloudflare/vitest-plugin/types",
+      "vite/client",
+      "node",
+      "mdx"
+    ]
   },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    "../.react-router/types/**/*",
-    "../worker-configuration.d.ts",
-    "../app/**/*.d.ts"
-  ]
+  "include": ["**/*.ts", "**/*.tsx", "../app/**/*.d.ts", "../shared/**/*.d.ts"]
 }

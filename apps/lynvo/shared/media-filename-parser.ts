@@ -4,6 +4,26 @@ import {
   MEDIA_YEAR_MIN,
 } from "./constants"
 
+export interface MediaClassificationCandidate {
+  readonly kind:
+    | "movie"
+    | "episode"
+    | "episode-range"
+    | "season"
+    | "unknown"
+    | "ambiguous"
+  readonly originalFilename: string
+  readonly rawText: string
+  readonly title?: string
+  readonly normalizedTitle?: string
+  readonly year?: number
+  readonly seasonNumber?: number
+  readonly episodeNumber?: number
+  readonly episodeEnd?: number
+  readonly episodeTitle?: string
+  readonly confidence: "high" | "medium" | "low"
+}
+
 const MEDIA_EXTENSION_PATTERN =
   /\.(?:3g2|avi|flac|flv|iso|m2ts|m4v|mkv|mov|mp4|mpeg|mpg|ts|webm|wmv)$/i
 const NON_MEDIA_EXTENSION_PATTERN =

@@ -54,11 +54,16 @@ export interface BhadooGoogleDriveListResponse {
   error?: { code?: number; message?: string }
 }
 
-type BhadooRequester = (
-  endpoint: URL,
-  contentType: string,
-  body: string
-) => Promise<Response>
+type BhadooDialect = "json" | "envelope"
+
+interface BhadooPost {
+  readonly endpoint: URL
+  readonly contentType: string
+  readonly body: string
+  readonly signal?: AbortSignal
+}
+
+type BhadooRequester = (post: BhadooPost) => Promise<Response>
 
 interface BhadooPageRequestOptions {
   readonly endpointUrl: URL
@@ -66,6 +71,7 @@ interface BhadooPageRequestOptions {
   readonly requestPage: BhadooRequester
   readonly pageToken: string
   readonly pageIndex: number
+  readonly isSignedIn: boolean
 }
 
 interface BhadooPageRequestBody {
@@ -92,6 +98,7 @@ interface BhadooPaginationOptions extends SourceRequestContext {
   readonly fallbackId?: string
   readonly requestPage: BhadooRequester
   readonly folderUrl: URL
+  readonly isSignedIn: boolean
 }
 
 interface BhadooFileResponseOptions {
@@ -411,7 +418,14 @@ const loginToBhadoo = async (
 }
 
 const sessions = new Map<string, { cookie: string; until: number }>()
-const formOrigins = new Map<string, number>()
+const dialects = new Map<string, { dialect: BhadooDialect; until: number }>()
+const DIALECT_HEAD_START_MS = 300
+
+const delay = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
 const remember = <T>(cache: Map<string, T>, key: string, value: T) => {
   if (cache.size >= 128) {
     const oldest = cache.keys().next().value
@@ -434,6 +448,12 @@ const activeCookie = (key: string | undefined) => {
   return cached && cached.until > Date.now() ? cached.cookie : undefined
 }
 
+const anySignal = (
+  first: AbortSignal | undefined,
+  second: AbortSignal | undefined
+): AbortSignal | undefined =>
+  first && second ? AbortSignal.any([first, second]) : (first ?? second)
+
 const createBhadooRequester = (
   origin: string,
   credentials: HttpBasicAuth | undefined,
@@ -448,7 +468,7 @@ const createBhadooRequester = (
       }
     : {}
   const keyPromise = credentials && sessionKey(origin, credentials)
-  return async (endpoint, contentType, body) => {
+  return async ({ endpoint, contentType, body, signal }) => {
     const key = await keyPromise
     let session = activeCookie(key)
     const send = () =>
@@ -464,6 +484,7 @@ const createBhadooRequester = (
         },
         {
           ...context,
+          signal: anySignal(context.signal, signal),
           requestReplaySafe: true,
           ...(contentType === "application/json"
             ? { retry: { maxRetries: 0, delayMs: 0 } }
@@ -561,51 +582,85 @@ const createBhadooFolderTarget = (folderUrl: URL): BhadooFolderTarget => {
   return { endpointUrl, fallbackId }
 }
 
-// Bhadoo encodes read-only listing operations in POST bodies, so bounded retries are safe.
-const requestBhadooPage = async ({
-  endpointUrl,
-  fallbackId,
-  requestPage,
-  pageToken,
-  pageIndex,
-}: BhadooPageRequestOptions): Promise<BhadooGoogleDriveListResponse> => {
-  const { origin } = endpointUrl
-  const jsonResponse =
-    (formOrigins.get(origin) ?? 0) > Date.now()
-      ? undefined
-      : await requestPage(
-          endpointUrl,
-          "application/json",
-          JSON.stringify(
-            createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
-          )
-        )
-  if (jsonResponse?.ok) {
-    return readListing(await readBoundedUpstreamJson(jsonResponse))
-  }
-  if (jsonResponse) {
-    await cancelUpstreamResponseBody(jsonResponse)
-  }
+class DialectError extends Error {}
 
-  // HACK: Deployed Bhadoo indexes can require this reverse-envelope POST.
-  // Keep this active protocol until those deployments are retired.
-  const reverseEnvelopeResponse = await requestPage(
-    endpointUrl,
-    "application/x-www-form-urlencoded; charset=UTF-8",
-    createBhadooPageFormBody(fallbackId, pageToken, pageIndex)
-  )
-  if (!reverseEnvelopeResponse.ok) {
-    formOrigins.delete(origin)
-    await cancelUpstreamResponseBody(reverseEnvelopeResponse)
-    throw new Error(
-      `Bhadoo Index upstream request failed (JSON ${jsonResponse?.status ?? "skipped"}; reverse envelope ${reverseEnvelopeResponse.status}).`
+const requestDialect = async (
+  dialect: BhadooDialect,
+  options: BhadooPageRequestOptions,
+  signal: AbortSignal
+): Promise<BhadooGoogleDriveListResponse> => {
+  const { endpointUrl, fallbackId, requestPage, pageToken, pageIndex } = options
+  const response = await requestPage({
+    endpoint: endpointUrl,
+    signal,
+    ...(dialect === "json"
+      ? {
+          contentType: "application/json",
+          body: JSON.stringify(
+            createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
+          ),
+        }
+      : {
+          contentType: "application/x-www-form-urlencoded; charset=UTF-8",
+          body: createBhadooPageFormBody(fallbackId, pageToken, pageIndex),
+        }),
+  })
+  if (!response.ok) {
+    await cancelUpstreamResponseBody(response)
+    throw new DialectError(
+      `Bhadoo Index upstream request failed (${dialect} ${response.status}).`
     )
   }
-  const page = decodeBhadooReverseEnvelope(
-    await readBoundedUpstreamText(reverseEnvelopeResponse)
-  )
-  remember(formOrigins, origin, Date.now() + 300_000)
-  return page
+  return dialect === "json"
+    ? readListing(await readBoundedUpstreamJson(response))
+    : decodeBhadooReverseEnvelope(await readBoundedUpstreamText(response))
+}
+
+const requestBhadooPage = async (
+  options: BhadooPageRequestOptions
+): Promise<BhadooGoogleDriveListResponse> => {
+  const { origin } = options.endpointUrl
+  const known = dialects.get(origin)
+  const first = known && known.until > Date.now() ? known.dialect : "json"
+  const second = first === "json" ? "envelope" : "json"
+  const race = new AbortController()
+  const settled = Promise.withResolvers<"failed">()
+  const run = async (dialect: BhadooDialect) => {
+    const page = await requestDialect(dialect, options, race.signal)
+    remember(dialects, origin, { dialect, until: Date.now() + 300_000 })
+    return page
+  }
+  const runFirst = async () => {
+    try {
+      return await run(first)
+    } catch (error) {
+      if (
+        error instanceof ProtocolError ||
+        (options.isSignedIn && !(error instanceof DialectError))
+      ) {
+        race.abort(error)
+      }
+      settled.resolve("failed")
+      throw error
+    }
+  }
+  const runSecond = async () => {
+    const wait = options.isSignedIn
+      ? settled.promise
+      : Promise.race([settled.promise, delay(DIALECT_HEAD_START_MS)])
+    await wait
+    race.signal.throwIfAborted()
+    return await run(second)
+  }
+  try {
+    return await Promise.any([runFirst(), runSecond()])
+  } catch (error) {
+    dialects.delete(origin)
+    throw error instanceof AggregateError ? error.errors[1] : error
+  } finally {
+    race.abort()
+    settled.resolve("failed")
+  }
 }
 
 // This POST retrieves a listed item and does not mutate the index.
@@ -614,11 +669,11 @@ const requestBhadooFallbackItem = async ({
   fallbackId,
   requestPage,
 }: BhadooFallbackItemRequestOptions): Promise<BhadooGoogleDriveItem> => {
-  const response = await requestPage(
-    endpointUrl,
-    "application/json",
-    JSON.stringify({ id: fallbackId })
-  )
+  const response = await requestPage({
+    endpoint: endpointUrl,
+    contentType: "application/json",
+    body: JSON.stringify({ id: fallbackId }),
+  })
   if (!response.ok) {
     await cancelUpstreamResponseBody(response)
     throw new Error(`Bhadoo fallback item request failed (${response.status}).`)
@@ -651,6 +706,8 @@ const fetchBhadooNodes = async ({
   requestPage,
   folderUrl,
   startedAtMs,
+  isSignedIn,
+  onFirstPages,
 }: BhadooPaginationOptions): Promise<Array<MediaNode>> => {
   let nextPageIndex = 0
   const fetchPage = async (
@@ -662,6 +719,7 @@ const fetchBhadooNodes = async ({
       requestPage,
       pageToken,
       pageIndex: nextPageIndex,
+      isSignedIn,
     })
     if (result.error) {
       throw new Error(
@@ -684,6 +742,7 @@ const fetchBhadooNodes = async ({
     {
       sourceName: "Bhadoo Index",
       startedAtMs,
+      onFirstPages,
     }
   )
 }
@@ -756,6 +815,8 @@ export const extractBhadooGoogleDriveIndex = async ({
     requestPage,
     folderUrl,
     startedAtMs: sourceRequestContext.startedAtMs,
+    onFirstPages: sourceRequestContext.onFirstPages,
+    isSignedIn: request.basicAuth !== undefined,
   })
 
   return {

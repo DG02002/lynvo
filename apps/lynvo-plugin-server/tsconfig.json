@@ -7,7 +7,7 @@
     "types": [
       "vite/client",
       "@cloudflare/vitest-plugin/types",
-      "./worker-configuration.d.ts"
+      "./.cloudflare/types/index.d.ts"
     ],
     "strict": true,
     "noUnusedLocals": true,
@@ -23,7 +23,6 @@
     "src",
     "tests",
     "vitest.config.ts",
-    "worker-configuration.d.ts",
-    ".cloudflare/types"
+    "cloudflare.config.ts"
   ]
 }

@@ -1,12 +1,16 @@
-import { Result, Schema } from "effect"
+import {
+  numeric,
+  optional,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { NavigationType } from "react-router"
 
 const BROWSER_HISTORY_OFFSET_KEY = "__lynvoHistoryOffset"
 
-const browserHistoryStateSchema = Schema.Struct({
-  idx: Schema.optional(Schema.Number),
-  [BROWSER_HISTORY_OFFSET_KEY]: Schema.optional(Schema.Number),
+const browserHistoryStateSchema = struct({
+  idx: optional(numeric),
+  [BROWSER_HISTORY_OFFSET_KEY]: optional(numeric),
 })
 
 interface FolderHistoryEntry {
@@ -33,10 +37,8 @@ const getBrowserHistoryState = () => {
   }
   // `idx` is React Router's browser-history position; this is best-effort
   // metadata that may need revisiting if that implementation changes.
-  const state = Schema.decodeUnknownResult(browserHistoryStateSchema)(
-    window.history.state
-  )
-  return Result.isFailure(state) ? undefined : state.success
+  const state = browserHistoryStateSchema.decode(window.history.state)
+  return !state.ok ? undefined : state.success
 }
 
 const syncBrowserHistoryOffset = () => {

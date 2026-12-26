@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { data, redirect } from "react-router"
 
 import { docsCatalog } from "./docs-catalog"
@@ -29,8 +29,8 @@ const getDocumentationPageKey = (
 
 const getRawContent = (path: string) => {
   const rawContent = rawContentModules[path]
-  const content = Schema.decodeUnknownResult(Schema.String)(rawContent)
-  if (Result.isFailure(content)) {
+  const content = text.decode(rawContent)
+  if (!content.ok) {
     const contentKind = Object.prototype.toString.call(rawContent)
     throw new Error(
       `Documentation source could not be read: ${path} [${contentKind}]`

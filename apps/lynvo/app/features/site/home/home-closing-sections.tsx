@@ -9,9 +9,9 @@ import {
   FREE_PLAN,
   formatPlanCount,
 } from "~/features/site/pricing/pricing-content"
-import { useViewTransition } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { authPaths, savePaths, sitePaths } from "~/lib/paths"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import { HOME_SECTION_PY_CLASS } from "./home-sections"

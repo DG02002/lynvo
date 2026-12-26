@@ -6,7 +6,7 @@ import {
 import type { MiddlewareHandler } from "hono"
 
 export interface PluginServerRequestLoggingEnvironment {
-  readonly Bindings: LynvoPluginServerBindings
+  readonly Bindings: Env
 }
 
 const safeCorrelationId = (value: string | undefined) =>

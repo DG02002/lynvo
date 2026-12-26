@@ -35,10 +35,6 @@ export default defineConfig(({ mode }) => {
         PLUGIN_SERVER_DISPLAY_NAME: bindings.text(""),
         PLUGIN_SERVER_AUTH_KEY: bindings.secret(),
         TMDB_API_READ_ACCESS_TOKEN: bindings.secret(),
-        LYNVO_PLUGIN_SERVER_USAGE_LIMITER: bindings.durableObject({
-          worker: name,
-          exportName: "LynvoPluginServerUsageLimiter",
-        }),
         CF_VERSION_METADATA: bindings.versionMetadata(),
       },
       exports: {

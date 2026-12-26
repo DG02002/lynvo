@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { literal, struct } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useLocation, useMatches } from "react-router"
 
 export const PRODUCTION_ORIGIN = "https://lynvo.dg02002.workers.dev"
@@ -21,14 +21,14 @@ const PUBLIC_EXACT_PATHS = new Set([
 
 export const PUBLIC_SITEMAP_PATHS = [...PUBLIC_EXACT_PATHS]
 
-const changelogPostDataSchema = Schema.Struct({
-  changelogPostExists: Schema.Literal(true),
+const changelogPostDataSchema = struct({
+  changelogPostExists: literal(true),
 })
 
 export const hasValidChangelogPostMatch = (
   matches: ReadonlyArray<{ readonly loaderData: unknown }>
 ) =>
-  matches.some((match) => Schema.is(changelogPostDataSchema)(match.loaderData))
+  matches.some((match) => changelogPostDataSchema.decode(match.loaderData).ok)
 
 const normalizePathname = (pathname: string) => {
   if (pathname === "/") {

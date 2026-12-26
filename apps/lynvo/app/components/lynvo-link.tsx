@@ -1,6 +1,6 @@
 import { Link } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
+import { useViewTransition } from "~/lib/use-client-profile"
 
 type LynvoLinkProps = {
   className?: string

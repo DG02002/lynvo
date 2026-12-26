@@ -1,11 +1,11 @@
 import { runInDurableObject } from "cloudflare:test"
-import { env, exports } from "cloudflare:workers"
+import { exports } from "cloudflare:workers"
 import { expect, it } from "vitest"
 
 import { USAGE_RESERVATION_SETTLEMENT_GRACE_MS } from "../src/constants"
 
 it("gives delayed alarms a full settlement window and deletes settled rows", async () => {
-  const stub = env.LYNVO_PLUGIN_SERVER_USAGE_LIMITER.getByName("delayed-alarm")
+  const stub = exports.LynvoPluginServerUsageLimiter.getByName("delayed-alarm")
   const reservation = await stub.reserve()
   const id = reservation.reservationId
   if (!id) {

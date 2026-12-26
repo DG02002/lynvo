@@ -7,6 +7,7 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   ExtractRequest,
+  MediaNode,
   PluginServerRuntimeExtractOptions,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import {
@@ -31,7 +32,7 @@ import {
   settleUsage,
 } from "./usage-limiter"
 
-const buildManifest = (env: LynvoPluginServerBindings) => {
+const buildManifest = (env: Env) => {
   const isDevelopmentEnvironment = env.ENVIRONMENT === "development"
   const docsSeedProxyFixtureFlag: string | undefined =
     env.DOCS_SEED_PROXY_FIXTURE
@@ -44,11 +45,8 @@ const buildManifest = (env: LynvoPluginServerBindings) => {
   })
 }
 
-const manifests = new WeakMap<
-  LynvoPluginServerBindings,
-  ReturnType<typeof buildManifest>
->()
-const manifestFor = (env: LynvoPluginServerBindings) => {
+const manifests = new WeakMap<Env, ReturnType<typeof buildManifest>>()
+const manifestFor = (env: Env) => {
   const cached = manifests.get(env)
   if (cached) {
     return cached
@@ -58,11 +56,12 @@ const manifestFor = (env: LynvoPluginServerBindings) => {
   return manifest
 }
 
-const extract = async ({
-  request,
-  target,
-  env,
-}: PluginServerRuntimeExtractOptions<LynvoPluginServerBindings>) => {
+type ShareFirstPages = (nodes: ReadonlyArray<MediaNode>) => Promise<void>
+
+const extract = async (
+  { request, target, env }: PluginServerRuntimeExtractOptions<Env>,
+  shareFirstPages?: ShareFirstPages
+) => {
   enrichEvent({
     inputKind: request.input.kind,
     targetKind: target.kind,
@@ -70,10 +69,15 @@ const extract = async ({
       target.kind === "url" ? URL.parse(target.url)?.hostname : undefined,
   })
   const controller = new AbortController()
-  const pending = reserveUsage(env)
+  const pending = reserveUsage()
   const extraction = extractWithLynvoPlugin(request, target, {
     publicAssetOrigin: env.PUBLIC_ASSET_ORIGIN,
     signal: controller.signal,
+    onFirstPages:
+      shareFirstPages &&
+      ((nodes) => {
+        shareFirstPages(nodes).catch(() => controller.signal.aborted)
+      }),
   }).then(
     (result) => ({ result }),
     (error: unknown) => ({ error })
@@ -104,19 +108,19 @@ const extract = async ({
     })
     return result
   } finally {
-    waitUntil(settleUsage(env, succeeded, reservation.reservationId))
+    waitUntil(settleUsage(succeeded, reservation.reservationId))
   }
 }
 
-const runtime = createPluginServerRuntime<LynvoPluginServerBindings>({
+const runtime = createPluginServerRuntime<Env>({
   manifest: ({ env }) => manifestFor(env),
   auth: {
     validate: ({ request, env }) =>
       validateBearerCredential(request, env.PLUGIN_SERVER_AUTH_KEY),
   },
-  usage: ({ env }) => readUsage(env),
+  usage: readUsage,
   discover: ({ targetUrl }) => discoverLynvoPlugin(targetUrl),
-  extract,
+  extract: (options) => extract(options),
   onExtractResult: ({ result }) => {
     if ("error" in result) {
       enrichEvent({ errorCode: result.error.code })
@@ -146,7 +150,7 @@ app.notFound(() =>
 
 export { ArtworkCache } from "./artwork-cache"
 export { LynvoPluginServerUsageLimiter }
-export default class ManagedPluginServer extends WorkerEntrypoint<LynvoPluginServerBindings> {
+export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
     return app.fetch(request, this.env, this.ctx)
   }
@@ -156,7 +160,7 @@ export default class ManagedPluginServer extends WorkerEntrypoint<LynvoPluginSer
   discover(targetUrl: string) {
     return discoverLynvoPlugin(targetUrl)
   }
-  extract(request: ExtractRequest) {
+  extract(request: ExtractRequest, shareFirstPages?: ShareFirstPages) {
     return withWideEvent(
       {
         event: "rpc.call",
@@ -167,11 +171,10 @@ export default class ManagedPluginServer extends WorkerEntrypoint<LynvoPluginSer
       0.1,
       async () => {
         try {
-          return await extract({
-            request,
-            target: getExtractTarget(request),
-            env: this.env,
-          })
+          return await extract(
+            { request, target: getExtractTarget(request), env: this.env },
+            shareFirstPages
+          )
         } catch (error) {
           const failure =
             error instanceof ProtocolError

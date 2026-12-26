@@ -1,4 +1,11 @@
-import { Result, Schema } from "effect"
+import {
+  flag,
+  list,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useCallback, useState } from "react"
 
 import { requestNoStoreSameOriginWithSessionIdentity } from "~/lib/api/client"
@@ -18,16 +25,16 @@ declare global {
   }
 }
 
-const remoteSessionContractSchema = Schema.Struct({
-  id: Schema.String,
-  deviceName: Schema.String,
-  lastActiveAt: Schema.Number,
-  receiverId: Schema.optional(Schema.String),
-  createdAt: Schema.optional(Schema.Number),
-  isCurrent: Schema.optional(Schema.Boolean),
+const remoteSessionContractSchema = struct({
+  id: text,
+  deviceName: text,
+  lastActiveAt: numeric,
+  receiverId: optional(text),
+  createdAt: optional(numeric),
+  isCurrent: optional(flag),
 })
-const remoteSessionsResponseSchema = Schema.Struct({
-  receivers: Schema.Array(remoteSessionContractSchema),
+const remoteSessionsResponseSchema = struct({
+  receivers: list(remoteSessionContractSchema),
 })
 
 export const loadRemoteSessions = async (
@@ -40,10 +47,8 @@ export const loadRemoteSessions = async (
     if (!response.ok) {
       throw new Error("Remote receiver presence is unavailable")
     }
-    const payload = Schema.decodeUnknownResult(remoteSessionsResponseSchema)(
-      await response.json()
-    )
-    if (Result.isFailure(payload)) {
+    const payload = remoteSessionsResponseSchema.decode(await response.json())
+    if (!payload.ok) {
       throw new Error("Remote receiver presence is invalid")
     }
     return payload.success.receivers.filter(

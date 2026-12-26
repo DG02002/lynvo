@@ -4,7 +4,7 @@ import { Link } from "react-router"
 
 import { RemotePlayButton } from "~/components/remote-play-button"
 import { buttonVariants } from "~/components/ui/button"
-import { useViewTransition } from "~/lib/client-profile"
+import { useViewTransition } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import { UserMenu } from "./user-menu"
