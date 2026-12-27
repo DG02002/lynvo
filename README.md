@@ -27,7 +27,7 @@ understand the problem Lynvo solves.
 
 ## Contributing
 
-Use Node 26.15.1 and pnpm 12.30.1. Run `pnpm install`, then follow the
+Use Node 26.15.1 and pnpm 12.31.0. Run `pnpm install`, then follow the
 [local verification guide](docs/internals/development.md#quality-gates).
 
 Building from source or thinking about a contribution? Read
