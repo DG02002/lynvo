@@ -64,7 +64,7 @@ declare global {
     description: string
     contentType: "Tutorial" | "How-to" | "Reference" | "Conceptual"
     Content: LazyExoticComponent<DocumentationMdxModule["default"]>
-    preloadContent: () => void
+    loadContent: () => Promise<DocumentationMdxModule>
   }
 
   interface DocumentationHeading {

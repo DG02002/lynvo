@@ -28,8 +28,10 @@ export const loadDocsPage = async (
   if (!page || !loadDetails) {
     return undefined
   }
-  page.preloadContent()
-  const { headings, lastModified } = await loadDetails()
+  const [{ headings, lastModified }] = await Promise.all([
+    loadDetails(),
+    page.loadContent(),
+  ])
   return {
     slug,
     title: page.title,

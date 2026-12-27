@@ -6,15 +6,12 @@ import {
   PluginIcon,
   PluginServerAvatar,
 } from "~/components/plugin-icon"
-import { useAsyncResource } from "~/hooks/use-async-resource"
 import { DIRECT_MEDIA_ICON } from "~/lib/plugin-icons"
+import { useResource } from "~/lib/resource"
 import { clampPercentage } from "~/lib/usage/usage-read"
-import { readUsageSnapshot } from "~/lib/usage/usage-read-adapters"
-import { useDailyTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
-import type { LynvoPlugin } from "./plugin-settings-data"
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { usageResource } from "./settings-data"
 import {
   SectionHeading,
   SettingsLoadingBars,
@@ -183,29 +180,8 @@ const UsageLoadError = ({
   </SettingsList>
 )
 
-export const UsageSettings = ({
-  lynvoPlugins,
-  userId,
-}: {
-  lynvoPlugins: ReadonlyArray<LynvoPlugin>
-  userId?: string
-}) => {
-  const timeBucket = useDailyTimeBucket()
-  const pluginCacheKey = lynvoPlugins.map((plugin) => plugin.id).join(",")
-  const {
-    data: snapshot,
-    error,
-    isLoading,
-    retry,
-  } = useAsyncResource(
-    () => readUsageSnapshot({ lynvoPlugins }),
-    [timeBucket, pluginCacheKey],
-    {
-      cacheKey: userId
-        ? getSettingsDataCacheKey("usage", userId, pluginCacheKey)
-        : undefined,
-    }
-  )
+export const UsageSettings = () => {
+  const { data: snapshot, error, isLoading } = useResource(usageResource)
 
   if (!snapshot) {
     return (
@@ -214,7 +190,7 @@ export const UsageSettings = ({
           <UsageLoadError
             error={error}
             isRetrying={isLoading}
-            onRetry={() => void retry()}
+            onRetry={() => void usageResource.retry()}
           />
         ) : (
           <UsageLoading />
@@ -353,7 +329,7 @@ export const UsageSettings = ({
         <UsageLoadError
           error={error}
           isRetrying={isLoading}
-          onRetry={() => void retry()}
+          onRetry={() => void usageResource.retry()}
         />
       )}
     </div>

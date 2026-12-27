@@ -8,6 +8,7 @@ const LINK_BASE = "https://lynvo.invalid"
 export interface LinkProps extends Omit<ComponentPropsWithRef<"a">, "href"> {
   readonly to: string
   readonly replace?: boolean
+  readonly preload?: "intent" | "viewport"
 }
 
 export const Link = ({ to, children, ...props }: LinkProps) => {

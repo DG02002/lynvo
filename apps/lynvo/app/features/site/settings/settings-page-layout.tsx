@@ -14,6 +14,7 @@ import { Outlet } from "@tanstack/react-router"
 
 import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
 
 const settingsTabs = [
@@ -50,6 +51,7 @@ const SettingsNavigation = ({ mobile = false }: { mobile?: boolean }) => (
       <Link
         key={item.value}
         to={`/settings/${item.value}`}
+        preload={getLinkPreload()}
         className={cn(
           "flex items-center text-foreground hover:text-foreground aria-[current=page]:bg-muted dark:text-foreground dark:hover:text-foreground",
           mobile

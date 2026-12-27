@@ -3,9 +3,9 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { useAsyncResource } from "~/hooks/use-async-resource"
 import { endSession } from "~/lib/account-session"
 import { client } from "~/lib/api/client"
+import { useResource } from "~/lib/resource"
 import {
   showErrorToast,
   showSuccessToast,
@@ -16,7 +16,7 @@ import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 import { ActiveSessionsView } from "./active-sessions-view"
 import { DeleteAccountDialog } from "./delete-account-dialog"
 import { settingsCopy } from "./settings-copy"
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { sessionsResource } from "./settings-data"
 import {
   SettingsPanel,
   SettingsList,
@@ -39,12 +39,7 @@ export function SecuritySettings({
   showActiveSessions: boolean
   onShowActiveSessionsChange: (showActiveSessions: boolean) => void
 }) {
-  const { data, reload } = useAsyncResource(
-    () => client.settings.listSessions(),
-    [user.id],
-    { cacheKey: getSettingsDataCacheKey("security", user.id) }
-  )
-  const sessions = data ?? []
+  const { data: sessions } = useResource(sessionsResource)
   const [deleteConfirmEmail, setDeleteConfirmEmail] = React.useState("")
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
   const [revokeAllDialogOpen, setRevokeAllDialogOpen] = React.useState(false)
@@ -111,7 +106,7 @@ export function SecuritySettings({
               await client.settings.revokeSession({
                 params: { sessionId },
               })
-              await reload()
+              await sessionsResource.reload()
             } catch (error) {
               showErrorToast({
                 title: "Couldn’t sign out the session",
@@ -159,7 +154,7 @@ export function SecuritySettings({
             />
             <div className="flex items-center gap-1.5 shrink-0 text-foreground">
               <span className="text-sm font-normal tabular-nums">
-                {sessions.length}
+                {sessions?.length}
               </span>
               <HugeiconsIcon icon={ChevronRightIcon} className="size-5" />
             </div>

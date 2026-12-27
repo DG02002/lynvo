@@ -2,7 +2,8 @@ import { getAvifWidths } from "~/lib/avif"
 
 export type ImageUrls = Readonly<Record<string, string>>
 
-const SCREENSHOT_WIDTH = 2940
+export const SCREENSHOT_WIDTH = 2940
+export const SCREENSHOT_HEIGHT = 1654
 
 export const buildAvifSrcSet = (
   copies: ImageUrls,

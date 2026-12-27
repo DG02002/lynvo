@@ -6,6 +6,7 @@ import { Link } from "~/components/app-link"
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
 
 import "~/typeset.css"
@@ -57,8 +58,7 @@ const PageNavigation = ({
 }) => (
   <Link
     to={page.url}
-    onFocus={page.preloadContent}
-    onMouseEnter={page.preloadContent}
+    preload={getLinkPreload()}
     className={`group flex min-w-0 flex-col gap-1 text-sm tracking-tight transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
       direction === "next" ? "items-end text-right" : "items-start"
     }`}

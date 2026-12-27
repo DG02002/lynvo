@@ -1,8 +1,7 @@
-import type { ServerMessage } from "~shared/realtime-messages"
+import type { ServerMessage, SyncOp } from "~shared/realtime-messages"
 
 import { openPlaybackHere } from "~/features/links/playable-link-handoff"
 import { libraryStore, startLibrary } from "~/features/links/use-links"
-import { clearSettingsDataCacheForUser } from "~/features/site/settings/settings-data-cache"
 import { endSession, followSignOutInOtherTabs } from "~/lib/account-session"
 import {
   receivePlayerPreferences,
@@ -14,6 +13,7 @@ import {
   subscribeToServerMessages,
 } from "~/lib/realtime/client"
 import { remotePlay, setRemotePlaybackOpener } from "~/lib/remote-play"
+import { invalidateResources } from "~/lib/resource"
 import { getSessionUser, refreshSession } from "~/lib/session-store"
 import { whenIdle } from "~/lib/when-idle"
 
@@ -32,14 +32,24 @@ const checkSession = async (): Promise<void> => {
   }
 }
 
+const PLUGIN_RESOURCES = ["plugin-servers", "plugin-domains", "usage"]
+const LIBRARY_RESOURCES = ["storage", "usage"]
+
+const getChangedResources = (op: SyncOp): ReadonlyArray<string> => {
+  if (op.kind === "resync") {
+    return [...PLUGIN_RESOURCES, "proxy", "storage"]
+  }
+  if (op.kind !== "settings") {
+    return LIBRARY_RESOURCES
+  }
+  return op.scope === "plugins" ? PLUGIN_RESOURCES : [op.scope]
+}
+
 const followSettingsChanges = (message: ServerMessage): void => {
   if (message.type !== "sync.delta") {
     return
   }
-  const userId = getSessionUser()?.userId
-  if (userId) {
-    clearSettingsDataCacheForUser(userId)
-  }
+  invalidateResources(getChangedResources(message.op))
   if (message.op.kind === "settings" && message.op.scope === "player") {
     void refreshPlayerPreferences().catch(() => undefined)
   }

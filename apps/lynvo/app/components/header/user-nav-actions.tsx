@@ -5,6 +5,7 @@ import { lazy } from "react"
 import { Link } from "~/components/app-link"
 import { LazyWhen } from "~/components/lazy-when"
 import { buttonVariants } from "~/components/ui/button"
+import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
 
 import { UserMenu } from "./user-menu"
@@ -18,6 +19,7 @@ const RemotePlayDialog = lazy(() =>
 const SavedLibraryLink = () => (
   <Link
     to="/save"
+    preload={getLinkPreload()}
     aria-label="Save"
     className={cn(
       buttonVariants({ variant: "ghost" }),

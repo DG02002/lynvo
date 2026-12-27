@@ -18,6 +18,7 @@ export const createAppRouter = ({
     routeTree,
     history,
     defaultPreload: "intent",
+    defaultPreloadDelay: 0,
     defaultViewTransition: hasViewTransitions,
     parseSearch: parseSearchValues,
     stringifySearch: stringifySearchValues,

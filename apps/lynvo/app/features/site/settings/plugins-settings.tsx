@@ -38,6 +38,7 @@ import {
   SettingsDisclosure,
   SettingsDisclosureContent,
   SettingsList,
+  SettingsLoadingBars,
   SettingsRow,
   SectionHeading,
 } from "./settings-layout"
@@ -72,7 +73,6 @@ export function PluginsSettings({
     handleDeletePluginServer,
     handleRefreshPluginServer,
     handleTogglePluginServer,
-    reloadPluginSettings,
   } = usePluginServerSettings()
   const {
     domains,
@@ -82,7 +82,7 @@ export function PluginsSettings({
     domainOperations,
     updateDomainDraft,
     addDomain,
-  } = usePluginDomainSettings({ reloadPluginSettings })
+  } = usePluginDomainSettings()
 
   const domainsByPlugin = React.useMemo(() => {
     return domains.reduce<Record<string, Array<PluginDomain>>>(
@@ -438,7 +438,7 @@ const PluginDomainList = ({
 )
 
 interface CustomPluginServersSectionProps {
-  pluginServers: ReadonlyArray<CustomPluginServer>
+  pluginServers: ReadonlyArray<CustomPluginServer> | undefined
   requestOrigin: string
   isAddPluginServerOpen: boolean
   onAddPluginServerOpenChange: (open: boolean) => void
@@ -596,7 +596,12 @@ const CustomPluginServersSection = ({
           </FormDialogContent>
         </Dialog>
       </div>
-      {pluginServers.length > 0 && (
+      {pluginServers === undefined && (
+        <SettingsRow role="status" aria-label="Loading servers">
+          <SettingsLoadingBars className="w-full" titleWidth="sm" />
+        </SettingsRow>
+      )}
+      {pluginServers !== undefined && pluginServers.length > 0 && (
         <CustomPluginServerTable
           pluginServers={pluginServers}
           requestOrigin={requestOrigin}

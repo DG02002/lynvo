@@ -19,7 +19,7 @@ const getNavigationLinkStateClassName = (isCurrentPage: boolean) =>
 export type DocsSidebarGroup = {
   readonly group: string
   readonly pages: ReadonlyArray<
-    Pick<DocumentationPage, "slug" | "url" | "navLabel" | "preloadContent">
+    Pick<DocumentationPage, "slug" | "url" | "navLabel">
   >
 }
 
@@ -58,8 +58,6 @@ export const DocsSidebarContents = ({
                     <li key={page.slug}>
                       <Link
                         to={page.url}
-                        onFocus={page.preloadContent}
-                        onMouseEnter={page.preloadContent}
                         aria-current={isCurrentPage ? "page" : undefined}
                         className={cn(
                           "flex items-center gap-2.5 rounded-lg px-3 py-2 no-underline! text-sm leading-5 tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

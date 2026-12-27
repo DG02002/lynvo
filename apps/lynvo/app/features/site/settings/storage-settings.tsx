@@ -12,11 +12,10 @@ import {
   SelectItem,
   SelectValue,
 } from "~/components/ui/select"
-import { useAsyncResource } from "~/hooks/use-async-resource"
+import { useResource } from "~/lib/resource"
 import {
   clearSavedLinksOverHttp,
   previewStorageRetention,
-  readStorageSettings,
   updateStorageRetention,
 } from "~/lib/settings/storage-http"
 import {
@@ -24,10 +23,9 @@ import {
   showSuccessToast,
   showWarningToast,
 } from "~/lib/toast-notifications"
-import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { storageResource } from "./settings-data"
 import {
   SettingsPanel,
   SettingsLoadingBars,
@@ -56,18 +54,9 @@ const formatBytes = (bytes: number) => {
   return `${value.toFixed(digits)} ${units[unitIndex]}`
 }
 
-export function StorageSettings({ userId }: { userId?: string }) {
-  const timeBucket = useMinuteTimeBucket()
+export function StorageSettings() {
   const retentionLabelId = useId()
-  const {
-    data: usage,
-    error,
-    isLoading,
-    reload,
-    retry,
-  } = useAsyncResource(() => readStorageSettings(), [timeBucket], {
-    cacheKey: userId ? getSettingsDataCacheKey("storage", userId) : undefined,
-  })
+  const { data: usage, error, isLoading } = useResource(storageResource)
   const [isUpdatingRetention, setIsUpdatingRetention] = useState(false)
   const [isClearingLinks, setIsClearingLinks] = useState(false)
   const [isClearLinksDialogOpen, setIsClearLinksDialogOpen] = useState(false)
@@ -88,7 +77,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
                   error,
                   "Storage settings couldn’t be loaded just now. Check the connection, then try again."
                 )}
-                onRetry={() => void retry()}
+                onRetry={() => void storageResource.retry()}
               />
             </SettingsRow>
           </SettingsList>
@@ -142,7 +131,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
     setIsUpdatingRetention(true)
     try {
       const result = await updateStorageRetention({ days, deleteExpiredLinks })
-      await reload()
+      await storageResource.reload()
       if (result.deletedLinks > 0) {
         showSuccessToast({
           title: `Deleted ${result.deletedLinks} old saved ${
@@ -176,7 +165,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
     setIsClearingLinks(true)
     try {
       const result = await clearSavedLinksOverHttp()
-      await reload()
+      await storageResource.reload()
       setIsClearLinksDialogOpen(false)
       if (result.deletedLinks > 0) {
         showSuccessToast({
@@ -216,7 +205,7 @@ export function StorageSettings({ userId }: { userId?: string }) {
                   error,
                   "Storage settings couldn’t be refreshed just now. Check the connection, then try again."
                 )}
-                onRetry={() => void retry()}
+                onRetry={() => void storageResource.retry()}
               />
             </SettingsRow>
           </SettingsList>

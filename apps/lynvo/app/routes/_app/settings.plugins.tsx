@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { PluginsSettings } from "~/features/site/settings/plugins-settings"
+import { preloadTabData } from "~/features/site/settings/settings-preload"
 import { SettingsSection } from "~/features/site/settings/settings-section"
 import { LYNVO_PLUGINS } from "~/lib/lynvo-plugins"
 
@@ -16,5 +17,6 @@ const PluginsSettingsRoute = () => {
 }
 
 export const Route = createFileRoute("/_app/settings/plugins")({
+  loader: preloadTabData("plugins"),
   component: PluginsSettingsRoute,
 })

@@ -4,6 +4,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { Button } from "~/components/ui/button"
 import { SecuritySettings } from "~/features/site/settings/security-settings"
+import { preloadTabData } from "~/features/site/settings/settings-preload"
 import {
   getSettingsPath,
   useSettingsUser,
@@ -56,5 +57,6 @@ export const Route = createFileRoute("/_app/settings/security/{-$subview}")({
       throw redirect({ href: "/settings/security", replace: true })
     }
   },
+  loader: preloadTabData("security"),
   component: SecuritySettingsRoute,
 })

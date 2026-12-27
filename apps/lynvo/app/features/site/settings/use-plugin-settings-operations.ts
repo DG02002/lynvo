@@ -17,10 +17,6 @@ export interface PluginSettingsRunInput {
   onFailure?: (message: string) => void
 }
 
-interface UsePluginSettingsOperationsOptions {
-  reloadPluginSettings: () => Promise<void>
-}
-
 const showFailureToast = (message: string) => {
   showErrorToast({ title: message })
 }
@@ -28,9 +24,7 @@ const showFailureToast = (message: string) => {
 const failureMessage = (cause: unknown, fallback: string) =>
   getUserFacingErrorMessage(cause, fallback)
 
-export const usePluginSettingsOperations = ({
-  reloadPluginSettings,
-}: UsePluginSettingsOperationsOptions) => {
+export const usePluginSettingsOperations = (reload: () => Promise<void>) => {
   const [domainOperations, setDomainOperations] = React.useState<
     Record<string, PluginSettingsOperation>
   >({})
@@ -60,7 +54,7 @@ export const usePluginSettingsOperations = ({
         if (!result.success) {
           throw new Error(messages.failure)
         }
-        await reloadPluginSettings()
+        await reload()
         setter((current) => ({
           ...current,
           [key]: { status: "success" },
@@ -81,7 +75,7 @@ export const usePluginSettingsOperations = ({
         pendingOperationKeysRef.current.delete(key)
       }
     },
-    [reloadPluginSettings]
+    [reload]
   )
 
   return { domainOperations, serverOperations, run }

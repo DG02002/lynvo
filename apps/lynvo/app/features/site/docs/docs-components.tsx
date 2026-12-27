@@ -250,6 +250,9 @@ const DOCS_INSTALL_APP_SHOTS = [
   },
 ]
 
+const STORE_SCREENSHOT_WIDTH = 2556
+const STORE_SCREENSHOT_HEIGHT = 1321
+
 function DocsInstallApps({ apps }: { apps?: string }) {
   const selectedApps = apps
     ? apps.split(" ").flatMap((name) => {
@@ -268,6 +271,8 @@ function DocsInstallApps({ apps }: { apps?: string }) {
             alt={shot.alt}
             className="my-0"
             source={shot.source}
+            width={STORE_SCREENSHOT_WIDTH}
+            height={STORE_SCREENSHOT_HEIGHT}
           />
           <div className="mt-2">
             <DocsLink
@@ -295,6 +300,8 @@ function DocsScreenshot({ name, alt }: { name: string; alt: string }) {
       alt={alt}
       avifSrcSet={image.avifSrcSet}
       source={image.source}
+      width={image.width}
+      height={image.height}
     />
   )
 }

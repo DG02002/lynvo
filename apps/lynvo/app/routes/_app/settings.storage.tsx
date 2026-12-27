@@ -1,18 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { useSettingsUser } from "~/features/site/settings/settings-route"
+import { preloadTabData } from "~/features/site/settings/settings-preload"
 import { SettingsSection } from "~/features/site/settings/settings-section"
 import { StorageSettings } from "~/features/site/settings/storage-settings"
 
 const StorageSettingsRoute = () => {
-  const user = useSettingsUser()
   return (
     <SettingsSection title="Storage">
-      <StorageSettings userId={user.id} />
+      <StorageSettings />
     </SettingsSection>
   )
 }
 
 export const Route = createFileRoute("/_app/settings/storage")({
+  loader: preloadTabData("storage"),
   component: StorageSettingsRoute,
 })

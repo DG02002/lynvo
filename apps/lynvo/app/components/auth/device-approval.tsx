@@ -7,8 +7,8 @@ import { LynvoLink } from "~/components/lynvo-link"
 import { Spinner } from "~/components/spinner"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
-import { useAsyncResource } from "~/hooks/use-async-resource"
 import { authPaths } from "~/lib/paths"
+import { createResource, useResource } from "~/lib/resource"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
@@ -113,16 +113,18 @@ export const DeviceApproval = () => {
   )
   const code = params.get("user_code") ?? ""
   const hasValidCode = /^[A-Z]{4}-[A-Z]{4}$/.test(code)
+  const codeResource = React.useMemo(
+    () =>
+      createResource(async () =>
+        hasValidCode ? await readDeviceCodeApproval(code) : undefined
+      ),
+    [code, hasValidCode]
+  )
   const {
     data: codeRecord,
     isLoading: isCodeQueryPending,
     error: codeQueryError,
-    retry: retryCodeQuery,
-  } = useAsyncResource(
-    () =>
-      hasValidCode ? readDeviceCodeApproval(code) : Promise.resolve(undefined),
-    [code, hasValidCode]
-  )
+  } = useResource(codeResource)
   const isCheckingCode = hasValidCode && isCodeQueryPending
   const didCodeCheckFail =
     hasValidCode && codeRecord === undefined && codeQueryError !== undefined
@@ -156,7 +158,7 @@ export const DeviceApproval = () => {
                   codeQueryError,
                   deviceAuthCopy.codeCheckFailure
                 )}
-                onRetry={() => void retryCodeQuery()}
+                onRetry={() => void codeResource.retry()}
               />
             ) : (
               <DeviceApprovalStatusMessage

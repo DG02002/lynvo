@@ -108,9 +108,18 @@ const createSlice = async (slice: FontSlice) => {
 }`
 }
 
+const FALLBACK_FACE = `@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  size-adjust: 107.12%;
+}`
+
 await mkdir(OUTPUT_DIRECTORY, { recursive: true })
 const faces = await Promise.all(SLICES.map(createSlice))
 await writeFile(
   path.join(OUTPUT_DIRECTORY, "inter.css"),
-  `${faces.join("\n\n")}\n`
+  `${[...faces, FALLBACK_FACE].join("\n\n")}\n`
 )

@@ -33,8 +33,6 @@ export const DocsHome = ({ section }: { section: DocumentationSectionKey }) => {
                   <Link
                     key={page.slug}
                     to={page.url}
-                    onFocus={page.preloadContent}
-                    onMouseEnter={page.preloadContent}
                     className="group flex min-h-44 flex-col justify-between gap-8 rounded-2xl bg-muted/35 p-6 shadow-docs-card transition-card-lift duration-200 hover:bg-muted/60 hover:shadow-docs-card-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:scale-[0.96]"
                   >
                     <HugeiconsIcon

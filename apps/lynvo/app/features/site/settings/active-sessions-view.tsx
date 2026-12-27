@@ -9,7 +9,11 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 
 import { settingsCopy } from "./settings-copy"
-import { SettingsList, SettingsRow } from "./settings-layout"
+import {
+  SettingsList,
+  SettingsLoadingBars,
+  SettingsRow,
+} from "./settings-layout"
 
 const LaptopMinimalIcon = [
   [
@@ -48,7 +52,7 @@ export interface UserSession {
 }
 
 interface ActiveSessionsViewProps {
-  sessions: ReadonlyArray<UserSession>
+  sessions: ReadonlyArray<UserSession> | undefined
   busy: string | null
   onRevokeSession: (sessionId: string) => Promise<void>
   onRevokeAllSessions: () => void
@@ -123,7 +127,12 @@ export const ActiveSessionsView = ({
   return (
     <div className="flex flex-col gap-6 py-4">
       <SettingsList className="divide-y-0 border-y-0">
-        {orderSessions(sessions).map((session) => {
+        {sessions === undefined && (
+          <SettingsRow role="status" aria-label="Loading sessions">
+            <SettingsLoadingBars className="w-full" titleWidth="sm" />
+          </SettingsRow>
+        )}
+        {orderSessions(sessions ?? []).map((session) => {
           const DeviceIcon = getSessionDeviceIcon(session.deviceName)
           const clientName = getSessionClientName(session.deviceName)
 

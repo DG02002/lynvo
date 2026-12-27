@@ -1,38 +1,36 @@
 import React from "react"
-import { LYNVO_PLUGIN_SERVER_ID } from "~shared/constants"
+import {
+  isLynvoPluginServerId,
+  LYNVO_PLUGIN_SERVER_ID,
+} from "~shared/constants"
 
 import { clearDismissedPluginDomainSuggestion } from "~/features/links/saved-link-interaction"
 import { normalizePluginDomain } from "~/lib/plugin-domain"
+import { useResource } from "~/lib/resource"
 
-import {
-  usePluginDomainsResource,
-  usePluginSettingsCommands,
-} from "./plugin-settings-interaction"
+import { pluginSettingsCommands } from "./plugin-settings-interaction"
 import type {
   CreatePluginDomainInput,
-  PluginSettingsCommands,
+  PluginDomain,
 } from "./plugin-settings-interaction"
+import { pluginDomainsResource, reloadPlugins } from "./settings-data"
 import { usePluginDomainDrafts } from "./use-plugin-domain-drafts"
 import { usePluginSettingsOperations } from "./use-plugin-settings-operations"
 
-interface UsePluginDomainSettingsOptions {
-  readonly commands?: Partial<PluginSettingsCommands>
-  readonly loadData?: boolean
-  readonly reloadPluginSettings?: () => Promise<void>
-}
+const NO_DOMAINS: ReadonlyArray<PluginDomain> = []
 
-export const usePluginDomainSettings = ({
-  commands: commandOverrides,
-  loadData = true,
-  reloadPluginSettings = async () => {},
-}: UsePluginDomainSettingsOptions = {}) => {
-  const commands = usePluginSettingsCommands(commandOverrides)
-  const domains = usePluginDomainsResource(loadData)
+export const usePluginDomainSettings = () => {
+  const { data: allDomains = NO_DOMAINS } = useResource(pluginDomainsResource)
+  const domains = React.useMemo(
+    () =>
+      allDomains.filter((domain) =>
+        isLynvoPluginServerId(domain.pluginServerId)
+      ),
+    [allDomains]
+  )
   const { domainDrafts, updateDomainDraft, clearDomainDraft, getDomainDraft } =
     usePluginDomainDrafts()
-  const { domainOperations, run } = usePluginSettingsOperations({
-    reloadPluginSettings,
-  })
+  const { domainOperations, run } = usePluginSettingsOperations(reloadPlugins)
 
   const addDomain = React.useCallback(
     async (pluginId: string) => {
@@ -54,7 +52,7 @@ export const usePluginDomainSettings = ({
           if (draft.password) {
             input = { ...input, password: draft.password }
           }
-          return commands.createDomain(input)
+          return pluginSettingsCommands.createDomain(input)
         },
         messages: {
           success: "Plugin domain added",
@@ -71,7 +69,7 @@ export const usePluginDomainSettings = ({
       }
       return didAdd
     },
-    [clearDomainDraft, commands, getDomainDraft, run]
+    [clearDomainDraft, getDomainDraft, run]
   )
 
   const handleDeleteDomain = React.useCallback(
@@ -79,7 +77,7 @@ export const usePluginDomainSettings = ({
       const domain = domains.find((item) => item.id === domainId)
       const didDelete = await run({
         key: domainId,
-        operation: () => commands.deleteDomain(domainId),
+        operation: () => pluginSettingsCommands.deleteDomain(domainId),
         messages: {
           success: "Plugin domain removed",
           failure: "The domain couldn’t be removed. Try again.",
@@ -89,20 +87,21 @@ export const usePluginDomainSettings = ({
         clearDismissedPluginDomainSuggestion(domain)
       }
     },
-    [commands, domains, run]
+    [domains, run]
   )
 
   const handleSetDomainCredential = React.useCallback(
     async (domainId: string, password: string, username?: string) =>
       await run({
         key: domainId,
-        operation: () => commands.setCredential(domainId, password, username),
+        operation: () =>
+          pluginSettingsCommands.setCredential(domainId, password, username),
         messages: {
           success: "Plugin password saved",
           failure: "The Plugin password couldn’t be saved. Try again.",
         },
       }),
-    [commands, run]
+    [run]
   )
 
   return {

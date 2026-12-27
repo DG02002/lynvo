@@ -33,6 +33,7 @@ import {
   SettingsDisclosure,
   SettingsHeadingText,
   SettingsList,
+  SettingsLoadingBars,
   SettingsPanel,
   SettingsRow,
   SettingsUsageMeter,
@@ -57,7 +58,7 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
   } = useProxySettings()
   const proxyServers = React.useMemo(
     () =>
-      pluginServers.flatMap((pluginServer) => {
+      pluginServers?.flatMap((pluginServer) => {
         const manifest = getPluginServerManifestView(
           pluginServer.manifest,
           requestOrigin
@@ -102,7 +103,12 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
           size="base"
           descriptionSize="sm"
         />
-        {proxyServers.length === 0 ? (
+        {proxyServers === undefined && (
+          <SettingsRow role="status" aria-label="Loading servers">
+            <SettingsLoadingBars className="w-full" titleWidth="sm" />
+          </SettingsRow>
+        )}
+        {proxyServers?.length === 0 && (
           <SettingsRow className="items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-base text-foreground">
@@ -122,7 +128,8 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
               Open Plugins
             </Button>
           </SettingsRow>
-        ) : (
+        )}
+        {proxyServers !== undefined && proxyServers.length > 0 && (
           <SettingsList>
             {proxyServers.map(({ manifest, pluginServer }) => (
               <ProxyServerRow

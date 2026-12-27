@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react"
-import { DAY_MS } from "~shared/constants"
 
 const MINUTE_MS = 60 * 1000
 
@@ -43,14 +42,6 @@ const createTimeBucketStore = (intervalMs: number) => {
 }
 
 const minuteStore = createTimeBucketStore(MINUTE_MS)
-const dayStore = createTimeBucketStore(DAY_MS)
-
-export const useDailyTimeBucket = () =>
-  useSyncExternalStore(
-    dayStore.subscribe,
-    dayStore.getSnapshot,
-    dayStore.getSnapshot
-  )
 
 export const useMinuteTimeBucket = () =>
   useSyncExternalStore(
