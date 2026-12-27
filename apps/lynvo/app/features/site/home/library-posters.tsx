@@ -30,8 +30,7 @@ interface PosterScreen {
 
 const POSTER_RATIO = 1.5
 const HIDDEN_GAP = 40
-const POSTERS_IN_FLIGHT = 6
-const POSTER_DELAY_MS = 24
+const LONGEST_DELAY_MS = 120
 
 const DESKTOP_SCREEN: PosterScreen = {
   className: "max-sm:hidden",
@@ -86,6 +85,7 @@ const LibraryPoster = ({
   const { width, height, posterWidth, radius, rowIconX, posters } = screen
   const { left, top, rowY } = posters[index]
   const posterHeight = posterWidth * POSTER_RATIO
+  const distanceShare = left / (width - posterWidth)
   const isInList = rowY !== undefined
   const startX = isInList ? rowIconX - left - posterWidth / 2 : 0
   const startY = isInList
@@ -95,7 +95,7 @@ const LibraryPoster = ({
     "--poster-start-x": percent(startX, posterWidth),
     "--poster-start-y": percent(startY, posterHeight),
     "--poster-start-scale": isInList ? "0.12" : "1",
-    "--poster-delay": `${(index % POSTERS_IN_FLIGHT) * POSTER_DELAY_MS}ms`,
+    "--poster-delay": `${Math.round((1 - distanceShare) * LONGEST_DELAY_MS)}ms`,
     "--poster-radius": `${percent(radius, posterWidth)} / ${percent(radius, posterHeight)}`,
     "--poster-left": percent(left, width),
     "--poster-top": percent(top, height),

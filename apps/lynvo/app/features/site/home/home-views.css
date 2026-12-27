@@ -15,7 +15,7 @@
 
 [data-library-active="gallery"]::before {
   opacity: 1;
-  transition-delay: 0ms;
+  transition: opacity 280ms var(--ease-in-out-strong) 60ms;
 }
 
 [data-library-poster] {
