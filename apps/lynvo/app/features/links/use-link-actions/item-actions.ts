@@ -1,44 +1,29 @@
 import type { LinkItemActions } from "~/features/links/link-item-actions"
-import {
-  getLinkViewItemExtractedLinks,
-  getLinkViewItemFlatMeta,
-} from "~/features/links/link-metadata-accessors"
-import { libraryActions } from "~/features/links/use-links"
 
 import { playLink } from "./playback-actions"
-import {
-  expandFolder,
-  expandMirror,
-  hardRefresh,
-  prefetchMirror,
-  retryExtraction,
-  softRefresh,
-} from "./refresh-actions"
-import { openSelectionDialog } from "./stores"
+import { runCommand } from "./run-command"
 
 export const linkItemActions: LinkItemActions = {
   play: playLink,
-  showLinks: (url) => void hardRefresh(url),
-  remove: (url, id) => void libraryActions.remove(url, id),
-  removeMany: libraryActions.removeMany,
-  markOpened: libraryActions.markOpened,
-  removeLink: libraryActions.removeLink,
-  expandFolder,
-  softRefresh: (url) => void softRefresh(url),
-  hardRefresh: (url) => void hardRefresh(url),
-  retry: (url) => void retryExtraction(url),
-  expandMirror,
-  prefetchMirror,
-  chooseLinks: (item) => {
-    const links = getLinkViewItemExtractedLinks(item)
-    if (links.length >= 2) {
-      openSelectionDialog({
-        originalUrl: item.url,
-        links,
-        meta: getLinkViewItemFlatMeta(item),
-        existingItemId: item.id,
-      })
-    }
+  showLinks: (url) => void runCommand((run) => run.hardRefresh(url)),
+  remove: (url, id) => void runCommand((run) => run.library.remove(url, id)),
+  removeMany: async (items) => {
+    await runCommand((run) => run.library.removeMany(items))
   },
-  setArtwork: libraryActions.setArtwork,
+  markOpened: (itemUrl, linkUrl) =>
+    void runCommand((run) => run.library.markOpened(itemUrl, linkUrl)),
+  removeLink: (itemUrl, linkKey, linkUrl) =>
+    void runCommand((run) => run.library.removeLink(itemUrl, linkKey, linkUrl)),
+  expandFolder: (itemUrl, linkId, linkUrl) =>
+    runCommand((run) => run.expandFolder(itemUrl, linkId, linkUrl)),
+  softRefresh: (url) => void runCommand((run) => run.softRefresh(url)),
+  hardRefresh: (url) => void runCommand((run) => run.hardRefresh(url)),
+  retry: (url) => void runCommand((run) => run.retryExtraction(url)),
+  expandMirror: (itemUrl, lazyItemUrl, options) =>
+    runCommand((run) => run.expandMirror(itemUrl, lazyItemUrl, options)),
+  prefetchMirror: (itemUrl, lazyItemUrl) =>
+    void runCommand((run) => run.prefetchMirror(itemUrl, lazyItemUrl)),
+  chooseLinks: (item) => void runCommand((run) => run.chooseLinks(item)),
+  setArtwork: (itemUrl, identity) =>
+    void runCommand((run) => run.library.setArtwork(itemUrl, identity)),
 }

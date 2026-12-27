@@ -74,7 +74,7 @@ export const SaveList = () => {
     linkItemActions,
     selectionDialog,
     pluginDomainDialog,
-  } = useLinkActions(links)
+  } = useLinkActions()
   useHighlightedSavedLink()
   const {
     isGalleryMediaView,
@@ -124,9 +124,8 @@ export const SaveList = () => {
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
         <div className="w-full">
           <LinkInputSection
-            onSave={(url) => void input.handleSave(url)}
+            onSave={(url) => void input.saveLink(url)}
             isSaving={input.isSaving}
-            extractionPreview={input.extractionPreview}
             error={input.error}
             setError={input.setError}
             savedUrls={savedUrls}

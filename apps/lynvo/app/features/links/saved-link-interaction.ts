@@ -30,40 +30,14 @@ export type SavedLinkInteractionError =
   | { kind: "unsupported"; message: string }
   | { kind: "generic"; message: string }
 
-interface SavedLinkClearErrorOutcome {
-  kind: "clear-error"
-}
-
 interface SavedLinkErrorOutcome {
   kind: "error"
   error: SavedLinkInteractionError
 }
 
-interface SavedLinkClearPreviewOutcome {
-  kind: "clear-preview"
-}
-
-interface SavedLinkPreviewOutcome {
-  kind: "preview"
-  meta: MetaData
-}
-
 interface SavedLinkSelectionRequiredOutcome {
   kind: "selection-required"
   selection: SavedLinkSelection
-}
-
-interface SavedLinkSelectionClosedOutcome {
-  kind: "selection-closed"
-}
-
-interface SavedLinkFocusedOutcome {
-  kind: "link-focused"
-  linkId: string
-}
-
-interface SavedLinkViewResetOutcome {
-  kind: "view-reset"
 }
 
 interface SavedLinksUpdatedOutcome {
@@ -85,19 +59,13 @@ interface SavedLinkRefreshSucceededOutcome {
 }
 
 type SavedLinkInteractionOutcome =
-  | SavedLinkClearErrorOutcome
   | SavedLinkErrorOutcome
-  | SavedLinkClearPreviewOutcome
-  | SavedLinkPreviewOutcome
   | SavedLinkSelectionRequiredOutcome
-  | SavedLinkSelectionClosedOutcome
-  | SavedLinkFocusedOutcome
-  | SavedLinkViewResetOutcome
   | SavedLinksUpdatedOutcome
   | SavedLinkRefreshAttemptOutcome
   | SavedLinkRefreshSucceededOutcome
 
-export interface SavedLinkSelection {
+interface SavedLinkSelection {
   originalUrl: string
   links: Array<ExtractedLink>
   meta: MetaData

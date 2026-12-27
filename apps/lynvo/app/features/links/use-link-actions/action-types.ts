@@ -14,10 +14,6 @@ export interface OpenSelectionDialogOptions {
   pluginDomainSuggestion?: PluginDomainSuggestion
 }
 
-export interface ExtractionPreview {
-  meta: MetaData
-}
-
 export interface SoftRefreshOptions {
   itemUrl: string
   links: ReadonlyArray<LinkViewItem>

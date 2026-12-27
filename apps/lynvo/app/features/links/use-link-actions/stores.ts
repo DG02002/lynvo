@@ -1,3 +1,4 @@
+import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
 import type { ExtractedLink, MetaData } from "~/features/links/types"
 import { createExternalStore } from "~/lib/external-store"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
@@ -15,6 +16,31 @@ export interface SelectionDialogState {
 }
 
 export const saveInputStore = createExternalStore("")
+
+interface SaveStatus {
+  readonly isSaving: boolean
+  readonly error: SavedLinkInteractionError | null
+  readonly duplicateLinkId: string | null
+  readonly pendingLinkIds: ReadonlySet<string>
+  readonly pluginDomainSuggestion: PluginDomainSuggestion | null
+  readonly isAddingPluginDomain: boolean
+}
+
+const IDLE_SAVE_STATUS: SaveStatus = {
+  isSaving: false,
+  error: null,
+  duplicateLinkId: null,
+  pendingLinkIds: new Set(),
+  pluginDomainSuggestion: null,
+  isAddingPluginDomain: false,
+}
+
+export const saveStatusStore = createExternalStore(IDLE_SAVE_STATUS)
+
+export const updateSaveStatus = (changes: Partial<SaveStatus>): void =>
+  saveStatusStore.set({ ...saveStatusStore.getSnapshot(), ...changes })
+
+export const resetSaveStatus = (): void => saveStatusStore.set(IDLE_SAVE_STATUS)
 
 export const selectionDialogStore = createExternalStore<SelectionDialogState>({
   open: false,

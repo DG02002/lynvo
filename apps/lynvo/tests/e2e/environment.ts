@@ -14,4 +14,8 @@ export const E2E_USERS = [
   "e2e-remote-control",
   "e2e-sign-out",
   "e2e-chunk",
+  "e2e-slow-sign-out",
+  "e2e-early-save",
+  "e2e-early-typing",
+  "e2e-leave-and-remove",
 ] as const

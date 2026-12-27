@@ -7,6 +7,7 @@ import {
   syncClientProfileAttribute,
 } from "~/lib/client-profile"
 import { syncDevelopmentFreezeUsageCookie } from "~/lib/development-settings"
+import { keepEarlyLinkInput } from "~/lib/early-link-input"
 import { trackNavigationType } from "~/lib/navigation"
 import { isAppRoutePathname } from "~/lib/paths"
 import { getSessionUser } from "~/lib/session-store"
@@ -71,5 +72,6 @@ export const startApp = async (): Promise<void> => {
     return
   }
   removeShellHead()
+  keepEarlyLinkInput()
   createRoot(container).render(app)
 }

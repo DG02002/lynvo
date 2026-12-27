@@ -15,6 +15,7 @@ const OUTPUT_DIRECTORY = path.join(
 const ROUTES_DIRECTORY = path.join(APP_DIRECTORY, "app/routes")
 const ENTRY_MODULES = ["index.html", "app/app-client.tsx"]
 const APP_SHELL_MODULES = ["app/app-runtime.ts"]
+const LINK_COMMANDS_MODULE = "app/features/links/use-link-actions/commands.ts"
 const CORE_FONT = /inter-core-[^/]*\.woff2$/
 const HOISTED_TAG = /^(?:<title>[\s\S]*?<\/title>|<(?:meta|link)\b[^>]*?\/?>)/
 
@@ -206,6 +207,9 @@ const main = async (): Promise<void> => {
   const entryStyles = [
     ...template.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g),
   ].map(([, href]) => href)
+  if (!manifest[LINK_COMMANDS_MODULE]) {
+    throw new Error("The link actions are missing from the client build.")
+  }
   const precache = unique([
     ...precacheShells.map(({ shellPath }) => shellPath),
     "/init.js",
@@ -215,6 +219,9 @@ const main = async (): Promise<void> => {
       ...assets.scripts,
       ...assets.styles,
     ]),
+    ...collectChunks(manifest, [LINK_COMMANDS_MODULE]).map(
+      (chunk) => `/${chunk.file}`
+    ),
   ])
   const buildId = createHash("sha256")
     .update(precacheShells.map(({ html }) => html).join("\n"))

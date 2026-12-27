@@ -120,3 +120,96 @@ test("a file that is missing once does not break the app", async ({
   await expect(page.getByText("No saved links yet")).toBeVisible()
   expect(failures).toBeGreaterThan(1)
 })
+
+test("Sign out stays inactive until its script has loaded", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-slow-sign-out")
+  const scripts = Promise.withResolvers<undefined>()
+  await page.route("**/assets/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.goto("/auth/logout", { waitUntil: "commit" })
+  const signOut = page.getByRole("button", { name: "Sign out" })
+  await expect(signOut).toBeDisabled()
+  scripts.resolve(undefined)
+  await signOut.click()
+  await page.waitForURL("/")
+})
+
+test("a link saved before the actions have loaded is kept", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-early-save")
+  const actions = Promise.withResolvers<undefined>()
+  await context.route(/\/assets\/commands-.*\.js$/, async (route) => {
+    await actions.promise
+    await route.continue()
+  })
+  await page.goto("/save")
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  await page
+    .getByLabel("Link", { exact: true })
+    .fill("https://files.example.com/early-film.mkv")
+  await page.getByRole("button", { name: "Save link" }).click()
+  await expect(page.getByLabel("Saving link…")).toBeVisible()
+  actions.resolve(undefined)
+  await expect(
+    page.getByRole("button", { name: "Open menu for early-film.mkv" })
+  ).toBeVisible()
+  await expect(
+    page
+      .locator('[data-slot="toast"]')
+      .filter({ hasText: "Couldn’t load the saved link" })
+  ).toHaveCount(1)
+})
+
+test("a link typed before the scripts have loaded is kept", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-early-typing")
+  const scripts = Promise.withResolvers<undefined>()
+  await page.route("**/assets/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.goto("/save", { waitUntil: "commit" })
+  const input = page.getByLabel("Link", { exact: true })
+  await input.fill("https://files.example.com/typed-early.mkv")
+  scripts.resolve(undefined)
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  await expect(input).toHaveValue("https://files.example.com/typed-early.mkv")
+  await expect(input).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("button", { name: "Open menu for typed-early.mkv" })
+  ).toBeVisible()
+})
+
+test("a save error is gone after leaving the page, and a link can be removed", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-leave-and-remove")
+  await page.goto("/save")
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  const input = page.getByLabel("Link", { exact: true })
+  await input.fill("not a link")
+  await page.keyboard.press("Enter")
+  await expect(input).toHaveAttribute("aria-invalid", "true")
+  await page.getByRole("button", { name: /@example\.com/ }).click()
+  await page.getByRole("menuitem", { name: "Settings" }).click()
+  await expect(input).toHaveCount(0)
+  await page.goBack()
+  await expect(input).toHaveAttribute("aria-invalid", "false")
+
+  await input.fill("https://files.example.com/remove-me.mkv")
+  await page.keyboard.press("Enter")
+  await page.getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+})

@@ -1,69 +1,70 @@
-import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
-import type { ExtractedLink, SavedLinkListItem } from "~/features/links/types"
+import { useEffect } from "react"
+
+import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
+import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
+import type { ExtractedLink } from "~/features/links/types"
 import { useExternalStore } from "~/lib/external-store"
-import { extractionOrchestration } from "~/lib/extraction/orchestration"
-import { showErrorToast } from "~/lib/toast-notifications"
-import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { linkItemActions } from "./item-actions"
-import { useSaveActions } from "./save-actions"
+import { preloadCommands, runCommand } from "./run-command"
 import {
   extractingItemsStore,
   highlightedLinkStore,
+  resetSaveStatus,
+  saveStatusStore,
   selectionDialogStore,
   setSelectionDialogOpen,
+  updateSaveStatus,
 } from "./stores"
 
-const expandSelectionFolder = async (
-  linkId: string,
-  linkUrl: string
-): Promise<Array<ExtractedLink> | null> => {
-  const { meta, originalUrl } = selectionDialogStore.getSnapshot()
+const whileSaving = async (task: () => Promise<void | null>): Promise<void> => {
+  updateSaveStatus({ isSaving: true })
   try {
-    const resolvedChildren = await extractionOrchestration.resolveFolder({
-      folderUrl: linkUrl,
-      pluginServerId: meta.pluginServerId,
-      pluginId: meta.pluginId,
-    })
-    const current = selectionDialogStore.getSnapshot()
-    if (current.originalUrl === originalUrl) {
-      selectionDialogStore.set({
-        ...current,
-        links: attachResolvedChildren({
-          links: current.links,
-          linkId,
-          linkUrl,
-          resolvedChildren,
-        }),
-      })
-    }
-    return resolvedChildren
-  } catch (error) {
-    console.error(error)
-    showErrorToast({
-      title: "The folder couldn’t be opened",
-      description: getUserFacingErrorMessage(error, "Try again."),
-    })
-    return null
+    await task()
+  } finally {
+    updateSaveStatus({ isSaving: false })
   }
 }
 
-export const useLinkActions = (links: Array<SavedLinkListItem>) => {
+const saveLink = async (overrideUrl?: string): Promise<void> => {
+  if (!saveStatusStore.getSnapshot().isSaving) {
+    await whileSaving(() => runCommand((run) => run.saveLink(overrideUrl)))
+  }
+}
+
+const setSaveError = (error: SavedLinkInteractionError | null): void =>
+  updateSaveStatus({ error })
+
+const confirmSelection = (selected: Array<ExtractedLink>): Promise<void> =>
+  whileSaving(() => runCommand((run) => run.confirmSelection(selected)))
+
+const expandSelectionFolder = (linkId: string, linkUrl: string) =>
+  runCommand((run) => run.expandSelectionFolder(linkId, linkUrl))
+
+const addPluginDomain = (credentials?: PluginDomainCredentials) =>
+  runCommand((run) => run.addPluginDomain(credentials))
+
+const dismissPluginDomain = (): void =>
+  void runCommand((run) => run.dismissPluginDomain())
+
+export const useLinkActions = () => {
   const extractingItems = useExternalStore(extractingItemsStore)
   const highlightedId = useExternalStore(highlightedLinkStore)
   const selection = useExternalStore(selectionDialogStore)
-  const {
-    isSaving,
-    error,
-    setError,
-    extractionPreview,
-    handleSave,
-    confirmSelection,
-    pluginDomainDialog,
-  } = useSaveActions(links)
+  const status = useExternalStore(saveStatusStore)
+
+  useEffect(() => {
+    preloadCommands()
+    return resetSaveStatus
+  }, [])
 
   return {
-    input: { error, setError, extractionPreview, handleSave, isSaving },
+    input: {
+      error: status.error,
+      setError: setSaveError,
+      saveLink,
+      isSaving: status.isSaving,
+    },
     extractingItems,
     highlightedId,
     linkItemActions,
@@ -79,9 +80,13 @@ export const useLinkActions = (links: Array<SavedLinkListItem>) => {
       confirmSelection,
       expandFolder: expandSelectionFolder,
     },
-    pluginDomainDialog,
+    pluginDomainDialog: {
+      suggestion: status.pluginDomainSuggestion,
+      isAdding: status.isAddingPluginDomain,
+      add: addPluginDomain,
+      dismiss: dismissPluginDomain,
+    },
   }
 }
 
 export { highlightLink, saveInputStore } from "./stores"
-export type { ExtractionPreview } from "./action-types"

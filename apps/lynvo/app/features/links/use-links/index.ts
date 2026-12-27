@@ -26,9 +26,5 @@ export const useLinks = () => {
   return { links, isLoading: !isLoaded }
 }
 
-export {
-  libraryActions,
-  libraryStore,
-  refreshLibrary,
-  startLibrary,
-} from "./library"
+export { libraryStore, refreshLibrary, startLibrary } from "./library"
+export type { LinksActions } from "./actions"

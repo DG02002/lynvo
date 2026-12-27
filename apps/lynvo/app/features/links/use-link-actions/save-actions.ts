@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-
 import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
+import { libraryActions } from "~/features/links/library-actions"
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
 import { getLinkViewItemFlatMeta } from "~/features/links/link-metadata-accessors"
 import {
@@ -11,28 +10,20 @@ import {
   confirmSaveIntent,
   resolveSaveIntent,
 } from "~/features/links/save-intent"
-import type {
-  ConfirmSaveIntentResult,
-  SaveIntentResult,
-} from "~/features/links/save-intent"
 import {
   clearDismissedPluginDomainSuggestion,
   dismissPluginDomainSuggestion,
   shouldOfferPluginDomainSuggestion,
 } from "~/features/links/saved-link-interaction"
-import type {
-  SavedLinkInteractionError,
-  SavedLinkInteractionReporter,
-} from "~/features/links/saved-link-interaction"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
-import { libraryActions } from "~/features/links/use-links"
+import { libraryStore } from "~/features/links/use-links"
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
+import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
 
-import type { ExtractionPreview } from "./action-types"
 import { retryExtraction } from "./refresh-actions"
 import {
   vibrateSaveFailure,
@@ -41,369 +32,224 @@ import {
 } from "./save-feedback"
 import {
   highlightLink,
-  openSelectionDialog,
   saveInputStore,
+  saveStatusStore,
   selectionDialogStore,
   setSelectionDialogOpen,
+  updateSaveStatus,
 } from "./stores"
 
-export const useSaveActions = (links: Array<LinkViewItem>) => {
-  const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<SavedLinkInteractionError | null>(null)
-  const [extractionPreview, setExtractionPreview] =
-    useState<ExtractionPreview | null>(null)
-  const [isAddingPluginDomain, setIsAddingPluginDomain] = useState(false)
-  const [pluginDomainSuggestion, setPluginDomainSuggestion] =
-    useState<PluginDomainSuggestion | null>(null)
-  const pendingQueuedLinkIdsRef = useRef<Set<string>>(new Set())
-  const duplicateLinkIdRef = useRef<string | null>(null)
-  const isSavingRef = useRef(false)
-  const reporterRef = useRef<SavedLinkInteractionReporter>({
-    publish: (outcome) => {
-      switch (outcome.kind) {
-        case "clear-error":
-          duplicateLinkIdRef.current = null
-          setError(null)
-          break
-        case "error":
-          if (outcome.error.kind !== "duplicate") {
-            duplicateLinkIdRef.current = null
-          }
-          setError(outcome.error)
-          break
-        case "clear-preview":
-          setExtractionPreview(null)
-          break
-        case "preview":
-          setExtractionPreview({ meta: outcome.meta })
-          break
-        case "selection-required":
-          openSelectionDialog(outcome.selection)
-          break
-        case "selection-closed":
-          setSelectionDialogOpen(false)
-          break
-        case "link-focused":
-          highlightLink(outcome.linkId)
-          break
-        case "view-reset":
-          saveInputStore.set("")
-          break
-        case "links-updated":
-          libraryActions.updateLinks(outcome.itemUrl, outcome.links, {
-            debugLogEntry: outcome.debugLogEntry,
-            selectionFinalized: outcome.selectionFinalized,
-          })
-          break
-        default:
-          break
-      }
-    },
-  })
-
-  const offerPluginDomainSuggestion = useCallback(
-    async (
-      suggestion: PluginDomainSuggestion | undefined
-    ): Promise<boolean> => {
-      try {
-        const offeredSuggestion = await shouldOfferPluginDomainSuggestion(
-          suggestion,
-          () => client.pluginDomains.list()
-        )
-        if (offeredSuggestion) {
-          setPluginDomainSuggestion(offeredSuggestion)
-          return true
-        }
-      } catch (error_) {
-        console.error(error_)
-      }
-      return false
-    },
-    []
-  )
-
-  const publishSaveIntentError = (
-    errorKind: Parameters<typeof getSaveIntentErrorMessage>[0]
-  ) => {
-    const message = getSaveIntentErrorMessage(errorKind)
-    if (!message) {
-      return
-    }
-
-    reporterRef.current.publish({
-      kind: "error",
+const showSaveIntentError = (errorKind: SaveIntentErrorKind): void => {
+  const message = getSaveIntentErrorMessage(errorKind)
+  if (message) {
+    updateSaveStatus({
       error: { kind: "generic", message },
+      duplicateLinkId: null,
     })
   }
+}
 
-  useEffect(() => {
-    for (const completedQueuedItem of links) {
-      const extractionState = completedQueuedItem.extractionStatus?.state
-      const completedQueuedLinkId = completedQueuedItem.id
-      if (
-        !completedQueuedLinkId ||
-        !pendingQueuedLinkIdsRef.current.has(completedQueuedLinkId) ||
-        (extractionState !== "complete" && extractionState !== "failed")
-      ) {
-        continue
-      }
-
-      pendingQueuedLinkIdsRef.current.delete(completedQueuedLinkId)
-      reporterRef.current.publish({
-        kind: "link-focused",
-        linkId: completedQueuedLinkId,
-      })
-      const failed = extractionState === "failed"
-      if (failed) {
-        vibrateSaveFailure()
-      } else {
-        vibrateSaveSuccess()
-      }
-      const suggestion = failed
-        ? createCredentialRequiredSuggestion(completedQueuedItem)
-        : createPluginDomainSuggestion(
-            parsePluginDomainCandidate(completedQueuedItem.url),
-            getLinkViewItemFlatMeta(completedQueuedItem)
-          )
-      const failureDescription =
-        completedQueuedItem.extractionStatus?.error ??
-        "Extraction failed. Open the link menu to refresh or remove it."
-      void offerPluginDomainSuggestion(
-        pluginDomainSuggestion ? undefined : suggestion
-      ).then((offered) => {
-        if (failed && !offered) {
-          showErrorToast({
-            title: "Couldn’t load the saved link",
-            description: failureDescription,
-          })
-        }
-        return offered
-      })
+const offerPluginDomain = async (
+  suggestion: PluginDomainSuggestion | undefined
+): Promise<boolean> => {
+  try {
+    const pluginDomainSuggestion = await shouldOfferPluginDomainSuggestion(
+      suggestion,
+      () => client.pluginDomains.list()
+    )
+    if (pluginDomainSuggestion) {
+      updateSaveStatus({ pluginDomainSuggestion })
+      return true
     }
-  }, [links, offerPluginDomainSuggestion, pluginDomainSuggestion])
+  } catch (error) {
+    console.error(error)
+  }
+  return false
+}
 
-  useEffect(() => {
-    const duplicateLinkId = duplicateLinkIdRef.current
-    if (
-      duplicateLinkId &&
-      !links.some(
-        (linkItem) => (linkItem.id || linkItem.url) === duplicateLinkId
+const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
+  const failed = item.extractionStatus?.state === "failed"
+  if (failed) {
+    vibrateSaveFailure()
+  } else {
+    vibrateSaveSuccess()
+  }
+  const suggestion = failed
+    ? createCredentialRequiredSuggestion(item)
+    : createPluginDomainSuggestion(
+        parsePluginDomainCandidate(item.url),
+        getLinkViewItemFlatMeta(item)
       )
-    ) {
-      reporterRef.current.publish({ kind: "clear-error" })
-    }
-  }, [links])
-
-  const applySaveIntentResult = (
-    result: SaveIntentResult
-  ): PluginDomainSuggestion | undefined => {
-    if ("previewMeta" in result && result.previewMeta) {
-      reporterRef.current.publish({ kind: "preview", meta: result.previewMeta })
-    }
-
-    switch (result.kind) {
-      case "error":
-        publishSaveIntentError(result.errorKind)
-        reporterRef.current.publish({ kind: "clear-preview" })
-        return undefined
-      case "duplicate":
-        reporterRef.current.publish({
-          kind: "error",
-          error: { kind: "duplicate" },
-        })
-        duplicateLinkIdRef.current = result.linkId
-        reporterRef.current.publish({
-          kind: "link-focused",
-          linkId: result.linkId,
-        })
-        return undefined
-      case "selection-required":
-        reporterRef.current.publish({
-          kind: "selection-required",
-          selection: result.selection,
-        })
-        return result.selection.pluginDomainSuggestion
-      case "queued":
-        pendingQueuedLinkIdsRef.current.add(result.linkId)
-        reporterRef.current.publish({
-          kind: "link-focused",
-          linkId: result.linkId,
-        })
-        reporterRef.current.publish({ kind: "view-reset" })
-        reporterRef.current.publish({ kind: "clear-preview" })
-        return undefined
-      case "saved":
-        reporterRef.current.publish({
-          kind: "link-focused",
-          linkId: result.linkId,
-        })
-        reporterRef.current.publish({ kind: "view-reset" })
-        reporterRef.current.publish({ kind: "clear-preview" })
-        vibrateSaveSuccess()
-        return result.pluginDomainSuggestion
-    }
-    return undefined
+  const { pluginDomainSuggestion } = saveStatusStore.getSnapshot()
+  const wasOffered = await offerPluginDomain(
+    pluginDomainSuggestion ? undefined : suggestion
+  )
+  if (failed && !wasOffered) {
+    showErrorToast({
+      title: "Couldn’t load the saved link",
+      description:
+        item.extractionStatus?.error ??
+        "Extraction failed. Open the link menu to refresh or remove it.",
+    })
   }
+}
 
-  const applyConfirmSaveIntentResult = (
-    result: ConfirmSaveIntentResult
-  ): PluginDomainSuggestion | undefined => {
-    switch (result.kind) {
-      case "error":
-        publishSaveIntentError(result.errorKind)
-        return undefined
-      case "updated":
-        reporterRef.current.publish({
-          kind: "links-updated",
-          itemUrl: result.itemUrl,
-          links: result.links,
-          selectionFinalized: result.selectionFinalized,
-        })
-        reporterRef.current.publish({ kind: "selection-closed" })
-        reporterRef.current.publish({ kind: "view-reset" })
-        vibrateSaveSuccess()
-        return result.pluginDomainSuggestion
-      case "saved":
-        reporterRef.current.publish({ kind: "selection-closed" })
-        reporterRef.current.publish({ kind: "view-reset" })
-        vibrateSaveSuccess()
-        return result.pluginDomainSuggestion
-    }
-    return undefined
+const isFinished = ({ extractionStatus }: LinkViewItem): boolean =>
+  extractionStatus?.state === "complete" || extractionStatus?.state === "failed"
+
+const followLibrary = (): void => {
+  const { items } = libraryStore.getState()
+  const { duplicateLinkId, pendingLinkIds } = saveStatusStore.getSnapshot()
+  if (
+    duplicateLinkId &&
+    !items.some((item) => (item.id || item.url) === duplicateLinkId)
+  ) {
+    updateSaveStatus({ error: null, duplicateLinkId: null })
   }
+  if (pendingLinkIds.size === 0) {
+    return
+  }
+  for (const item of items) {
+    if (item.id && pendingLinkIds.has(item.id) && isFinished(item)) {
+      const remaining = new Set(saveStatusStore.getSnapshot().pendingLinkIds)
+      remaining.delete(item.id)
+      updateSaveStatus({ pendingLinkIds: remaining })
+      highlightLink(item.id)
+      void reportFinishedSave(item)
+    }
+  }
+}
 
-  const handleSave = async (overrideUrl?: string) => {
-    if (isSavingRef.current) {
+libraryStore.subscribe(followLibrary)
+
+export const saveLink = async (overrideUrl?: string): Promise<void> => {
+  const currentUrl = saveInputStore.getSnapshot()
+  if ((overrideUrl ?? currentUrl).trim()) {
+    vibrateSaveStart()
+  }
+  updateSaveStatus({ error: null, duplicateLinkId: null })
+  try {
+    const result = await resolveSaveIntent({
+      overrideUrl,
+      currentUrl,
+      links: libraryStore.getState().items,
+      enqueueLink: libraryActions.enqueue,
+    })
+    if (result.kind === "error") {
+      showSaveIntentError(result.errorKind)
       return
     }
-    isSavingRef.current = true
-    setIsSaving(true)
-    const url = saveInputStore.getSnapshot()
-
-    try {
-      if ((overrideUrl ?? url).trim()) {
-        vibrateSaveStart()
-      }
-      reporterRef.current.publish({ kind: "clear-error" })
-      reporterRef.current.publish({ kind: "clear-preview" })
-      const result = await resolveSaveIntent({
-        overrideUrl,
-        currentUrl: url,
-        links,
-        addLink: libraryActions.add,
-        enqueueLink: libraryActions.enqueue,
+    highlightLink(result.linkId)
+    if (result.kind === "duplicate") {
+      updateSaveStatus({
+        error: { kind: "duplicate" },
+        duplicateLinkId: result.linkId,
       })
-      void offerPluginDomainSuggestion(applySaveIntentResult(result))
-    } catch (error_) {
-      console.error(error_)
-      reporterRef.current.publish({ kind: "clear-preview" })
-      showErrorToast({
-        title: "Couldn’t save the link",
-        description: getLinkErrorMessage(
-          error_,
-          "Unable to save link. Try again."
-        ),
-      })
-    } finally {
-      isSavingRef.current = false
-      setIsSaving(false)
-    }
-  }
-
-  const confirmSelection = async (selectedLinks: Array<ExtractedLink>) => {
-    setIsSaving(true)
-    try {
-      const {
-        originalUrl,
-        meta,
-        existingItemId,
-        pluginDomainSuggestion: selectionSuggestion,
-      } = selectionDialogStore.getSnapshot()
-
-      const result = await confirmSaveIntent({
-        selectedLinks,
-        originalUrl,
-        meta,
-        existingItemId,
-        addLink: libraryActions.add,
-        pluginDomainSuggestion: selectionSuggestion,
-      })
-      void offerPluginDomainSuggestion(applyConfirmSaveIntentResult(result))
-    } catch (error_) {
-      console.error(error_)
-      showErrorToast({
-        title: "Couldn’t save the selected links",
-        description: getLinkErrorMessage(
-          error_,
-          "Unable to save the selected links. Try again."
-        ),
-      })
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const clearPluginDomainSuggestion = () => {
-    if (
-      pluginDomainSuggestion &&
-      !pluginDomainSuggestion.requiredCredentialKind
-    ) {
-      dismissPluginDomainSuggestion(pluginDomainSuggestion)
-    }
-    setPluginDomainSuggestion(null)
-  }
-
-  const addSuggestedPluginDomain = async (
-    credentials?: PluginDomainCredentials
-  ) => {
-    if (!pluginDomainSuggestion || isAddingPluginDomain) {
       return
     }
-
-    setIsAddingPluginDomain(true)
-    try {
-      await client.pluginDomains.create({
-        payload: {
-          domain: pluginDomainSuggestion.domain,
-          pluginServerId: pluginDomainSuggestion.pluginServerId,
-          pluginId: pluginDomainSuggestion.pluginId,
-          username: credentials?.username ?? pluginDomainSuggestion.username,
-          password: credentials?.password ?? pluginDomainSuggestion.password,
-        },
-      })
-      showSuccessToast({
-        title: `${pluginDomainSuggestion.pluginName} domain added`,
-      })
-      clearDismissedPluginDomainSuggestion(pluginDomainSuggestion)
-      setPluginDomainSuggestion(null)
-      if (pluginDomainSuggestion.retryUrl) {
-        void retryExtraction(pluginDomainSuggestion.retryUrl)
-      }
-    } catch (error_) {
-      showErrorToast({
-        title: "Couldn’t add the plugin domain",
-        description: getLinkErrorMessage(
-          error_,
-          "Unable to add the plugin domain. Try again."
-        ),
-      })
-    } finally {
-      setIsAddingPluginDomain(false)
-    }
+    saveInputStore.set("")
+    updateSaveStatus({
+      pendingLinkIds: new Set(saveStatusStore.getSnapshot().pendingLinkIds).add(
+        result.linkId
+      ),
+    })
+    followLibrary()
+  } catch (error) {
+    console.error(error)
+    showErrorToast({
+      title: "Couldn’t save the link",
+      description: getLinkErrorMessage(
+        error,
+        "Unable to save link. Try again."
+      ),
+    })
   }
+}
 
-  return {
-    isSaving,
-    error,
-    setError,
-    extractionPreview,
-    handleSave,
-    confirmSelection,
-    pluginDomainDialog: {
-      suggestion: pluginDomainSuggestion,
-      isAdding: isAddingPluginDomain,
-      add: addSuggestedPluginDomain,
-      dismiss: clearPluginDomainSuggestion,
-    },
+export const confirmSelection = async (
+  selectedLinks: Array<ExtractedLink>
+): Promise<void> => {
+  const { originalUrl, meta, existingItemId, pluginDomainSuggestion } =
+    selectionDialogStore.getSnapshot()
+  try {
+    const result = await confirmSaveIntent({
+      selectedLinks,
+      originalUrl,
+      meta,
+      existingItemId,
+      addLink: libraryActions.add,
+      pluginDomainSuggestion,
+    })
+    if (result.kind === "error") {
+      showSaveIntentError(result.errorKind)
+      return
+    }
+    if (result.kind === "updated") {
+      libraryActions.updateLinks(result.itemUrl, result.links, {
+        selectionFinalized: result.selectionFinalized,
+      })
+    }
+    setSelectionDialogOpen(false)
+    saveInputStore.set("")
+    vibrateSaveSuccess()
+    void offerPluginDomain(result.pluginDomainSuggestion)
+  } catch (error) {
+    console.error(error)
+    showErrorToast({
+      title: "Couldn’t save the selected links",
+      description: getLinkErrorMessage(
+        error,
+        "Unable to save the selected links. Try again."
+      ),
+    })
+  }
+}
+
+export const dismissPluginDomain = (): void => {
+  const { pluginDomainSuggestion } = saveStatusStore.getSnapshot()
+  if (
+    pluginDomainSuggestion &&
+    !pluginDomainSuggestion.requiredCredentialKind
+  ) {
+    dismissPluginDomainSuggestion(pluginDomainSuggestion)
+  }
+  updateSaveStatus({ pluginDomainSuggestion: null })
+}
+
+export const addPluginDomain = async (
+  credentials?: PluginDomainCredentials
+): Promise<void> => {
+  const { pluginDomainSuggestion: suggestion, isAddingPluginDomain } =
+    saveStatusStore.getSnapshot()
+  if (!suggestion || isAddingPluginDomain) {
+    return
+  }
+  updateSaveStatus({ isAddingPluginDomain: true })
+  try {
+    await client.pluginDomains.create({
+      payload: {
+        domain: suggestion.domain,
+        pluginServerId: suggestion.pluginServerId,
+        pluginId: suggestion.pluginId,
+        username: credentials?.username ?? suggestion.username,
+        password: credentials?.password ?? suggestion.password,
+      },
+    })
+    showSuccessToast({ title: `${suggestion.pluginName} domain added` })
+    clearDismissedPluginDomainSuggestion(suggestion)
+    updateSaveStatus({ pluginDomainSuggestion: null })
+    if (suggestion.retryUrl) {
+      void retryExtraction(suggestion.retryUrl)
+    }
+  } catch (error) {
+    showErrorToast({
+      title: "Couldn’t add the plugin domain",
+      description: getLinkErrorMessage(
+        error,
+        "Unable to add the plugin domain. Try again."
+      ),
+    })
+  } finally {
+    updateSaveStatus({ isAddingPluginDomain: false })
   }
 }

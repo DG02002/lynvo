@@ -7,11 +7,7 @@ import { SavedLinkApiRecordSchema } from "~shared/api-contracts"
 import type { ServerMessage } from "~shared/realtime-messages"
 
 import { readStorageJson, writeStorageItem } from "~/lib/browser-storage"
-import {
-  realtimeStatusStore,
-  sendToServer,
-  subscribeToServerMessages,
-} from "~/lib/realtime/client"
+import { sendToServer, subscribeToServerMessages } from "~/lib/realtime/client"
 import { getSessionUser } from "~/lib/session-store"
 import { subscribeToTabMessages, tellOtherTabs } from "~/lib/tab-channel"
 import { whenIdle } from "~/lib/when-idle"
@@ -19,7 +15,6 @@ import { whenIdle } from "~/lib/when-idle"
 import { linksDataApi } from "./api"
 import { createLinksStore } from "./links-store"
 import type { SyncDelta } from "./links-store"
-import { createLinksMutations } from "./mutations"
 
 const SNAPSHOT_STORAGE_PREFIX = "lynvo-links-snapshot:v1:"
 
@@ -133,23 +128,3 @@ export const startLibrary = (): void => {
   libraryStore.subscribe(schedulePersist)
   window.addEventListener("pagehide", persistSnapshot)
 }
-
-let mutationChain: Promise<unknown> = Promise.resolve()
-
-const runExclusive = <Result>(
-  operation: () => Promise<Result>
-): Promise<Result> => {
-  const execution = mutationChain.then(operation, operation)
-  mutationChain = execution.catch(() => undefined)
-  return execution
-}
-
-export const libraryActions = createLinksMutations({
-  store: libraryStore,
-  runExclusive,
-  onUnsynced: () => {
-    if (realtimeStatusStore.getSnapshot() !== "connected") {
-      void refreshLibrary()
-    }
-  },
-})

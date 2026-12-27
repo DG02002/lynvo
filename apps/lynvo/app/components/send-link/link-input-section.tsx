@@ -1,6 +1,6 @@
 import { ArrowRight02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import React, { lazy, Suspense } from "react"
+import React, { lazy } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { Spinner } from "~/components/spinner"
@@ -14,7 +14,7 @@ import {
 import { linkCopy } from "~/features/links/link-copy"
 import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
 import { saveInputStore } from "~/features/links/use-link-actions"
-import type { ExtractionPreview } from "~/features/links/use-link-actions"
+import { LINK_INPUT_ID, takeEarlyLinkInput } from "~/lib/early-link-input"
 import { useExternalStore } from "~/lib/external-store"
 import { takeSharedLink } from "~/lib/shared-link"
 import { cn } from "~/lib/utils"
@@ -22,42 +22,11 @@ import { cn } from "~/lib/utils"
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
 import { useClipboardUrl } from "./use-clipboard-url"
 
-const ExtractionSourceFlow = lazy(() =>
-  import("./extraction-source-flow").then((module) => ({
-    default: module.ExtractionSourceFlow,
-  }))
-)
 const ClipboardPermissionDialog = lazy(() =>
   import("./clipboard-permission-dialog").then((module) => ({
     default: module.ClipboardPermissionDialog,
   }))
 )
-
-const sourceStatusMessage = (status: string | undefined) => {
-  if (status === "maintenance") {
-    return "This Source is undergoing maintenance. Some links may be unavailable."
-  }
-  if (status === "degraded") {
-    return "This Source is responding slowly. Some links may be unavailable."
-  }
-  if (status === "down") {
-    return "This Source is temporarily unavailable. Try again later."
-  }
-  return undefined
-}
-
-const sourceStatusLabel = (status: string) => {
-  if (status === "maintenance") {
-    return "Maintenance"
-  }
-  if (status === "degraded") {
-    return "Degraded"
-  }
-  if (status === "down") {
-    return "Unavailable"
-  }
-  return "Status unavailable"
-}
 
 const errorTitles = {
   duplicate: linkCopy.errors.duplicate,
@@ -71,10 +40,23 @@ const getErrorTitle = (error: SavedLinkInteractionError) =>
 interface LinkInputSectionProps {
   onSave: (url?: string) => void
   isSaving: boolean
-  extractionPreview: ExtractionPreview | null
   error: SavedLinkInteractionError | null
   setError: (error: SavedLinkInteractionError | null) => void
   savedUrls: ReadonlySet<string>
+}
+
+const useEarlyLinkInput = (
+  inputRef: React.RefObject<HTMLInputElement | null>
+) => {
+  React.useEffect(() => {
+    const early = takeEarlyLinkInput()
+    if (early?.value) {
+      saveInputStore.set(early.value)
+    }
+    if (early?.isFocused) {
+      inputRef.current?.focus()
+    }
+  }, [inputRef])
 }
 
 const usePrefilledSharedLink = (
@@ -97,13 +79,14 @@ const usePrefilledSharedLink = (
 export function LinkInputSection({
   onSave,
   isSaving,
-  extractionPreview,
   error,
   setError,
   savedUrls,
 }: LinkInputSectionProps) {
   const url = useExternalStore(saveInputStore)
   const saveButtonRef = React.useRef<HTMLButtonElement>(null)
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  useEarlyLinkInput(inputRef)
   usePrefilledSharedLink(saveButtonRef)
   const linkInputErrorId = React.useId()
   const [isClipboardDialogOpen, setIsClipboardDialogOpen] =
@@ -122,9 +105,6 @@ export function LinkInputSection({
       onSave(copiedUrl)
     },
   })
-  const statusMessage = sourceStatusMessage(
-    extractionPreview?.meta.sourceStatus
-  )
 
   return (
     <div className="w-full mx-auto mb-8 flex flex-col gap-4">
@@ -166,12 +146,13 @@ export function LinkInputSection({
         </div>
       )}
 
-      <label htmlFor="link-input" className="sr-only">
+      <label htmlFor={LINK_INPUT_ID} className="sr-only">
         Link
       </label>
       <InputGroup variant="url" className="w-full sm:flex-1">
         <InputGroupInput
-          id="link-input"
+          ref={inputRef}
+          id={LINK_INPUT_ID}
           placeholder="https://example.com/video"
           variant="url"
           data-url-field-input=""
@@ -237,27 +218,6 @@ export function LinkInputSection({
           onAllow={requestClipboardAccess}
         />
       </LazyWhen>
-
-      {isSaving && extractionPreview && (
-        <div className="flex flex-col gap-1 px-3 text-xs text-muted-foreground">
-          <Suspense>
-            <ExtractionSourceFlow
-              meta={extractionPreview.meta}
-              statusLabel={
-                extractionPreview.meta.sourceStatus &&
-                extractionPreview.meta.sourceStatus !== "active"
-                  ? sourceStatusLabel(extractionPreview.meta.sourceStatus)
-                  : undefined
-              }
-            />
-          </Suspense>
-          {statusMessage && (
-            <span className="text-xs text-muted-foreground">
-              {statusMessage}
-            </span>
-          )}
-        </div>
-      )}
     </div>
   )
 }
