@@ -89,8 +89,8 @@ const freePlanFacts = [
     label: "Storage",
   },
   {
-    value: formatPlanCount(FREE_PLAN.savedLinks),
-    label: "Saved links",
+    value: `${FREE_PLAN.savedLinkRetentionDays} days`,
+    label: "Saved links kept",
   },
   {
     value: formatPlanCount(FREE_PLAN.pluginServerMonthlyRequests),

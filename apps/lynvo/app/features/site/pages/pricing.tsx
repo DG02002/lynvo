@@ -22,10 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
-import {
-  FREE_PLAN,
-  formatPlanCount,
-} from "~/features/site/pricing/pricing-content"
+import { FREE_PLAN } from "~/features/site/pricing/pricing-content"
 import { PricingFaq } from "~/features/site/pricing/pricing-faq"
 import {
   MOBILE_PRICING_CONTROLS_HEIGHT_PX,
@@ -42,7 +39,7 @@ type MobilePricingSpacerStyle =
 const freePlanFeatures = [
   `${FREE_PLAN.pluginServerMonthlyRequests} Lynvo Plugin Server requests per month`,
   `${FREE_PLAN.pluginServerDailyRequests} Lynvo Plugin Server requests per day`,
-  `${FREE_PLAN.storageMegabytes} MB of storage for up to ${formatPlanCount(FREE_PLAN.savedLinks)} saved links`,
+  `${FREE_PLAN.storageMegabytes} MB of storage for saved links`,
   "Access to supported Lynvo Plugins",
   "Custom Plugin Server support",
   "Real-time sync",
@@ -68,14 +65,6 @@ const planDetailSections = [
       {
         feature: "Account storage",
         allowance: `${FREE_PLAN.storageMegabytes} MB`,
-      },
-      {
-        feature: "Saved links",
-        allowance: `Up to ${formatPlanCount(FREE_PLAN.savedLinks)}`,
-      },
-      {
-        feature: "Largest saved link",
-        allowance: `${FREE_PLAN.largestSavedLinkKilobytes} KB`,
       },
       {
         feature: "How long saved links are kept",

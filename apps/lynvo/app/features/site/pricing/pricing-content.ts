@@ -1,8 +1,6 @@
 export const FREE_PLAN = {
   priceRupeesPerMonth: 0,
   storageMegabytes: 3,
-  savedLinks: 1000,
-  largestSavedLinkKilobytes: 256,
   savedLinkRetentionOptionsDays: [7, 15, 30],
   savedLinkRetentionDays: 30,
   inactiveAccountDeletionDays: 90,
@@ -19,7 +17,7 @@ export const pricingFaqs = [
   {
     value: "storage-cap",
     question: `What counts toward the Free plan’s ${FREE_PLAN.storageMegabytes} MB storage limit?`,
-    answer: `Saved links and everything inside them count toward the ${FREE_PLAN.storageMegabytes} MB limit. Linked video files are not stored by Lynvo and do not count toward it. Each saved-link record can use up to ${FREE_PLAN.largestSavedLinkKilobytes} KB, and the plan allows up to ${formatPlanCount(FREE_PLAN.savedLinks)} saved links.`,
+    answer: `Saved links and everything inside them count toward the ${FREE_PLAN.storageMegabytes} MB limit. Linked video files are not stored by Lynvo and do not count toward it. There is no separate limit on the number of saved links or the size of one link.`,
   },
   {
     value: "lynvo-plugin-operation",
