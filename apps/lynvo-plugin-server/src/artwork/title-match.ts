@@ -1,5 +1,4 @@
-import { normalizeMediaTitle } from "~shared/media-title"
-
+import { normalizeMediaTitle } from "./media-title"
 import type { TmdbSearchResult } from "./tmdb"
 
 const levenshteinWithin = (

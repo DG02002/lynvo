@@ -1,5 +1,5 @@
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef } from "react"
-import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"

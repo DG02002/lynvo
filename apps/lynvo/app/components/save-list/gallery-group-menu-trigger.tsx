@@ -1,7 +1,7 @@
 import { MoreHorizontalIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import type { ComponentProps } from "react"
-import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
 import type { MenuTriggerLook } from "~/components/menu-trigger-button"

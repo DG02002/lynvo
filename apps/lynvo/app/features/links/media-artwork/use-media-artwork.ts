@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import type {
   MediaArtworkRequest,
   MediaArtworkResult,
-  SavedArtwork,
-} from "~shared/api-contracts"
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
+import type { SavedArtwork } from "~shared/api-contracts"
 
 import {
   getMediaArtworkKey,

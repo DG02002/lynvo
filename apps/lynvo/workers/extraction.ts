@@ -4,11 +4,7 @@ import {
   matchPluginServerUrl,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
-  createProtocolError,
-  DiscoverResponse,
-  ExtractRequest,
   ExtractSuccessResponse,
-  MediaNode,
   HttpBasicAuth,
   PluginMetadata,
   PluginServerManifest,
@@ -33,6 +29,7 @@ import {
 } from "./extraction-results"
 import type { ExtractionResult } from "./extraction-results"
 import { isRequestError } from "./failure"
+import { getManagedPluginServer } from "./managed-plugin-server"
 import type { ManagedUsage } from "./managed-usage"
 import { isSafeUrl } from "./outbound-http"
 import {
@@ -142,18 +139,6 @@ interface Route {
   readonly proxyEnabled: boolean
 }
 
-interface ManagedPluginServer {
-  readonly manifest: () => Promise<PluginServerManifest>
-  readonly discover: (url: string) => Promise<DiscoverResponse>
-  readonly extract: (
-    request: ExtractRequest,
-    shareFirstPages?: (nodes: ReadonlyArray<MediaNode>) => void
-  ) => Promise<ExtractSuccessResponse | ReturnType<typeof createProtocolError>>
-}
-
-const managedServer = (env: Env): ManagedPluginServer =>
-  env.LYNVO_PLUGIN_SERVER as Fetcher & ManagedPluginServer
-
 const managedManifests = new Map<string, Promise<PluginServerManifest>>()
 
 const loadManagedManifest = async (
@@ -161,7 +146,7 @@ const loadManagedManifest = async (
   versionId: string
 ): Promise<PluginServerManifest> => {
   try {
-    return await managedServer(env).manifest()
+    return await getManagedPluginServer(env).manifest()
   } catch (error) {
     managedManifests.delete(versionId)
     throw error
@@ -409,7 +394,7 @@ export class Extractor {
       throw reject("TEMPORARY_FAILURE")
     })
     const discover = async (): Promise<string | undefined> => {
-      const answer = await managedServer(this.env).discover(input.url)
+      const answer = await getManagedPluginServer(this.env).discover(input.url)
       return answer.matched ? answer.pluginId : undefined
     }
     const configured = this.registry.findDomain(
@@ -471,7 +456,7 @@ export class Extractor {
     let firstByteAt: number | undefined
     let succeeded = false
     try {
-      const response = await managedServer(this.env).extract(
+      const response = await getManagedPluginServer(this.env).extract(
         createExtractRequest(input, options),
         (nodes) => {
           firstByteAt ??= Date.now()

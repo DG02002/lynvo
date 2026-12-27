@@ -10,22 +10,18 @@ import {
   string,
 } from "fast-check"
 import { expect, it } from "vitest"
+
 import type {
   MediaArtworkRequest,
   MediaArtworkResult,
-} from "~shared/api-contracts"
-import { parseMediaFilename } from "~shared/media-filename-parser"
-import { normalizeMediaTitle } from "~shared/media-title"
-
-import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
-import { getGalleryGroups } from "~/features/links/media-artwork/gallery-grouping"
-
-import { findArtwork, READS_PER_TITLE } from "../workers/artwork"
-import { createArtworkReader } from "../workers/artwork/reader"
-import { readFixtures, toPlainJson } from "./support/fixtures"
+} from "../src/artwork/contracts"
+import { findArtwork, READS_PER_TITLE } from "../src/artwork/find-artwork"
+import { normalizeMediaTitle } from "../src/artwork/media-title"
+import { createArtworkReader } from "../src/artwork/reader"
+import type { KeptResults } from "../src/artwork/reader"
+import lookupFixtures from "./fixtures/artwork-lookup.jsonl?raw"
 
 const anyText = string({ unit: "binary", maxLength: 80 })
-const metadata = createLinkMetadata({ meta: {} })
 const HOUR_MS = 60 * 60 * 1000
 
 interface LookupFixture {
@@ -35,7 +31,15 @@ interface LookupFixture {
   readonly results: Array<MediaArtworkResult>
 }
 
-const lookups = readFixtures<LookupFixture>("artwork-lookup")
+const lookups = lookupFixtures
+  .trim()
+  .split("\n")
+  .map((line) => JSON.parse(line) as LookupFixture)
+
+const toPlainJson = (value: unknown): JsonValue => {
+  const text = JSON.stringify(value)
+  return JSON.parse(text) as JsonValue
+}
 
 const fakeCache = (
   answer: (path: string, count: number) => JsonValue | undefined
@@ -60,38 +64,6 @@ it("normalizes a title once and for all, with or without apostrophes", async () 
       expect(normalizeMediaTitle(title.replaceAll(/['’]/g, ""))).toBe(
         normalized
       )
-    })
-  )
-})
-
-it("reads any filename without throwing", async () => {
-  const pieces = constantFrom(
-    "S01E02",
-    "2024",
-    "1080p",
-    "[Group]",
-    "Season 3",
-    "- 12",
-    ".",
-    "(",
-    ".mkv",
-    "’"
-  )
-  await assert(
-    property(anyText, array(pieces), anyText, (start, middle, end) => {
-      const filename = `${start}${middle.join(" ")}${end}`
-      parseMediaFilename(filename)
-      const groups = getGalleryGroups([
-        {
-          kind: "saved" as const,
-          id: "1",
-          url: "https://a.example",
-          title: filename,
-          timestamp: 1,
-          metadata,
-        },
-      ])
-      expect(groups).toHaveLength(1)
     })
   )
 })
@@ -142,7 +114,9 @@ it("asks again after a temporary failure but keeps a found title", async () => {
           ? { results: [{ id: 1, title: "Heat", poster_path: "/heat.jpg" }] }
           : { id: 1, title: "Heat", poster_path: "/heat.jpg" }
       })
-      const read = createArtworkReader(cache, () => now)
+      const kept: KeptResults = new Map()
+      const read: ReturnType<typeof createArtworkReader> = (path, schema) =>
+        createArtworkReader(cache, kept, () => now)(path, schema)
       const request = { title: "Heat" }
       expect(await findArtwork(read, request)).toEqual({ failed: true })
       isDown = false

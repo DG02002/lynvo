@@ -41,6 +41,17 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
     }
   }
 
+  findArtwork(requests: ReadonlyArray<{ title: string; year?: number }>) {
+    return requests.map(({ title, year }) =>
+      title === "Heat" && year === 1995
+        ? {
+            posterPath: "/heat.jpg",
+            identity: { providerId: 949, title, year, mediaKind: "movie" },
+          }
+        : { failed: true }
+    )
+  }
+
   discover() {
     return { matched: false }
   }
@@ -86,33 +97,5 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
       nodes: [node("Heat.1995.1080p", "https://cdn.example/heat.mkv")],
       extensions: {},
     }
-  }
-}
-
-export class ArtworkCache extends WorkerEntrypoint {
-  override fetch(request: Request) {
-    const { pathname } = new URL(request.url)
-    if (pathname === "/tmdb/search/movie") {
-      return Response.json({
-        results: [
-          {
-            id: 949,
-            title: "Heat",
-            release_date: "1995-12-15",
-            poster_path: "/heat.jpg",
-          },
-        ],
-      })
-    }
-    if (pathname === "/tmdb/movie/949") {
-      return Response.json({
-        id: 949,
-        title: "Heat",
-        release_date: "1995-12-15",
-        poster_path: "/heat.jpg",
-        genres: [{ name: "Crime" }],
-      })
-    }
-    return new Response(null, { status: 404 })
   }
 }

@@ -1,5 +1,9 @@
+import type {
+  MediaArtworkRequest,
+  MediaArtworkResult,
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
+
 import { canonicalizeMediaArtworkTitle } from "./api-contracts"
-import type { MediaArtworkRequest, MediaArtworkResult } from "./api-contracts"
 
 export const MEDIA_ARTWORK_TITLE_MATCH_VERSION = 1
 export const getMediaArtworkTitleMatchCacheKeyParts = (

@@ -1,7 +1,7 @@
 import type {
   MediaArtworkCollectionMember,
   MediaArtworkRequest,
-} from "~shared/api-contracts"
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import {
   getMediaFilenameMatchingText,
   isNonMediaFilename,

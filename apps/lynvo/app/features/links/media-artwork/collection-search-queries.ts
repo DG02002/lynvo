@@ -1,7 +1,7 @@
-import { MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT } from "~shared/api-contracts"
-import type { MediaArtworkCollectionMember } from "~shared/api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { MediaArtworkCollectionMember } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { normalizeMediaTitle } from "@lynvo/lynvo-plugin-server/media-title"
 import { getReleaseTitleText } from "~shared/media-filename-parser"
-import { normalizeMediaTitle } from "~shared/media-title"
 
 const COLLECTION_KEYWORD_PATTERN =
   /\b(?:trilogy|duology|tetralogy|quadrilogy|pentalogy|hexalogy|septology|octalogy|saga|collection|anthology|box[\s-]?set)\b/i

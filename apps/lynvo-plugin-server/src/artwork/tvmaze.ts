@@ -6,8 +6,8 @@ import {
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import { normalizeMediaTitle } from "~shared/media-title"
 
+import { normalizeMediaTitle } from "./media-title"
 import type { ArtworkReader } from "./reader"
 
 const DAY_MS = 86_400_000

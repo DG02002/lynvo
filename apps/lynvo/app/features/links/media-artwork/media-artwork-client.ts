@@ -7,15 +7,15 @@ import {
   struct,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import {
-  canonicalizeMediaArtworkTitle,
   MediaArtworkResponseSchema,
   MediaArtworkResultSchema,
-} from "~shared/api-contracts"
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import type {
   MediaArtworkRequest,
   MediaArtworkResponse,
   MediaArtworkResult,
-} from "~shared/api-contracts"
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { canonicalizeMediaArtworkTitle } from "~shared/api-contracts"
 import {
   getMediaArtworkCollectionCacheKeyParts,
   getMediaArtworkEpisodeTitleCacheKeyParts,

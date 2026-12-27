@@ -1,6 +1,6 @@
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo } from "react"
 import type { ReactNode } from "react"
-import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import {
   getCollectionArtworkRequest,

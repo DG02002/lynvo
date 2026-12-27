@@ -1,5 +1,5 @@
+import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { SAVED_LINK_BULK_DELETE_LIMIT } from "~shared/api-contracts"
-import type { MediaArtworkIdentity } from "~shared/api-contracts"
 
 import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"

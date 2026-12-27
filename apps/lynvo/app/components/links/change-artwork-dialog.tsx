@@ -1,5 +1,9 @@
 import { Search01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import type {
+  MediaArtworkCandidate,
+  MediaArtworkIdentity,
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import {
   useCallback,
   useEffect,
@@ -8,10 +12,6 @@ import {
   useRef,
 } from "react"
 import type { ReactNode } from "react"
-import type {
-  MediaArtworkCandidate,
-  MediaArtworkIdentity,
-} from "~shared/api-contracts"
 
 import { Spinner } from "~/components/spinner"
 import {

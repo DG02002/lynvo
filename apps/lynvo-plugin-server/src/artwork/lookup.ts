@@ -4,9 +4,8 @@ import type {
   MediaArtworkIdentity,
   MediaArtworkRequest,
   MediaArtworkResult,
-} from "~shared/api-contracts"
-import { normalizeMediaTitle } from "~shared/media-title"
-
+} from "./contracts"
+import { normalizeMediaTitle } from "./media-title"
 import {
   canSearchEpisodesByTitle,
   doesSeasonNameCoverRemainder,

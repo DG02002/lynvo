@@ -4,7 +4,7 @@ import {
   canSearchEpisodesByTitle,
   selectBestSearchResult,
   selectEpisodeByTitle,
-} from "../workers/artwork/title-match"
+} from "../src/artwork/title-match"
 
 const result = (title: string, providerId: number, year?: number) => ({
   providerId,

@@ -3,7 +3,8 @@ import type {
   JsonValue,
   RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import type { MediaArtworkIdentity, SavedArtwork } from "~shared/api-contracts"
+import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { SavedArtwork } from "~shared/api-contracts"
 
 export interface ExtractedLink {
   nodeKey?: string

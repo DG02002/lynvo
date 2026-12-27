@@ -1,8 +1,8 @@
 import { Copy01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
-import type { MediaArtworkRequest } from "~shared/api-contracts"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"

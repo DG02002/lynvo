@@ -1,8 +1,8 @@
 import type {
   MediaArtworkRequest,
   MediaArtworkResult,
-  SavedArtwork,
-} from "~shared/api-contracts"
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { SavedArtwork } from "~shared/api-contracts"
 
 import {
   getMediaArtworkRequest,
@@ -11,66 +11,16 @@ import {
 } from "~/features/links/artwork-requests"
 import type { LinkMetadata } from "~/features/links/types"
 
-import { lookupArtwork } from "./artwork/lookup"
-import type { MediaArtworkLookupOutcome } from "./artwork/lookup"
-import type { ArtworkReader } from "./artwork/reader"
-import { createTmdbAdapter } from "./artwork/tmdb"
-import { findTvMazeStill } from "./artwork/tvmaze"
-
-export const READS_PER_TITLE = 20
-
-const limitReads = (read: ArtworkReader): ArtworkReader => {
-  let remaining = READS_PER_TITLE
-  return async (path, schema) => {
-    if (remaining === 0) {
-      return {
-        kind: "failure",
-        failureKind: "permanent",
-        message: "This title needs too many artwork requests",
-      }
-    }
-    remaining -= 1
-    return await read(path, schema)
-  }
-}
-
-const toResult = (outcome: MediaArtworkLookupOutcome): MediaArtworkResult => {
-  if (outcome.status === "resolved") {
-    return outcome.result
-  }
-  return outcome.status === "failed"
-    ? { failed: true }
-    : { candidates: outcome.candidates ? [...outcome.candidates] : undefined }
-}
-
-const addMissingStill = async (
-  read: ArtworkReader,
-  request: MediaArtworkRequest,
-  result: MediaArtworkResult
-): Promise<MediaArtworkResult> => {
-  const showId = result.identity?.providerId
-  const episodeNumber = result.episodeNumber ?? request.episodeNumber
-  if (!showId || episodeNumber === undefined || result.stillPath) {
-    return result
-  }
-  const stillPath = await findTvMazeStill(read, {
-    showId,
-    seasonNumber: result.seasonNumber ?? request.seasonNumber ?? 1,
-    episodeNumber,
-  })
-  return stillPath ? { ...result, stillPath } : result
-}
+import { getManagedPluginServer } from "./managed-plugin-server"
 
 export const findArtwork = async (
-  reader: ArtworkReader,
-  request: MediaArtworkRequest
-): Promise<MediaArtworkResult> => {
-  const read = limitReads(reader)
+  env: Pick<Env, "LYNVO_PLUGIN_SERVER">,
+  requests: ReadonlyArray<MediaArtworkRequest>
+): Promise<ReadonlyArray<MediaArtworkResult>> => {
   try {
-    const outcome = await lookupArtwork(createTmdbAdapter(read), request)
-    return await addMissingStill(read, request, toResult(outcome))
+    return await getManagedPluginServer(env).findArtwork(requests)
   } catch {
-    return { failed: true }
+    return requests.map(() => ({ failed: true }))
   }
 }
 

@@ -20,10 +20,12 @@ export type ArtworkReader = <Value>(
   schema: Decoder<Value>
 ) => Promise<ArtworkReadResult<Value>>
 
-interface KeptRead {
+interface KeptResult {
   readonly expiresAt: number
-  readonly read: Promise<ArtworkReadResult<unknown>>
+  readonly result: ArtworkReadResult<unknown>
 }
+
+export type KeptResults = Map<string, KeptResult>
 
 const fail = (
   failureKind: ReadFailure["failureKind"],
@@ -40,13 +42,51 @@ const readRetryAfterMs = (response: Response): number => {
 const isPermanentStatus = (status: number): boolean =>
   status >= 400 && status < 500 && status !== 408 && status !== 429
 
+const readAnswer = async (
+  artworkCache: Pick<Fetcher, "fetch">,
+  path: string
+): Promise<{ result: ArtworkReadResult<unknown>; keepMs: number }> => {
+  try {
+    const response = await artworkCache.fetch(`${CACHE_ORIGIN}${path}`)
+    if (response.ok) {
+      return {
+        result: { kind: "success", value: await response.json() },
+        keepMs: KEEP_BODY_MS,
+      }
+    }
+    await response.body?.cancel()
+    const { status } = response
+    if (status === 429) {
+      return {
+        result: fail("rate-limited", "The artwork provider is busy"),
+        keepMs: readRetryAfterMs(response),
+      }
+    }
+    return isPermanentStatus(status)
+      ? {
+          result: fail("permanent", `Artwork request returned ${status}`),
+          keepMs: KEEP_BODY_MS,
+        }
+      : {
+          result: fail("retryable", `Artwork request returned ${status}`),
+          keepMs: FAILURE_BACKOFF_MS,
+        }
+  } catch {
+    return {
+      result: fail("retryable", "The artwork provider is unreachable"),
+      keepMs: FAILURE_BACKOFF_MS,
+    }
+  }
+}
+
 export const createArtworkReader = (
   artworkCache: Pick<Fetcher, "fetch">,
+  kept: KeptResults = new Map(),
   now: () => number = Date.now
 ): ArtworkReader => {
-  const kept = new Map<string, KeptRead>()
+  const pending = new Map<string, Promise<ArtworkReadResult<unknown>>>()
 
-  const keep = (path: string, entry: KeptRead): void => {
+  const keep = (path: string, entry: KeptResult): void => {
     kept.delete(path)
     kept.set(path, entry)
     const [oldest] = kept.keys()
@@ -56,44 +96,27 @@ export const createArtworkReader = (
   }
 
   const load = async (path: string): Promise<ArtworkReadResult<unknown>> => {
-    let keepMs = FAILURE_BACKOFF_MS
-    let result: ArtworkReadResult<unknown>
-    try {
-      const response = await artworkCache.fetch(`${CACHE_ORIGIN}${path}`)
-      if (response.ok) {
-        keepMs = KEEP_BODY_MS
-        result = { kind: "success", value: await response.json() }
-      } else {
-        await response.body?.cancel()
-        const { status } = response
-        if (status === 429) {
-          keepMs = readRetryAfterMs(response)
-          result = fail("rate-limited", "The artwork provider is busy")
-        } else if (isPermanentStatus(status)) {
-          keepMs = KEEP_BODY_MS
-          result = fail("permanent", `Artwork request returned ${status}`)
-        } else {
-          result = fail("retryable", `Artwork request returned ${status}`)
-        }
-      }
-    } catch {
-      result = fail("retryable", "The artwork provider is unreachable")
-    }
-    const current = kept.get(path)
-    if (current) {
-      keep(path, { ...current, expiresAt: now() + keepMs })
-    }
+    const { result, keepMs } = await readAnswer(artworkCache, path)
+    keep(path, { result, expiresAt: now() + keepMs })
+    pending.delete(path)
     return result
   }
 
-  return async (path, schema) => {
+  const readPath = async (
+    path: string
+  ): Promise<ArtworkReadResult<unknown>> => {
     const current = kept.get(path)
-    const entry =
-      current && current.expiresAt > now()
-        ? current
-        : { expiresAt: Number.POSITIVE_INFINITY, read: load(path) }
-    keep(path, entry)
-    const result = await entry.read
+    if (current && current.expiresAt > now()) {
+      keep(path, current)
+      return current.result
+    }
+    const read = pending.get(path) ?? load(path)
+    pending.set(path, read)
+    return await read
+  }
+
+  return async (path, schema) => {
+    const result = await readPath(path)
     if (result.kind === "failure") {
       return result
     }

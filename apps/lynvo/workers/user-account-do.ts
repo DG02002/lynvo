@@ -13,12 +13,10 @@ import {
   enrichEvent,
   withWideEvent,
 } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
+import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { DurableObject } from "cloudflare:workers"
 import { Hono } from "hono/tiny"
-import {
-  DeleteSavedLinksByIdsPayloadSchema,
-  MediaArtworkRequestSchema,
-} from "~shared/api-contracts"
+import { DeleteSavedLinksByIdsPayloadSchema } from "~shared/api-contracts"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "~shared/docs-seed-constants"
 import { savedLinkMetadataOperationSchema } from "~shared/link-operations"
 import { getFilenameFromUrl } from "~shared/link-title"
@@ -60,7 +58,6 @@ import {
   findArtwork,
   toSavedArtwork,
 } from "./artwork"
-import { createArtworkReader } from "./artwork/reader"
 import { Extractor, toExtractionError } from "./extraction"
 import {
   failure,
@@ -170,7 +167,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   private readonly proxyKeys: ProxyKeys
   private readonly extractor: Extractor
   private readonly runner: LinkRunner
-  private readonly readArtwork: ReturnType<typeof createArtworkReader>
   private readonly routes: Hono
   private isUsageFrozen: boolean
   private isHydrated = false
@@ -189,7 +185,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     this.usage = new ManagedUsage(this.store)
     this.registry = new PluginRegistry(this.store, env)
     this.proxyKeys = new ProxyKeys(this.store, env)
-    this.readArtwork = createArtworkReader(env.ARTWORK_CACHE)
     this.extractor = new Extractor({
       env,
       registry: this.registry,
@@ -567,11 +562,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           ),
         })
       )
-      return c.json({
-        results: await Promise.all(
-          requests.map((item) => findArtwork(this.readArtwork, item))
-        ),
-      })
+      return c.json({ results: await findArtwork(this.env, requests) })
     })
   }
 
@@ -836,9 +827,11 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       row.title ?? getFilenameFromUrl(row.url),
       this.library.metadata(row)
     )
-    return request
-      ? toSavedArtwork(request, await findArtwork(this.readArtwork, request))
-      : undefined
+    if (!request) {
+      return undefined
+    }
+    const [result] = await findArtwork(this.env, [request])
+    return result && toSavedArtwork(request, result)
   }
 
   private saveLinkArtwork = async (linkId: string): Promise<void> => {

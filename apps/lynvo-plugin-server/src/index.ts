@@ -14,9 +14,13 @@ import {
   enrichEvent,
   withWideEvent,
 } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
-import { waitUntil, WorkerEntrypoint } from "cloudflare:workers"
+import { exports, waitUntil, WorkerEntrypoint } from "cloudflare:workers"
 import { Hono } from "hono/tiny"
 
+import type { MediaArtworkRequest } from "./artwork/contracts"
+import { findArtwork } from "./artwork/find-artwork"
+import { createArtworkReader } from "./artwork/reader"
+import type { KeptResults } from "./artwork/reader"
 import { validateBearerCredential } from "./auth"
 import {
   createLynvoPluginServerManifest,
@@ -55,6 +59,8 @@ const manifestFor = (env: Env) => {
   manifests.set(env, manifest)
   return manifest
 }
+
+const keptArtwork: KeptResults = new Map()
 
 type ShareFirstPages = (nodes: ReadonlyArray<MediaNode>) => Promise<void>
 
@@ -159,6 +165,10 @@ export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
   }
   discover(targetUrl: string) {
     return discoverLynvoPlugin(targetUrl)
+  }
+  findArtwork(requests: ReadonlyArray<MediaArtworkRequest>) {
+    const read = createArtworkReader(exports.ArtworkCache, keptArtwork)
+    return Promise.all(requests.map((request) => findArtwork(read, request)))
   }
   extract(request: ExtractRequest, shareFirstPages?: ShareFirstPages) {
     return withWideEvent(

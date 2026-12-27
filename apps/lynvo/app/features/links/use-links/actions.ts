@@ -1,4 +1,4 @@
-import type { MediaArtworkIdentity } from "~shared/api-contracts"
+import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 
 import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import type {

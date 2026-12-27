@@ -1,4 +1,4 @@
-import type { MediaArtworkRequest } from "~shared/api-contracts"
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 
 import type { LinkListItem } from "../types"
 

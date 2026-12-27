@@ -1,5 +1,6 @@
-import { MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT } from "./api-contracts"
-import type { MediaArtworkCollectionMember } from "./api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { MediaArtworkCollectionMember } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+
 import { parseMediaFilename } from "./media-filename-parser"
 
 export interface DescendantMediaNode {

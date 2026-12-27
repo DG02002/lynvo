@@ -43,10 +43,6 @@ export default defineConfig(({ mode }) => {
           id: "73b57c79-ae21-4da3-b531-0966a21041c1",
         }),
         LYNVO_PLUGIN_SERVER: bindings.worker({ worker: pluginServer }),
-        ARTWORK_CACHE: bindings.worker({
-          worker: pluginServer,
-          exportName: "ArtworkCache",
-        }),
         CF_VERSION_METADATA: bindings.versionMetadata(),
         RL_AUTH: bindings.rateLimit({
           namespace: "3001",

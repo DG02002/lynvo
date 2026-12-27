@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./artwork-contracts": "./src/artwork/contracts.ts",
+    "./media-title": "./src/artwork/media-title.ts",
     "./plugin-details": "./src/plugin-details.ts"
   },
   "scripts": {
