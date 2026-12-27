@@ -27,8 +27,16 @@ Leave the API key empty: a development Worker accepts requests to `localhost`
 without one. To test with a key, copy `.dev.vars.example` to `.dev.vars` and set
 `LYNVO_PLUGIN_SERVER_API_KEY`. Deployed Workers and tunnels always need the key.
 
-For a remote Lynvo instance, use a trusted HTTPS tunnel and configure its
-public origin explicitly. Keep the tunnel running while testing.
+To test with the deployed Lynvo app, set the key in `.dev.vars`, then run:
+
+```sh
+pnpm dev:tunnel
+```
+
+This builds the Worker and prints a temporary public HTTPS address. Add that
+address and the key in Lynvo, and keep the command running while you test. Run it
+again after changing code; the address changes each time. Anyone who has the
+address can reach the Worker, so its key is always required.
 
 To deploy, put the production `LYNVO_PLUGIN_SERVER_API_KEY` in
 `.dev.vars.production`, then run:
