@@ -12,15 +12,10 @@ declare global {
   }
 }
 
-export const markAfterAcceptedHandoff = ({
-  accepted,
+export const markAfterPlayback = ({
   itemLabel,
   markOpened,
-}: PlaybackHandoffResult & OpenedConfirmationDetail) => {
-  if (!accepted) {
-    return
-  }
-
+}: OpenedConfirmationDetail) => {
   if (getShouldAskBeforeMarkingAsWatched()) {
     window.dispatchEvent(
       new CustomEvent<OpenedConfirmationDetail>(OPENED_CONFIRMATION_EVENT, {

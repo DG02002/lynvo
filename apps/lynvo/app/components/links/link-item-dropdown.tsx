@@ -166,6 +166,7 @@ const LinkItemDropdown = ({
                                   player
                                 ),
                               {
+                                url: playableUrl,
                                 itemLabel: playableLink.label,
                                 markOpened: () =>
                                   actions.markOpened(item.url, playableUrl),

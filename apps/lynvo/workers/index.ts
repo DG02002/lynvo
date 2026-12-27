@@ -30,6 +30,7 @@ import {
   PAIRING_TTL_MS,
 } from "./device-pairing-do"
 import { failure, failureResponse } from "./failure"
+import { findPlaybackProblem } from "./playback-check"
 import { responseSecurityHeaders } from "./response-security-headers"
 import {
   deleteAccount,
@@ -533,6 +534,18 @@ app.post("/api/share", async (context) => {
       : `/auth/log-in#share=${encodeURIComponent(outcome.url)}`,
     303
   )
+})
+
+app.post("/api/playback/check", async (context) => {
+  const session = await requireActiveSession(context)
+  await checkRate(context.env.RL_EXTRACT, `playback:${session.userId}`)
+  const input = await decodeBody(context.req.raw, struct({ url: nonempty }))
+  if (!input) {
+    throw failure("ValidationError", "Send a valid request.")
+  }
+  const problem = await findPlaybackProblem(input.url)
+  enrichEvent({ playbackProblem: problem })
+  return context.json({ problem })
 })
 
 app.all("/api/*", forwardToRoom)
