@@ -25,7 +25,7 @@ const reloadProxySettings = async (): Promise<void> => {
 
 export const useProxySettings = () => {
   const { data: pluginServers } = useResource(pluginServersResource)
-  const { data: proxyProvider } = useResource(proxyProviderResource)
+  const { data: proxyProvider, isLoading } = useResource(proxyProviderResource)
   const { serverOperations, run } =
     usePluginSettingsOperations(reloadProxySettings)
 
@@ -75,7 +75,7 @@ export const useProxySettings = () => {
   return {
     pluginServers,
     proxyProvider: proxyProvider ?? NO_PROXY_PROVIDER,
-    proxyProviderIsLoading: proxyProvider === undefined,
+    proxyProviderIsLoading: proxyProvider === undefined && isLoading,
     setProxyProviderKey,
     handleTogglePluginServerProxy,
     refreshProxyProviderBalance,

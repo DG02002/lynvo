@@ -613,11 +613,8 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     app.get("/api/settings/player", (c) => c.json(this.playerPreferences()))
     app.patch("/api/settings/player", async (c) => {
       const preferences = await readBody(c.req.raw, playerPreferencesSchema)
-      const outcome = this.store.mutate(() => {
+      const { dataVersion } = this.store.mutate(() => {
         const { sql } = this.store
-        sql.exec(
-          "DELETE FROM account_meta WHERE key IN ('range_supported_player_id', 'range_unsupported_player_id')"
-        )
         if (preferences.rangeSupportedPlayerId) {
           writeMeta(
             sql,
@@ -634,10 +631,10 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         }
         return {
           op: { kind: "settings", scope: "player" },
-          result: preferences,
+          result: undefined,
         }
       })
-      return c.json({ ...outcome.result, dataVersion: outcome.dataVersion })
+      return c.json({ success: true, dataVersion })
     })
   }
 

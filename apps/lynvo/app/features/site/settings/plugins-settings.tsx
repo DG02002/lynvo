@@ -33,16 +33,17 @@ import type {
   CustomPluginServerFieldErrors,
   CustomPluginServerFormValues,
 } from "./plugin-settings-schemas"
+import { pluginDomainsResource, pluginServersResource } from "./settings-data"
 import {
   SettingsPanel,
   SettingsDisclosure,
   SettingsDisclosureContent,
   SettingsList,
-  SettingsLoadingBars,
   SettingsRow,
   SectionHeading,
 } from "./settings-layout"
 import { settingsRowIconClass } from "./settings-layout-classes"
+import { SettingsLoadState } from "./settings-load-state"
 import { usePluginDomainSettings } from "./use-plugin-domain-settings"
 import { usePluginServerSettings } from "./use-plugin-server-settings"
 
@@ -115,6 +116,10 @@ export function PluginsSettings({
           title="Built-in Plugin Server usage"
           description="The built-in Plugin Server reports usage for Lynvo Plugins."
           size="base"
+        />
+        <SettingsLoadState
+          resource={pluginDomainsResource}
+          failure="Your saved domains couldn’t be loaded. Check the connection, then try again."
         />
         <SettingsList>
           {lynvoPlugins.length > 0 ? (
@@ -596,11 +601,11 @@ const CustomPluginServersSection = ({
           </FormDialogContent>
         </Dialog>
       </div>
-      {pluginServers === undefined && (
-        <SettingsRow role="status" aria-label="Loading servers">
-          <SettingsLoadingBars className="w-full" titleWidth="sm" />
-        </SettingsRow>
-      )}
+      <SettingsLoadState
+        resource={pluginServersResource}
+        loadingLabel="Loading servers"
+        failure="Custom Plugin Servers couldn’t be loaded. Check the connection, then try again."
+      />
       {pluginServers !== undefined && pluginServers.length > 0 && (
         <CustomPluginServerTable
           pluginServers={pluginServers}

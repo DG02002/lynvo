@@ -1,3 +1,4 @@
+import { sleep } from "@dg02002/lynvo-plugin-server-protocol"
 import { useEffect, useSyncExternalStore } from "react"
 
 import {
@@ -9,6 +10,7 @@ import { createExternalStore } from "./external-store"
 import { getSessionUser } from "./session-store"
 
 const FRESH_MS = 30_000
+const RELOAD_RETRY_DELAYS_MS = [300, 1500]
 
 interface ResourceState<Value> {
   readonly data: Value | undefined
@@ -63,18 +65,24 @@ export const createResource = <Value>(
   )
   let loadedAt = 0
   let latestLoad = 0
+  let shownLoad = 0
   let listenerCount = 0
   let pending: Promise<void> | undefined
 
-  const receive = (data: Value): void => {
+  const receive = (data: Value, thisLoad: number): void => {
     const current = store.getSnapshot().data
     const content = JSON.stringify(data)
     const isSame = current !== undefined && JSON.stringify(current) === content
-    loadedAt = Date.now()
+    const isLatest = thisLoad === latestLoad
+    shownLoad = thisLoad
+    if (isLatest) {
+      loadedAt = Date.now()
+      pending = undefined
+    }
     store.set({
       data: isSame ? current : data,
       error: undefined,
-      isLoading: false,
+      isLoading: !isLatest,
     })
     if (storageKey && !isSame) {
       writeStorageItem(
@@ -85,38 +93,48 @@ export const createResource = <Value>(
     }
   }
 
-  const reload = (): Promise<void> => {
-    latestLoad += 1
-    const thisLoad = latestLoad
-    store.set({ ...store.getSnapshot(), isLoading: true })
-    const receiveLoad = async (): Promise<void> => {
-      try {
-        const data = await load()
-        if (thisLoad === latestLoad) {
-          pending = undefined
-          receive(data)
-        }
-      } catch (error) {
-        if (thisLoad === latestLoad) {
-          pending = undefined
-          store.set({ ...store.getSnapshot(), error, isLoading: false })
-        }
-        throw error
+  const runLoad = async (
+    thisLoad: number,
+    retryDelaysMs: ReadonlyArray<number>
+  ): Promise<void> => {
+    try {
+      const data = await load()
+      if (thisLoad > shownLoad) {
+        receive(data, thisLoad)
       }
+    } catch (error) {
+      const [delayMs, ...laterDelaysMs] = retryDelaysMs
+      if (thisLoad === latestLoad && delayMs !== undefined) {
+        await sleep(delayMs)
+      }
+      if (thisLoad !== latestLoad) {
+        await pending
+        return
+      }
+      if (delayMs !== undefined) {
+        await runLoad(thisLoad, laterDelaysMs)
+        return
+      }
+      console.error(error)
+      pending = undefined
+      store.set({ ...store.getSnapshot(), error, isLoading: false })
     }
-    const request = receiveLoad()
+  }
+
+  const startLoad = (retryDelaysMs: ReadonlyArray<number>): Promise<void> => {
+    latestLoad += 1
+    loadedAt = 0
+    store.set({ ...store.getSnapshot(), isLoading: true })
+    const request = runLoad(latestLoad, retryDelaysMs)
     pending = request
     return request
   }
 
+  const reload = (): Promise<void> => startLoad(RELOAD_RETRY_DELAYS_MS)
+
   const refresh = async (): Promise<void> => {
-    if (Date.now() - loadedAt < FRESH_MS) {
-      return
-    }
-    try {
-      await (pending ?? reload())
-    } catch (error) {
-      console.error(error)
+    if (Date.now() - loadedAt >= FRESH_MS) {
+      await (pending ?? startLoad([]))
     }
   }
 
@@ -145,9 +163,10 @@ export const createResource = <Value>(
     savedResources.set(name, () => {
       loadedAt = 0
       if (listenerCount > 0) {
-        void reload().catch(console.error)
+        void reload()
       } else {
         latestLoad += 1
+        shownLoad = latestLoad
         pending = undefined
         removeStorageItem(storageKey, "sessionStorage")
       }
@@ -159,7 +178,7 @@ export const createResource = <Value>(
     subscribe,
     refresh,
     reload,
-    retry: () => reload().catch(console.error),
+    retry: () => startLoad([]),
   }
 }
 

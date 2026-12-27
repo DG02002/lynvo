@@ -9,11 +9,9 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 
 import { settingsCopy } from "./settings-copy"
-import {
-  SettingsList,
-  SettingsLoadingBars,
-  SettingsRow,
-} from "./settings-layout"
+import { sessionsResource } from "./settings-data"
+import { SettingsList, SettingsRow } from "./settings-layout"
+import { SettingsLoadState } from "./settings-load-state"
 
 const LaptopMinimalIcon = [
   [
@@ -127,11 +125,11 @@ export const ActiveSessionsView = ({
   return (
     <div className="flex flex-col gap-6 py-4">
       <SettingsList className="divide-y-0 border-y-0">
-        {sessions === undefined && (
-          <SettingsRow role="status" aria-label="Loading sessions">
-            <SettingsLoadingBars className="w-full" titleWidth="sm" />
-          </SettingsRow>
-        )}
+        <SettingsLoadState
+          resource={sessionsResource}
+          loadingLabel="Loading sessions"
+          failure="Your sessions couldn’t be loaded. Check the connection, then try again."
+        />
         {orderSessions(sessions ?? []).map((session) => {
           const DeviceIcon = getSessionDeviceIcon(session.deviceName)
           const clientName = getSessionClientName(session.deviceName)

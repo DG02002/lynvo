@@ -28,17 +28,18 @@ import { isSupportedProxyProvider } from "~/lib/plugin-server-proxy"
 
 import { getPluginServerManifestView } from "./plugin-server-manifest"
 import type { CustomPluginServer } from "./plugin-settings-interaction"
+import { pluginServersResource, proxyProviderResource } from "./settings-data"
 import {
   SectionHeading,
   SettingsDisclosure,
   SettingsHeadingText,
   SettingsList,
-  SettingsLoadingBars,
   SettingsPanel,
   SettingsRow,
   SettingsUsageMeter,
 } from "./settings-layout"
 import { settingsRowIconClass } from "./settings-layout-classes"
+import { SettingsLoadState } from "./settings-load-state"
 import { useProxySettings } from "./use-proxy-settings"
 
 const BALANCE_FORMATTER = new Intl.NumberFormat()
@@ -79,6 +80,10 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
           size="base"
           descriptionSize="sm"
         />
+        <SettingsLoadState
+          resource={proxyProviderResource}
+          failure="Your saved proxy key couldn’t be checked. Check the connection, then try again."
+        />
         <SettingsList>
           <ProxyProviderRow
             state={proxyProvider}
@@ -103,11 +108,11 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
           size="base"
           descriptionSize="sm"
         />
-        {proxyServers === undefined && (
-          <SettingsRow role="status" aria-label="Loading servers">
-            <SettingsLoadingBars className="w-full" titleWidth="sm" />
-          </SettingsRow>
-        )}
+        <SettingsLoadState
+          resource={pluginServersResource}
+          loadingLabel="Loading servers"
+          failure="Custom Plugin Servers couldn’t be loaded. Check the connection, then try again."
+        />
         {proxyServers?.length === 0 && (
           <SettingsRow className="items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -20,4 +20,5 @@ export const E2E_USERS = [
   "e2e-leave-and-remove",
   "e2e-refresh",
   "e2e-instant",
+  "e2e-settings",
 ] as const

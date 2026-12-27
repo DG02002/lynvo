@@ -4,6 +4,7 @@ import { createResource, invalidateResources } from "~/lib/resource"
 
 afterEach(() => {
   sessionStorage.clear()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -57,4 +58,67 @@ it("shows the data saved in this tab and loads again after a change", async () =
   invalidateResources(["test"])
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
   stop()
+})
+
+it("shows an answer even when a newer load fails", async () => {
+  vi.useFakeTimers()
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+  const first = Promise.withResolvers<string>()
+  const load = vi
+    .fn<() => Promise<string>>()
+    .mockReturnValueOnce(first.promise)
+    .mockRejectedValue(new Error("off"))
+  const resource = createResource(load)
+  const reloads = [resource.reload(), resource.reload()]
+  first.resolve("added")
+  await vi.advanceTimersByTimeAsync(0)
+  expect(resource.getState().data).toBe("added")
+  await vi.runAllTimersAsync()
+  await Promise.all(reloads)
+  expect(resource.getState().data).toBe("added")
+})
+
+it("shows an answer without waiting for a newer slow load", async () => {
+  const newer = Promise.withResolvers<string>()
+  const answers = [Promise.resolve("added"), newer.promise]
+  const resource = createResource(
+    async () => (await answers.shift()) ?? "missing"
+  )
+  const first = resource.reload()
+  const second = resource.reload()
+  await first
+  expect(resource.getState()).toMatchObject({ data: "added", isLoading: true })
+  newer.resolve("newest")
+  await second
+  expect(resource.getState()).toMatchObject({
+    data: "newest",
+    isLoading: false,
+  })
+})
+
+it("tries again when the load after a change fails", async () => {
+  vi.useFakeTimers()
+  const load = vi
+    .fn<() => Promise<string>>()
+    .mockRejectedValueOnce(new Error("off"))
+    .mockResolvedValue("added")
+  const resource = createResource(load)
+  const reload = resource.reload()
+  await vi.runAllTimersAsync()
+  await reload
+  expect(resource.getState()).toEqual({
+    data: "added",
+    error: undefined,
+    isLoading: false,
+  })
+})
+
+it("does not reject when the load after a change keeps failing", async () => {
+  vi.useFakeTimers()
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+  const resource = createResource(() => Promise.reject(new Error("off")))
+  const reload = resource.reload()
+  await vi.runAllTimersAsync()
+  await expect(reload).resolves.toBeUndefined()
+  expect(resource.getState().error).toBeInstanceOf(Error)
 })

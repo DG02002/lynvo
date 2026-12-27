@@ -313,3 +313,52 @@ test("a save error is gone after leaving the page, and a link can be removed", a
   await page.getByRole("button", { name: "Delete" }).click()
   await expect(page.getByText("No saved links yet")).toBeVisible()
 })
+
+test("a changed setting shows even when a later refresh fails", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-settings")
+  const failAllButFirstRead = async (path: string): Promise<void> => {
+    let reads = 0
+    const laterRead = Promise.withResolvers<undefined>()
+    await page.route(`**${path}`, async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue()
+        return
+      }
+      reads += 1
+      if (reads === 1) {
+        await laterRead.promise
+        await route.continue()
+        return
+      }
+      await route.fulfill({ status: 503, json: {} })
+      laterRead.resolve(undefined)
+    })
+  }
+
+  await page.goto("/settings/plugins")
+  await page.getByRole("button", { name: "Lynvo Plugins" }).click()
+  await page
+    .getByRole("button", { name: /^Add domain for/ })
+    .first()
+    .click()
+  const dialog = page.getByRole("dialog", { name: /^Add domain for/ })
+  await dialog.getByLabel("Domain", { exact: true }).fill("index.example.com")
+  await failAllButFirstRead("/api/plugin-domains")
+  await dialog.getByRole("button", { name: "Add domain" }).click()
+  await expect(page.getByRole("main")).toContainText("index.example.com")
+  await expect(page.getByText("Plugin domain added")).toBeVisible()
+
+  await page.goto("/settings/storage")
+  const period = page.getByRole("combobox", {
+    name: "Delete saved links after",
+  })
+  await expect(period).toHaveText("30 days")
+  await failAllButFirstRead("/api/data/storage-settings")
+  await period.click()
+  await page.getByRole("option", { name: "7 days" }).click()
+  await expect(period).toHaveText("7 days")
+  await expect(page.getByText("Auto-delete period updated")).toBeVisible()
+})

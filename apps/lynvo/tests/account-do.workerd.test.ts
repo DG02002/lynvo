@@ -1,6 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
 import { env, exports } from "cloudflare:workers"
 import { expect, it } from "vitest"
+import type { PlayerPreferences } from "~shared/player-preferences"
 
 import { runScheduled } from "../workers/cron"
 import {
@@ -225,6 +226,23 @@ it("sends each change to every open tab and lets a returning tab catch up", asyn
   expect(current.hello.sync).toEqual({ kind: "up_to_date", version: 3 })
   const ahead = await connect(userId, { receiverId: "tv", sinceVersion: 99 })
   expect(ahead.hello.sync).toMatchObject({ ops: [{ kind: "resync" }] })
+})
+
+it("keeps the other player when one player changes", async () => {
+  const userId = await createUser()
+  const { send } = openRoom(userId)
+  const change = async (preferences: PlayerPreferences) =>
+    await send("/api/settings/player", preferences, "PATCH")
+  await change({ rangeUnsupportedPlayerId: "mpv" })
+  const response = await change({ rangeSupportedPlayerId: "vlc" })
+  expect(await response.json()).toEqual({
+    success: true,
+    dataVersion: expect.any(Number),
+  })
+  expect(await (await send("/api/settings/player")).json()).toEqual({
+    rangeSupportedPlayerId: "vlc",
+    rangeUnsupportedPlayerId: "mpv",
+  })
 })
 
 it("answers a repeated save with the first result", async () => {
