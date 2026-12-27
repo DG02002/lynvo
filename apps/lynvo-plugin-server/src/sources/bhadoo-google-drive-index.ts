@@ -1,4 +1,7 @@
-import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  ProtocolError,
+  readSourceError,
+} from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   MediaNode,
   JsonObject,
@@ -579,7 +582,26 @@ const createBhadooFolderTarget = (folderUrl: URL): BhadooFolderTarget => {
   return { endpointUrl, fallbackId }
 }
 
-class DialectError extends Error {}
+class DialectError extends Error {
+  readonly sourceError?: ProtocolError
+
+  constructor(message: string, sourceError?: ProtocolError) {
+    super(message)
+    this.sourceError = sourceError
+  }
+}
+
+const isUnavailable = (error: unknown): boolean =>
+  error instanceof ProtocolError && error.code === "SOURCE_UNAVAILABLE"
+
+const throwDialectFailure = (errors: ReadonlyArray<unknown>): never => {
+  const known = errors.flatMap((error) =>
+    error instanceof DialectError ? (error.sourceError ?? []) : []
+  )
+  throw (
+    known.find((error) => !isUnavailable(error)) ?? known.at(-1) ?? errors[1]
+  )
+}
 
 const requestDialect = async (
   dialect: BhadooDialect,
@@ -603,9 +625,9 @@ const requestDialect = async (
         }),
   })
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
     throw new DialectError(
-      `Bhadoo Index upstream request failed (${dialect} ${response.status}).`
+      `Bhadoo Index upstream request failed (${dialect} ${response.status}).`,
+      await readSourceError(response)
     )
   }
   return dialect === "json"
@@ -632,7 +654,7 @@ const requestBhadooPage = async (
       return await run(first)
     } catch (error) {
       if (
-        error instanceof ProtocolError ||
+        (error instanceof ProtocolError && !isUnavailable(error)) ||
         (options.isSignedIn && !(error instanceof DialectError))
       ) {
         race.abort(error)
@@ -653,7 +675,10 @@ const requestBhadooPage = async (
     return await Promise.any([runFirst(), runSecond()])
   } catch (error) {
     dialects.delete(origin)
-    throw error instanceof AggregateError ? error.errors[1] : error
+    if (error instanceof AggregateError) {
+      throwDialectFailure(error.errors)
+    }
+    throw error
   } finally {
     race.abort()
     settled.resolve("failed")
@@ -671,8 +696,10 @@ const requestBhadooFallbackItem = async ({
     body: JSON.stringify({ id: fallbackId }),
   })
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error(`Bhadoo fallback item request failed (${response.status}).`)
+    throw (
+      (await readSourceError(response)) ??
+      new Error(`Bhadoo fallback item request failed (${response.status}).`)
+    )
   }
   return readItem(await readBoundedUpstreamJson(response))
 }

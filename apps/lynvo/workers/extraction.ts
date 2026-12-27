@@ -15,7 +15,10 @@ import {
   isLynvoPluginServerId,
   LYNVO_PLUGIN_SERVER_ID,
 } from "~shared/constants"
-import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
+import {
+  isCredentialRequiredErrorCode,
+  SOURCE_TIMEOUT_CODE,
+} from "~shared/extraction-error-codes"
 
 import type { ExtractedLink, MetaData } from "~/features/links/types"
 import { DIRECT_MEDIA_PLUGIN_ID } from "~/lib/constants"
@@ -47,8 +50,6 @@ import type { ProxyKeys } from "./proxy"
 const DISCOVERY_CACHE_LIMIT = 512
 const PROXY_PROVIDER = "scrape-do"
 const FIRST_ANSWER_LIMIT_MS = 20_000
-
-export const SOURCE_TIMEOUT_CODE = "SOURCE_TIMEOUT"
 
 export interface ExtractionInput {
   readonly url: string
@@ -136,10 +137,16 @@ export const toExtractionError = (error: unknown): ExtractionError => {
   return reject("TEMPORARY_FAILURE")
 }
 
-export const isTransientFailure = (error: ExtractionError): boolean =>
+const isPluginServerFailure = (error: ExtractionError): boolean =>
   error.message === "TEMPORARY_FAILURE" ||
   error.status === 408 ||
-  (error.status !== undefined && error.status >= 500)
+  (error.status !== undefined &&
+    error.status >= 500 &&
+    error.message !== "SOURCE_UNAVAILABLE" &&
+    error.message !== "PERMANENT_FAILURE")
+
+export const isTransientFailure = (error: ExtractionError): boolean =>
+  error.message === "SOURCE_UNAVAILABLE" || isPluginServerFailure(error)
 
 interface Route {
   readonly serverId: string
@@ -415,7 +422,7 @@ export class Extractor {
           this.registry.recordSuccess(server.id)
           return response
         } catch (error) {
-          if (isTransientFailure(toExtractionError(error))) {
+          if (isPluginServerFailure(toExtractionError(error))) {
             this.registry.recordTransportFailure(server.id)
           }
           throw error

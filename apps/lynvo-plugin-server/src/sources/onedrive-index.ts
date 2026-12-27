@@ -1,6 +1,7 @@
 import {
   collectHtml,
   ProtocolError,
+  readSourceError,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   MediaNode,
@@ -233,11 +234,18 @@ const readOneDrivePage = async ({
         : passwordRequiredError()
     }
     if (!response.ok) {
-      await cancelUpstreamResponseBody(response)
-      if (!nextToken && (response.status === 404 || response.status === 405)) {
+      const canTryPage =
+        !nextToken &&
+        url.pathname === "/api" &&
+        (response.status === 404 || response.status === 405)
+      if (canTryPage) {
+        await cancelUpstreamResponseBody(response)
         return undefined
       }
-      throw new Error("OneDrive Index upstream request failed.")
+      throw (
+        (await readSourceError(response)) ??
+        new Error("OneDrive Index upstream request failed.")
+      )
     }
     const body = await readBoundedUpstreamText(response)
     if (body.trimStart().startsWith("<")) {

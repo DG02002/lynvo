@@ -661,25 +661,34 @@ Validation policy:
 Protocol error codes map to HTTP statuses on every endpoint. Lynvo prefers
 the response body's `code` over the HTTP status when classifying failures.
 
-| Code                 | HTTP |
-| -------------------- | ---- |
-| `BAD_REQUEST`        | 400  |
-| `UNSUPPORTED_URL`    | 400  |
-| `UNSUPPORTED_TARGET` | 400  |
-| `AUTH_INVALID`       | 401  |
-| `AUTH_REQUIRED`      | 401  |
-| `PASSWORD_REQUIRED`  | 401  |
-| `INVALID_PASSWORD`   | 401  |
-| `NODE_EXPIRED`       | 410  |
-| `RATE_LIMITED`       | 429  |
-| `TEMPORARY_FAILURE`  | 500  |
-| `PERMANENT_FAILURE`  | 500  |
-| `PROTOCOL_MISMATCH`  | 500  |
+| Code                    | HTTP |
+| ----------------------- | ---- |
+| `BAD_REQUEST`           | 400  |
+| `UNSUPPORTED_URL`       | 400  |
+| `UNSUPPORTED_TARGET`    | 400  |
+| `AUTH_INVALID`          | 401  |
+| `AUTH_REQUIRED`         | 401  |
+| `PASSWORD_REQUIRED`     | 401  |
+| `INVALID_PASSWORD`      | 401  |
+| `NODE_EXPIRED`          | 410  |
+| `SOURCE_NOT_FOUND`      | 404  |
+| `SOURCE_QUOTA_EXCEEDED` | 429  |
+| `SOURCE_DENIED`         | 403  |
+| `SOURCE_UNAVAILABLE`    | 502  |
+| `RATE_LIMITED`          | 429  |
+| `TEMPORARY_FAILURE`     | 500  |
+| `PERMANENT_FAILURE`     | 500  |
+| `PROTOCOL_MISMATCH`     | 500  |
 
 A `RATE_LIMITED` response should include `error.retryAfterSeconds` and a
 `Retry-After` header so clients can wait until the limit resets. Extract
 implementations signal these failures by throwing the packaged
 `ProtocolError`, which the runtime maps to this table.
+
+Use the `SOURCE_*` codes when the Source itself is the reason, so people know
+the problem is not in Lynvo or in your Plugin Server. `readSourceError(response)`
+picks the right one from a failed Source response, and
+`createSourceError(status, body)` does the same for a page you already read.
 
 ## Registration flow
 

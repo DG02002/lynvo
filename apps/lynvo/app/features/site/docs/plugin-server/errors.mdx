@@ -42,20 +42,24 @@ throw new ProtocolError(
 
 Protocol version `1.0` defines these error codes and HTTP statuses:
 
-| Code                 | HTTP | Use when                                     |
-| -------------------- | ---- | -------------------------------------------- |
-| `UNSUPPORTED_URL`    | 400  | No Source matcher accepts the URL            |
-| `UNSUPPORTED_TARGET` | 400  | The target kind is not supported             |
-| `BAD_REQUEST`        | 400  | The JSON body or route input is malformed    |
-| `AUTH_INVALID`       | 401  | The Plugin Server bearer key is rejected     |
-| `AUTH_REQUIRED`      | 401  | Required Source credentials are missing      |
-| `PASSWORD_REQUIRED`  | 401  | A content password is required               |
-| `INVALID_PASSWORD`   | 401  | The supplied content password failed         |
-| `NODE_EXPIRED`       | 410  | An unresolved item target is no longer valid |
-| `RATE_LIMITED`       | 429  | A finite usage limit is exhausted            |
-| `TEMPORARY_FAILURE`  | 500  | A later retry may succeed                    |
-| `PERMANENT_FAILURE`  | 500  | The Source cannot complete the request       |
-| `PROTOCOL_MISMATCH`  | 500  | A request or response violates the contract  |
+| Code                    | HTTP | Use when                                           |
+| ----------------------- | ---- | -------------------------------------------------- |
+| `UNSUPPORTED_URL`       | 400  | No Source matcher accepts the URL                  |
+| `UNSUPPORTED_TARGET`    | 400  | The target kind is not supported                   |
+| `BAD_REQUEST`           | 400  | The JSON body or route input is malformed          |
+| `AUTH_INVALID`          | 401  | The Plugin Server bearer key is rejected           |
+| `AUTH_REQUIRED`         | 401  | Required Source credentials are missing            |
+| `PASSWORD_REQUIRED`     | 401  | A content password is required                     |
+| `INVALID_PASSWORD`      | 401  | The supplied content password failed               |
+| `NODE_EXPIRED`          | 410  | An unresolved item target is no longer valid       |
+| `SOURCE_NOT_FOUND`      | 404  | The Source no longer has the file or page          |
+| `SOURCE_QUOTA_EXCEEDED` | 429  | The Source used up the download quota for the file |
+| `SOURCE_DENIED`         | 403  | The Source refused access                          |
+| `SOURCE_UNAVAILABLE`    | 502  | The Source is down or too busy                     |
+| `RATE_LIMITED`          | 429  | A finite usage limit is exhausted                  |
+| `TEMPORARY_FAILURE`     | 500  | A later retry may succeed                          |
+| `PERMANENT_FAILURE`     | 500  | The Source cannot complete the request             |
+| `PROTOCOL_MISMATCH`     | 500  | A request or response violates the contract        |
 
 Lynvo prefers the response body's `code` over the HTTP status when classifying a failure, and maps known codes to Lynvo copy at the application seam; your message appears only as secondary debug detail. See the [route runtime reference](/developer/hono-routes) for the failures the runtime maps before your Plugin runs.
 

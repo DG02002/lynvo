@@ -212,3 +212,18 @@ it("preserves the protocol error for a blocked redirect", async () => {
   ).rejects.toMatchObject({ code: "UNSUPPORTED_URL" })
   expect(fetch).toHaveBeenCalledOnce()
 })
+
+it.each([new TypeError("fetch failed"), new Error("internal error")])(
+  "says the source did not answer after %s",
+  async (failure) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(failure)
+    await expect(
+      fetchWithSourceRetries(
+        "https://gone.example/video.mp4",
+        {},
+        { sleep: async () => undefined }
+      )
+    ).rejects.toMatchObject({ code: "SOURCE_UNAVAILABLE" })
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  }
+)

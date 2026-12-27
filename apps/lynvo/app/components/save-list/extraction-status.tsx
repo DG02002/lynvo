@@ -190,9 +190,11 @@ export const ExtractionStatusTitle = ({
           titleClassName ?? MEDIA_LIST_ROW_TITLE_CLASS
         )}
         role="alert"
-        title={error || "Unable to load links"}
+        title={error || fallbackLabel}
       >
-        <span className="min-w-0 truncate">{error || fallbackLabel}</span>
+        <span className="min-w-0 text-wrap wrap-anywhere">
+          {error || fallbackLabel}
+        </span>
       </span>
     )
   }

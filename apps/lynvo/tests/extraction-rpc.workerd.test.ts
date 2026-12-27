@@ -279,6 +279,47 @@ it("does not retry an answer that will not change", async () => {
   expect(account.calls).toHaveLength(1)
 })
 
+it.each([
+  ["SOURCE_NOT_FOUND", 404, "This link no longer exists on the source site."],
+  [
+    "SOURCE_QUOTA_EXCEEDED",
+    429,
+    "The source site has used up its download limit for this file. Try again later or use another link.",
+  ],
+  ["PERMANENT_FAILURE", 500, "The source site can’t provide this link."],
+])("tells people the source caused %s", async (code, status, message) => {
+  const account = await openCustomAccount(() =>
+    Response.json({ ok: false, error: { code, message: "No." } }, { status })
+  )
+  const url = `https://films.example/${code}`
+  await account.reaches(await account.save(url), "failed")
+  expect(account.calls).toHaveLength(1)
+  expect(await account.read(url)).toMatchObject({ extractionError: message })
+})
+
+it("retries a source that is down without blaming the Plugin Server", async () => {
+  const account = await openCustomAccount(() =>
+    Response.json(
+      { ok: false, error: { code: "SOURCE_UNAVAILABLE", message: "Down." } },
+      { status: 502 }
+    )
+  )
+  const url = "https://films.example/down"
+  await account.reaches(await account.save(url), "failed")
+  expect(account.calls).toHaveLength(3)
+  expect(await account.read(url)).toMatchObject({
+    extractionError:
+      "The source site isn’t working right now. Try again later.",
+  })
+  await runInDurableObject(account.stub, (_instance, state) => {
+    expect(
+      state.storage.sql
+        .exec("SELECT consecutive_failures FROM plugin_servers")
+        .one()
+    ).toEqual({ consecutive_failures: 0 })
+  })
+})
+
 it("resolves the only mirror ahead of the first tap", async () => {
   const account = await openCustomAccount((call) =>
     call.body.input?.kind === "source"

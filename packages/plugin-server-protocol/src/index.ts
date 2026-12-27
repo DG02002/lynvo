@@ -2,6 +2,7 @@ export * from "./models.js"
 export * from "./schemas.js"
 export * from "./fixtures.js"
 export * from "./errors.js"
+export { createSourceError, readSourceError } from "./source-error.js"
 export * from "./nodes.js"
 export {
   createNodeExtractRequest,

@@ -183,6 +183,14 @@ describe("Validated upstream requests", () => {
   })
 })
 
+const driveQuotaBody = JSON.stringify({
+  error: {
+    code: 403,
+    message: "The download quota for this file has been exceeded.",
+    errors: [{ domain: "usageLimits", reason: "downloadQuotaExceeded" }],
+  },
+})
+
 describe("Direct Media source adapter", () => {
   const plugin = LYNVO_PLUGIN_CATALOG.find(
     (candidate) => candidate.id === "direct-media"
@@ -272,11 +280,33 @@ describe("Direct Media source adapter", () => {
         plugin: { ...plugin, retry: { maxRetries: 2, delayMs: 0 } },
       })
     ).rejects.toMatchObject({
-      code: "TEMPORARY_FAILURE",
-      message: "Direct Media upstream request failed (503).",
+      code: "SOURCE_UNAVAILABLE",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    [403, driveQuotaBody, "SOURCE_QUOTA_EXCEEDED"],
+    [403, "Forbidden", "SOURCE_DENIED"],
+    [404, "Not found", "SOURCE_NOT_FOUND"],
+    [410, "", "SOURCE_NOT_FOUND"],
+  ])("says why a source answered %s %#", async (status, body, code) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(body, {
+        status,
+        headers: { "Content-Type": "text/html;charset=UTF-8" },
+      })
+    )
+    const targetUrl = "https://files.example.workers.dev/id/film.mkv"
+    await expect(
+      extractDirectMedia({
+        request: { input: { kind: "source", sourceUrl: targetUrl } },
+        targetUrl,
+        plugin,
+      })
+    ).rejects.toMatchObject({ code })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -1758,20 +1788,13 @@ describe("Google Drive public files source adapter", () => {
     const response = new Response("<html>quota exceeded</html>", {
       headers: { "Content-Type": "text/html; charset=utf-8" },
     })
-    if (!response.body) {
-      throw new Error("Expected the test response to have a body.")
-    }
-    const cancel = vi.spyOn(response.body, "cancel")
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response)
 
     await expect(
       fetchGoogleDrivePublicFileMetadata(
         "https://drive.usercontent.google.com/download?id=file-id"
       )
-    ).rejects.toThrow(
-      "Google Drive file is rate-limited. Try again in 24 hours."
-    )
-    expect(cancel).toHaveBeenCalledOnce()
+    ).rejects.toMatchObject({ code: "SOURCE_QUOTA_EXCEEDED" })
   })
 
   it("does not mistake a partial response length for the Drive file size", async () => {

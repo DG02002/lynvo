@@ -1,4 +1,7 @@
-import { runWithRetries } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  ProtocolError,
+  runWithRetries,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   EXTRACTION_ELAPSED_TIME_LIMIT_MS,
@@ -8,7 +11,7 @@ import type { PluginRetryPolicy, SourceRequestContext } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
   fetchValidatedUpstream,
-  UpstreamPolicyError,
+  UpstreamResponseError,
 } from "../upstream-response"
 
 export const DEFAULT_SOURCE_RETRY_POLICY: PluginRetryPolicy = {
@@ -29,24 +32,17 @@ interface SourceRetryRunOptions {
   sleep?: NonNullable<Parameters<typeof runWithRetries<Response>>[1]["sleep"]>
 }
 
-export const isRetryableSourceStatus = (response: Response): boolean =>
+const isRetryableSourceStatus = (response: Response): boolean =>
   !response.ok &&
   (response.status === 429 || (response.status >= 500 && response.status < 600))
 
 const serverDelay = (header: string, now: number) =>
   /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now
 
-const isRetryableFailure = (cause: unknown): boolean => {
-  if (cause instanceof UpstreamPolicyError) {
-    return false
-  }
-  return (
-    cause instanceof TypeError ||
-    (cause instanceof Error && cause.name === "TimeoutError")
-  )
-}
+const isRetryableFailure = (cause: unknown): boolean =>
+  !(cause instanceof ProtocolError || cause instanceof UpstreamResponseError)
 
-export const fetchWithSourceRetries = (
+export const fetchWithSourceRetries = async (
   targetUrl: string | URL,
   requestOptions: RequestInit,
   options: FetchWithSourceRetriesOptions = {}
@@ -78,7 +74,10 @@ export const fetchWithSourceRetries = (
       Math.min(UPSTREAM_TIMEOUT_MS, getRemainingTimeMs())
     )
     if (timeoutMs <= 0) {
-      throw new Error("Source extraction exceeded its time limit.")
+      throw new ProtocolError(
+        "SOURCE_UNAVAILABLE",
+        "The source took too long to answer."
+      )
     }
 
     options.signal?.throwIfAborted()
@@ -127,5 +126,11 @@ export const fetchWithSourceRetries = (
   if (options.sleep !== undefined) {
     retryOptions.sleep = options.sleep
   }
-  return runWithRetries(execute, retryOptions)
+  try {
+    return await runWithRetries(execute, retryOptions)
+  } catch (error) {
+    throw isRetryableFailure(error) && !options.signal?.aborted
+      ? new ProtocolError("SOURCE_UNAVAILABLE", "The source did not answer.")
+      : error
+  }
 }

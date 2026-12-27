@@ -1,5 +1,9 @@
 import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
 import type { SavedArtwork } from "~shared/api-contracts"
+import {
+  describeSourceFailure,
+  SOURCE_TIMEOUT_CODE,
+} from "~shared/extraction-error-codes"
 import type { ServerMessage } from "~shared/realtime-messages"
 
 import {
@@ -14,7 +18,6 @@ import { savedLinkScope, unseal } from "./crypto"
 import {
   ExtractionError,
   isTransientFailure,
-  SOURCE_TIMEOUT_CODE,
   toExtractionError,
 } from "./extraction"
 import type { Extractor } from "./extraction"
@@ -70,17 +73,17 @@ const describeExtractionError = (
   if (
     error.message === "NODE_EXPIRED" ||
     error.status === 410 ||
-    ((error.status === 400 || error.status === 403) && isSignedUrl(url))
+    ((error.message === "SOURCE_DENIED" ||
+      error.status === 400 ||
+      error.status === 403) &&
+      isSignedUrl(url))
   ) {
     return "This link may have expired. Save it again from the source."
   }
   if (error.message === "UNSUPPORTED_URL") {
     return "The URL does not point at playable media."
   }
-  if (error.message === SOURCE_TIMEOUT_CODE) {
-    return "This source took too long to answer. Try again."
-  }
-  return "Unable to load links."
+  return describeSourceFailure(error.message) ?? "Unable to load links."
 }
 
 const countPlayable = (links: ReadonlyArray<ExtractedLink>): number =>

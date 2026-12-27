@@ -22,6 +22,9 @@ The wire protocol remains at `1.0`. The JavaScript API has changed.
 - Build your own validators with the small `./decoder` entry point.
 - Use `isKeylessLocalRequest` to accept `localhost` requests without a key
   while a Plugin Server runs in development.
+- Report `SOURCE_NOT_FOUND`, `SOURCE_QUOTA_EXCEEDED`, `SOURCE_DENIED`, or
+  `SOURCE_UNAVAILABLE` when the Source is the reason for a failure. Use
+  `readSourceError` or `createSourceError` to pick the code.
 - Redirects share one deadline. Private endpoints return `no-store` and
   reject request bodies larger than 64 KiB before decoding.
 

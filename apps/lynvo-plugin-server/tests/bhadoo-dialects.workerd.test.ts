@@ -85,6 +85,18 @@ it("starts the other dialect at once when the first one is refused", async () =>
   expect(Date.now() - startedAt).toBeLessThan(200)
 })
 
+it.each([
+  [404, "SOURCE_NOT_FOUND"],
+  [503, "SOURCE_UNAVAILABLE"],
+])("says why both dialects failed with %s", async (status, code) => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(new Response("no", { status, headers: {} }))
+  )
+  await expect(
+    extract(`https://failed-${status}.workers.dev`)
+  ).rejects.toMatchObject({ code })
+})
+
 it("shares the pages it already has while it loads the rest", async () => {
   let pages = 0
   vi.stubGlobal("fetch", () => {

@@ -4,6 +4,7 @@ import {
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { describeSourceFailure } from "~shared/extraction-error-codes"
 
 import { ApiResponseError } from "./api-errors"
 import {
@@ -69,7 +70,8 @@ const taggedErrorMessage = (cause: unknown): string | undefined => {
     case "ExtractionError":
       return parsed.success.message === UNSUPPORTED_URL_CODE
         ? unsupportedLinkMessage
-        : extractionErrorMessage
+        : (describeSourceFailure(parsed.success.message ?? "") ??
+            extractionErrorMessage)
     default:
       return undefined
   }

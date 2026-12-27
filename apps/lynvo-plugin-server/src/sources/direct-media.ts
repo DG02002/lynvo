@@ -1,4 +1,7 @@
-import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  ProtocolError,
+  readSourceError,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   DIRECT_MEDIA_BLOCKED_EXTENSIONS,
@@ -14,10 +17,7 @@ import {
 import type { PluginAdapterOptions } from "../plugin-adapter"
 import { cancelUpstreamResponseBody } from "../upstream-response"
 import { decodeUrlComponent } from "../url-policy"
-import {
-  fetchWithSourceRetries,
-  isRetryableSourceStatus,
-} from "./fetch-with-retries"
+import { fetchWithSourceRetries } from "./fetch-with-retries"
 import {
   getResponseFileSize,
   parseContentDispositionFilename,
@@ -122,11 +122,9 @@ export const extractDirectMedia = async (options: PluginAdapterOptions) => {
     sourceRequestContext
   )
   try {
-    if (isRetryableSourceStatus(response)) {
-      throw new ProtocolError(
-        "TEMPORARY_FAILURE",
-        `Direct Media upstream request failed (${response.status}).`
-      )
+    const sourceError = await readSourceError(response)
+    if (sourceError) {
+      throw sourceError
     }
     const contentType =
       response.headers.get("Content-Type")?.toLowerCase() ?? ""

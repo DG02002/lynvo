@@ -1,7 +1,9 @@
 import {
   collectHtml,
+  createSourceError,
   decodeHtmlEntities,
   ProtocolError,
+  readSourceError,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   MediaNode,
@@ -136,13 +138,17 @@ export const fetchGoogleDrivePublicFileMetadata = async (
     { headers: { Range: "bytes=0-0" } },
     sourceRequestContext
   )
-  if (isHtmlResponse(response)) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive file is rate-limited. Try again in 24 hours.")
-  }
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive file is not publicly accessible.")
+    throw (
+      (await readSourceError(response)) ??
+      new Error("Google Drive file could not be loaded.")
+    )
+  }
+  if (isHtmlResponse(response)) {
+    throw (
+      createSourceError(403, await readBoundedUpstreamText(response)) ??
+      new Error("Google Drive file could not be loaded.")
+    )
   }
   try {
     const filename =
@@ -279,8 +285,10 @@ export const extractGoogleDrivePublicFolder = async ({
     sourceRequestContext
   )
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive folder is not publicly accessible.")
+    throw (
+      (await readSourceError(response)) ??
+      new Error("Google Drive folder is not publicly accessible.")
+    )
   }
   const declaredSize = Number(response.headers.get("content-length"))
   if (
