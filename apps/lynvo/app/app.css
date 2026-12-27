@@ -1,9 +1,10 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "shadcn/tailwind.css";
 @import "./motion.css";
 @import "./assets/fonts/inter.css";
 
 @source ".";
+@source "../index.html";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -63,13 +64,10 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --shadow-depth-s: var(--depth-shadow-s);
   --shadow-depth-m: var(--depth-shadow-m);
-  --shadow-depth-l: var(--depth-shadow-l);
   --shadow-depth-gloss: var(--depth-shadow-gloss);
   --shadow-hairline-bottom: var(--hairline-bottom-shadow);
-  --shadow-hairline-ring: var(--hairline-ring-shadow);
   --shadow-browser-field: var(--browser-field-shadow);
   --shadow-browser-window: var(--browser-window-shadow);
-  --shadow-player-icon: var(--player-icon-shadow);
   --shadow-docs-card: var(--docs-card-shadow);
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
@@ -169,19 +167,13 @@
   --depth-shadow-m:
     inset 0 1px 2px rgb(255 255 255 / 0.31), 0 2px 4px rgb(0 0 0 / 0.19),
     0 4px 8px rgb(0 0 0 / 0.08);
-  --depth-shadow-l:
-    inset 0 1px 2px rgb(255 255 255 / 0.44), 0 4px 6px rgb(0 0 0 / 0.19),
-    0 6px 10px rgb(0 0 0 / 0.08);
   --depth-shadow-gloss: inset 0 1px 2px rgb(255 255 255 / 0.25);
   --hairline-bottom-shadow: inset 0 -1px rgb(0 0 0 / 0.08);
-  --hairline-ring-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.07);
   --browser-field-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
   --browser-window-shadow:
     0 2px 3px rgb(0 0 0 / 0.05), 0 16px 40px -12px var(--shadow-icon-ink),
     0 36px 80px -24px rgb(0 0 0 / 0.2);
-  --player-icon-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.1), 0 16px 32px -16px rgb(0 0 0 / 0.45);
   --docs-card-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.07), 0 8px 24px -16px rgb(0 0 0 / 0.2);
   --background: oklch(1 0 0);
@@ -199,7 +191,6 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
   --success: oklch(0.962 0.044 156.743);
   --success-foreground: oklch(0.448 0.119 151.328);
   --warning: oklch(76.9% 0.188 70.08);
@@ -234,17 +225,11 @@
   --depth-shadow-m:
     inset 0 1px 2px rgb(255 255 255 / 0.09), 0 2px 4px rgb(0 0 0 / 0.5),
     0 4px 8px rgb(0 0 0 / 0.3);
-  --depth-shadow-l:
-    inset 0 1px 2px rgb(255 255 255 / 0.11), 0 4px 6px rgb(0 0 0 / 0.55),
-    0 6px 10px rgb(0 0 0 / 0.3);
   --depth-shadow-gloss: inset 0 1px 2px rgb(255 255 255 / 0.12);
   --hairline-bottom-shadow: inset 0 -1px rgb(255 255 255 / 0.08);
-  --hairline-ring-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   --browser-field-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   --browser-window-shadow:
     0 2px 3px rgb(0 0 0 / 0.4), 0 24px 70px -20px rgb(0 0 0 / 0.9);
-  --player-icon-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 32px -16px rgb(0 0 0 / 0.7);
   --docs-card-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   --background: oklch(0% 0 0);
   --foreground: oklch(100% 0 0);
@@ -261,7 +246,6 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
   --success: oklch(0.266 0.065 152.934);
   --success-foreground: oklch(0.871 0.15 154.449);
   --warning-foreground: oklch(82.8% 0.189 84.429);
@@ -517,17 +501,6 @@
   .ease-out-strong {
     transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   }
-  .ease-in-out-strong {
-    transition-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
-  }
-  .animate-in-fade {
-    animation: fade-in 400ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  }
-  .animate-in-slide-up {
-    animation:
-      fade-in 400ms cubic-bezier(0.23, 1, 0.32, 1) both,
-      slide-in-from-bottom 600ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  }
 }
 
 @keyframes fade-in {
@@ -536,15 +509,6 @@
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes slide-in-from-bottom {
-  from {
-    transform: translateY(2rem) scale(0.97);
-  }
-  to {
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -602,14 +566,6 @@
 
   .t-stagger-line--2 {
     animation-delay: 150ms;
-  }
-
-  .t-stagger-line--3 {
-    animation-delay: 300ms;
-  }
-
-  .t-stagger-line--4 {
-    animation-delay: 450ms;
   }
 
   @keyframes t-stagger-fade-in {

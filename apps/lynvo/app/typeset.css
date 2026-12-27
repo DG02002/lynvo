@@ -33,15 +33,6 @@
     font-size: var(--typeset-size);
   }
 
-  .typeset-article {
-    --typeset-font-body: var(--font-sans);
-    --typeset-font-heading: var(--font-sans);
-    --typeset-font-mono: var(--font-mono);
-    --typeset-size: 1rem;
-    --typeset-leading: 1.8;
-    --typeset-flow: 1.5em;
-  }
-
   .typeset-policy {
     --typeset-font-body: var(--font-sans);
     --typeset-font-heading: var(--font-inter);
