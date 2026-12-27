@@ -26,12 +26,14 @@ import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
 import { createOutboundHttpTransport } from "./outbound-http"
 
 const PLUGIN_SERVER_REQUEST_TIMEOUT_MS = 20_000
+const EXTRACT_REQUEST_TIMEOUT_MS = 45_000
 
 export interface PluginServerClientOptions {
   apiKey?: string
   requestId?: string
   operationId?: string
   signal?: AbortSignal
+  timeoutMs?: number
 }
 
 export interface PluginServerRequestOptions extends PluginServerClientOptions {
@@ -146,7 +148,7 @@ export class PluginServerClient {
         headers,
         signal: options.signal,
         protectedOrigin: new URL(this.baseUrl).origin,
-        timeoutMs: PLUGIN_SERVER_REQUEST_TIMEOUT_MS,
+        timeoutMs: options.timeoutMs ?? PLUGIN_SERVER_REQUEST_TIMEOUT_MS,
       })
     } catch (error) {
       if (error instanceof PluginServerClientError) {
@@ -256,7 +258,7 @@ export class PluginServerClient {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(createExtractRequest(target, options)),
       },
-      options
+      { ...options, timeoutMs: EXTRACT_REQUEST_TIMEOUT_MS }
     )
     enrichEvent({ firstUpstreamByteMs: Date.now() - startedAt })
     const value = await parseJson(response)

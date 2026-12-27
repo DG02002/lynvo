@@ -44,6 +44,7 @@ interface SavedLinksUpdatedOutcome {
   kind: "links-updated"
   itemUrl: string
   links: Array<ExtractedLink>
+  isIncomplete?: boolean
   debugLogEntry?: LinkDebugLogEntry
 }
 

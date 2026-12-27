@@ -102,9 +102,9 @@ export const UsagePolicyContent = () => (
     <PolicySection title="5. Follow account and request limits">
       <p>
         Each account can store any number of saved links within 3 MB of
-        account-record storage. Lynvo Plugin Server extraction requests,
-        including Direct Media, share an allowance of 30 requests per day and
-        200 requests per month.
+        account-record storage. Lynvo Plugin Server extraction requests share an
+        allowance of 30 requests per day and 200 requests per month. Direct
+        Media links do not count toward it.
       </p>
       <p>
         Custom Plugin Servers report and enforce their own finite limits. Do not

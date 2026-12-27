@@ -6,6 +6,7 @@ import {
 import type {
   ExtractSuccessResponse,
   HttpBasicAuth,
+  MediaNode,
   PluginMetadata,
   PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
@@ -17,6 +18,7 @@ import {
 import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
 
 import type { ExtractedLink, MetaData } from "~/features/links/types"
+import { DIRECT_MEDIA_PLUGIN_ID } from "~/lib/constants"
 import {
   extractHttpBasicCredential,
   parseHttpBasicCredential,
@@ -44,6 +46,9 @@ import type { ProxyKeys } from "./proxy"
 
 const DISCOVERY_CACHE_LIMIT = 512
 const PROXY_PROVIDER = "scrape-do"
+const FIRST_ANSWER_LIMIT_MS = 20_000
+
+export const SOURCE_TIMEOUT_CODE = "SOURCE_TIMEOUT"
 
 export interface ExtractionInput {
   readonly url: string
@@ -92,6 +97,15 @@ export class ExtractionError extends Error {
   }
 }
 
+const limitFirstAnswer = () => {
+  const { promise, reject: expire } = Promise.withResolvers<never>()
+  const timer = setTimeout(
+    () => expire(new ExtractionError({ code: SOURCE_TIMEOUT_CODE })),
+    FIRST_ANSWER_LIMIT_MS
+  )
+  return { expired: promise, stop: () => clearTimeout(timer) }
+}
+
 const reject = (code: string): ExtractionError => new ExtractionError({ code })
 
 const isExtractionError = (error: unknown): error is ExtractionError =>
@@ -138,6 +152,27 @@ interface Route {
   readonly supportsBasicAuth: boolean
   readonly proxyEnabled: boolean
 }
+
+interface ManagedRun {
+  readonly input: ExtractionInput
+  readonly manifest: PluginServerManifest
+  readonly plugin: PluginMetadata
+}
+
+const describeFirstPages = (
+  manifest: PluginServerManifest,
+  plugin: PluginMetadata,
+  nodes: ReadonlyArray<MediaNode>
+): ExtractSuccessResponse => ({
+  plugin: {
+    pluginServerId: manifest.pluginServerId,
+    displayName: manifest.displayName,
+    pluginId: plugin.id,
+    pluginName: plugin.displayName,
+  },
+  nodes,
+  extensions: { lynvo: { isIncomplete: true } },
+})
 
 const managedManifests = new Map<string, Promise<PluginServerManifest>>()
 
@@ -419,7 +454,8 @@ export class Extractor {
       supportsBasicAuth: true,
       proxyEnabled: false,
       discover,
-      run: async (options) => await this.runManaged(input, options),
+      run: async (options) =>
+        await this.runManaged({ input, manifest, plugin }, options),
     }
   }
 
@@ -445,24 +481,38 @@ export class Extractor {
   }
 
   private runManaged = async (
-    input: ExtractionInput,
+    { input, manifest, plugin }: ManagedRun,
     options: PluginServerRequestOptions
   ): Promise<ExtractSuccessResponse> => {
-    const isMetered = !(import.meta.env.DEV && input.freezeUsage)
+    const isMetered =
+      options.pluginId !== DIRECT_MEDIA_PLUGIN_ID &&
+      !(import.meta.env.DEV && input.freezeUsage)
     if (isMetered) {
       this.usage.reserve(input.operationId)
     }
     const startedAt = Date.now()
     let firstByteAt: number | undefined
+    let firstPages: ReadonlyArray<MediaNode> = []
     let succeeded = false
+    const firstAnswer = limitFirstAnswer()
     try {
-      const response = await getManagedPluginServer(this.env).extract(
-        createExtractRequest(input, options),
-        (nodes) => {
-          firstByteAt ??= Date.now()
-          input.showFirstPages?.(mapFirstPages(nodes))
+      const response = await Promise.race([
+        getManagedPluginServer(this.env).extract(
+          createExtractRequest(input, options),
+          (nodes) => {
+            firstAnswer.stop()
+            firstByteAt ??= Date.now()
+            firstPages = nodes
+            input.showFirstPages?.(mapFirstPages(nodes))
+          }
+        ),
+        firstAnswer.expired,
+      ]).catch((error: unknown) => {
+        if (firstPages.length === 0 || input.signal.aborted) {
+          throw error
         }
-      )
+        return describeFirstPages(manifest, plugin, firstPages)
+      })
       enrichEvent({
         firstUpstreamByteMs: (firstByteAt ?? Date.now()) - startedAt,
       })
@@ -477,6 +527,7 @@ export class Extractor {
       succeeded = true
       return response
     } finally {
+      firstAnswer.stop()
       if (isMetered) {
         this.usage.settle(input.operationId, succeeded)
       }

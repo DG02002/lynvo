@@ -89,7 +89,7 @@ const planDetailSections = [
       },
       {
         feature: "Direct Media links",
-        allowance: "Included",
+        allowance: "Unlimited",
         icon: DIRECT_MEDIA_ICON,
       },
       {

@@ -19,7 +19,13 @@ declare global {
       pluginServerId?: string
       pluginId?: string
       kind?: "source" | "node"
-    }) => Promise<{ links: Array<ExtractedLink>; meta?: MetaData }>
+    }) => Promise<ExtractedSource>
+  }
+
+  interface ExtractedSource {
+    links: Array<ExtractedLink>
+    meta?: MetaData
+    isIncomplete?: boolean
   }
 
   interface PrepareExtractionOptions {
@@ -31,9 +37,10 @@ declare global {
   interface ExtractionOrchestration {
     prepareSource: (options: PrepareExtractionOptions) => Promise<{
       mergedMeta: MetaData
+      isIncomplete?: boolean
       presentation: ReturnType<typeof decideSavePresentation>
     }>
-    refreshSource: (item: LinkViewItem) => Promise<Array<ExtractedLink>>
+    refreshSource: (item: LinkViewItem) => Promise<ExtractedSource>
     resolveMirror: (
       item: LinkViewItem | undefined,
       lazyItemUrl: string
@@ -96,17 +103,16 @@ const createExtractionOrchestration = (
           mergeDefinedMeta({ pluginServerId, pluginId }, existingMeta),
           extraction.meta
         ),
+        isIncomplete: extraction.isIncomplete,
         presentation: decideSavePresentation(extraction.links),
       }
     },
-    refreshSource: async (item) => {
-      const result = await transport.extract({
+    refreshSource: async (item) =>
+      await transport.extract({
         url: item.url,
         pluginServerId: getSavedPluginServerId(item),
         pluginId: getSavedSourceId(item),
-      })
-      return result.links
-    },
+      }),
     resolveMirror: async (item, lazyItemUrl) =>
       (await extractSavedItemNode(item, lazyItemUrl)).links,
     resolveFolder: async ({ folderUrl, pluginServerId, pluginId }) =>

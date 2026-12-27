@@ -5,10 +5,19 @@ import type {
 import { WorkerEntrypoint } from "cloudflare:workers"
 
 const plugin = {
-  id: "direct-media",
-  displayName: "Direct Media",
+  id: "onedrive-index",
+  displayName: "OneDrive Index",
   hosts: ["media.example"],
   matchers: [{ hosts: ["media.example"] }],
+  status: "active",
+  version: "1.0.0",
+}
+
+const directMedia = {
+  id: "direct-media",
+  displayName: "Direct Media",
+  hosts: [],
+  matchStrategy: "probe",
   status: "active",
   version: "1.0.0",
 }
@@ -37,7 +46,7 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
       displayName: "Lynvo Plugins",
       matchers: plugin.matchers,
       features: { basicAuth: true, discovery: true },
-      extensions: { lynvo: { plugins: [plugin] } },
+      extensions: { lynvo: { plugins: [plugin, directMedia] } },
     }
   }
 
@@ -68,6 +77,23 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
         ok: false,
         error: { code: url.pathname.slice(6), message: "The source failed." },
         extensions: {},
+      }
+    }
+    if (url.pathname === "/silent") {
+      await scheduler.wait(300_000)
+    }
+    if (url.pathname === "/stopped/") {
+      await shareFirstPages([node("S01E01", "https://cdn.example/1.mkv")])
+      throw new Error("Worker exceeded CPU time limit.")
+    }
+    if (url.pathname === "/large/") {
+      return {
+        plugin: source,
+        nodes: [
+          node("S01E01", "https://cdn.example/1.mkv"),
+          node("S01E02", "https://cdn.example/2.mkv"),
+        ],
+        extensions: { lynvo: { isIncomplete: true } },
       }
     }
     if (url.pathname === "/folder/") {

@@ -117,6 +117,74 @@ it("saves through the managed server and fills in links and artwork", async () =
   expect((await account.usage()).map(({ used }) => used)).toEqual([1, 1])
 })
 
+it("opens direct links without using the allowance, even when it is spent", async () => {
+  const account = await openAccount()
+  await account.send("/api/data/usage")
+  await runInDurableObject(account.stub, (_instance, state) => {
+    const today = new Date().toISOString().slice(0, 10)
+    state.storage.sql.exec(
+      "INSERT INTO user_quota VALUES ('lynvo-plugin-server-operations', ?, 30)",
+      today
+    )
+  })
+  const id = await account.save("https://files.example/Heat.1995.1080p.mkv")
+  await account.reaches(id, "complete")
+  expect((await account.usage()).map(({ used }) => used)).toEqual([30, 0])
+})
+
+it("gives up on a managed source that never answers after 20 seconds", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/silent"
+  const { setTimeout: startTimer } = globalThis
+  vi.stubGlobal("setTimeout", (run: () => void, delayMs: number) =>
+    startTimer(run, delayMs === 20_000 ? 1 : delayMs)
+  )
+  const id = await account.save(url)
+  await account.reaches(id, "failed")
+  expect(await account.read(url)).toMatchObject({
+    extractionError: "This source took too long to answer. Try again.",
+  })
+  expect((await account.usage()).map(({ used }) => used)).toEqual([0, 0])
+})
+
+it("marks a folder that was read in part until it is read again", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/large/"
+  const id = await account.save(url)
+  await account.reaches(id, "complete")
+  const saved = await account.read(url)
+  expect(saved.card?.fileCount).toBe(2)
+  expect(JSON.parse(saved.metaJson)).toMatchObject({
+    extraction: { isIncomplete: true },
+  })
+  const opened = await account.send("/api/extract", { url })
+  const { links, isIncomplete } = await opened.json<{
+    links: Array<object>
+    isIncomplete?: boolean
+  }>()
+  expect(isIncomplete).toBe(true)
+  await account.send("/api/data/links/apply-metadata-operation", {
+    operationId: crypto.randomUUID(),
+    id,
+    operation: { kind: "replaceExtraction", extractedLinks: links },
+  })
+  expect(
+    JSON.parse((await account.read(url)).metaJson).extraction
+  ).not.toHaveProperty("isIncomplete")
+})
+
+it("keeps the first pages when the managed server is stopped midway", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/stopped/"
+  await account.reaches(await account.save(url), "complete")
+  const saved = await account.read(url)
+  expect(saved.card?.fileCount).toBe(1)
+  expect(JSON.parse(saved.metaJson)).toMatchObject({
+    source: { sourceName: "OneDrive Index" },
+    extraction: { isIncomplete: true },
+  })
+})
+
 it("refunds a failed managed extraction and explains the failure", async () => {
   const account = await openAccount()
   const url = "https://media.example/fail/UNSUPPORTED_URL"

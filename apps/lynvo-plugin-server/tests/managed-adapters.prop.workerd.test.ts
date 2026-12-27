@@ -8,11 +8,12 @@ import {
   integer,
   string,
 } from "fast-check"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 
 import {
   BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT,
   BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT,
+  EXTRACTION_NODE_LIMIT,
   GLOBAL_DAILY_OPERATION_LIMIT,
 } from "../src/constants"
 import { decodeBhadooReverseEnvelope } from "../src/sources/bhadoo-google-drive-index"
@@ -40,23 +41,24 @@ it("decodes RFC 5987 filenames and reverse envelopes without changing Unicode", 
   )
 })
 
-it("bounds the first page and rejects continuation cycles", async () => {
+it("stops at the file limit and at continuation cycles without losing files", async () => {
   await assert(
     asyncProperty(
-      integer({ min: 4995, max: 5005 }),
+      integer({ min: 1, max: 2 * EXTRACTION_NODE_LIMIT }),
       string({ minLength: 1 }),
       async (count, token) => {
-        const pages = paginateUpstream(
-          async () => ({
-            value: Array.from({ length: count }, () => 1),
-            nextToken: token,
-          }),
+        const fetchPage = vi.fn(async () => ({
+          value: Array.from({ length: count }, () => 1),
+          nextToken: token,
+        }))
+        const { nodes, isIncomplete } = await paginateUpstream(
+          fetchPage,
           (page) => page,
           { sourceName: "fixture", initialToken: token }
         )
-        await expect(pages).rejects.toThrow(
-          count > 5000 ? "too many nodes" : "repeated a continuation token"
-        )
+        expect(isIncomplete).toBe(true)
+        expect(nodes).toHaveLength(count)
+        expect(fetchPage).toHaveBeenCalledOnce()
       }
     ),
     { numRuns: 25 }

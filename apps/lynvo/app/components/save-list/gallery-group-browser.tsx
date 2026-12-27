@@ -3,7 +3,10 @@ import { useMemo, useRef } from "react"
 
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
-import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkFileCount,
+  isLinkIncomplete,
+} from "~/features/links/link-metadata-accessors"
 import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
   getGalleryItemLabel,
@@ -179,6 +182,7 @@ const GalleryGroupItemRow = ({
             sourceName={view.sourceName || view.pluginName || item.url}
             size={directLink?.size}
             itemCount={directLink ? undefined : getLinkFileCount(item)}
+            hasMoreItems={isLinkIncomplete(item)}
           />
           {directLink?.expiry !== undefined && (
             <PlayableExpiryBadge expiresAt={directLink.expiry} />

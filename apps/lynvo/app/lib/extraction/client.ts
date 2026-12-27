@@ -4,6 +4,7 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol"
 import {
   choices,
+  flag,
   list,
   literal,
   numeric,
@@ -17,6 +18,7 @@ import { parseRetryAfterMs } from "~shared/retry"
 import { metadataSchema } from "~/features/links/storage-schemas"
 import type { MetaData } from "~/features/links/types"
 import { ApiClientError, requestJson } from "~/lib/api/client"
+import { showWarningToast } from "~/lib/toast-notifications"
 
 import { ExtractionCommandError } from "./errors"
 import { resolveMetadataIconUrls } from "./metadata-icon-urls"
@@ -24,6 +26,7 @@ import { resolveMetadataIconUrls } from "./metadata-icon-urls"
 const extractionResultSchema = struct({
   links: list(extractedLinkSchema),
   meta: optional(metadataSchema),
+  isIncomplete: optional(flag),
 })
 
 const unauthorizedErrorSchema = struct({
@@ -228,9 +231,16 @@ export const defaultExtractionClient: ExtractionTransport = {
         )
       )
     )
-    const links = [...result.links]
-    return result.meta
-      ? { links, meta: resolveClientMetadataIconUrls(result.meta) }
-      : { links }
+    if (result.isIncomplete) {
+      showWarningToast({
+        title: "Only part of this folder loaded",
+        description: "It has more files than could be read in time.",
+      })
+    }
+    return {
+      links: [...result.links],
+      meta: result.meta && resolveClientMetadataIconUrls(result.meta),
+      isIncomplete: result.isIncomplete,
+    }
   },
 }

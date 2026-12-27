@@ -48,7 +48,7 @@ const DEBUG_ENTRIES_PER_LINK = 20
 const DEFAULT_RETENTION_DAYS = 30
 const RETENTION_DELETE_BATCH = 100
 
-const CLAIM_LEASE_MS = 30_000
+const CLAIM_LEASE_MS = 60_000
 const LIBRARY_FULL_MESSAGE =
   "Your library is full. Remove some links and try again."
 
@@ -79,6 +79,7 @@ export interface SaveLinkInput {
 export interface SettledExtraction {
   readonly meta?: MetaData
   readonly extractedLinks: Array<ExtractedLink>
+  readonly isIncomplete?: boolean
   readonly resolvedMirrors?: Readonly<Record<string, Array<ExtractedLink>>>
 }
 
@@ -644,6 +645,7 @@ export class Library {
     const metadata = createLinkMetadata({
       meta: extraction.meta,
       extractedLinks: extraction.extractedLinks,
+      isIncomplete: extraction.isIncomplete,
       previous: this.metadata(row),
     })
     if (extraction.resolvedMirrors) {

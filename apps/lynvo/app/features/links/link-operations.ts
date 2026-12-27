@@ -110,6 +110,7 @@ export const applyLinkOperation = (
           extractedAt: now,
           selectionFinalized:
             operation.selectionFinalized ?? extraction.selectionFinalized,
+          ...(operation.isIncomplete && { isIncomplete: true }),
         },
         playback: { ...playback, resolvedMirrors: {} },
         ...(operation.debugLogEntry && {

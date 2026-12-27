@@ -9,7 +9,10 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { Button } from "~/components/ui/button"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
-import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkViewItemMetadata,
+  isLinkIncomplete,
+} from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
   getEpisodeListingLabels,
@@ -804,6 +807,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
               )
             }}
           />
+          {folderPath.length === 0 && isLinkIncomplete(item) && (
+            <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
+              This folder has more files than Lynvo could load.
+            </p>
+          )}
         </div>
       </div>
     </section>

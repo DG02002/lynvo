@@ -133,6 +133,7 @@ const publishUpdatedLinks = ({
   itemUrl,
   item,
   links,
+  isIncomplete,
   meta,
   startedAt,
 }: {
@@ -140,6 +141,7 @@ const publishUpdatedLinks = ({
   itemUrl: string
   item: LinkViewItem | undefined
   links: Array<ExtractedLink>
+  isIncomplete?: boolean
   meta?: MetaData
   startedAt: number
 }): void => {
@@ -150,6 +152,7 @@ const publishUpdatedLinks = ({
     kind: "links-updated",
     itemUrl,
     links,
+    isIncomplete,
     debugLogEntry: createRefreshDebugLogEntry({
       item,
       meta,
@@ -195,13 +198,13 @@ export const softRefreshLink = async ({
   const currentItem = links.find((linkItem) => linkItem.url === itemUrl)
   try {
     if (currentItem) {
-      const refreshedLinks =
-        await extractionOrchestration.refreshSource(currentItem)
+      const refreshed = await extractionOrchestration.refreshSource(currentItem)
       publishUpdatedLinks({
         reporter,
         itemUrl,
         item: currentItem,
-        links: refreshedLinks,
+        links: refreshed.links,
+        isIncomplete: refreshed.isIncomplete,
         startedAt,
       })
     }
@@ -228,7 +231,7 @@ export const hardRefreshLink = async ({
   const startedAt = Date.now()
 
   try {
-    const { mergedMeta, presentation } =
+    const { mergedMeta, presentation, isIncomplete } =
       await extractionOrchestration.prepareSource({
         targetUrl: itemUrl,
         links,
@@ -266,6 +269,7 @@ export const hardRefreshLink = async ({
           presentation.kind === "directSave"
             ? [presentation.link]
             : presentation.links,
+        isIncomplete,
         meta: mergedMeta,
         startedAt,
       })

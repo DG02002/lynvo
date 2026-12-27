@@ -11,6 +11,7 @@ import type {
   PluginMetadata,
   PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import { literal, struct } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { ExtractedLink, MetaData } from "~/features/links/types"
 import { mapNodesToExtractedLinks } from "~/lib/plugin-server-utils"
@@ -18,9 +19,14 @@ import { mapNodesToExtractedLinks } from "~/lib/plugin-server-utils"
 export interface ExtractionResult {
   readonly links: Array<ExtractedLink>
   readonly meta: MetaData
+  readonly isIncomplete?: true
   readonly pending?: ExtractPending
   readonly usageDelta?: ReadonlyArray<ExtractUsageDelta>
 }
+
+const incompleteExtension = struct({
+  lynvo: struct({ isIncomplete: literal(true) }),
+})
 
 const normalizeNode = (node: MediaNode): MediaNode => {
   const text = {
@@ -213,6 +219,9 @@ export const mapExtractionResult = (
   return {
     links: mapFirstPages(result.nodes),
     meta: metadata,
+    ...(incompleteExtension.decode(result.extensions).ok && {
+      isIncomplete: true,
+    }),
     pending: result.pending,
     usageDelta: result.usageDelta,
   }

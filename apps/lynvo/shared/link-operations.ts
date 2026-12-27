@@ -45,6 +45,7 @@ const operations = {
     extractedLinks: list(extractedLinkSchema),
     debugLogEntry: optional(linkDebugLogEntrySchema),
     selectionFinalized: optional(flag),
+    isIncomplete: optional(flag),
   }),
   appendDebugLog: struct({
     kind: literal("appendDebugLog"),

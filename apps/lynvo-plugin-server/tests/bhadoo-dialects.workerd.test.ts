@@ -98,7 +98,7 @@ it("shares the pages it already has while it loads the rest", async () => {
     shared.push(nodes)
   )
   expect(result.nodes).toHaveLength(3)
-  expect(shared).toMatchObject([{ length: 1 }, { length: 2 }])
+  expect(shared).toMatchObject([{ length: 1 }])
 })
 
 it("offers the page callback over RPC", async () => {

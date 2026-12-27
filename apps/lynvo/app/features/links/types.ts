@@ -22,6 +22,7 @@ export interface LinkMetadata {
     extractedLinks: Array<ExtractedLink>
     extractedAt?: number
     selectionFinalized?: boolean
+    isIncomplete?: boolean
   }
   playback: {
     openedUrls: Array<string>

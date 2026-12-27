@@ -1277,7 +1277,7 @@ describe("Bhadoo source adapter", () => {
         plugin,
         publicAssetOrigin: "https://lynvo.example",
       })
-    ).rejects.toThrow("repeated a continuation token")
+    ).rejects.toThrow("could not be read completely")
   })
 })
 
@@ -1331,31 +1331,28 @@ describe("OneDrive source adapter", () => {
     ).rejects.toMatchObject({ code: "UNSUPPORTED_URL" })
   })
 
-  it("uses the OneDrive API first and counts the initial page toward the node cap", async () => {
-    const items = Array.from({ length: 5000 }, (_, i) => ({
-      id: String(i),
-      name: i + ".mp4",
-      file: {},
-    }))
+  it("uses the OneDrive API first and keeps the files it read when a later page fails", async () => {
+    const files = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: String(i),
+        name: `${i}.mp4`,
+        file: {},
+      }))
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        Response.json({ folder: { value: items }, next: "more" })
+        Response.json({ folder: { value: files(3) }, next: "more" })
       )
-      .mockResolvedValueOnce(
-        Response.json({
-          folder: { value: [{ id: "last", name: "last.mp4", file: {} }] },
-        })
-      )
+      .mockResolvedValue(new Response(null, { status: 403 }))
     const targetUrl = "https://index.example/Collections"
-    await expect(
-      extractOneDriveIndex({
-        request: { input: { kind: "source", sourceUrl: targetUrl } },
-        targetUrl,
-        plugin,
-        publicAssetOrigin: "https://lynvo.example",
-      })
-    ).rejects.toThrow("too many nodes")
+    const result = await extractOneDriveIndex({
+      request: { input: { kind: "source", sourceUrl: targetUrl } },
+      targetUrl,
+      plugin,
+      publicAssetOrigin: "https://lynvo.example",
+    })
+    expect(result.nodes).toHaveLength(3)
+    expect(result.extensions).toEqual({ lynvo: { isIncomplete: true } })
     expect(calledUrl(fetch.mock.calls[0])).toContain("/api?path=")
   })
 

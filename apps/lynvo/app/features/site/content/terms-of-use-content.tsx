@@ -99,9 +99,9 @@ const TermsOfUseLimitsContent = () => (
       records and metadata, not the size of a linked video file.
     </p>
     <p>
-      Lynvo Plugin Server extraction requests, including Direct Media, share an
-      allowance of 30 requests per day and 200 requests per month. Custom Plugin
-      Servers report and enforce their own finite limits.
+      Lynvo Plugin Server extraction requests share an allowance of 30 requests
+      per day and 200 requests per month. Direct Media links do not count toward
+      it. Custom Plugin Servers report and enforce their own finite limits.
     </p>
     <p>
       Lynvo may reject a record, require you to remove data, or change limits to

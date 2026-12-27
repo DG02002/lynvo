@@ -30,6 +30,7 @@ const reporter: SavedLinkInteractionReporter = {
         libraryActions.change(outcome.itemUrl, {
           kind: "replaceExtraction",
           extractedLinks: outcome.links,
+          isIncomplete: outcome.isIncomplete,
           debugLogEntry: outcome.debugLogEntry,
         })
         break

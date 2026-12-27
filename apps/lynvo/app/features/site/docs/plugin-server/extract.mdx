@@ -211,6 +211,8 @@ The `plugin` object supports:
 
 `nodes` is a required array, and `extensions` defaults to an empty object.
 
+When a folder is too large to read completely, return the nodes you have with `"extensions": { "lynvo": { "isIncomplete": true } }`. Lynvo shows those items and marks the folder as incomplete.
+
 When work cannot finish inside one request, return empty `nodes` with a `pending` object instead of holding the request open:
 
 <CodeBlock label="Pending response">

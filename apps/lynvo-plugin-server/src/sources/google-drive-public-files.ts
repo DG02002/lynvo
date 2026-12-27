@@ -12,7 +12,6 @@ import type {
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
   GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES,
-  GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS,
 } from "../constants"
 import {
   createPluginResponseMetadata,
@@ -211,9 +210,6 @@ export const parseGoogleDrivePublicFolderItems = (
     throw new Error("Google Drive returned a malformed public folder.")
   }
   const items: Array<unknown> = payload[0]
-  if (items.length > GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS) {
-    throw new Error("Google Drive public folder contains too many items.")
-  }
   return items.map((item) => {
     if (
       !Array.isArray(item) ||

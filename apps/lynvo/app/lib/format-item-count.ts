@@ -1,2 +1,5 @@
-export const formatItemCount = (itemCount: number): string =>
-  `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+export const formatItemCount = (
+  itemCount: number,
+  hasMoreItems = false
+): string =>
+  `${itemCount}${hasMoreItems ? "+" : ""} ${itemCount === 1 && !hasMoreItems ? "item" : "items"}`

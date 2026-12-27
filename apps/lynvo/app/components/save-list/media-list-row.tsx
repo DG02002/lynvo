@@ -37,12 +37,14 @@ interface MediaListRowMetaProps {
   readonly sourceName: ReactNode
   readonly size?: string
   readonly itemCount?: number
+  readonly hasMoreItems?: boolean
 }
 
 export const MediaListRowMeta = ({
   sourceName,
   size,
   itemCount,
+  hasMoreItems = false,
 }: MediaListRowMetaProps) => (
   <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
     <span className="min-w-0 truncate">{sourceName}</span>
@@ -55,7 +57,7 @@ export const MediaListRowMeta = ({
     {itemCount !== undefined && (
       <span className="flex shrink-0 items-center gap-1.5">
         <span aria-hidden="true">·</span>
-        <span>{formatItemCount(itemCount)}</span>
+        <span>{formatItemCount(itemCount, hasMoreItems)}</span>
       </span>
     )}
   </span>

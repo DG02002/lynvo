@@ -22,13 +22,13 @@ export const pricingFaqs = [
   {
     value: "lynvo-plugin-operation",
     question: "What counts as a Lynvo Plugin Server request?",
-    answer: `One use means one link opened through the Lynvo Plugin Server. The ${FREE_PLAN.pluginServerMonthlyRequests}-request monthly allowance and ${FREE_PLAN.pluginServerDailyRequests}-request daily limit are shared across all Lynvo Plugins, including Direct Media. Browsing Lynvo, opening Settings, and using a Custom Plugin Server do not use this allowance.`,
+    answer: `One use means one link opened through the Lynvo Plugin Server. The ${FREE_PLAN.pluginServerMonthlyRequests}-request monthly allowance and ${FREE_PLAN.pluginServerDailyRequests}-request daily limit are shared across all Lynvo Plugins except Direct Media. Direct Media links, browsing Lynvo, opening Settings, and using a Custom Plugin Server do not use this allowance.`,
   },
   {
     value: "limit-reached",
     question: "What happens after a Lynvo Plugin Server limit is reached?",
     answer:
-      "New Lynvo Plugin Server requests remain unavailable until the applicable daily or monthly limit resets. Saved links, Settings, and Custom Plugin Servers remain available.",
+      "New Lynvo Plugin Server requests remain unavailable until the applicable daily or monthly limit resets. Direct Media links, Saved links, Settings, and Custom Plugin Servers remain available.",
   },
   {
     value: "operating-systems",

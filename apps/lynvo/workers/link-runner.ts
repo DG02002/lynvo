@@ -14,21 +14,21 @@ import { savedLinkScope, unseal } from "./crypto"
 import {
   ExtractionError,
   isTransientFailure,
+  SOURCE_TIMEOUT_CODE,
   toExtractionError,
 } from "./extraction"
 import type { Extractor } from "./extraction"
 import type { ExtractionResult } from "./extraction-results"
 import type { Library, LinkClaim } from "./library"
 
-export const EXTRACTION_DEADLINE_MS = 20_000
+export const EXTRACTION_DEADLINE_MS = 45_000
 
-const PAGE_INTERVAL_MS = 1000
+const RETRY_WINDOW_MS = 20_000
 const MAX_ATTEMPTS = 3
 const MAX_PENDING_ATTEMPTS = 10
 const MAX_PENDING_DELAY_SECONDS = 600
 const FIRST_RETRY_DELAY_MS = 250
 const MAX_SHORT_WAIT_SECONDS = 3
-const TIMEOUT_CODE = "SOURCE_TIMEOUT"
 
 const SIGNED_URL_PARAMETERS = [
   "Expires",
@@ -77,7 +77,7 @@ const describeExtractionError = (
   if (error.message === "UNSUPPORTED_URL") {
     return "The URL does not point at playable media."
   }
-  if (error.message === TIMEOUT_CODE) {
+  if (error.message === SOURCE_TIMEOUT_CODE) {
     return "This source took too long to answer. Try again."
   }
   return "Unable to load links."
@@ -125,14 +125,14 @@ interface Run {
   readonly claim: LinkClaim
   readonly operationId: string
   readonly startedAt: number
-  nextPageAt: number
   firstPlayableMs?: number
   readonly signal: AbortSignal
 }
 
 const untilAborted = (signal: AbortSignal): Promise<never> =>
   new Promise((_, reject) => {
-    const abort = () => reject(new ExtractionError({ code: TIMEOUT_CODE }))
+    const abort = () =>
+      reject(new ExtractionError({ code: SOURCE_TIMEOUT_CODE }))
     if (signal.aborted) {
       abort()
       return
@@ -157,7 +157,6 @@ export class LinkRunner {
       claim,
       operationId: `link:${claim.id}:${claim.leaseExpiresAt}`,
       startedAt: clock.now(),
-      nextPageAt: 0,
       signal: AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
     }
     this.progress(claim.id, { state: "running", step: "Opening the source" })
@@ -241,7 +240,11 @@ export class LinkRunner {
     }
     const settled = library.complete(
       claim,
-      { meta: result.meta, extractedLinks: result.links },
+      {
+        meta: result.meta,
+        extractedLinks: result.links,
+        isIncomplete: result.isIncomplete,
+      },
       this.entry(run, {
         ...source,
         outcome: "complete",
@@ -301,6 +304,7 @@ export class LinkRunner {
         known.retryAfterSeconds <= MAX_SHORT_WAIT_SECONDS
       if (
         attempt >= MAX_ATTEMPTS ||
+        clock.now() - run.startedAt > RETRY_WINDOW_MS ||
         run.signal.aborted ||
         !(isTransientFailure(known) || shortWait)
       ) {
@@ -322,10 +326,6 @@ export class LinkRunner {
 
   private showFirstPages = (run: Run, links: Array<ExtractedLink>): void => {
     const { clock, library } = this.input
-    if (clock.now() < run.nextPageAt) {
-      return
-    }
-    run.nextPageAt = clock.now() + PAGE_INTERVAL_MS
     run.firstPlayableMs ??= clock.now() - run.startedAt
     library.showFirstPages(run.claim, links)
     this.progress(run.claim.id, {

@@ -29,8 +29,8 @@ import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
 import { createSourceFolderNodes } from "./media-node"
 import type { SourceFolderNodeInput } from "./media-node"
-import { paginateUpstream } from "./pagination"
-import type { UpstreamPage } from "./pagination"
+import { describeCompleteness, paginateUpstream } from "./pagination"
+import type { PaginatedNodes, UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
 interface OneDriveItem {
@@ -294,7 +294,7 @@ const fetchOneDrivePage = async ({
   hashedPassword,
   initialToken = "",
   sourceRequestContext,
-}: OneDrivePageOptions): Promise<Array<MediaNode>> => {
+}: OneDrivePageOptions): Promise<PaginatedNodes<MediaNode>> => {
   const fetchPage = async (
     nextToken: string
   ): Promise<UpstreamPage<OneDriveApiResponse>> => {
@@ -325,6 +325,7 @@ const fetchOneDrivePage = async ({
       initialToken,
       startedAtMs: sourceRequestContext.startedAtMs,
       onFirstPages: sourceRequestContext.onFirstPages,
+      signal: sourceRequestContext.signal,
     }
   )
 }
@@ -348,7 +349,7 @@ export const extractOneDriveIndex = async ({
     ? { "od-protected-token": hashedPassword }
     : undefined
   const requestHeaders = headers ?? {}
-  const nodes = await fetchOneDrivePage({
+  const folder = await fetchOneDrivePage({
     origin: parsedUrl.origin,
     path,
     headers: requestHeaders,
@@ -358,7 +359,7 @@ export const extractOneDriveIndex = async ({
   const pageTitle = getLastPathSegment(parsedUrl.pathname, "OneDrive Index")
   return {
     plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, pageTitle),
-    nodes,
-    extensions: {},
+    nodes: folder.nodes,
+    extensions: describeCompleteness(folder),
   }
 }

@@ -35,8 +35,8 @@ import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
 import { createSourceFolderNodes } from "./media-node"
 import type { SourceFolderNodeInput } from "./media-node"
-import { paginateUpstream } from "./pagination"
-import type { UpstreamPage } from "./pagination"
+import { describeCompleteness, paginateUpstream } from "./pagination"
+import type { PaginatedNodes, UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
 export interface BhadooGoogleDriveItem {
@@ -704,7 +704,8 @@ const fetchBhadooNodes = async ({
   startedAtMs,
   isSignedIn,
   onFirstPages,
-}: BhadooPaginationOptions): Promise<Array<MediaNode>> => {
+  signal,
+}: BhadooPaginationOptions): Promise<PaginatedNodes<MediaNode>> => {
   let nextPageIndex = 0
   const fetchPage = async (
     pageToken: string
@@ -739,6 +740,7 @@ const fetchBhadooNodes = async ({
       sourceName: "Bhadoo Index",
       startedAtMs,
       onFirstPages,
+      signal,
     }
   )
 }
@@ -802,19 +804,20 @@ export const extractBhadooGoogleDriveIndex = async ({
     })
   }
 
-  const nodes = await fetchBhadooNodes({
+  const folder = await fetchBhadooNodes({
     endpointUrl: folderTarget.endpointUrl,
     fallbackId: folderTarget.fallbackId,
     requestPage,
     folderUrl,
     startedAtMs: sourceRequestContext.startedAtMs,
     onFirstPages: sourceRequestContext.onFirstPages,
+    signal: sourceRequestContext.signal,
     isSignedIn: request.basicAuth !== undefined,
   })
 
   return {
     plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, pageTitle),
-    nodes,
-    extensions: {},
+    nodes: folder.nodes,
+    extensions: describeCompleteness(folder),
   }
 }

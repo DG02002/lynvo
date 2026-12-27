@@ -52,6 +52,7 @@ export const createLinkMetadata = (input: {
   previous?: LinkMetadata
   debugLog?: Array<LinkDebugLogEntry>
   selectionFinalized?: boolean
+  isIncomplete?: boolean
 }): LinkMetadata => {
   const metadata: LinkMetadata = {
     schemaVersion: 3,
@@ -69,6 +70,7 @@ export const createLinkMetadata = (input: {
       selectionFinalized:
         input.selectionFinalized ??
         input.previous?.extraction.selectionFinalized,
+      ...(input.isIncomplete && { isIncomplete: true }),
     },
     playback: input.previous?.playback ?? {
       openedUrls: [],
