@@ -292,7 +292,7 @@ const main = async () => {
 In another terminal, run:
   pnpm test
   pnpm build
-  pnpm deploy`)
+  pnpm run deploy`)
 }
 
 try {

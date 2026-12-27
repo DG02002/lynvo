@@ -446,8 +446,8 @@ const runSeedScenario = (scenario, origin) => {
     return
   }
   const result = spawnSync(
-    "pnpm",
-    ["--filter", "@lynvo/app", "seed", scenario],
+    process.execPath,
+    [path.join(import.meta.dirname, "seed.ts"), scenario],
     {
       cwd: WORKSPACE_DIRECTORY,
       env: { ...process.env, LYNVO_SEED_ORIGIN: origin.origin },

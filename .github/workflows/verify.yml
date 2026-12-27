@@ -112,7 +112,7 @@ jobs:
           SERVICE_VERSION="$plugin_server_version" pnpm --filter @lynvo/lynvo-plugin-server build
           SERVICE_VERSION="$app_version" pnpm --filter @lynvo/app build
       - name: Audit the build
-        run: pnpm --filter @lynvo/app audit:build
+        run: pnpm audit:build
       - name: Check that the build can be deployed
         run: |
           pnpm --filter @lynvo/lynvo-plugin-server exec cf deploy --prebuilt --dry-run
@@ -120,7 +120,7 @@ jobs:
       - name: Install the test browser
         run: pnpm --filter @lynvo/app exec playwright install --with-deps chromium-headless-shell
       - name: Test the build in a browser
-        run: pnpm --filter @lynvo/app test:e2e
+        run: pnpm test:e2e
       - name: Keep the failed browser traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -152,7 +152,7 @@ jobs:
       - uses: $/.github/actions/setup-node-pnpm
         with:
           cache: ${{ github.ref_type != 'tag' }}
-      - run: pnpm check:plugin-server-release
+      - run: pnpm release:check
 
   verify-plugin-server-template:
     name: Generated Plugin Server contract

@@ -6,7 +6,7 @@ CSS Custom Highlight API. This adds no elements to the page. Shiki was removed
 because it added thousands of elements and five packages.
 
 The library loads only when a page shows a code block. The home page and the
-library must never load it, and `pnpm --filter @lynvo/app audit:build` fails if
+library must never load it, and `pnpm audit:build` fails if
 they do.
 
 A browser without WebGPU or custom highlights shows the same code without

@@ -184,7 +184,7 @@ workspace configuration in its watch paths. Protocol or dependency changes
 can affect either Worker.
 
 For local validation, use the repository checks and `pnpm build`, which does not
-deploy. The managed Plugin Server's `pnpm deploy` script requires explicit
+deploy. The managed Plugin Server's `pnpm run deploy` script requires explicit
 `SERVICE_VERSION` and `COMMIT_HASH` values; ordinary production releases must
 still go through the tag workflow above.
 

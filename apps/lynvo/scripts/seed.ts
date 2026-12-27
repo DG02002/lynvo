@@ -125,7 +125,7 @@ const createApi = async (origin: URL) => {
     status.userId !== "lynvo-development-user" ||
     !status.sessionId
   ) {
-    throw new Error("Start the app with `pnpm dev --no-auth` before seeding.")
+    throw new Error("Start the app with `pnpm dev:seed`.")
   }
   identity.set("X-Lynvo-Expected-User-Id", status.userId)
   identity.set("X-Lynvo-Expected-Session-Id", status.sessionId)
@@ -302,7 +302,7 @@ const seedSessions = async (api: SeedApi): Promise<number> => {
 
 const run = async (): Promise<void> => {
   if (process.argv.length !== 3 || process.argv[2] !== "docs") {
-    throw new Error("Usage: pnpm --filter @lynvo/app seed docs")
+    throw new Error("Usage: node scripts/seed.ts docs")
   }
   const origin = readLocalAppOrigin()
   const api = await createApi(origin)

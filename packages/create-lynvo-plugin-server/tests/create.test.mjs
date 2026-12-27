@@ -83,7 +83,7 @@ const assertMyPluginServerProject = async (destination, result) => {
     /(?:workspace:|link:|lynvo-mix)/
   )
   assert.match(result.stdout, /pnpm test/)
-  assert.match(result.stdout, /pnpm deploy/)
+  assert.match(result.stdout, /pnpm run deploy/)
 }
 
 void test("generates a standalone project with a semver protocol dependency", async () => {

@@ -78,7 +78,7 @@ jobs:
           pnpm check
           pnpm test
           pnpm build
-          pnpm check:plugin-server-release
+          pnpm release:check
 
       - name: Confirm this version is unpublished
         run: |

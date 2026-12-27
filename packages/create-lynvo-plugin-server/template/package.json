@@ -9,8 +9,8 @@
     "images:optimize": "node scripts/optimize-images.mjs public/icons/sources",
     "check": "tsrs --fast --noEmit",
     "test": "vitest run",
-    "build": "pnpm run images:optimize && cf build",
-    "deploy": "pnpm run images:optimize && cf deploy"
+    "build": "pnpm images:optimize && cf build",
+    "deploy": "pnpm images:optimize && cf deploy"
   },
   "dependencies": {
     "@dg02002/lynvo-plugin-server-protocol": "^__LYNVO_PROTOCOL_VERSION__",

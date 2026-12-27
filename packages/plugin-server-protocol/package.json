@@ -52,10 +52,10 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
     "lint": "oxlint src tests scripts",
-    "prepack": "pnpm run release:check",
-    "release:check": "node --input-type=module -e \"import {rmSync} from 'node:fs'; rmSync('dist',{force:true,recursive:true})\" && pnpm run build && node scripts/release-check.mjs",
+    "prepack": "pnpm release:check",
+    "release:check": "node --input-type=module -e \"import {rmSync} from 'node:fs'; rmSync('dist',{force:true,recursive:true})\" && pnpm build && node scripts/release-check.mjs",
     "test": "vitest run",
     "typecheck": "tsrs --fast --noEmit",
     "fmt": "oxfmt src tests scripts package.json",

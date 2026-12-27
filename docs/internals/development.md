@@ -56,7 +56,7 @@ not use production bindings for local tests.
 Run the managed Plugin Server alone when its Worker needs focused debugging:
 
 ```sh
-pnpm --filter @lynvo/lynvo-plugin-server dev
+pnpm dev:plugin-server
 ```
 
 Regenerate the binding types after changing a `cloudflare.config.ts` file:
@@ -149,7 +149,7 @@ Start the app for agent-driven testing with the fixed local development
 account so no Google sign-in is needed:
 
 ```sh
-pnpm dev --no-auth
+pnpm dev:no-auth
 ```
 
 Then ask the agent to test against `http://localhost:5173`, for example "open
@@ -167,14 +167,14 @@ Start the app with the sample Saved links, Plugin Server settings, and device
 sessions in one command:
 
 ```sh
-pnpm dev --seed
+pnpm dev:seed
 ```
 
-`--seed` implies `--no-auth`, and the dev server keeps its port instead of
-moving to a free one. The launcher seeds the origin from `LYNVO_SEED_ORIGIN`,
-which defaults to `http://localhost:5173`; combining `--seed` with `--port`
-requires setting `LYNVO_SEED_ORIGIN` to the same port, and the launcher exits
-before migrations when the two disagree.
+`pnpm dev:seed` signs you in like `pnpm dev:no-auth`, and the dev server keeps
+its port instead of moving to a free one. The launcher seeds the origin from
+`LYNVO_SEED_ORIGIN`, which defaults to `http://localhost:5173`. With `--port`,
+set `LYNVO_SEED_ORIGIN` to the same port, or the launcher exits before
+migrations.
 
 The scenario registers one Custom Plugin Server per fixture Worker so the
 Plugins and proxy settings pages render every state. The current ports, names,
@@ -190,7 +190,7 @@ of the Workers and reopen Settings > Plugins to see the down state. When a
 port serves something else, seeding fails with an error while the app keeps
 running.
 
-Run `pnpm dev --seed` to start the no-auth app, start and verify the fixture
+Run `pnpm dev:seed` to start the no-auth app, start and verify the fixture
 Workers in sequence, and seed the docs scenario. The app and Workers stay
 available until the dev server exits.
 
@@ -202,11 +202,11 @@ Install Playwright's Chromium browser once after installing dependencies:
 pnpm --filter @lynvo/app exec playwright install chromium
 ```
 
-Keep `pnpm dev --seed` running as above, then capture the checked-in screenshot
+Keep `pnpm dev:seed` running as above, then capture the checked-in screenshot
 manifest:
 
 ```sh
-pnpm capture:screenshots
+pnpm screenshots:capture
 ```
 
 The runner reseeds the selected scenarios before opening isolated browser
@@ -265,17 +265,17 @@ stretched looks blurry at any quality.
 
 `pnpm --filter @lynvo/app fonts:subset` creates the small Inter files from the
 npm package. `fonts:verify` compares pages drawn with the small files and with
-the full font. It needs a running `pnpm dev --seed` and the matching
+the full font. It needs a running `pnpm dev:seed` and the matching
 `LYNVO_SEED_ORIGIN`.
 
 ## Preview the production bundle
 
 ```sh
-pnpm --filter @lynvo/app preview
+pnpm preview
 ```
 
 The preview uses local bindings. It does not deploy or connect to production.
-Production builds do not contain the `--no-auth` sign-in, so sign in with Google
+Production builds do not contain the `dev:no-auth` sign-in, so sign in with Google
 or use the browser tests below.
 
 ## Test the production build in a browser
@@ -285,7 +285,7 @@ Install the test browser once, then build and test:
 ```sh
 pnpm --filter @lynvo/app exec playwright install chromium-headless-shell
 pnpm --filter @lynvo/app build
-pnpm --filter @lynvo/app test:e2e
+pnpm test:e2e
 ```
 
 The tests serve the finished build with a temporary database and signed test
@@ -298,11 +298,8 @@ Start the app with a fixed local development account when you need to test
 without signing in through Google:
 
 ```sh
-pnpm --filter @lynvo/app dev --no-auth
+pnpm dev:no-auth
 ```
-
-From the repository root, `pnpm dev --no-auth` is equivalent; the filtered
-command above also works from any directory in the workspace.
 
 Every request is signed in as a fixed local development user and session
 backed by local D1. The mode is not specific to the TV Bro layout: the account
@@ -327,9 +324,9 @@ pnpm typecheck
 pnpm check
 pnpm test
 pnpm build
-pnpm --filter @lynvo/app audit:build
-pnpm --filter @lynvo/app test:e2e
-pnpm check:plugin-server-release
+pnpm audit:build
+pnpm test:e2e
+pnpm release:check
 ```
 
 Run `pnpm lint:boundaries` after moving modules. It checks the app, managed

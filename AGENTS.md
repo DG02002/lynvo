@@ -140,7 +140,7 @@ which entries applied. Fixing one path is not fixing the feature.
 
 - `pnpm dev` applies local D1 migrations and runs the app with the auxiliary
   managed Plugin Server.
-- `pnpm --filter @lynvo/lynvo-plugin-server dev` runs the managed Plugin Server
+- `pnpm dev:plugin-server` runs the managed Plugin Server
   alone.
 - The local resource explorer is for read-only inspection; prefer `SELECT`
   queries and never use it to bypass application write paths.
@@ -335,7 +335,7 @@ Playable links to an external Android player.
   user's personal session. If the tooling fights you, stop and ask the user
   to check the result instead of grinding.
 - When the developer asks for browser verification, drive the chrome-devtools
-  MCP server (dedicated persistent profile) against `pnpm dev --no-auth`
+  MCP server (dedicated persistent profile) against `pnpm dev:no-auth`
 
 ## Agent skills
 

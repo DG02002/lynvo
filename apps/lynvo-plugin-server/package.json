@@ -9,19 +9,19 @@
     "./plugin-details": "./src/plugin-details.ts"
   },
   "scripts": {
-    "build": "pnpm run prepare:protocol && cf build",
-    "dev": "pnpm run prepare:protocol && cf dev",
-    "deploy": "pnpm run images:optimize && pnpm run check && pnpm run test && node scripts/deploy.mjs",
+    "build": "pnpm prepare:protocol && cf build",
+    "dev": "pnpm prepare:protocol && cf dev",
+    "deploy": "pnpm images:optimize && pnpm check && pnpm test && node scripts/deploy.mjs",
     "images:optimize": "node ../../scripts/optimize-images.mjs public/icons/sources",
     "cf-typegen": "cf workers types",
-    "check": "pnpm run prepare:protocol && pnpm run cf-typegen && pnpm run fmt:check && pnpm run lint && pnpm run typecheck",
+    "check": "pnpm prepare:protocol && pnpm cf-typegen && pnpm fmt:check && pnpm lint && pnpm typecheck",
     "fmt": "oxfmt src tests scripts vitest.config.ts package.json",
     "fmt:check": "oxfmt src tests scripts vitest.config.ts package.json --check",
     "lint": "oxlint src tests scripts",
     "typecheck": "tsrs --fast --noEmit",
     "prepare:protocol": "pnpm --filter @dg02002/lynvo-plugin-server-protocol build",
-    "test": "pnpm run prepare:protocol && vitest run",
-    "test:watch": "pnpm run prepare:protocol && vitest"
+    "test": "pnpm prepare:protocol && vitest run",
+    "test:watch": "pnpm prepare:protocol && vitest"
   },
   "dependencies": {
     "@dg02002/lynvo-plugin-server-protocol": "workspace:*",

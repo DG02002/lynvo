@@ -50,7 +50,7 @@ From the repository root:
 pnpm install --frozen-lockfile
 pnpm --filter @dg02002/lynvo-plugin-server-protocol check
 pnpm --filter create-lynvo-plugin-server check
-pnpm check:plugin-server-release
+pnpm release:check
 ```
 
 The starter template lives at
@@ -59,7 +59,7 @@ Keep it minimal and independent of Lynvo application services. The generated
 project uses the published protocol package; only this monorepo uses
 `workspace:*`.
 
-`pnpm check:plugin-server-release` packs both public packages, generates a
+`pnpm release:check` packs both public packages, generates a
 standalone project, replaces its protocol dependency with the packed package,
 and runs the generated project's checks, tests, and build.
 
