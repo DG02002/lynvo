@@ -166,7 +166,7 @@ export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
         service: "lynvo-plugin-server",
         route: "extract",
       },
-      0.1,
+      this.env.ENVIRONMENT === "development" ? 1 : 0.1,
       async () => {
         try {
           return await extract(

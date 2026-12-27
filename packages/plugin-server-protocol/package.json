@@ -41,6 +41,11 @@
       "import": "./dist/wide-event.js",
       "default": "./dist/wide-event.js"
     },
+    "./dev-logs": {
+      "types": "./dist/dev-logs.d.ts",
+      "import": "./dist/dev-logs.js",
+      "default": "./dist/dev-logs.js"
+    },
     "./decoder": {
       "types": "./dist/decoder.d.ts",
       "import": "./dist/decoder.js",

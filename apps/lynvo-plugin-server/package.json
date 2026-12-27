@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "pnpm prepare:protocol && cf build",
-    "dev": "pnpm prepare:protocol && cf dev",
+    "dev": "pnpm --silent prepare:protocol && cf dev",
     "deploy": "pnpm images:optimize && pnpm check && pnpm test && node scripts/deploy.mjs",
     "images:optimize": "node ../../scripts/optimize-images.mjs public/icons/sources",
     "cf-typegen": "cf workers types",
@@ -19,7 +19,7 @@
     "fmt:check": "oxfmt src tests scripts vitest.config.ts package.json --check",
     "lint": "oxlint src tests scripts",
     "typecheck": "tsrs --fast --noEmit",
-    "prepare:protocol": "pnpm --filter @dg02002/lynvo-plugin-server-protocol build",
+    "prepare:protocol": "pnpm --silent --filter @dg02002/lynvo-plugin-server-protocol build",
     "test": "pnpm prepare:protocol && vitest run",
     "test:watch": "pnpm prepare:protocol && vitest"
   },

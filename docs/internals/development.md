@@ -113,6 +113,16 @@ starts one Vite server for the app, its Worker and the managed Plugin Server.
 Do not start the Plugin Server in a second terminal for the normal app
 workflow. The standalone command above is only for debugging that Worker.
 
+In a terminal, each request is one short line, and repeated requests are
+joined. Coding agents and piped output get the full JSON records instead. To
+choose, run `pnpm dev --json`, or set `DEV_LOGS` to `json` or `readable`. The
+same applies to `pnpm dev:seed` and `pnpm dev:no-auth`. Press `q` and Enter to
+stop the server.
+
+`vite.config.ts` sets `server.forwardConsole` because Vite turns it on only for
+coding agents. The two setups would then rebuild each other's dependency cache
+on every start.
+
 The dev server also runs the scheduled work every minute, so waiting Saved links
 continue on their own.
 

@@ -19,6 +19,8 @@ The wire protocol remains at `1.0`. The JavaScript API has changed.
   `schema.parse(value)` for a throwing decoder. Await `validateBearerCredential`.
 - Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
 - Import request logging from the separate `./wide-event` entry point.
+- Show request logs as short lines in a terminal with `createDevLogger` from the
+  `./dev-logs` entry point. Agents and piped output still get JSON.
 - Build your own validators with the small `./decoder` entry point.
 - Use `isKeylessLocalRequest` to accept `localhost` requests without a key
   while a Plugin Server runs in development.

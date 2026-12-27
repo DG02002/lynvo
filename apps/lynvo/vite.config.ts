@@ -1,5 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin"
-import { defineConfig } from "vite"
+import { createDevLogger } from "@dg02002/lynvo-plugin-server-protocol/dev-logs"
+import { createLogger, defineConfig } from "vite"
 import type { Plugin } from "vite"
 
 import { createPageChunks } from "./scripts/vite-chunks.ts"
@@ -40,8 +41,9 @@ const servePagesFromTemplate = (): Plugin => ({
 const chunks = createPageChunks()
 
 export default defineConfig(async ({ command }) => ({
+  customLogger: createDevLogger(createLogger()),
   resolve: sharedResolve,
-  server: { fs: { strict: "extended" as const } },
+  server: { forwardConsole: true, fs: { strict: "extended" as const } },
   optimizeDeps: {
     include: [
       "@base-ui/react/*",

@@ -30,7 +30,7 @@ export const pluginServerRequestLogging =
         versionId: env.CF_VERSION_METADATA?.id,
         versionTag: env.CF_VERSION_METADATA?.tag,
       },
-      sampleRate,
+      env.ENVIRONMENT === "development" ? 1 : sampleRate,
       async () => {
         enrichEvent({
           operationId: safeCorrelationId(

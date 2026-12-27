@@ -7,9 +7,9 @@
     "audit:build": "node scripts/audit-build.ts",
     "build": "pnpm prepare:protocol && node scripts/build.ts",
     "clean": "rm -rf .cloudflare/output .cache/prerender dist",
-    "dev": "pnpm prepare:protocol && node scripts/start-local-dev.ts",
-    "dev:no-auth": "pnpm dev --no-auth",
-    "dev:seed": "pnpm dev --seed",
+    "dev": "pnpm --silent prepare:protocol && node scripts/start-local-dev.ts",
+    "dev:no-auth": "pnpm --silent dev --no-auth",
+    "dev:seed": "pnpm --silent dev --seed",
     "preview": "pnpm build && vite preview",
     "screenshots:capture": "node scripts/capture-screenshots.mjs",
     "fonts:subset": "node scripts/subset-fonts.ts",
@@ -21,7 +21,7 @@
     "test:e2e": "playwright test",
     "typecheck": "pnpm prepare:protocol && pnpm cf-typegen && tsrs --noEmit -p tsconfig.cloudflare.json && tsrs --noEmit -p tsconfig.node.json",
     "cf-typegen": "cf workers types",
-    "prepare:protocol": "pnpm --filter @dg02002/lynvo-plugin-server-protocol build"
+    "prepare:protocol": "pnpm --silent --filter @dg02002/lynvo-plugin-server-protocol build"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

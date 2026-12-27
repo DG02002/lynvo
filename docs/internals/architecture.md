@@ -128,6 +128,9 @@ slow requests and account changes are kept, and the rest are sampled with
 `@dg02002/lynvo-plugin-server-protocol/wide-event`. It is not exported from the
 package root, so browser code cannot include it by mistake.
 
+In a terminal, the dev servers show these records as short lines through
+`createDevLogger` from the package's `./dev-logs` entry point.
+
 ## Cloudflare resources
 
 `apps/lynvo/cloudflare.config.ts` and

@@ -24,6 +24,7 @@ const { values: options } = parseArgs({
     size: { type: "string", default: "docs" },
     "no-auth": { type: "boolean", default: false },
     "no-usage": { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
   },
 })
 
@@ -68,8 +69,9 @@ const startApp = (): ChildProcess =>
         ...process.env,
         LYNVO_NO_AUTH: String(options["no-auth"] || options.seed),
         DISABLE_USAGE_LIMITS: options["no-usage"] ? "true" : "",
+        ...(options.json && { DEV_LOGS: "json" }),
       },
-      stdio: ["ignore", "inherit", "inherit"],
+      stdio: "inherit",
     }
   )
 

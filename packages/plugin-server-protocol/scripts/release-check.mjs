@@ -74,6 +74,8 @@ assert(
 const requiredFiles = [
   "dist/wide-event.js",
   "dist/wide-event.d.ts",
+  "dist/dev-logs.js",
+  "dist/dev-logs.d.ts",
   "dist/index.js",
   "dist/index.d.ts",
   "README.md",
@@ -99,7 +101,7 @@ for (const path of distFiles) {
   }
   const content = readFileSync(path, "utf8")
   const relativePath = relative(packageRoot, path)
-  if (path.endsWith(".js") && !path.endsWith("wide-event.js")) {
+  if (path.endsWith(".js") && !/(?:wide-event|dev-logs)\.js$/.test(path)) {
     assert(
       !/["'](?:node:|effect["'])/.test(content),
       relativePath + " imports a server-only dependency"
