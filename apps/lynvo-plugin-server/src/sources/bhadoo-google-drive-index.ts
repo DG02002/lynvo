@@ -237,8 +237,6 @@ export const createBhadooNodes = (
           label: item.name,
           mediaUrl: playableUrl.toString(),
           size,
-          // The index supplies the final URL but does not expose a safe probe
-          // endpoint, so range capability remains unknown.
           rangeRequest: "unknown",
         },
       ]
@@ -503,7 +501,6 @@ const createBhadooRequester = (
       )
     }
     sessions.delete(key)
-    // A 401 without a challenge means the form session is missing or expired.
     if (!response.headers.has("www-authenticate")) {
       session = await loginToBhadoo(origin, credentials, context)
       if (session) {
@@ -663,7 +660,6 @@ const requestBhadooPage = async (
   }
 }
 
-// This POST retrieves a listed item and does not mutate the index.
 const requestBhadooFallbackItem = async ({
   endpointUrl,
   fallbackId,
@@ -776,9 +772,6 @@ export const extractBhadooGoogleDriveIndex = async ({
     request.basicAuth,
     sourceRequestContext
   )
-  // The index's item endpoint fails for folder ids, so only single-item `a`
-  // views request it. Fallback folder listings carry no folder name, so they
-  // omit pageTitle and Lynvo names the folder from its contents.
   const fallbackItem =
     folderTarget.fallbackId && folderUrl.searchParams.has("a")
       ? await requestBhadooFallbackItem({

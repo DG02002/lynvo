@@ -17,8 +17,6 @@ export const getLinkViewItemSourceId = (item: LinkViewItem | undefined) => {
   return pluginId.ok ? pluginId.success : undefined
 }
 
-// Direct Media items are the playable URL itself: re-extraction would probe
-// the same URL again, so they offer no refresh.
 export const isDirectMediaItem = (item: LinkViewItem | undefined): boolean =>
   getLinkViewItemSourceId(item) === DIRECT_MEDIA_PLUGIN_ID
 

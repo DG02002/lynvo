@@ -66,7 +66,6 @@ export class PluginServerClientError extends Error {
 const parseJson = async (response: Response): Promise<JsonValue> => {
   try {
     const data = await response.json()
-    // SAFETY: Response JSON parsed from HTTP response is a valid JsonValue.
     return data as JsonValue
   } catch {
     throw new PluginServerClientError({

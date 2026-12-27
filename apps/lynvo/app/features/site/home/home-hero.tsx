@@ -4,9 +4,6 @@ import { cn } from "~/lib/utils"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
 import { HOME_SECTION_PB_CLASS } from "./home-section-classes"
 
-// The framed hero capture is 2940 x 1792: the 1470 x 836 viewport at 2x, with
-// the postprocess backdrop and frame baked in (see frameScreenshot in
-// scripts/frame-screenshot.mjs). Re-check after capturing.
 const HERO_APP_IMAGE_HEIGHT = 1792
 const HERO_PHONE_IMAGE_HEIGHT = 2391
 const HERO_ALT = "Lynvo in a browser window showing the Library in Gallery view"

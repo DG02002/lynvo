@@ -58,7 +58,7 @@ const syncBrowserHistoryOffset = () => {
       ""
     )
   } catch {
-    // A browser history implementation may reject non-cloneable state.
+    return
   }
 }
 

@@ -137,7 +137,6 @@ const resolveRequestUrl = (path: string): string =>
 
 const readJson = async (response: Response): Promise<JsonValue | undefined> => {
   const value = await response.json().catch(() => undefined)
-  // SAFETY: the same-origin API contract returns JSON values in every response body.
   return value as JsonValue | undefined
 }
 

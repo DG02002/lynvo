@@ -48,8 +48,6 @@ describe("protocol errors", () => {
     const response = toProtocolErrorResponse(error)
     expect(response.status).toBe(429)
     expect(response.headers.get("retry-after")).toBe("900")
-    // SAFETY: the response body is serialized by toProtocolErrorResponse,
-    // whose envelope is exactly this error shape.
     const body = (await response.json()) as {
       error: { code: string; retryAfterSeconds?: number }
     }

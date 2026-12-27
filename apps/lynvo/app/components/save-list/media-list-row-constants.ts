@@ -21,9 +21,6 @@ export const MEDIA_LIST_ROW_OPENED_TINT_CLASS =
 
 export const MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS = "active:bg-opened/30"
 
-// The immersive header's episode toggle is an optional auto-sized column, so
-// the menu cell must pin itself to the trailing column to stay right-aligned
-// when no toggle is rendered.
 export const MEDIA_LIST_HEADER_MENU_CELL_CLASS = cn(
   "flex self-stretch items-center justify-center col-start-4",
   MEDIA_LIST_ROW_MENU_CELL_CLASS

@@ -79,9 +79,6 @@ export const PluginIcon = ({ icon, iconUrl, className }: PluginIconProps) => {
   )
 }
 
-// Plugin Servers do not declare icons. Each registered server gets a stable
-// decorative avatar instead: a stroke icon from the shapes, games, mathematics,
-// and science packs on an aurora gradient that keeps the white glyph legible.
 const PLUGIN_SERVER_AVATAR_ICONS = [
   CubeIcon,
   HexagonIcon,
@@ -164,9 +161,6 @@ export const PluginServerAvatar = ({
   )
 }
 
-// The official Lynvo Plugin Server keeps its own mark instead of a hashed
-// avatar: the white Loom glyph on the brand-black tile sets the first-party
-// server apart from the decorative Custom Server avatars.
 export const LynvoPluginServerAvatar = ({
   name,
   className,

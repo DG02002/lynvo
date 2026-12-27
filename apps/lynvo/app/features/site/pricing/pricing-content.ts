@@ -1,5 +1,3 @@
-// The Free plan figures shown on the home page, the pricing page, and in the
-// pricing FAQ. Change limits here so every page states the same numbers.
 export const FREE_PLAN = {
   priceRupeesPerMonth: 0,
   storageMegabytes: 3,

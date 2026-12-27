@@ -49,7 +49,6 @@ const isManifestFactory = <Env>(
 ): manifest is PluginServerManifestFactory<Env> =>
   typeof manifest === "function"
 
-/** Every protocol response body this runtime serializes to JSON. */
 type PluginServerResponseBody =
   | DiscoverResponse
   | ExtractProtocolError

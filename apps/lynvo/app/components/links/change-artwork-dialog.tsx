@@ -186,8 +186,6 @@ const getCandidateCaption = (candidate: MediaArtworkCandidate): string =>
     candidate.year === undefined ? "Year unavailable" : String(candidate.year),
   ].join(" · ")
 
-// TMDB matches words literally: "dr dolittle" misses the film listed as
-// "Doctor Dolittle", so the picker also searches the other spelling.
 const TITLE_WORD_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
   ["dr", "doctor"],
   ["mr", "mister"],
@@ -230,10 +228,6 @@ const normalizeCandidateTitle = (title: string): string =>
 
 type ArtworkMediaKind = "movie" | "tv"
 
-// Exact title matches for any spelling lead, dated releases before undated
-// stubs, and within each tier the kind the card already is (a show's
-// episodes rank the show above same-named movies). TMDB's own relevance
-// order is kept otherwise.
 const rankCandidates = (
   candidates: ReadonlyArray<MediaArtworkCandidate>,
   queryVariants: ReadonlyArray<string>,
@@ -263,9 +257,6 @@ const getSearchQuery = (searchQuery: string): string | undefined => {
   return trimmedQuery || undefined
 }
 
-// Keep a chosen artwork title verbatim. Otherwise start from the title the
-// Library card shows, which reads extracted filenames: a saved title can be a
-// bare URL segment such as a file id.
 const getPreferredMediaKind = (
   item: LinkViewItem | undefined
 ): ArtworkMediaKind | undefined =>
@@ -446,8 +437,6 @@ const ArtworkSearchResults = ({
 
   let resultsContent: ReactNode
   if (candidates.length > 0) {
-    // Earlier results stay while a new search runs so the grid does not
-    // collapse on every keystroke.
     resultsContent = (
       <CandidateGrid
         candidates={candidates}
@@ -487,8 +476,6 @@ const ArtworkSearchResults = ({
       <div className="sr-only" role="status">
         {searchStatus}
       </div>
-      {/* The padding keeps poster rings and focus rings inside the scroll
-          area's clip. */}
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
         {resultsContent}
       </div>
@@ -572,8 +559,6 @@ const ArtworkDialog = ({
     dispatch({ type: "dialog-reset" })
     const prefillQuery = getArtworkPrefillQuery(currentItem)
     if (prefillQuery) {
-      // Prefill and run the search so the picker opens with candidates
-      // for the title Lynvo already parsed.
       dispatch({ type: "query-changed", query: prefillQuery })
       void search(prefillQuery, getPreferredMediaKind(currentItem))
     }

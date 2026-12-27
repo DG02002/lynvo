@@ -206,7 +206,6 @@ const toRecord = (row: LinkRow): SavedLinkApiRecord => ({
   updatedAt: row.updated_at,
   extractionState: row.extraction_state,
   extractionError: row.extraction_error,
-  // SAFETY: only setResolvedArtwork writes artwork_json, and it takes a SavedArtwork.
   artwork: row.artwork_json
     ? (JSON.parse(row.artwork_json) as SavedArtwork)
     : undefined,

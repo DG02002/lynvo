@@ -9,13 +9,10 @@ const COLLECTION_KEYWORD_PATTERN_GLOBAL = new RegExp(
   COLLECTION_KEYWORD_PATTERN.source,
   "gi"
 )
-// A year range or a parenthesized year is folder decoration; a bare year at the
-// end of a label is too. A year in the middle of a label may be the title.
 const YEAR_RANGE_PATTERN =
   /[([]\s*(?:19|20)\d{2}\s*(?:-\s*(?:19|20)?\d{2})?\s*[)\]]|\b(?:19|20)\d{2}\s*-\s*(?:19|20)?\d{2}\b/g
 const TRAILING_YEAR_PATTERN = /\s(?:19|20)\d{2}\s*$/
 
-// Words that name a folder rather than a film: "Movies" is not a franchise.
 const GENERIC_FOLDER_WORDS = new Set([
   "a",
   "all",
@@ -53,8 +50,6 @@ const GENERIC_FOLDER_WORDS = new Set([
   "in",
 ])
 
-// Words that end a shared title without naming it: "Harry Potter and the" is
-// the prefix of two films, and its title is "Harry Potter".
 const TRAILING_CONNECTOR_WORDS = new Set([
   "a",
   "an",
@@ -143,12 +138,6 @@ const getCommonLeadingTitleQuery = (
   return isSearchableWords(commonWords) ? commonWords.join(" ") : undefined
 }
 
-/**
- * The TMDB collection names to search for a folder of films, in the order to
- * try them. A keyword in the label ("Trilogy", "Saga") makes the cleaned label
- * the first try; otherwise the films' shared title leads. Each name is only a
- * search: the Worker still verifies every film against the collection.
- */
 export const getCollectionSearchQueries = (
   folderLabel: string,
   members: ReadonlyArray<MediaArtworkCollectionMember>

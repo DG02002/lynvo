@@ -70,8 +70,6 @@ describe("node identity", () => {
   it("rejects a node request without an identity", () => {
     expect(() =>
       createNodeExtractRequest(
-        // SAFETY: Bypass the compile-time identity requirement to exercise
-        // the runtime guard for malformed JavaScript callers.
         {} as Parameters<typeof createNodeExtractRequest>[0]
       )
     ).toThrow(NODE_IDENTITY_ERROR)

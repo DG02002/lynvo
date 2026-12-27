@@ -32,7 +32,6 @@ const VIEW_TABS: Array<{
 ]
 
 const LIBRARY_IMAGE_HEIGHT = 1672
-// Matches PAGE_GUTTER_CLASS at each breakpoint: 24px, 32px, then 40px per side.
 const LIBRARY_DESKTOP_SIZES =
   "(min-width: 1280px) calc(100vw - 80px), (min-width: 1024px) calc(100vw - 64px), calc(100vw - 48px)"
 const LIBRARY_PHONE_SIZES = "calc(100vw - 48px)"
@@ -46,8 +45,6 @@ export const HomeViewsSection = () => {
   const panelId = `${idPrefix}-panel`
   const getTabId = (view: HomeViewName) => `${idPrefix}-tab-${view}`
 
-  // Roving tabindex: arrows move focus and select together, so a D-pad or
-  // keyboard user moves through the views without a separate Enter press.
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number

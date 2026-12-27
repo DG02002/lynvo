@@ -84,7 +84,6 @@ interface ConfirmSaveIntentUpdatedResult {
   itemUrl: string
   links: Array<ExtractedLink>
   pluginDomainSuggestion?: PluginDomainSuggestion
-  /** The update confirmed a manual selection on an existing Saved link. */
   selectionFinalized: boolean
 }
 interface ConfirmSaveIntentSavedResult {
@@ -123,10 +122,6 @@ export const resolveSaveIntent = async ({
     }
   }
 
-  // Both save modes persist the save intent through the server-side
-  // extraction queue first, so a refresh can never discard in-flight work.
-  // Manual mode opens the selection dialog from the persisted extraction
-  // once the queued link completes.
   const queuedResult =
     savedUrl === targetUrl
       ? await enqueueLink(savedUrl)

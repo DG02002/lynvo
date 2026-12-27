@@ -67,8 +67,6 @@ export function ClipboardPermissionDialog({
           <div
             aria-hidden={step < 2}
             className={cn(
-              // The row always occupies its height: the carousel steps fade
-              // it instead of collapsing, so the alert size never changes.
               "grid transition-opacity duration-200 motion-reduce:transition-none",
               step >= 2 ? "opacity-100" : "opacity-0"
             )}
@@ -99,8 +97,6 @@ export function ClipboardPermissionDialog({
         </div>
 
         <svg
-          // A pointer glyph renders white fill on a black outline, like an OS
-          // cursor, regardless of theme.
           viewBox="0 0 28 28"
           className={`absolute z-10 size-6 drop-shadow-cursor transition-position-opacity duration-700 ease-out motion-reduce:hidden ${getClipboardCursorClassName(step)}`}
         >

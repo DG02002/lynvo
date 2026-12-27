@@ -66,8 +66,6 @@ export const createLinkMetadata = (input: {
     extraction: {
       extractedLinks: stripOpenedFlags(input.extractedLinks ?? []),
       extractedAt: Date.now(),
-      // Selection state belongs to the Saved link, so refreshes and later
-      // server extraction results keep the confirmed choice.
       selectionFinalized:
         input.selectionFinalized ??
         input.previous?.extraction.selectionFinalized,

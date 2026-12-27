@@ -17,19 +17,14 @@ export interface ExtractedLink {
   children?: Array<ExtractedLink>
   childrenResolved?: boolean
   rangeRequest?: RangeRequestCapability
-  expiry?: number // Timestamp when the link expires
+  expiry?: number
   expirySource?: ExpirySource
   status?: "up" | "down"
   opened?: boolean
-  size?: string // Human readable size (e.g. "1.5 GB")
+  size?: string
   sourceName?: string
-  selectable?: boolean // false for non-checkable containers
+  selectable?: boolean
   copyOnly?: boolean
-  /**
-   * Internal marker used by the extraction decision layer to distinguish
-   * media node kinds after they have been mapped to the user-facing
-   * folder/direct-file model. UI code must not rely on this field.
-   */
   mediaNodeKind: "group" | "resolvable" | "playable"
   resolutionKind?: "folder" | "mirrors"
 }
@@ -39,16 +34,13 @@ export interface LinkExtractionStatus {
   error?: string
 }
 
-/** One credential-free communication record with a Plugin Server. */
 export interface LinkDebugLogEntry {
   at: number
   pluginServerId?: string
   pluginId?: string
   outcome: "complete" | "failed" | "pending" | "requeued"
-  /** Correlates this attempt with Worker logs and Cloudflare observability. */
   requestId?: string
   errorCode?: string
-  /** The Plugin Server's unmodified error text; never credentials. */
   detail?: string
   httpStatus?: number
   nodeCount?: number
@@ -62,18 +54,13 @@ export interface LinkMetadata {
   extraction: {
     extractedLinks: Array<ExtractedLink>
     extractedAt?: number
-    /** Set when the user confirms a manual link selection. Refreshes and
-        later server extraction updates preserve it; the item menu can reopen
-        the choice. */
     selectionFinalized?: boolean
   }
   playback: {
     openedUrls: Array<string>
-    resolvedMirrors?: Record<string, Array<ExtractedLink>> // unresolved item URL → mirrors
+    resolvedMirrors?: Record<string, Array<ExtractedLink>>
   }
-  /** Bounded, newest-last record of Plugin Server communication. */
   debugLog?: Array<LinkDebugLogEntry>
-  /** Authoritative artwork identity; by-id lookups never re-guess. */
   artwork?: MediaArtworkIdentity
 }
 

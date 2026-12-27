@@ -11,13 +11,6 @@ import { createPortal } from "react-dom"
 import { AvifPicture } from "~/components/avif-picture"
 import { cn } from "~/lib/utils"
 
-// Port of the Linear docs image viewer, measured from linear.app/docs. The
-// clone keeps the thumbnail's exact rect and a single transform moves it to a
-// centered viewport fit, which keeps the image spatially attached throughout
-// the animation. Motion's 400ms, bounce=0 spring is represented by the same
-// piecewise-linear easing string the reference emits for the Web Animations
-// API. The animation's finished promise owns teardown so an interrupted close
-// cannot reveal the thumbnail before the clone reaches it.
 const DOCS_SCREENSHOT_ZOOM_GUTTER_PX = 24
 const DOCS_SCREENSHOT_ZOOM_DURATION_MS = 400
 const DOCS_SCREENSHOT_ZOOM_SPRING_EASING =
@@ -206,13 +199,11 @@ const animateStyle = ({
       fill: "both",
     })
   } catch {
-    // Browsers without WAAPI or with unsupported easing still reach the final pose.
     element.style[property] = to
     onFinish?.(undefined)
     return undefined
   }
   if (onFinish) {
-    // Cancelling a retargeted animation rejects `finished` by design.
     void animation.finished.then(
       () => onFinish(animation),
       () => undefined
@@ -262,8 +253,6 @@ const getCollapseState = ({
   return { collapsedTransform, currentOpacity, currentTransform }
 }
 
-// The viewer mounts only from a click, never during server rendering, so its
-// layout effect can commit the source pose before the first paint.
 function DocsScreenshotZoom({
   alt,
   imageSource,
@@ -413,7 +402,6 @@ function DocsScreenshotZoom({
     }
 
     if (lightboxImage) {
-      // Decoding improves the opening transition, but a decode failure must not block the viewer.
       try {
         void lightboxImage.decode().then(expand, expand)
       } catch {
@@ -572,8 +560,6 @@ export function DocsZoomableFigure({
           thumbnailClassName
         )}
       >
-        {/* Framed captures share one canvas per set, so full-width
-            rendering keeps every figure in a set the same size. */}
         <AvifPicture
           avifSrcSet={avifSrcSet}
           sizes={sizes}

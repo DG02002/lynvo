@@ -75,7 +75,6 @@ const MediaArtworkIdentitySchema = struct({
   providerId: numeric,
   title: text,
   year: optional(numeric),
-  // Picks the provider namespace for by-id lookups.
   mediaKind: optional(MediaArtworkKindSchema),
 })
 
@@ -87,9 +86,7 @@ const MediaArtworkCandidateSchema = struct({
   posterPath: optional(text),
 })
 
-// The films of a folder whose contents are all movies of several titles.
 export const MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT = 20
-// Each query costs one collection search and at most one collection read.
 export const MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT = 2
 
 const MediaArtworkCollectionMemberSchema = struct({
@@ -103,15 +100,9 @@ export const MediaArtworkRequestSchema = struct({
   year: optional(numeric),
   seasonNumber: optional(numeric),
   episodeNumber: optional(numeric),
-  // The filename's episode title. TMDB may file the episode under other numbers.
   episodeTitle: optional(nonempty),
-  // Container titles should resolve only when TMDB returns the same title.
   requireExactTitleMatch: optional(flag),
-  // When set, artwork resolves by immutable id; title matching is skipped.
   providerId: optional(numeric),
-  // A collection request, for a folder of several films: its artwork is a TMDB
-  // collection that contains every member, and `title` is only the folder's
-  // label. Members are every distinct film in the folder.
   collectionMembers: optional(
     list(MediaArtworkCollectionMemberSchema).refine(
       (members) =>
@@ -120,8 +111,6 @@ export const MediaArtworkRequestSchema = struct({
       "Expected 2 to 20 collection members"
     )
   ),
-  // Collection names to search, in the order the client wants them tried. The
-  // Worker searches at most two.
   collectionQueries: optional(
     list(nonempty).refine(
       (queries) => queries.length <= MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT,
@@ -133,7 +122,6 @@ export const MediaArtworkRequestSchema = struct({
 export const MediaArtworkResultSchema = struct({
   posterPath: optional(text),
   stillPath: optional(text),
-  // The TMDB collection a collection request resolved to; posterPath is its poster.
   collection: optional(
     struct({
       providerId: numeric,
@@ -141,15 +129,12 @@ export const MediaArtworkResultSchema = struct({
     })
   ),
   episodeTitle: optional(text),
-  // Canonical TMDB numbering, reported when an episode was found by its title.
   seasonNumber: optional(numeric),
   episodeNumber: optional(numeric),
   identity: optional(MediaArtworkIdentitySchema),
   candidates: optional(list(MediaArtworkCandidateSchema)),
-  // Work-level genre names and content certification for detail surfaces.
   genres: optional(list(text)),
   contentRating: optional(text),
-  // Transient provider failure; callers must not negative-cache it.
   failed: optional(flag),
 })
 
@@ -162,10 +147,8 @@ export type MediaArtworkCandidate = typeof MediaArtworkCandidateSchema.Type
 export type MediaArtworkCollectionMember =
   typeof MediaArtworkCollectionMemberSchema.Type
 
-/** The optional provider id selects an immutable artwork identity. */
 export type MediaArtworkRequest = typeof MediaArtworkRequestSchema.Type
 
-/** Failed provider attempts must not be negative-cached by callers. */
 export type MediaArtworkResult = typeof MediaArtworkResultSchema.Type
 export type MediaArtworkResponse = typeof MediaArtworkResponseSchema.Type
 

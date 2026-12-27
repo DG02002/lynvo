@@ -174,18 +174,12 @@ function DocsFaq({
   children: ReactNode
 }) {
   const fallbackId = useId().replaceAll(/[^a-zA-Z0-9]/g, "")
-  // A stable slug keeps deep links readable (docs page URL + #faq-slug);
-  // questions without any slugifiable character fall back to useId.
   const itemId = `faq-${createHeadingId(question) || fallbackId}`
   const locationHash = useSyncExternalStore(
     subscribeToLocationHash,
     getLocationHash,
     () => ""
   )
-  // A hash targeting this item is a pointer that opens it — on deep links
-  // and in-page anchor clicks alike. null means the user has not interacted
-  // yet, so the hash alone decides; after a manual toggle the user's choice
-  // wins until navigation changes the hash target again.
   const [userIntent, setUserIntent] = useState<boolean | null>(null)
   const open = userIntent ?? locationHash === `#${itemId}`
 
@@ -196,8 +190,6 @@ function DocsFaq({
         value={open ? [itemId] : []}
         onValueChange={(value) => setUserIntent(value.includes(itemId))}
       >
-        {/* The shared accordion item highlights open items with a background;
-            docs FAQ rows stay plain, separated only by the list divider. */}
         <AccordionItem id={itemId} value={itemId}>
           <AccordionPrimitive.Header className="group/heading flex items-center">
             <AccordionPrimitive.Trigger className="group/accordion-trigger flex flex-1 items-center gap-3 rounded-sm py-4 pr-2 text-left text-sm font-normal outline-none hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -224,7 +216,6 @@ function DocsFaq({
   )
 }
 
-// Google Play listing captures framed by scripts/frame-store-screenshots.mjs.
 const DOCS_INSTALL_APP_SHOTS = [
   {
     appName: "TV Bro",
@@ -345,8 +336,6 @@ const getCodeCopyIconClassName = (isVisible: boolean) =>
     isVisible ? "scale-100 opacity-100" : "scale-25 opacity-0 blur-xs"
   )
 
-// The generated copy button swallows clipboard failures and has no fallback,
-// so docs own this control to report failures and preserve copy behavior.
 function DocsCodeBlockCopyButton({
   label,
   value,
@@ -440,7 +429,6 @@ function CodeBlock({
       data-not-typeset
       className="my-5 overflow-hidden rounded-lg border border-foreground/15"
     >
-      {/* Flatten the shared parts so the docs frame owns the visual styling. */}
       <CodeBlockRoot className="contents">
         <CodeBlockHeader className="contents">
           <header className="flex min-h-10 items-center justify-between gap-3 border-b border-foreground/15 bg-muted/30 pl-4 pr-1 text-sm text-muted-foreground">
@@ -463,7 +451,6 @@ function CodeBlock({
             />
           </header>
         </CodeBlockHeader>
-        {/* The toast announces failures; this region announces success only. */}
         <span aria-live="polite" className="sr-only">
           {copyState === "copied"
             ? getCodeCopyStatusMessage(copyState, label)

@@ -14,8 +14,6 @@ export interface HomeDemoCursorPosition {
   top: number
 }
 
-// The scripted cursor position travels through a custom property so the
-// .home-demo-cursor class owns the transform declaration it transitions.
 type HomeDemoCursorStyle = CSSVariableStyle<"--home-demo-cursor-transform">
 
 const getHomeDemoCursorPosition = (
@@ -38,10 +36,6 @@ const getHomeDemoCursorPosition = (
   }
 }
 
-/**
- * Tracks the element marked `data-demo-target={targetName}` inside the stage.
- * The position is re-measured on target change and on window resize.
- */
 export const useHomeDemoCursorPosition = (
   stageRef: RefObject<HTMLElement | null>,
   targetName: string | null
@@ -89,8 +83,6 @@ export const HomeDemoCursor = ({
   }
 
   return (
-    // A pointer glyph renders white fill on a black outline, like an OS
-    // cursor, regardless of theme.
     <svg
       className="home-demo-cursor pointer-events-none absolute z-[60] h-7 w-7 drop-shadow-cursor"
       data-visible={isVisible}
@@ -130,20 +122,11 @@ const useHomeDemoReducedMotion = () => {
 }
 
 interface HomeDemoScriptOptions {
-  // Index i is how long step i stays on screen. The script loops back to step
-  // 0 after the last entry.
   readonly stepDurationsMs: ReadonlyArray<number>
-  // Shown instead of the timed script when reduced motion is requested. It
-  // may be a step with no duration; the timer never runs for it.
   readonly reducedMotionStep: number
   readonly isAnimationActive: boolean
 }
 
-/**
- * Advances a scripted demo one step at a time. Timers stop while the demo is
- * off-screen or the page is hidden, and restart from the same step when it
- * becomes active again. Reduced motion pins the demo to reducedMotionStep.
- */
 export const useHomeDemoScript = ({
   stepDurationsMs,
   reducedMotionStep,

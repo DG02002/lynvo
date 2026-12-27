@@ -105,7 +105,6 @@ const normalizeLynvoSection = (
 export const clampPercentage = (value: number): number =>
   Math.min(Math.max(value, 0), 100)
 
-// The most-used limit decides the bar: it is the one that runs out first.
 const usedPercentOf = (metrics: ReadonlyArray<UsageMetric>): number => {
   let maximumUsedRatio = 0
   for (const metric of metrics) {
@@ -116,11 +115,8 @@ const usedPercentOf = (metrics: ReadonlyArray<UsageMetric>): number => {
   return clampPercentage(Math.round(maximumUsedRatio * 100))
 }
 
-// Monthly budgets are what people manage; daily rate limits sort below them.
 const PERIOD_ORDER = { monthly: 0, daily: 1 } as const
 
-// The worker stores one protocol error code per failed server. Match those
-// codes exactly so unrelated values containing the same text stay untouched.
 const CUSTOM_USAGE_FAILURE_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   [
     "UNSAFE_DESTINATION",
@@ -145,8 +141,6 @@ const normalizeCustomSection = (
   const available = usage.filter((pluginServer) => !pluginServer.error)
   return {
     groups: available.map((pluginServer) => {
-      // The headline bar reflects the tightest monthly quota; servers that
-      // only report daily metrics fall back to those for the bar.
       const headlineMetrics = pluginServer.metrics.filter(
         (metric) => metric.period === "monthly"
       )
@@ -166,8 +160,6 @@ const normalizeCustomSection = (
             const plugin = pluginServer.plugins?.find(
               (candidate) => candidate.id === metric.pluginId
             )
-            // The group header already shows the Plugin Server icon once;
-            // only Plugin-specific metrics carry their own icon.
             const iconKind: UsageReadEntry["iconKind"] = metric.pluginId
               ? "source"
               : "hidden"

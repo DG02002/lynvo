@@ -17,7 +17,6 @@ interface ConfirmationAlertDialogProps {
   title: ReactNode
   description: ReactNode
   media?: ReactNode
-  /** Extra content, such as form fields, between the text and the actions. */
   children?: ReactNode
   confirmLabel: ReactNode
   onConfirm: () => void

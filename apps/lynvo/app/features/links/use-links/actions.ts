@@ -10,7 +10,6 @@ import type {
 
 export interface UpdateLinksOptions {
   debugLogEntry?: LinkDebugLogEntry
-  /** True when the links came from a confirmed selection-dialog choice. */
   selectionFinalized?: boolean
 }
 

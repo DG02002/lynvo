@@ -93,7 +93,6 @@ export class AccountStore {
       return {
         replayed: true,
         dataVersion: this.readVersion(),
-        // SAFETY: the row was written by this method for the same operation.
         result: JSON.parse(previous.result_json) as Result,
       }
     }
@@ -128,7 +127,6 @@ export class AccountStore {
           sinceVersion
         )
         .toArray()
-        // SAFETY: only record() writes op_json, and it takes a SyncOp.
         .map((row) => JSON.parse(row.op_json) as SyncOp)
       if (ops.length === version - sinceVersion && !ops.some(isResync)) {
         return { kind: "delta", fromVersion: sinceVersion, version, ops }

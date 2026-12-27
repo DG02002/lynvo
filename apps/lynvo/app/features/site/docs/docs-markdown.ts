@@ -42,7 +42,6 @@ const convertScreenshots = (
     (...parts: ScreenshotReplacementArguments) => {
       const [, name, alt] = parts
       const extension = getScreenshotExtension(name)
-      // Omit missing assets so exported Markdown never points to a dead link.
       return extension ? `![${alt}](images/${name}.${extension})` : ""
     }
   )

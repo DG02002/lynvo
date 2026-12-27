@@ -46,7 +46,6 @@ const Logo = ({ variant = "icon-text", size = "md", className }: LogoProps) => {
     )
   }
 
-  // icon-text variant
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <span className={cn("flex items-center justify-center", iconSize)}>

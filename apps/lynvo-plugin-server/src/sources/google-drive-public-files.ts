@@ -151,8 +151,6 @@ export const fetchGoogleDrivePublicFileMetadata = async (
         response.headers.get("content-disposition")
       ) ?? "Google Drive file"
     const size = getResponseFileSize(response)
-    // The probe above already asked for one byte, so its response decides the
-    // range capability instead of a second request at handoff time.
     const rangeRequest: RangeRequestCapability =
       readRangeRequestCapability(response)
     return { filename, size, rangeRequest }

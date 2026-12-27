@@ -12,15 +12,12 @@ const INTRO_STATEMENT_LEAD = "A link library, not a catalogue."
 const INTRO_STATEMENT_REST =
   "Lynvo keeps the links you choose, finds the Playable links inside them, and hands each one to the Android player you already use."
 
-// Columns reveal left to right, 100ms apart, through Tailwind's delay scale.
 const REVEAL_DELAY_CLASSES = [
   "motion-safe:delay-0",
   "motion-safe:delay-100",
   "motion-safe:delay-200",
 ] as const
 
-// Inline SVG on a 320 by 160 grid. Strokes are 1.5px and use currentColor, so
-// each illustration takes its tone from the text color set on its root.
 const LinksIllustration = () => (
   <svg
     viewBox="0 0 320 160"
@@ -60,8 +57,6 @@ const LinksIllustration = () => (
   </svg>
 )
 
-// Each card is drawn in its own rotated group around a shared pivot, so the
-// four cards fan out from one point. Angles are in degrees, clockwise.
 const PLAYER_FAN: ReadonlyArray<{ playerId: PlayerId; angle: number }> = [
   { playerId: "mpv", angle: -24 },
   { playerId: "mx", angle: 24 },
@@ -104,8 +99,6 @@ const PlayerIllustration = () => (
   </svg>
 )
 
-// A phone sends a link to a TV that has Lynvo open. The phone and the dotted
-// handoff arc are muted, so the TV carries the foreground.
 const RemotePlayIllustration = () => (
   <svg
     viewBox="0 0 320 160"
@@ -166,9 +159,6 @@ const INTRO_COLUMNS: ReadonlyArray<{
   },
 ]
 
-// The hidden state is set only after mount, and only when the columns are below
-// the fold. Server render and hydration leave data-reveal unset, so content is
-// visible before any script runs.
 const useReveal = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [revealState, setRevealState] = useState<
@@ -177,8 +167,6 @@ const useReveal = () => {
 
   useEffect(() => {
     const element = containerRef.current
-    // Reduced motion never gets the hidden state (see the motion-safe classes),
-    // so there is nothing to wait for.
     if (
       element === null ||
       globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches

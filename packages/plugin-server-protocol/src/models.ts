@@ -158,7 +158,6 @@ export interface ExtractRequest {
 }
 
 export interface ProxyCredential {
-  /** Opaque provider identifier the manifest declared support for. */
   readonly provider: string
   readonly token: string
 }
@@ -169,21 +168,13 @@ export interface HttpBasicAuth {
 }
 
 export interface ExtractUsageDelta {
-  /** Metric id matching the server's /usage metric ids. */
   readonly id: string
-  /** Units consumed by this specific extraction. */
   readonly used: number
   readonly unit?: string
 }
 
 export interface ExtractPending {
-  /** Seconds until the client should re-issue the same extract request. */
   readonly retryAfterSeconds: number
-  /**
-   * Optional opaque handle the server can use to correlate the retry with
-   * the deferred work; clients send it back untouched on the retry's node
-   * input `resourceId`.
-   */
   readonly resumeNodeId?: string
 }
 
@@ -199,16 +190,7 @@ export interface ExtractSuccessResponse {
   }
   readonly nodes: ReadonlyArray<MediaNode>
   readonly extensions: object
-  /**
-   * Present when extraction was accepted but cannot finish within this
-   * request. `nodes` are empty and the client must retry after the given
-   * interval instead of treating the response as an empty success.
-   */
   readonly pending?: ExtractPending
-  /**
-   * Optional per-extraction usage accounting, so clients can show current
-   * allowance without polling /usage. Ids match the /usage metric ids.
-   */
   readonly usageDelta?: ReadonlyArray<ExtractUsageDelta>
 }
 
@@ -353,12 +335,6 @@ export interface PluginServerRuntimeOptions<Env> {
     cause: unknown,
     context: PluginServerRuntimeContext<Env>
   ) => void
-  /**
-   * Observability hooks. They observe values the runtime already decoded
-   * (request, matched plugin, result) so servers can log and meter without
-   * re-parsing bodies or re-running matchers. Hook failures never fail the
-   * request; they are routed to onError.
-   */
   readonly onExtractAccepted?: (
     context: PluginServerRuntimeAcceptedContext<Env>
   ) => void | Promise<void>
@@ -396,12 +372,6 @@ export const ERROR_CODES = [
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
-/**
- * A manifest version is wire-compatible when its major version matches the
- * protocol major version: minor versions are additive by contract, so a
- * server on a newer minor within the same major must still satisfy an older
- * client. Unknown fields are ignored; custom data rides `extensions`.
- */
 export const isCompatibleProtocolVersion = (version: string): boolean => {
   const parsed = /^(\d+)\.(\d+)$/.exec(version)
   const current = /^(\d+)\.(\d+)$/.exec(PROTOCOL_VERSION)

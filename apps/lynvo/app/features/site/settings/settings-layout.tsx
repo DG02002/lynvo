@@ -159,10 +159,6 @@ export function SettingsLoadingBars({
   )
 }
 
-// Every settings select renders as a quiet inline value control: no chrome,
-// no focus ring, muted hover. The restyle classes are the SelectTrigger
-// contract in .oxlintrc.json; what the trigger already provides (text-sm,
-// h-8 at size sm, transition, outline) is not repeated here.
 const settingsSelectTriggerRestyleClass =
   "bg-transparent border-transparent px-2.5 py-1 gap-1 rounded-xl text-foreground hover:bg-muted focus-visible:ring-0 select-none w-auto justify-end"
 

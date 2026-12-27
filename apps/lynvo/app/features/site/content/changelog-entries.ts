@@ -88,7 +88,6 @@ export interface ChangelogUpdateItem {
 
 export type ChangelogType = "general" | "plugin-server"
 
-// Newest first. The home changelog section reads the leading entries.
 export const changelogEntries: Array<ChangelogEntry> = [
   {
     slug: "2026-12-08-gallery-view-generally-available",

@@ -152,7 +152,6 @@ interface ManagedPluginServer {
 }
 
 const managedServer = (env: Env): ManagedPluginServer =>
-  // SAFETY: the binding names the ManagedPluginServer entrypoint, and generated types only know its fetch method.
   env.LYNVO_PLUGIN_SERVER as Fetcher & ManagedPluginServer
 
 const managedManifests = new Map<string, Promise<PluginServerManifest>>()

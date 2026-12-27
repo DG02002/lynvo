@@ -82,18 +82,13 @@ const LIBRARY_DEMO_STEP = {
   FOLDER_VIEW: 9,
   OPEN_EPISODE: 10,
   RESET: 11,
-  // Reduced motion shows the Library after the new card has arrived. It is
-  // not part of the timed loop.
   SETTLED: 12,
 } as const
 
-// Timed loop, about 14.7 s in total. Index matches LIBRARY_DEMO_STEP.
 const LIBRARY_DEMO_STEP_DURATIONS_MS = [
   1800, 900, 800, 800, 1100, 2000, 500, 1800, 500, 1600, 2200, 700,
 ]
 
-// Which element the cursor points at for each step. Null hides the cursor
-// target and lets the cursor fade out.
 const LIBRARY_DEMO_CURSOR_TARGETS: ReadonlyArray<string | null> = [
   null,
   "link-input",
@@ -110,7 +105,6 @@ const LIBRARY_DEMO_CURSOR_TARGETS: ReadonlyArray<string | null> = [
   null,
 ]
 
-// The seed's Bhadoo Google Drive Index fixture for Band of Brothers.
 const LIBRARY_DEMO_SOURCE_URL =
   "https://drive.example.invalid/0:/Lynvo%20Demo/Media/"
 const LIBRARY_DEMO_SOURCE_NAME = "Bhadoo Google Drive Index"
@@ -122,8 +116,6 @@ interface LibraryDemoPoster {
   readonly image: string
 }
 
-// Artwork is cropped from the bundled Gallery screenshot so the demo never
-// requests external artwork.
 const LIBRARY_DEMO_POSTERS: ReadonlyArray<LibraryDemoPoster> = [
   {
     id: "schindlers-list",
@@ -166,8 +158,6 @@ interface LibraryDemoViewState {
   readonly isFolderOpen: boolean
   readonly isRootListVisible: boolean
   readonly isEpisodeListVisible: boolean
-  // The season folder is the open one in the tree and holds the opened episode.
-  // It stays set through RESET so the folder fades out with its content.
   readonly isEpisodeFolderSelected: boolean
 }
 
@@ -296,8 +286,6 @@ const LibraryDemoGallery = ({
     >
       <div className="w-full">
         <div className="mx-auto mb-8 flex w-full flex-col gap-4">
-          {/* The clipboard suggestion row is collapsed here, but it still takes
-              part in the gap that spaces the input from the page edge. */}
           <div aria-hidden="true" className="grid grid-rows-[0fr] opacity-0">
             <div className="min-h-0 overflow-hidden" />
           </div>
@@ -355,9 +343,6 @@ const LibraryDemoGallery = ({
 
       <div className="w-full">
         <SaveDateGroupSection label="Recent">
-          {/* Breakpoints and gaps mirror GALLERY_GRID_CLASS. Cards are moved
-              by transform across the same grid cells, so a new card reflows
-              the Library the way the real grid does. */}
           <div data-library-demo-track>
             {LIBRARY_DEMO_POSTERS.map((poster, index) => (
               <LibraryDemoCard
@@ -381,8 +366,6 @@ const LibraryDemoGallery = ({
   )
 }
 
-// The saved season's episodes, with the filenames and sizes the seed gives the
-// same Source files.
 const LIBRARY_DEMO_EPISODES = [
   {
     id: "s01e01",
@@ -395,7 +378,6 @@ const LIBRARY_DEMO_EPISODES = [
 const LIBRARY_DEMO_SEASON_FOLDER_ID = "band-of-brothers-s01"
 const LIBRARY_DEMO_SEASON_FOLDER_LABEL = "Season 01"
 
-// A saved link's folders and episodes.
 const createLibraryDemoPlayable = (
   nodeKey: string,
   label: string,
@@ -423,15 +405,11 @@ const getLibraryDemoSeasonLinks = (
         label,
         size
       )
-      // The episode the demo opens is marked opened only in its own step.
       return index === 0 ? { ...episode, opened: isEpisodeOpened } : episode
     }),
   },
 ]
 
-// Mirrors the row rendering in FinderBrowserLinkRow (finder-browser.tsx) for a
-// listing without posters: icon cell, title, source meta, New badge, and the
-// "..." cell from LinkActionsDotMenu's trigger.
 interface LibraryDemoFinderRowProps {
   readonly link: ExtractedLink
   readonly demoTarget?: string
@@ -610,7 +588,6 @@ const LIBRARY_DEMO_DIALOG_SELECTED_IDS = new Set<string>(
   LIBRARY_DEMO_EPISODES.map(({ id }) => `dialog-${id}`)
 )
 
-// The dialog uses the same header, tree, and footer as link selection.
 const LibraryDemoDialog = ({ isOpen }: { readonly isOpen: boolean }) => (
   <div
     data-library-demo-dialog
@@ -618,9 +595,6 @@ const LibraryDemoDialog = ({ isOpen }: { readonly isOpen: boolean }) => (
     data-open={isOpen}
     aria-hidden="true"
   >
-    {/* Open stays false: the root only supplies the Base UI context that
-        DialogTitle needs. An open root would lock page scroll and attach
-        dismiss listeners to the page. */}
     <Dialog open={false}>
       <div className="flex h-full max-h-full w-full min-w-0 max-w-none flex-col overflow-hidden rounded-none bg-popover p-0 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:h-auto sm:max-h-[85%] sm:rounded-4xl md:max-w-[60rem]">
         <LinkSelectionHeader

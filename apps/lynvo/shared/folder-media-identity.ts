@@ -105,9 +105,6 @@ export const hasConflictingDescendantIdentity = (
   return titleIdentities.size > 1 || years.size > 1
 }
 
-// Every confidently parsed descendant, in listing order. Callers decide what a
-// conflict means: a wrapper may only borrow an identity when all descendants
-// agree, while a folder of several films of one franchise is a collection.
 export const collectConfidentDescendantIdentities = (
   nodes: ReadonlyArray<DescendantMediaNode>,
   parentFolderName?: string
@@ -144,10 +141,6 @@ export const collectConfidentDescendantIdentities = (
   return identitiesByKey
 }
 
-// A folder whose confidently parsed contents are all movies of two or more
-// titles is a franchise collection candidate. Every distinct film is a member:
-// the Worker verifies each one, so a folder cut short could hide a stray film.
-// A folder too large for one request is therefore not a candidate.
 export const getFolderCollectionMembers = (
   extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): ReadonlyArray<MediaArtworkCollectionMember> | undefined => {
@@ -170,8 +163,6 @@ export const getFolderCollectionMembers = (
   }))
 }
 
-// Names a folder Saved link after the show or movie its confidently parsed
-// contents agree on, appending the season only when every file shares one.
 export const getFolderTitleFromContents = (
   extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): string | undefined => {

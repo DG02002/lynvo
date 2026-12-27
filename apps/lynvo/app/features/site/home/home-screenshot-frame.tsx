@@ -6,13 +6,9 @@ const DESKTOP_IMAGE_WIDTH = 2940
 const PHONE_MEDIA_QUERY = "(max-width: 639px)"
 const PHONE_VARIANT_WIDTHS = [480, 640, 960]
 
-// Phone captures are 412 CSS px at DPR 3 (see the phone context in
-// scripts/screenshot-manifest.json).
 const PHONE_IMAGE_WIDTH = 1236
 
 type HomeScreenshotPictureProps = {
-  // Desktop capture name without the theme suffix, e.g. "library-view-list".
-  // Phone captures are "<name>-phone" and the dark theme appends "-dark".
   name: string
   theme: "light" | "dark"
   alt: string
@@ -31,8 +27,6 @@ const getDesktopSrcSet = (imagePath: string) =>
     `${imagePath}.webp ${DESKTOP_IMAGE_WIDTH}w`,
   ].join(", ")
 
-// One theme of a screenshot. The light and dark pictures are both rendered and
-// the inactive one is hidden with CSS, so switching theme never re-renders.
 export const HomeScreenshotPicture = ({
   name,
   theme,

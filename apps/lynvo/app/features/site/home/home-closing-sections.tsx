@@ -20,8 +20,6 @@ const HOME_CHANGELOG_ENTRY_COUNT = 3
 const quietLinkClassName =
   "rounded-sm text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
-// The row keeps the page gutter at both edges. Below md it scrolls and snaps;
-// from md it is a static row with all cards visible.
 const CHANGELOG_ROW_CLASS =
   "home-changelog-row overflow-x-auto pl-6 pr-6 scroll-pl-6 lg:pl-8 lg:pr-8 lg:scroll-pl-8 xl:pl-10 xl:pr-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 

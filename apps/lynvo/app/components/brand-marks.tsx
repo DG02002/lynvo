@@ -9,9 +9,6 @@ interface BrandMarkProps {
 const useUniqueSvgId = (prefix: string): string =>
   `${prefix}-${React.useId().replaceAll(":", "")}`
 
-// Official Scrape.do mark from https://scrape.do/favicon.svg. Its yellow
-// glyph with the translucent white overlay reads on both light and dark
-// backgrounds, so it needs no backing tile.
 export const ScrapeDoMark = ({ className }: BrandMarkProps) => (
   <svg
     viewBox="0 0 65 64"
@@ -34,7 +31,6 @@ export const ScrapeDoMark = ({ className }: BrandMarkProps) => (
   </svg>
 )
 
-// Official Telegram logo, shared by the Help Center and report actions.
 export const TelegramMark = ({ className }: BrandMarkProps) => {
   const gradientId = useUniqueSvgId("telegram-brand-gradient")
   return (
@@ -57,7 +53,6 @@ export const TelegramMark = ({ className }: BrandMarkProps) => {
   )
 }
 
-// Official GitHub mark, shared by the Help Center and report actions.
 export const GitHubMark = ({ className }: BrandMarkProps) => (
   <svg
     viewBox="0 0 1024 1024"

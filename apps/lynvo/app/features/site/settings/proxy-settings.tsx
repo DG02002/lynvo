@@ -384,8 +384,6 @@ const RefreshCreditsButton = ({
     type="button"
     variant="quiet"
     size="icon"
-    // The negative margin keeps the 32px tap target from making the text row
-    // taller than its neighbours.
     className="-my-1.5 size-8"
     disabled={isRefreshing}
     onClick={onRefresh}

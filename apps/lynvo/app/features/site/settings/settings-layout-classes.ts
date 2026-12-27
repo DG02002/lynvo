@@ -8,7 +8,6 @@ export const settingsActionRowClass = cn(
   settingsRowClass,
   "hover:bg-muted/40 transition-colors"
 )
-// Row icons sit beside text-base names, where the 16px default reads small.
 export const settingsRowIconClass = "size-5"
 export const settingsRowLabelClass = "text-sm font-normal text-foreground"
 export const settingsRowDescriptionClass =

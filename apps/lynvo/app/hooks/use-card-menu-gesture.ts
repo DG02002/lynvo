@@ -134,8 +134,6 @@ const useCardMenuGesture = ({
 
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLElement>) => {
-      // A touch long press also fires contextmenu; the press timer owns that
-      // gesture, so only the native menu is suppressed.
       if (pointerId.current !== undefined || didLongPress.current) {
         event.preventDefault()
         return
@@ -185,16 +183,9 @@ interface CardMenuControls extends CardMenuGestureControls {
   readonly setMenuOpen: (open: boolean) => void
   readonly onMenuOpenChangeComplete: (open: boolean) => void
   readonly anchorBoxRef: React.RefObject<HTMLDivElement | null>
-  /** Set while the menu was opened at a pointer; undefined keeps the corner. */
   readonly pointerAnchor: MenuPointerAnchor | undefined
 }
 
-/**
- * Owns a card menu opened by a touch long press or a right click. The menu
- * stays anchored to its hidden trigger, so a pointer open moves that trigger
- * to the pointer inside the anchor box; keyboard and click opens leave it in
- * the corner.
- */
 export const useCardMenu = (enabled: boolean): CardMenuControls => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [pointerAnchor, setPointerAnchor] = useState<

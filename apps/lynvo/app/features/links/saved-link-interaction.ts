@@ -71,7 +71,6 @@ interface SavedLinksUpdatedOutcome {
   itemUrl: string
   links: Array<ExtractedLink>
   debugLogEntry?: LinkDebugLogEntry
-  /** True when the links came from a confirmed selection-dialog choice. */
   selectionFinalized?: boolean
 }
 
@@ -164,8 +163,6 @@ const readDismissedPluginDomainSuggestions = (): Set<string> => {
     )
     return !parsed.ok ? new Set() : new Set(parsed.success)
   } catch {
-    // SAFETY: Private browsing and server rendering can make sessionStorage
-    // unavailable; an in-memory offer remains safe in those environments.
     return new Set()
   }
 }
@@ -183,7 +180,7 @@ const updateDismissedPluginDomainSuggestions = (
       JSON.stringify([...dismissed])
     )
   } catch {
-    // SAFETY: Session storage is best effort; dismissal state must not break the UI.
+    return
   }
 }
 

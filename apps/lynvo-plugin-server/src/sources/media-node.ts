@@ -55,8 +55,6 @@ export const createSourcePlayableNode = ({
     ...input,
     status: "unknown",
   })
-  // Absent fields stay off the node instead of writing explicit undefined
-  // values the protocol serializer would still carry.
   const extras: SourcePlayableNodeExtras = {}
   if (size !== undefined) {
     extras.size = size

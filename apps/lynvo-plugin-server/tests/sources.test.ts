@@ -41,7 +41,6 @@ afterEach(() => vi.restoreAllMocks())
 
 type FetchCall = Parameters<typeof fetch>
 
-/** Read the URL a recorded fetch call names. */
 const calledUrl = (call: FetchCall | undefined): string => {
   const input = call?.[0]
   if (input === undefined) {
@@ -53,7 +52,6 @@ const calledUrl = (call: FetchCall | undefined): string => {
   return "url" in input ? input.url : input.href
 }
 
-/** Parse a JSON string body from a recorded fetch call. */
 const calledJsonBody = (call: FetchCall | undefined) => {
   const body = call?.[1]?.body
   if (typeof body !== "string") {
@@ -1456,7 +1454,6 @@ describe("OneDrive source adapter", () => {
 
       expect(error).toBeInstanceOf(ProtocolError)
       expect(error).toMatchObject({ code: expected })
-      // SAFETY: the instance and code assertions above prove error is a ProtocolError.
       const response = toProtocolErrorResponse(error as ProtocolError)
       expect(response.status).toBe(401)
       expect(await response.json()).toMatchObject({

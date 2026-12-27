@@ -46,14 +46,6 @@ const isRetryableFailure = (cause: unknown): boolean => {
   )
 }
 
-/**
- * Retries transport failures (`TypeError` and `TimeoutError`) plus 429/5xx
- * responses, with bounded exponential backoff and jitter. Bodyless idempotent methods are
- * replayed by default. Other requests need an explicit `requestReplaySafe: true`
- * because their operation and body must both be safe to repeat. A retryable
- * response body is canceled only when another attempt will run; callers retain
- * access to the final response body.
- */
 export const fetchWithSourceRetries = (
   targetUrl: string | URL,
   requestOptions: RequestInit,

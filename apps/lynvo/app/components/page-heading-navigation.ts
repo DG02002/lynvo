@@ -118,7 +118,6 @@ export const useActiveHeadingTracker = (
     }
   }, [getScrollOffset, headings])
 
-  // An id that no longer exists in the headings falls back to the first one.
   const trackedActiveHeadingId = headings.some(
     (heading) => heading.id === activeHeadingId
   )

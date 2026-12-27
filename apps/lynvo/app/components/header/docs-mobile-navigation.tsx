@@ -35,8 +35,6 @@ export const DocsMobileNavigation = ({
     open: false,
     locationKey,
   })
-  // Opening records the current location, so any navigation (including a
-  // same-path link) no longer matches and closes the panel without an effect.
   const open = menuState.open && menuState.locationKey === locationKey
   const currentSlug = getDocumentationPageSlugFromPathname(sectionKey, pathname)
 

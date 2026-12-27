@@ -19,9 +19,6 @@ export const PlayableExpiryBadge = ({
 
   const label = formatPlayableExpiry(expiresAt)
   const isExpired = expiresAt <= currentTimeMs
-  // Every expiry Lynvo records is an estimate from the source, not a verified
-  // deadline: hosts routinely keep serving past a signed URL's nominal
-  // expiry, so the badge never claims the link is dead.
   const displayLabel = formatPlayableValidity(expiresAt, currentTimeMs, true)
   const accessibleLabel = `Estimated: ${label}`
 

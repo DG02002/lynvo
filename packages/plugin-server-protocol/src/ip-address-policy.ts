@@ -126,20 +126,11 @@ const isBlockedIpv6Hostname = (hostname: string): boolean => {
   )
 }
 
-/**
- * Returns whether a URL's IP literal should not be used as a public outbound
- * destination.
- *
- * Taking a URL rather than a raw hostname makes the URL parser responsible for
- * normalizing IPv4 spellings and IPv6 hextets. DNS names are intentionally
- * ignored, including names that begin with an IPv6 range prefix.
- */
 export const isBlockedIpUrl = (url: URL): boolean => {
   const hostname = url.hostname.toLowerCase()
   return isBlockedIpv4Hostname(hostname) || isBlockedIpv6Hostname(hostname)
 }
 
-/** Returns whether a URL has a localhost or localhost-subdomain hostname. */
 export const isLocalUrl = (url: URL): boolean => {
   const hostname = url.hostname.toLowerCase().replace(/\.$/u, "")
   return hostname === "localhost" || hostname.endsWith(".localhost")

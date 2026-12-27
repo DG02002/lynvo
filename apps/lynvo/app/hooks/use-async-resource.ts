@@ -4,9 +4,7 @@ export interface AsyncResource<Result> {
   readonly data: Result | undefined
   readonly isLoading: boolean
   readonly error: unknown
-  /** Rejects when the load fails; callers can catch the failure. */
   readonly reload: () => Promise<void>
-  /** Never rejects; failures surface through error. */
   readonly retry: () => Promise<void>
 }
 
@@ -33,7 +31,6 @@ const getCacheEntry = <Result>(
     return undefined
   }
   const entry = asyncResourceCache.get(cacheKey)
-  // SAFETY: the caller owns the opaque cache key and stores one Result type under it.
   return entry as
     | (AsyncResourceCacheEntry & { readonly data: Result })
     | undefined

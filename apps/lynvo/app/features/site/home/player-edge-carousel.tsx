@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
 import { AvifPicture } from "~/components/avif-picture"
+import { readStorageItem, writeStorageItem } from "~/lib/browser-storage"
 
 import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
@@ -22,21 +23,15 @@ export const PlayerEdgeCarousel = () => {
   useEffect(() => {
     let trackStartedAt = Date.now()
 
-    try {
-      const persisted = Number(window.localStorage.getItem(STORAGE_KEY))
-      if (Number.isFinite(persisted) && persisted > 0) {
-        trackStartedAt = persisted
-      } else {
-        trackStartedAt -= Math.random() * LOOP_DURATION
-        window.localStorage.setItem(STORAGE_KEY, String(trackStartedAt))
-      }
-    } catch {
-      // The carousel can still run if storage is blocked.
+    const persisted = Number(readStorageItem(STORAGE_KEY))
+    if (Number.isFinite(persisted) && persisted > 0) {
+      trackStartedAt = persisted
+    } else {
+      trackStartedAt -= Math.random() * LOOP_DURATION
+      writeStorageItem(STORAGE_KEY, String(trackStartedAt))
     }
 
     const elapsed = (Date.now() - trackStartedAt) % LOOP_DURATION
-    // Mount-only animation seed persisted in localStorage; computing it
-    // during render would break server rendering.
     const track = motionRef.current
     if (track) {
       track.style.setProperty("--player-carousel-start-delay", `${-elapsed}ms`)
@@ -55,14 +50,10 @@ export const PlayerEdgeCarousel = () => {
     dragRef.current = null
     motionRef.current?.releasePointerCapture(pointerId)
 
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        String(Date.now() - (timelineTime % LOOP_DURATION))
-      )
-    } catch {
-      // Continue from the dragged position when storage is unavailable.
-    }
+    writeStorageItem(
+      STORAGE_KEY,
+      String(Date.now() - (timelineTime % LOOP_DURATION))
+    )
   }
 
   return (

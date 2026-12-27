@@ -14,8 +14,6 @@ import { getCollectionSearchQueries } from "./collection-search-queries"
 
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean
-  // The show's premiere year from its season listing. Episode filenames rarely
-  // carry it, and without it same-titled shows cannot be told apart.
   readonly showYear?: number
 }
 
@@ -95,8 +93,6 @@ export const getShowFolderArtworkRequest = (
   }
 }
 
-// A show folder whose listing is only sidecar files and season folders named
-// after the show: the folder is the whole show, not one of its seasons.
 export const isShowSeasonListing = (
   folderLabel: string,
   links: ReadonlyArray<ExtractedLink>
@@ -121,8 +117,6 @@ export const isShowSeasonListing = (
   return hasSeasonFolder
 }
 
-// A collection needs two films to verify, and a folder with no collection name
-// to search for sends nothing: the request would only spend TMDB searches.
 export const getCollectionArtworkRequest = (
   folderLabel: string,
   collectionMembers: ReadonlyArray<MediaArtworkCollectionMember>
@@ -177,9 +171,6 @@ export const getEpisodeListingLabels = (
       : []
   )
 
-// A show folder holding episode files directly, with no subfolders. The
-// filenames may carry no show title, so the folder names the show. Subfolders
-// disqualify the listing: season folders are handled by isShowSeasonListing.
 export const isEpisodeFileListing = (
   folderLabel: string,
   links: ReadonlyArray<ExtractedLink>

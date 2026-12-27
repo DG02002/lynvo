@@ -63,8 +63,6 @@ const urlNamesFolder = (targetUrl: string): boolean => {
     }
     return true
   } catch {
-    // Malformed URLs cannot be inspected for query-based folder ids; fall back
-    // to getFilenameFromUrl so the raw URL is preserved instead of "Folder".
     return true
   }
 }

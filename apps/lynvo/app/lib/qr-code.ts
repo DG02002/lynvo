@@ -1,11 +1,3 @@
-/**
- * A small, self-contained QR Code Model 2 encoder.
- *
- * Lynvo only needs byte-mode QR codes with medium error correction for short
- * activation URLs, so this module intentionally keeps one encoding mode and
- * one error-correction level.
- */
-
 export type QrCodeModules = ReadonlyArray<ReadonlyArray<boolean>>
 
 const MEDIUM_ECC_CODEWORDS_PER_BLOCK = [

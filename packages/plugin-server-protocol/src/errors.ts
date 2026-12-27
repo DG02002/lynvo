@@ -1,12 +1,6 @@
 import type { ErrorCode, ExtractProtocolError } from "./models.js"
 import { createProtocolError } from "./requests.js"
 
-/**
- * Typed extract failure. Throw it from a Plugin Server's extract
- * implementation and the runtime maps it to the protocol error envelope,
- * the documented HTTP status, and a Retry-After header when one applies.
- * Prefer this over throwing magic error-message strings.
- */
 export class ProtocolError extends Error {
   readonly code: ErrorCode
   readonly retryAfterSeconds?: number
@@ -23,7 +17,6 @@ export class ProtocolError extends Error {
   }
 }
 
-/** Documented mapping from protocol error codes to HTTP response statuses. */
 export const PROTOCOL_ERROR_STATUS = {
   UNSUPPORTED_URL: 400,
   UNSUPPORTED_TARGET: 400,

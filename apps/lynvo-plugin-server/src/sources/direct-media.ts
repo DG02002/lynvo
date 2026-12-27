@@ -90,10 +90,6 @@ const epochExpiry = (value: string | null, now: number) => {
     timestamp < MILLISECONDS_EPOCH_THRESHOLD
       ? timestamp * MILLISECONDS_PER_SECOND
       : timestamp
-  // A successful probe proves the URL works now. Some hosts put a short
-  // relative duration in Expires; preserve it as an estimate instead of
-  // interpreting it as a 1970 timestamp. Older values stay unknown because
-  // they could be stale absolute timestamps rather than useful durations.
   const isShortRelativeDuration =
     timestamp < MILLISECONDS_EPOCH_THRESHOLD &&
     timestamp <= MAX_SIGNED_URL_DURATION_SECONDS

@@ -658,7 +658,6 @@ const PluginCredentialEditor = ({
   return (
     <div className="flex min-w-0 flex-col py-3">
       <div className="flex min-h-12 min-w-0 items-center justify-between gap-3 pr-1">
-        {/* Domains are stored as hostnames and always used over HTTPS. */}
         <a
           href={`https://${domain.domain}`}
           target="_blank"

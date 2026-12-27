@@ -34,7 +34,7 @@ export const useFinderScrollRestoration = ({
         scrollPositionsRef.current.set(folderKey, position)
       }
     } catch {
-      // A blocked or malformed browser cache should not affect navigation.
+      return
     }
   }, [storageKey])
 
@@ -56,7 +56,7 @@ export const useFinderScrollRestoration = ({
         JSON.stringify(Object.fromEntries(scrollPositionsRef.current))
       )
     } catch {
-      // A full or blocked browser cache should not affect navigation.
+      return
     }
   }
 

@@ -27,8 +27,6 @@ const getTableOfContentsLinkClassName = (
   heading: PageHeading,
   isActive: boolean
 ): string => {
-  // The docs variant reserves room for the straight SVG rail drawn behind
-  // the list; nested headings indent their text past the rail.
   let levelClassName: string | undefined
   if (variant === "docs") {
     levelClassName = heading.level === 3 ? "pl-10" : "pl-6"
@@ -74,7 +72,6 @@ const useOutlineRailGeometry = ({
     }
 
     const measureRail = () => {
-      // The rail SVG is also a child of the list, so measure the list items.
       const items = list.querySelectorAll<HTMLLIElement>(":scope > li")
       const rows: Array<OutlineRailRow> = headings.map((_, index) => {
         const item = items[index]
@@ -180,13 +177,8 @@ export function PageTableOfContents({
       itemBottom: itemRect.bottom,
       itemTop: itemRect.top,
     })
-  }, [
-    // The active heading changes aria-current and the link position in the
-    // DOM, so the scroll adjustment must run when it changes.
-    activeHeadingId,
-  ])
+  }, [activeHeadingId])
 
-  // Match MobilePageOutline's empty-heading behavior.
   if (headings.length === 0) {
     return null
   }
@@ -202,9 +194,6 @@ export function PageTableOfContents({
           On this page
         </p>
       )}
-      {/* The docs list is the positioning context for the rail and keeps zero
-          gap so the measured offsets stay continuous; vertical rhythm comes
-          from each item's padding. */}
       <ul
         ref={listRef}
         className={cn(
@@ -217,8 +206,6 @@ export function PageTableOfContents({
         )}
         {headings.map((heading, index) => {
           const isActive = heading.id === activeHeadingId
-          // Extra separation only where a top-level heading follows a nested
-          // group; a parent and its own nested headings stay tightly bound.
           const startsNewTopLevelGroup =
             index > 0 && (heading.level ?? 2) < (headings[index - 1].level ?? 2)
 

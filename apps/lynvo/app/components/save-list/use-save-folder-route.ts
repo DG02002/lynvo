@@ -58,8 +58,6 @@ export const useSaveFolderRoute = (
           {
             state: {
               ...createSaveListScrollLocationState(scrollPosition),
-              // Back must return to the page the folder was opened from — the
-              // group view when that is where the user came from.
               lynvoSaveListReturnTo: `${location.pathname}${location.search}`,
             },
           }

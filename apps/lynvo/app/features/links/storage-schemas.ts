@@ -116,8 +116,6 @@ export const linkMetadataSchema: Decoder<LinkMetadata> = struct({
       providerId: numeric,
       title: text,
       year: optional(numeric),
-      /** TMDB movie and tv ids are separate namespaces; by-id lookups
-          need the kind to pick the right details endpoint. */
       mediaKind: optional(choices(["movie", "tv"])),
     })
   ),

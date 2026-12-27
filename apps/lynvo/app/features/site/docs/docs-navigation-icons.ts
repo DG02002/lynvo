@@ -28,12 +28,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import type { IconSvgElement } from "@hugeicons/react"
 
-/**
- * Sidebar and home-card icons reuse icons that already appear elsewhere in
- * Lynvo. Do not introduce a new icon here without using it in the app first.
- */
 const pageIconsBySlug = new Map<string, IconSvgElement>([
-  // User documentation
   ["start-guide", Rocket01Icon],
   ["concepts", Link01Icon],
   ["sign-in", UserIcon],
@@ -51,7 +46,6 @@ const pageIconsBySlug = new Map<string, IconSvgElement>([
   ["storage", HardDriveIcon],
   ["player", PlayIcon],
 
-  // Developer documentation
   ["what-is-a-plugin-server", PlugSocketIcon],
   ["what-is-a-plugin", Plug02Icon],
   ["prerequisites", TerminalIcon],

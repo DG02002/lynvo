@@ -11,7 +11,6 @@ const isClipboardReadable = () =>
 
 const queryClipboardPermission = () =>
   navigator.permissions.query({
-    // SAFETY: Chromium implements clipboard-read, but the shared DOM PermissionName union omits it.
     name: "clipboard-read" as PermissionName,
   })
 

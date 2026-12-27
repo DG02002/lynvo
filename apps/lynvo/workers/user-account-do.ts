@@ -907,7 +907,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   }
 
   private readIdentity = (socket: WebSocket): SocketIdentity | null =>
-    // SAFETY: only openSocket writes the attachment, and it writes a SocketIdentity.
     socket.deserializeAttachment() as SocketIdentity | null
 
   private receivers = (): Array<Receiver> => {
@@ -1027,7 +1026,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       .toArray()
       .map((row) => ({
         commandId: row.id,
-        // SAFETY: only sendRemotePlay writes payload, and it takes a RemotePlaybackIntent.
         intent: JSON.parse(row.payload) as RemotePlaybackIntent,
       }))
 

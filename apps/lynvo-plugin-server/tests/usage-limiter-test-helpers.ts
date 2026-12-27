@@ -25,8 +25,6 @@ export const runInUsageLimiter = <Value>(
     callback
   )
 
-// The public route uses live Date.now(), so seed both sides of a possible UTC
-// midnight rollover between setup and the request.
 export const currentUsagePeriodKeys = (): UsagePeriodKeys => {
   const timestampMs = Date.now()
   return [

@@ -36,13 +36,8 @@ export interface OutlineRailPaths {
   basePath: string
 }
 
-// The rail is one straight vertical line at a fixed x from the first to the
-// last row; nesting is carried by link indentation, never by the rail
-// stepping sideways.
 export const OUTLINE_RAIL_X_PX = 1
 
-// SVG accepts raw numbers, but measured offsets pick up float noise; trim to
-// two decimals so the path strings stay stable.
 const formatRailCoordinate = (value: number) => `${Number(value.toFixed(2))}`
 
 export const buildOutlineRail = (

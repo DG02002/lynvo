@@ -6,8 +6,6 @@ import type { CSSVariableStyle } from "~/lib/style"
 import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
 
-// The initial slot placement travels through custom properties so the
-// .player-card-swap__card class owns the real declarations.
 type PlayerCardSlotStyle = CSSVariableStyle<
   | "--card-transform"
   | "--card-opacity"
@@ -63,8 +61,6 @@ const getLayout = (viewportWidth: number): CardLayout => {
 
 const SWAP_DELAY = 4400
 
-// Cards fly between slots while their DOM order stays fixed, so paint depth
-// during the swap can only come from z-index.
 const makeSlot = (index: number, layout: CardLayout): Slot => ({
   depth: index,
   x: index * layout.cardDistance,
@@ -84,10 +80,6 @@ const DEPTH_OPACITY = [1, 0.9, 0.78, 0.66] as const
 const opacityForSlot = (slot: Slot) =>
   DEPTH_OPACITY[slot.depth] ?? DEPTH_OPACITY[3]
 
-// Back cards fade in a blurred copy of their preview (.player-card-swap__depth).
-// The blur is static CSS rendered once; animating CSS filter repaints every
-// frame and stutters on mid-range Android TVs, so only this layer's opacity
-// animates.
 const DEPTH_BLUR_LAYER_OPACITY = [0, 0.35, 0.7, 1] as const
 
 const depthOpacityForSlot = (slot: Slot) =>

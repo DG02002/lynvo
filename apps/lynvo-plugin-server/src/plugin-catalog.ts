@@ -220,7 +220,6 @@ export const extractWithLynvoPlugin = async (
   if (!plugin) {
     throw new ProtocolError("UNSUPPORTED_URL", "No Plugin matches this link.")
   }
-  // One start time makes request retries share the extraction's total budget.
   return plugin.extract({
     request,
     targetUrl,

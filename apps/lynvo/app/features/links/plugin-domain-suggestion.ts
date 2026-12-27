@@ -38,10 +38,6 @@ export const createPluginDomainSuggestion = (
   }
 }
 
-/**
- * A Saved link whose latest Extraction failed because its Plugin needs
- * credentials becomes a suggestion that asks for them and retries the link.
- */
 export const createCredentialRequiredSuggestion = (
   item: LinkViewItem
 ): PluginDomainSuggestion | undefined => {

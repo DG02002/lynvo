@@ -16,8 +16,6 @@ interface HomeFaqEntry {
   link: { to: string; label: string }
 }
 
-// Each answer is checked against the in-app docs (app/features/site/docs) or
-// the plan data in pricing-content.ts. Keep them in step with those sources.
 const HOME_FAQ_ENTRIES: ReadonlyArray<HomeFaqEntry> = [
   {
     question: "What is Lynvo?",
@@ -120,8 +118,6 @@ const HomeFaqItem = ({ question, answer, link }: HomeFaqEntry) => {
           </span>
         </button>
       </h3>
-      {/* inert keeps the link inside a collapsed answer out of the Tab and
-          D-pad order, and out of the accessibility tree. */}
       <div
         id={panelId}
         aria-labelledby={triggerId}

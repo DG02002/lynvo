@@ -59,7 +59,6 @@ const getSessionClientName = (deviceName: string) =>
     ? "Lynvo on Android"
     : "Lynvo Web"
 
-// TV Bro sessions report "TV Bro on Android TV"; a TV must not read as a phone.
 const getSessionDeviceIcon = (deviceName: string): IconSvgElement => {
   if (/android tv|tv bro/i.test(deviceName)) {
     return ModernTvIcon
@@ -115,7 +114,7 @@ export const ActiveSessionsView = ({
       await onRevokeSession(sessionToRevoke.sessionId)
       setRevokeDialogOpen(false)
     } catch {
-      // The caller presents the operation error; keep the dialog open to retry.
+      return
     } finally {
       setIsRevoking(false)
     }

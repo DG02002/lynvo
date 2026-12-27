@@ -15,7 +15,6 @@ export interface IssueReport {
   readonly details: ReadonlyArray<IssueReportDetail>
 }
 
-/** Report the newest failure, so a later successful attempt does not hide its diagnosis. */
 const findFeaturedDebugLogEntry = (
   item: LinkViewItem
 ): LinkDebugLogEntry | undefined => {

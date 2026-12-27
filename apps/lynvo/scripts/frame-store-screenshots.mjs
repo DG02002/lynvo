@@ -10,8 +10,6 @@ const SOURCES_DIRECTORY = path.join(
   "store-screenshot-sources"
 )
 const OUTPUT_DIRECTORY = path.join(APP_DIRECTORY, "public", "images", "docs")
-// The committed captures were taken in an iPhone 16-sized viewport at 3x;
-// the framing layout derives its proportions from this viewport.
 const STORE_VIEWPORT = { height: 393, width: 852, deviceScaleFactor: 3 }
 
 const STORE_SHOTS = [

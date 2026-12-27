@@ -15,9 +15,6 @@ import { DocsPageActions } from "./docs-page-actions"
 import type { DocumentationSectionKey } from "./docs-sections"
 import { DocsSidebarContents } from "./docs-sidebar-contents"
 
-// The outline column is fixed at the container's right edge and the article
-// centers in the remaining column through its own max-w-3xl mx-auto wrapper,
-// so slack spreads around the article instead of pooling beside the outline.
 const docsContentGridClassName =
   "mx-auto grid w-full max-w-[80rem] gap-0 lg:grid-cols-[minmax(0,1fr)_15rem]"
 
@@ -28,11 +25,6 @@ const lastModifiedDateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 })
 
-/**
- * Shared documentation shell: the section sidebar sits flush with the left
- * edge, and the content column fills the remaining width without an outer
- * max-width wrapper.
- */
 export const DocsShell = ({
   section,
   currentSlug,
@@ -112,9 +104,6 @@ export const DocsDocumentLayout = ({
         className="-mb-10 lg:hidden"
       />
 
-      {/* One grid holds the introduction, the article, and the outline; the
-       outline cell spans both rows so "On this page" starts beside the page
-       title instead of below the introduction separator. */}
       <div className={docsContentGridClassName}>
         <div className={cn(PAGE_GUTTER_CLASS, "min-w-0 pb-4 pt-8 lg:pt-12")}>
           <header

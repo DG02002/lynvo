@@ -178,8 +178,6 @@ jobs:
         run: |
           node packages/create-lynvo-plugin-server/bin/create-lynvo-plugin-server.mjs \
             "$PROJECT_DIR" --skip-install
-      # The public registry can lag a protocol change on this branch. Test the
-      # generated source against the checked-out protocol package instead.
       - name: Use the checked-out protocol in the generated project
         env:
           PROJECT_DIR: ${{ runner.temp }}/lynvo-plugin-server-contract

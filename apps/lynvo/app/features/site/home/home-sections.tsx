@@ -12,8 +12,6 @@ import { PlayerEdgeCarousel } from "./player-edge-carousel"
 const FOCUS_RING_CLASS =
   "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
 
-// Two columns from lg: the intro and Plugins visual on the left, the feature
-// list on the right. Below lg the columns stack in DOM order.
 const SECTION_CONTAINER_CLASS = cn(
   PAGE_GUTTER_CLASS,
   "flex w-full flex-col gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16"
@@ -21,9 +19,6 @@ const SECTION_CONTAINER_CLASS = cn(
 
 const HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS = [480, 640, 960] as const
 
-// Pixel sizes of the cropped captures in public/images/homepage. The capture
-// script only writes responsive widths smaller than the source, so the srcset
-// is derived from these sizes.
 const HOMEPAGE_IMAGE_SIZES = {
   "sources-proxy-key": { width: 896, height: 1020 },
   "sources-plugins": { width: 992, height: 1148 },
@@ -42,8 +37,6 @@ const getHomepageImageSrcSet = (fileName: string, sourceWidth: number) =>
     `/images/homepage/${fileName}.webp ${sourceWidth}w`,
   ].join(", ")
 
-// Both themes stay in the DOM; app.css hides the inactive one under `.dark`,
-// so the light/dark choice never reaches React.
 const HomeThemeImage = ({
   imageName,
   alt,
@@ -225,9 +218,6 @@ export const HomeSourcesSection = () => (
   </section>
 )
 
-// Mirrors the active entries of LYNVO_PLUGIN_CATALOG. The app bundle cannot
-// import the Plugin Server, so tests/home-plugin-showcase.test.ts fails when
-// these ids, names, or logo paths drift from the catalog.
 export const HOME_PLUGIN_SHOWCASE = [
   {
     id: "bhadoo-google-drive-index",

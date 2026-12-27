@@ -53,9 +53,6 @@ export const getGalleryItemLabel = (item: LinkListItem): string => {
 const getTwoDigitSeasonLabel = (seasonNumber: number): string =>
   String(seasonNumber).padStart(2, "0")
 
-// A show folder named "Title (Year)" whose season folders carry no title of
-// their own. Matches the folder page's show artwork request: the whole show,
-// with no season, and an exact title match.
 const getShowFolderIdentity = (
   folderLabel: string
 ): GalleryIdentity | undefined => {
@@ -77,8 +74,6 @@ const getShowFolderIdentity = (
   }
 }
 
-// The show's season is named only when every episode file agrees on one. Files
-// spanning seasons, or with no season (Episode 1.mkv), keep the whole-show poster.
 const getEpisodeFileShowIdentity = (
   savedTitle: string,
   extractedLinks: ReadonlyArray<ExtractedLink>
@@ -105,9 +100,6 @@ const getEpisodeFileShowIdentity = (
       }
 }
 
-// Season folders and episode files with no title of their own leave the
-// descendant walk empty; the saved show folder is then the only source of the
-// show's identity.
 const getListingShowIdentity = (
   item: LinkListItem,
   itemLabel: string,
@@ -174,8 +166,6 @@ const getGalleryItemIdentity = (
   )
 }
 
-// The selection's title may retain an article omitted by release filenames.
-// Only borrow it when the remaining title and any explicit years agree.
 const withoutArticle = (title: string) => title.replace(/^(?:the|an|a) /, "")
 
 const getMultiSeasonShowContainerIdentity = (
@@ -274,8 +264,6 @@ const reconcileSavedTitle = (
   }
 }
 
-// A folder of several films has no single title to group under, so it keeps a
-// card of its own and asks for its franchise collection's poster.
 const toUnmatchedGroup = (
   item: LinkListItem,
   label: string
@@ -355,16 +343,11 @@ const getGroupArtworkRequest = (
   if (!group.requestTitle) {
     return undefined
   }
-  // A stored identity is authoritative: resolve by immutable id and skip
-  // title matching entirely.
   const storedArtwork = group.items.find(
     (item) => getLinkViewItemMetadata(item).artwork !== undefined
   )?.metadata.artwork
   if (storedArtwork) {
     return {
-      // The stored pick's kind is authoritative: a movie id and a tv id can
-      // collide numerically, so by-id lookups must not guess from the
-      // filename classification.
       mediaKind: storedArtwork.mediaKind ?? group.mediaKind,
       title: storedArtwork.title,
       providerId: storedArtwork.providerId,

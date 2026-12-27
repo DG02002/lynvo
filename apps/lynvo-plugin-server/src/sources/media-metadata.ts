@@ -35,7 +35,6 @@ const decodeExtendedFilename = (
     try {
       return decodeUrlComponent(encodedFilename)
     } catch {
-      // A malformed extended value should not hide a usable plain filename.
       return undefined
     }
   }
