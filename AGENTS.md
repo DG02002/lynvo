@@ -322,12 +322,12 @@ Playable links to an external Android player.
   package.
 - Never silently discard errors. Handle them, propagate them, or surface them
   to the user. When discarding an error is genuinely intended, make the
-  discard explicit and leave a comment saying why.
+  discard explicit in code, such as `catch { return }`.
 - When implementing async operations that may fail, make sure the error
   reaches the UI so the user gets meaningful feedback.
-- Comments exist to explain why code is written a certain way when the reason
-  is tricky or non-obvious. Do not write organizational comments or comments
-  that summarize the code.
+- Do not write code comments. `lynvo/no-comments` rejects every comment except a
+  shebang line. Make the reason clear through names, types, and tests, and put
+  longer explanations in `docs/`.
 - Use full words in names (no abbreviations like `q` for `queue`).
 - A lying spinner, stale label, or dropped realtime update is a product bug.
 

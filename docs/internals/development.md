@@ -337,8 +337,7 @@ Plugin Server, protocol, and template with explicit source paths. A new
 deep import must fail the check.
 
 `pnpm check:styles` checks CSS tokens and declarations. `pnpm lint` runs
-type-aware Oxlint and enforces the per-file comment limits. Files without an
-entry in the comment budget start at zero.
+type-aware Oxlint and rejects code comments.
 
 The name of a test file picks where it runs: `*.workerd.test.ts` in the Workers
 runtime, `*.client.test.tsx` in a browser-like environment, and other
