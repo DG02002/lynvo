@@ -1,63 +1,93 @@
-import {
-  LIBRARY_LIMIT_BYTES,
-  LIBRARY_LIMIT_LINKS,
-  LINK_LIMIT_BYTES,
-} from "../shared/constants"
-
-type LimitKind = "bytes" | "links"
+import { LIBRARY_LIMIT_BYTES } from "../shared/constants"
 
 export class LibraryLimitError extends Error {
-  readonly kind: LimitKind
   readonly used: number
-  readonly limit: number
 
-  constructor(kind: LimitKind, used: number, limit: number) {
-    super(`Library limit reached: ${used} of ${limit} ${kind}`)
+  constructor(used: number) {
+    super(`Library limit reached: ${used} of ${LIBRARY_LIMIT_BYTES} bytes`)
     this.name = "LibraryLimitError"
-    this.kind = kind
     this.used = used
-    this.limit = limit
   }
 }
-
-export class LinkTooLargeError extends Error {
-  readonly sizeBytes: number
-
-  constructor(sizeBytes: number) {
-    super(`Link uses ${sizeBytes} of ${LINK_LIMIT_BYTES} bytes`)
-    this.name = "LinkTooLargeError"
-    this.sizeBytes = sizeBytes
-  }
-}
-
-const USAGE_SQL = `SELECT count(*) AS links, coalesce(sum(
-  octet_length(url) + octet_length(coalesce(title, '')) + octet_length(meta_json) + octet_length(coalesce(artwork_json, ''))
-), 0) AS bytes FROM links`
 
 export const isLibraryLimitError = (
   error: unknown
 ): error is LibraryLimitError => error instanceof LibraryLimitError
 
-export const isLinkTooLargeError = (
-  error: unknown
-): error is LinkTooLargeError => error instanceof LinkTooLargeError
+const COUNTED_COLUMNS = {
+  links: ["url", "title", "meta_json", "artwork_json"],
+  link_files: ["files_json"],
+  link_opened: ["url"],
+  link_mirrors: ["target", "mirrors_json"],
+} as const
 
-export const readLibraryUsage = (sql: SqlStorage) =>
-  sql.exec<{ links: number; bytes: number }>(USAGE_SQL).one()
+const COUNTED_TABLES = Object.entries(COUNTED_COLUMNS).map(
+  ([table, columns]) => {
+    const measure = (row: string) =>
+      columns
+        .map((column) => `coalesce(octet_length(${row}.${column}), 0)`)
+        .join(" + ")
+    return { table, columns, measure, links: table === "links" ? 1 : 0 }
+  }
+)
+
+const USAGE_TRIGGERS = COUNTED_TABLES.map(
+  ({ table, columns, measure, links }) => `
+CREATE TRIGGER IF NOT EXISTS usage_${table}_added AFTER INSERT ON ${table} BEGIN
+  UPDATE library_usage SET links = links + ${links}, bytes = bytes + ${measure("new")};
+END;
+CREATE TRIGGER IF NOT EXISTS usage_${table}_changed AFTER UPDATE OF ${columns.join(", ")} ON ${table} BEGIN
+  UPDATE library_usage SET bytes = bytes + ${measure("new")} - (${measure("old")});
+END;
+CREATE TRIGGER IF NOT EXISTS usage_${table}_removed AFTER DELETE ON ${table} BEGIN
+  UPDATE library_usage SET links = links - ${links}, bytes = bytes - (${measure("old")});
+END;`
+).join("")
+
+const MEASURED_USAGE = `SELECT (SELECT count(*) FROM links) AS links, ${COUNTED_TABLES.map(
+  ({ table, measure }) =>
+    `(SELECT coalesce(sum(${measure(table)}), 0) FROM ${table})`
+).join(" + ")} AS bytes`
+
+export interface LibraryUsage {
+  readonly [column: string]: SqlStorageValue
+  readonly links: number
+  readonly bytes: number
+}
+
+export const measureLibraryUsage = (sql: SqlStorage): LibraryUsage =>
+  sql.exec<LibraryUsage>(MEASURED_USAGE).one()
+
+export const startUsageCount = (sql: SqlStorage): void => {
+  const { links, bytes } = measureLibraryUsage(sql)
+  sql.exec("DELETE FROM library_usage")
+  sql.exec(
+    "INSERT INTO library_usage (links, bytes) VALUES (?, ?)",
+    links,
+    bytes
+  )
+  sql.exec(USAGE_TRIGGERS)
+}
+
+export const readLibraryUsage = (sql: SqlStorage): LibraryUsage =>
+  sql.exec<LibraryUsage>("SELECT links, bytes FROM library_usage").one()
+
+export const PLAYBACK_HEADROOM_BYTES = 512 * 1024
 
 export const changeLibrary = <Result>(
   storage: DurableObjectStorage,
-  change: () => Result
+  change: () => Result,
+  headroomBytes = 0
 ): Result =>
   storage.transactionSync(() => {
     const before = readLibraryUsage(storage.sql)
     const result = change()
     const after = readLibraryUsage(storage.sql)
-    if (after.links > before.links && after.links > LIBRARY_LIMIT_LINKS) {
-      throw new LibraryLimitError("links", after.links, LIBRARY_LIMIT_LINKS)
-    }
-    if (after.bytes > before.bytes && after.bytes > LIBRARY_LIMIT_BYTES) {
-      throw new LibraryLimitError("bytes", after.bytes, LIBRARY_LIMIT_BYTES)
+    if (
+      after.bytes > before.bytes &&
+      after.bytes > LIBRARY_LIMIT_BYTES + headroomBytes
+    ) {
+      throw new LibraryLimitError(after.bytes)
     }
     return result
   })

@@ -5,7 +5,7 @@ import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import { getLinkViewItemMetadata } from "./link-metadata-accessors"
 import { toLinkViewModel } from "./link-view-models"
 import {
-  getMediaNodeInteractionState,
+  getDirectLink,
   isMirrorResolvableMediaNode,
 } from "./media-node-interaction"
 import type {
@@ -45,7 +45,14 @@ interface SavedLinksUpdatedOutcome {
   itemUrl: string
   links: Array<ExtractedLink>
   debugLogEntry?: LinkDebugLogEntry
-  selectionFinalized?: boolean
+}
+
+interface SavedLinkFolderExpandedOutcome {
+  kind: "folder-expanded"
+  itemUrl: string
+  linkKey: string
+  linkUrl: string
+  children: Array<ExtractedLink>
 }
 
 interface SavedLinkRefreshAttemptOutcome {
@@ -62,6 +69,7 @@ type SavedLinkInteractionOutcome =
   | SavedLinkErrorOutcome
   | SavedLinkSelectionRequiredOutcome
   | SavedLinksUpdatedOutcome
+  | SavedLinkFolderExpandedOutcome
   | SavedLinkRefreshAttemptOutcome
   | SavedLinkRefreshSucceededOutcome
 
@@ -195,12 +203,7 @@ export const getSavedLinkInteractionState = (
   currentTimeMs: number
 ): SavedLinkInteractionState => {
   const view = toLinkViewModel(item)
-  const directLink =
-    view.extractedLinks.length === 1 &&
-    (!getMediaNodeInteractionState(view.extractedLinks[0]).isFolder ||
-      isMirrorResolvableMediaNode(view.extractedLinks[0]))
-      ? view.extractedLinks[0]
-      : undefined
+  const directLink = getDirectLink(view.extractedLinks)
   const isDirectLinkExpired =
     directLink?.expiry !== undefined && directLink.expiry <= currentTimeMs
   const openedUrls = new Set(getLinkViewItemMetadata(item).playback.openedUrls)

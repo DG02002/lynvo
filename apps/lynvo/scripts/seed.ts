@@ -29,6 +29,7 @@ import type { SeedSize } from "./seed-sizes.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 30_000
+const LINKS_AT_ONCE = 8
 const LINKS_PER_DELETE = 50
 const DEVICE_NAMES = ["Android TV", "Phone browser"]
 const PLUGIN_DOMAINS = [
@@ -261,8 +262,13 @@ const seedLinks = async (api: SeedApi, size: SeedSize): Promise<number> => {
       ids,
     })
   })
-  await Array.fromAsync(fixtures, async (fixture) => {
-    await seedLink(api, fixture, seedTime)
+  const batches = Array.from(
+    { length: Math.ceil(fixtures.length / LINKS_AT_ONCE) },
+    (_, index) =>
+      fixtures.slice(index * LINKS_AT_ONCE, (index + 1) * LINKS_AT_ONCE)
+  )
+  await Array.fromAsync(batches, async (batch) => {
+    await Promise.all(batch.map((fixture) => seedLink(api, fixture, seedTime)))
   })
   return fixtures.length
 }

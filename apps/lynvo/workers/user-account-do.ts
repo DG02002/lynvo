@@ -16,10 +16,13 @@ import {
 import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { DurableObject } from "cloudflare:workers"
 import { Hono } from "hono/tiny"
-import { DeleteSavedLinksByIdsPayloadSchema } from "~shared/api-contracts"
-import { LIBRARY_LIMIT_BYTES, LINK_LIMIT_BYTES } from "~shared/constants"
+import {
+  DeleteSavedLinksByIdsPayloadSchema,
+  LINK_FILES_REQUEST_LIMIT,
+} from "~shared/api-contracts"
+import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "~shared/docs-seed-constants"
-import { savedLinkMetadataOperationSchema } from "~shared/link-operations"
+import { linkOperationSchema } from "~shared/link-operations"
 import { getFilenameFromUrl } from "~shared/link-title"
 import { playerPreferencesSchema } from "~shared/player-preferences"
 import type { PlayerPreferences } from "~shared/player-preferences"
@@ -70,6 +73,7 @@ import { Library } from "./library"
 import type { SaveLinkInput } from "./library"
 import { readLibraryUsage } from "./library-storage"
 import { EXTRACTION_DEADLINE_MS, LinkRunner } from "./link-runner"
+import { prepareLinkStorage } from "./link-storage"
 import { ManagedUsage } from "./managed-usage"
 import { PluginRegistry } from "./plugin-servers"
 import { ProxyKeys } from "./proxy"
@@ -227,6 +231,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           .run()
       }
       createAccountTables(sql)
+      prepareLinkStorage(this.ctx.storage)
       this.isHydrated = true
       await this.scheduleAlarm()
       return "ready"
@@ -367,14 +372,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       socket.close(1003, "Unsupported message")
       return
     }
-    if (message.type === "sync.resync") {
-      this.send(socket, {
-        type: "sync.snapshot",
-        version: this.store.readVersion(),
-        links: this.library.list(),
-      })
-      return
-    }
     const identity = this.readIdentity(socket)
     if (!identity) {
       return
@@ -448,6 +445,15 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         "X-Lynvo-Data-Version": String(this.store.readVersion()),
       })
     )
+    app.get("/api/data/links/files", (c) => {
+      const ids = (c.req.query("ids") ?? "").split(
+        ",",
+        LINK_FILES_REQUEST_LIMIT
+      )
+      return c.body(this.library.filesResponse(ids), 200, {
+        "Content-Type": "application/json",
+      })
+    })
     app.get("/api/data/links/:id/debug-log", (c) => {
       const id = c.req.param("id")
       if (this.library.read(id) === undefined) {
@@ -474,29 +480,13 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         dataVersion: outcome.dataVersion,
       })
     })
-    app.post("/api/data/links/update-meta", async (c) => {
-      const input = await readBody(
-        c.req.raw,
-        struct({ operationId: nonempty, id: nonempty, meta: text })
-      )
-      const outcome = this.library.replaceMeta(
-        input.operationId,
-        input.id,
-        input.meta
-      )
-      return c.json({
-        success: true,
-        replayed: outcome.replayed,
-        dataVersion: outcome.dataVersion,
-      })
-    })
     app.post("/api/data/links/apply-metadata-operation", async (c) => {
       const input = await readBody(
         c.req.raw,
         struct({
           operationId: nonempty,
           id: nonempty,
-          operation: savedLinkMetadataOperationSchema,
+          operation: linkOperationSchema,
         })
       )
       const outcome = this.library.applyOperation(
@@ -574,7 +564,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           usage.links === 0 ? 0 : Math.round(usage.bytes / usage.links),
         storageLimitBytes: LIBRARY_LIMIT_BYTES,
         storageWarningBytes: LIBRARY_LIMIT_BYTES * WARNING_RATIO,
-        linkLimitBytes: LINK_LIMIT_BYTES,
         retentionDays: this.library.retentionDays(),
         retentionDayOptions: RETENTION_DAY_OPTIONS,
         defaultRetentionDays: MAX_RETENTION_DAYS,
@@ -887,8 +876,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       playerPreferences: this.playerPreferences(),
       receivers: this.receivers(),
       sync: this.store.syncSince(
-        Number.isSafeInteger(sinceVersion) ? sinceVersion : undefined,
-        this.library.list
+        Number.isSafeInteger(sinceVersion) ? sinceVersion : undefined
       ),
       pendingRemoteCommands: this.pendingCommands(identity),
     })

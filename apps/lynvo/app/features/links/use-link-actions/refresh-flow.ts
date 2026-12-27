@@ -1,4 +1,10 @@
-import { getLinkViewItemFlatMeta } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkViewItemExtractedLinks,
+  getLinkViewItemFlatMeta,
+  getLinkViewItemPluginServerId,
+  getLinkViewItemSourceId,
+} from "~/features/links/link-metadata-accessors"
+import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
 import {
   reportGenericSavedLinkError,
   SAVED_LINK_REFRESH_ERROR_MESSAGE,
@@ -330,13 +336,24 @@ export const expandFolderLink = async ({
       return null
     }
 
-    const expandedLinks = await extractionOrchestration.expandFolder({
-      item: currentItem,
+    const children = await extractionOrchestration.resolveFolder({
+      folderUrl: linkUrl,
+      pluginServerId: getLinkViewItemPluginServerId(currentItem),
+      pluginId: getLinkViewItemSourceId(currentItem),
+    })
+    reporter.publish({
+      kind: "folder-expanded",
+      itemUrl,
+      linkKey: linkId,
+      linkUrl,
+      children,
+    })
+    return attachResolvedChildren({
+      links: getLinkViewItemExtractedLinks(currentItem),
       linkId,
       linkUrl,
+      resolvedChildren: children,
     })
-    reporter.publish({ kind: "links-updated", itemUrl, links: expandedLinks })
-    return expandedLinks
   } catch (error) {
     reportRefreshFailure(
       reporter,

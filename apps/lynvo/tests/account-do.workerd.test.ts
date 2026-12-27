@@ -149,7 +149,7 @@ it("copies an account from D1 once and keeps every encrypted credential readable
   ).toEqual(["ready", "ready", "ready"])
 
   const links = await send("/api/data/links")
-  expect(links.headers.get("X-Lynvo-Data-Version")).toBe("41")
+  expect(links.headers.get("X-Lynvo-Data-Version")).toBe("42")
   expect(await links.json()).toMatchObject({ links: [{ url: linkUrl }] })
   expect(await (await send("/api/settings/player")).json()).toEqual({
     rangeSupportedPlayerId: "vlc",
@@ -212,19 +212,19 @@ it("sends each change to every open tab and lets a returning tab catch up", asyn
   )
   expect(first).toEqual(second)
   expect(first).toMatchObject({
-    fromVersion: 1,
-    version: 2,
+    fromVersion: 2,
+    version: 3,
     op: { kind: "links", upsert: [{ url: "https://files.example/a.mkv" }] },
   })
   const returning = await connect(userId, {
     receiverId: "tv",
-    sinceVersion: 1,
+    sinceVersion: 2,
   })
-  expect(returning.hello.sync).toMatchObject({ kind: "delta", version: 2 })
-  const current = await connect(userId, { receiverId: "tv", sinceVersion: 2 })
-  expect(current.hello.sync).toEqual({ kind: "up_to_date", version: 2 })
+  expect(returning.hello.sync).toMatchObject({ kind: "delta", version: 3 })
+  const current = await connect(userId, { receiverId: "tv", sinceVersion: 3 })
+  expect(current.hello.sync).toEqual({ kind: "up_to_date", version: 3 })
   const ahead = await connect(userId, { receiverId: "tv", sinceVersion: 99 })
-  expect(ahead.hello.sync.kind).toBe("snapshot")
+  expect(ahead.hello.sync).toMatchObject({ ops: [{ kind: "resync" }] })
 })
 
 it("answers a repeated save with the first result", async () => {

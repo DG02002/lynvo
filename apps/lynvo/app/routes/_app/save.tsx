@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { SaveList } from "~/components/save-list"
 import { loadOpenView } from "~/components/save-list/save-views"
+import { restoreLibrary } from "~/features/links/use-links"
 import { pageHead } from "~/lib/page-head"
 import {
   SAVE_FOLDER_PATH_SEARCH_PARAM,
@@ -25,11 +26,15 @@ const validateSaveSearch = ({
 
 export const Route = createFileRoute("/_app/save")({
   validateSearch: validateSaveSearch,
-  beforeLoad: ({ location, search }) =>
-    loadOpenView(
-      location.pathname,
-      search[SAVE_GROUP_SEARCH_PARAM] !== undefined
-    ),
+  beforeLoad: async ({ location, search }) => {
+    await Promise.all([
+      restoreLibrary(),
+      loadOpenView(
+        location.pathname,
+        search[SAVE_GROUP_SEARCH_PARAM] !== undefined
+      ),
+    ])
+  },
   head: () =>
     pageHead({
       title: "Save | Lynvo",

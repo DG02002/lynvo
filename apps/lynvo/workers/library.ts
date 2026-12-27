@@ -1,28 +1,29 @@
-import { list } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import type { SavedArtwork, SavedLinkApiRecord } from "~shared/api-contracts"
-import { DAY_MS, LINK_LIMIT_BYTES } from "~shared/constants"
+import type {
+  LinkCard,
+  SavedArtwork,
+  SavedLinkApiRecord,
+} from "~shared/api-contracts"
+import { DAY_MS } from "~shared/constants"
 import { getFolderTitleFromContents } from "~shared/folder-media-identity"
-import type { SavedLinkMetadataOperation } from "~shared/link-operations"
+import { linkDebugLogEntrySchema } from "~shared/link-debug-log"
+import type { LinkOperation } from "~shared/link-operations"
 import {
   getAvailableUntitledFolderTitle,
   getLinkTitle,
   isUntitledFolder,
   UNTITLED_FOLDER_TITLE,
 } from "~shared/link-title"
+import type { SyncOp } from "~shared/realtime-messages"
 
 import {
   createLinkMetadata,
   toFlatMeta,
 } from "~/features/links/link-metadata-normalization"
 import {
-  mergeUnique,
-  removeLinkFromTree,
-} from "~/features/links/link-tree-metadata"
-import {
-  extractedLinkSchema,
-  linkDebugLogEntrySchema,
-  parseCanonicalLinkMetadataJson,
-} from "~/features/links/storage-schemas"
+  applyLinkOperation,
+  pruneExpiredMirrors,
+} from "~/features/links/link-operations"
+import { parseCanonicalLinkMetadataJson } from "~/features/links/storage-schemas"
 import type {
   ExtractedLink,
   LinkDebugLogEntry,
@@ -37,10 +38,11 @@ import type { SealedSecret } from "./crypto"
 import { linkFailure, LINK_MISSING_MESSAGE } from "./failure"
 import {
   isLibraryLimitError,
-  isLinkTooLargeError,
-  LinkTooLargeError,
+  PLAYBACK_HEADROOM_BYTES,
   readLibraryUsage,
 } from "./library-storage"
+import { LinkStorage } from "./link-storage"
+import type { LinkFields, LinkRow } from "./link-storage"
 
 const DEBUG_ENTRIES_PER_LINK = 20
 const DEFAULT_RETENTION_DAYS = 30
@@ -49,28 +51,6 @@ const RETENTION_DELETE_BATCH = 100
 const CLAIM_LEASE_MS = 30_000
 const LIBRARY_FULL_MESSAGE =
   "Your library is full. Remove some links and try again."
-const LINK_TOO_LARGE_MESSAGE = "This link holds too many files to save."
-
-export type LinkRow = {
-  readonly id: string
-  readonly url: string
-  readonly title: string | null
-  readonly meta_json: string
-  readonly created_at: number
-  readonly updated_at: number
-  readonly expires_at: number | null
-  readonly extraction_state: "queued" | "running" | "complete" | "failed"
-  readonly extraction_error: string | null
-  readonly extraction_attempts: number
-  readonly pending_attempts: number
-  readonly resume_node_id: string | null
-  readonly extraction_available_at: number | null
-  readonly extraction_lease_expires_at: number | null
-  readonly artwork_json: string | null
-  readonly cred_ciphertext: string | null
-  readonly cred_nonce: string | null
-  readonly cred_key_version: number | null
-}
 
 export interface LinkClaim {
   readonly id: string
@@ -102,8 +82,6 @@ export interface SettledExtraction {
   readonly resolvedMirrors?: Readonly<Record<string, Array<ExtractedLink>>>
 }
 
-const extractedLinksSchema = list(extractedLinkSchema)
-
 const readInput = <Value>(parse: () => Value): Value => {
   try {
     return parse()
@@ -112,89 +90,17 @@ const readInput = <Value>(parse: () => Value): Value => {
   }
 }
 
-const parseExtractedLinks = (value: string): Array<ExtractedLink> => {
-  const links = readInput(() => extractedLinksSchema.parse(JSON.parse(value)))
-  return [...links]
+interface SettledLink {
+  readonly row: LinkRow
+  readonly metadata?: LinkMetadata
 }
 
-const pruneExpiredMirrors = (
-  mirrors: Readonly<Record<string, ReadonlyArray<ExtractedLink>>>,
-  now: number
-): Record<string, Array<ExtractedLink>> => {
-  const fresh: Record<string, Array<ExtractedLink>> = {}
-  for (const [target, links] of Object.entries(mirrors)) {
-    const playable = links.filter(
-      (link) => link.expiry === undefined || link.expiry > now
-    )
-    if (playable.length > 0) {
-      fresh[target] = playable
-    }
-  }
-  return fresh
-}
+type FileChange = Extract<SyncOp, { kind: "links" }>["fileChange"]
 
-const replaceExtraction = (
-  metadata: LinkMetadata,
-  operation: Extract<SavedLinkMetadataOperation, { kind: "replaceExtraction" }>
-): void => {
-  const currentJson = JSON.stringify(metadata.extraction.extractedLinks)
-  const isRepeat = currentJson === operation.extractedLinksJson
-  if (currentJson !== operation.expectedExtractionJson && !isRepeat) {
-    throw linkFailure(409, "Saved link extraction changed; refresh and retry")
-  }
-  metadata.extraction.extractedLinks = parseExtractedLinks(
-    operation.extractedLinksJson
+const withoutUndefined = (meta: MetaData | undefined): MetaData =>
+  Object.fromEntries(
+    Object.entries(meta ?? {}).filter(([, value]) => value !== undefined)
   )
-  if (operation.selectionFinalized) {
-    metadata.extraction.selectionFinalized = true
-  }
-  metadata.playback.resolvedMirrors = {}
-}
-
-const applyMetadataOperation = (
-  metadata: LinkMetadata,
-  operation: SavedLinkMetadataOperation,
-  now: number
-): LinkMetadata => {
-  switch (operation.kind) {
-    case "markOpened":
-      metadata.playback.openedUrls = mergeUnique(metadata.playback.openedUrls, [
-        operation.linkUrl,
-      ])
-      return metadata
-    case "setArtwork":
-      metadata.artwork = {
-        providerId: operation.providerId,
-        title: operation.title,
-        year: operation.year,
-        mediaKind: operation.mediaKind,
-      }
-      return metadata
-    case "cacheMirrors":
-      metadata.playback.resolvedMirrors = pruneExpiredMirrors(
-        {
-          ...metadata.playback.resolvedMirrors,
-          [operation.lazyItemUrl]: parseExtractedLinks(operation.mirrorsJson),
-        },
-        now
-      )
-      return metadata
-    case "removeExtractedLink":
-      metadata.extraction.extractedLinks = removeLinkFromTree(
-        metadata.extraction.extractedLinks,
-        operation.linkKey
-      )
-      metadata.playback.openedUrls = metadata.playback.openedUrls.filter(
-        (url) => url !== operation.linkUrl
-      )
-      return metadata
-    case "replaceExtraction":
-      replaceExtraction(metadata, operation)
-      return metadata
-    default:
-      return metadata
-  }
-}
 
 const toRecord = (row: LinkRow): SavedLinkApiRecord => ({
   id: row.id,
@@ -208,6 +114,8 @@ const toRecord = (row: LinkRow): SavedLinkApiRecord => ({
   artwork: row.artwork_json
     ? (JSON.parse(row.artwork_json) as SavedArtwork)
     : undefined,
+  card: JSON.parse(row.card_json) as LinkCard,
+  filesVersion: row.files_version ?? undefined,
 })
 
 const toClaim = (row: LinkRow): LinkClaim => ({
@@ -228,18 +136,13 @@ const toClaim = (row: LinkRow): LinkClaim => ({
       : undefined,
 })
 
-const linkBytes = (row: LinkRow): number => {
-  const encoder = new TextEncoder()
-  return [row.url, row.title ?? "", row.meta_json, row.artwork_json ?? ""]
-    .map((value) => encoder.encode(value).byteLength)
-    .reduce((total, bytes) => total + bytes, 0)
-}
-
 export class Library {
   private readonly store: AccountStore
+  private readonly links: LinkStorage
 
   constructor(store: AccountStore) {
     this.store = store
+    this.links = new LinkStorage(store.sql)
   }
 
   list = (): Array<SavedLinkApiRecord> =>
@@ -251,13 +154,19 @@ export class Library {
       .toArray()
       .map(toRecord)
 
-  read = (id: string): LinkRow | undefined =>
-    this.store.sql
-      .exec<LinkRow>("SELECT * FROM links WHERE id = ?", id)
-      .toArray()[0]
+  read = (id: string): LinkRow | undefined => this.links.read(id)
 
-  metadata = (row: LinkRow): LinkMetadata =>
-    parseCanonicalLinkMetadataJson(row.meta_json)
+  metadata = (row: LinkRow): LinkMetadata => this.links.readMetadata(row)
+
+  filesResponse = (ids: ReadonlyArray<string>): string => {
+    const files = ids.flatMap((id) => {
+      const row = this.links.read(id)
+      return row && row.files_version !== null
+        ? [this.links.filesResponse(row)]
+        : []
+    })
+    return `{"files":[${files.join(",")}]}`
+  }
 
   debugLog = (id: string): Array<LinkDebugLogEntry> =>
     this.store.sql
@@ -285,11 +194,12 @@ export class Library {
       const [existing] = this.store.sql
         .exec<LinkRow>("SELECT * FROM links WHERE url = ?", input.url)
         .toArray()
-      const row = this.nextSavedRow(input, existing)
+      const metadata = this.savedMetadata(input, existing)
+      const row = this.nextSavedLink(input, existing, metadata)
       if (input.queued && existing?.extraction_state !== "running") {
         claimedId = row.id
       }
-      this.write(row, existing)
+      this.write(row, metadata)
       this.appendDebugEntries(
         row.id,
         splitDebugLog(input.metaJson).entries,
@@ -300,66 +210,87 @@ export class Library {
     return Object.assign(outcome, { claimedId })
   }
 
-  replaceMeta = (operationId: string, id: string, metaJson: string) =>
-    this.store.mutateOnce(operationId, () => {
-      const row = this.require(id)
-      const { metaJson: storedJson } = splitDebugLog(metaJson)
-      const metadata = readInput(() =>
-        parseCanonicalLinkMetadataJson(storedJson)
-      )
-      this.write(
-        {
-          ...row,
-          meta_json: JSON.stringify(metadata),
-          updated_at: this.store.now(),
-        },
-        row
-      )
-      return this.changed(id, { success: true })
-    })
-
   applyOperation = (
     operationId: string,
     id: string,
-    operation: SavedLinkMetadataOperation
-  ) =>
-    this.store.mutateOnce(operationId, () => {
-      const row = this.require(id)
-      const now = this.store.now()
-      if ("debugLogEntryJson" in operation && operation.debugLogEntryJson) {
-        const { debugLogEntryJson } = operation
-        const entry = readInput(() =>
-          linkDebugLogEntrySchema.parse(JSON.parse(debugLogEntryJson))
+    operation: LinkOperation
+  ) => {
+    const isPlayback =
+      operation.kind === "markOpened" || operation.kind === "cacheMirrors"
+    return this.store.mutateOnce(
+      operationId,
+      () => {
+        const row = this.require(id)
+        const now = this.store.now()
+        if ("debugLogEntry" in operation && operation.debugLogEntry) {
+          this.appendDebugEntries(
+            id,
+            [JSON.stringify(operation.debugLogEntry)],
+            now
+          )
+        }
+        if (operation.kind === "appendDebugLog") {
+          return { result: { success: true } }
+        }
+        this.changeLink({ ...row, updated_at: now }, operation)
+        return this.changed(
+          id,
+          { success: true },
+          row.files_version === null || operation.kind === "setArtwork"
+            ? undefined
+            : { id, fromVersion: row.files_version, operation }
         )
-        this.appendDebugEntries(id, [JSON.stringify(entry)], now)
-      }
-      if (operation.kind === "appendDebugLog") {
-        return { result: { success: true } }
-      }
-      const metadata = applyMetadataOperation(
-        parseCanonicalLinkMetadataJson(row.meta_json),
-        operation,
-        now
-      )
-      this.write(
-        {
-          ...row,
-          meta_json: JSON.stringify(metadata),
-          updated_at: now,
-          ...(operation.kind === "setArtwork" && { artwork_json: null }),
-          ...(operation.kind === "markOpened" && { opened_at: now }),
-          ...(operation.kind === "replaceExtraction" && {
-            extraction_state: "complete" as const,
+      },
+      isPlayback ? PLAYBACK_HEADROOM_BYTES : 0
+    )
+  }
+
+  private changeLink = (row: LinkRow, operation: LinkOperation): void => {
+    const now = this.store.now()
+    const isFolder = row.files_version !== null
+    if (operation.kind === "setArtwork") {
+      const metadata = parseCanonicalLinkMetadataJson(row.meta_json)
+      this.links.write({
+        ...row,
+        artwork_json: null,
+        meta_json: JSON.stringify(applyLinkOperation(metadata, operation, now)),
+      })
+      return
+    }
+    if (
+      isFolder &&
+      operation.kind === "markOpened" &&
+      operation.linkUrl !== row.url
+    ) {
+      this.links.addOpened(row.id, operation.linkUrl)
+      this.links.write({ ...row, files_version: this.nextVersion() })
+      return
+    }
+    if (isFolder && operation.kind === "cacheMirrors") {
+      this.links.dropExpiredMirrors(row.id, now)
+      this.links.putMirrors(row.id, operation.lazyItemUrl, operation.mirrors)
+      this.links.write({ ...row, files_version: this.nextVersion() })
+      return
+    }
+    this.write(
+      operation.kind === "replaceExtraction"
+        ? {
+            ...row,
+            extraction_state: "complete",
             extraction_error: null,
             extraction_available_at: null,
             extraction_lease_expires_at: null,
             resume_node_id: null,
-          }),
-        },
-        row
-      )
-      return this.changed(id, { success: true })
-    })
+          }
+        : row,
+      applyLinkOperation(this.metadata(row), operation, now)
+    )
+  }
+
+  private nextVersion = (): number => this.store.readVersion() + 1
+
+  private write = (row: LinkFields, metadata: LinkMetadata): void =>
+    this.links.writeWithMetadata(row, metadata, this.nextVersion())
 
   remove = (operationId: string, ids: ReadonlyArray<string>) =>
     this.store.mutateOnce(operationId, () => {
@@ -375,8 +306,7 @@ export class Library {
   clear = (operationId: string) =>
     this.store.mutateOnce(operationId, () => {
       const { links } = readLibraryUsage(this.store.sql)
-      this.store.sql.exec("DELETE FROM link_debug_logs")
-      this.store.sql.exec("DELETE FROM links")
+      this.links.deleteAll()
       return links > 0
         ? { op: { kind: "clear" }, result: { deletedLinks: links } }
         : { result: { deletedLinks: 0 } }
@@ -467,13 +397,15 @@ export class Library {
     }
   ): boolean =>
     this.settle(claim, input.entry, (row) => ({
-      ...row,
-      extraction_state: "queued",
-      extraction_attempts: 0,
-      pending_attempts: row.pending_attempts + 1,
-      resume_node_id: input.resumeNodeId ?? row.resume_node_id,
-      extraction_available_at: this.store.now() + input.delayMs,
-      extraction_lease_expires_at: null,
+      row: {
+        ...row,
+        extraction_state: "queued",
+        extraction_attempts: 0,
+        pending_attempts: row.pending_attempts + 1,
+        resume_node_id: input.resumeNodeId ?? row.resume_node_id,
+        extraction_available_at: this.store.now() + input.delayMs,
+        extraction_lease_expires_at: null,
+      },
     }))
 
   complete = (
@@ -483,19 +415,13 @@ export class Library {
   ): boolean => {
     try {
       return this.settle(claim, entry, (row) =>
-        this.completedRow(row, extraction)
+        this.completedLink(row, extraction)
       )
     } catch (error) {
       if (isLibraryLimitError(error)) {
         return this.fail(claim, {
           message: LIBRARY_FULL_MESSAGE,
           entry: { ...entry, outcome: "failed", errorCode: "LIBRARY_FULL" },
-        })
-      }
-      if (isLinkTooLargeError(error)) {
-        return this.fail(claim, {
-          message: LINK_TOO_LARGE_MESSAGE,
-          entry: { ...entry, outcome: "failed", errorCode: "LINK_TOO_LARGE" },
         })
       }
       throw error
@@ -517,24 +443,15 @@ export class Library {
     this.settle(claim, entry, (row) => {
       const metadata = parseCanonicalLinkMetadataJson(row.meta_json)
       return {
-        ...this.settledRow(row),
-        meta_json: JSON.stringify(
-          meta
-            ? {
-                ...metadata,
-                source: {
-                  ...metadata.source,
-                  ...Object.fromEntries(
-                    Object.entries(meta).filter(
-                      ([, value]) => value !== undefined
-                    )
-                  ),
-                },
-              }
-            : metadata
-        ),
-        extraction_state: "failed",
-        extraction_error: message,
+        row: {
+          ...this.settledRow(row),
+          meta_json: JSON.stringify({
+            ...metadata,
+            source: { ...metadata.source, ...withoutUndefined(meta) },
+          }),
+          extraction_state: "failed",
+          extraction_error: message,
+        },
       }
     })
 
@@ -547,7 +464,7 @@ export class Library {
       this.applyOperation(randomId(), id, {
         kind: "cacheMirrors",
         lazyItemUrl: target,
-        mirrorsJson: JSON.stringify(mirrors),
+        mirrors,
       })
     }
   }
@@ -559,7 +476,7 @@ export class Library {
       return
     }
     this.store.mutate(() => {
-      this.write({ ...row, artwork_json: artworkJson }, row)
+      this.links.write({ ...row, artwork_json: artworkJson })
       return this.changed(id, undefined)
     })
   }
@@ -583,18 +500,25 @@ export class Library {
     return row
   }
 
-  private changed = <Result>(id: string, result: Result): Change<Result> => ({
-    op: { kind: "links", upsert: [toRecord(this.require(id))], remove: [] },
+  private changed = <Result>(
+    id: string,
+    result: Result,
+    fileChange?: FileChange
+  ): Change<Result> => ({
+    op: {
+      kind: "links",
+      upsert: [toRecord(this.require(id))],
+      remove: [],
+      fileChange,
+    },
     result,
   })
 
   private delete = (id: string): boolean => {
-    const row = this.read(id)
-    if (!row) {
+    if (!this.read(id)) {
       return false
     }
-    this.store.sql.exec("DELETE FROM link_debug_logs WHERE link_id = ?", id)
-    this.store.sql.exec("DELETE FROM links WHERE id = ?", id)
+    this.links.delete(id)
     return true
   }
 
@@ -608,26 +532,30 @@ export class Library {
       .toArray()
       .map((row) => row.id)
 
-  private nextSavedRow = (
+  private savedMetadata = (
     input: SaveLinkInput,
     existing: LinkRow | undefined
-  ): LinkRow => {
-    const now = this.store.now()
+  ): LinkMetadata => {
     const metadata = readInput(() =>
       parseCanonicalLinkMetadataJson(splitDebugLog(input.metaJson).metaJson)
     )
-    if (existing && !metadata.artwork) {
-      const { artwork } = parseCanonicalLinkMetadataJson(existing.meta_json)
-      if (artwork) {
-        metadata.artwork = artwork
-      }
-    }
+    const artwork =
+      metadata.artwork ??
+      (existing && parseCanonicalLinkMetadataJson(existing.meta_json).artwork)
+    return artwork ? { ...metadata, artwork } : metadata
+  }
+
+  private nextSavedLink = (
+    input: SaveLinkInput,
+    existing: LinkRow | undefined,
+    metadata: LinkMetadata
+  ): LinkFields => {
+    const now = this.store.now()
     const createdAt = input.fixture?.createdAt ?? now
-    const base: LinkRow = {
+    const base: LinkFields = {
       id: existing?.id ?? randomId(),
       url: input.url,
       title: this.savedTitle(input, existing, metadata),
-      meta_json: JSON.stringify(metadata),
       created_at: createdAt,
       updated_at: now,
       expires_at: createdAt + this.retentionDays() * DAY_MS,
@@ -658,7 +586,6 @@ export class Library {
       return {
         ...existing,
         title: base.title,
-        meta_json: base.meta_json,
         created_at: base.created_at,
         expires_at: base.expires_at,
         updated_at: now,
@@ -710,14 +637,14 @@ export class Library {
     )
   }
 
-  private completedRow = (
+  private completedLink = (
     row: LinkRow,
     extraction: SettledExtraction
-  ): LinkRow => {
+  ): SettledLink => {
     const metadata = createLinkMetadata({
       meta: extraction.meta,
       extractedLinks: extraction.extractedLinks,
-      previous: parseCanonicalLinkMetadataJson(row.meta_json),
+      previous: this.metadata(row),
     })
     if (extraction.resolvedMirrors) {
       metadata.playback.resolvedMirrors = pruneExpiredMirrors(
@@ -731,13 +658,15 @@ export class Library {
     const flatMeta = toFlatMeta(metadata)
     const { extractedLinks } = metadata.extraction
     return {
-      ...this.settledRow(row),
-      title: isUntitledFolder(row.url, flatMeta, extractedLinks)
-        ? this.untitledFolderTitle(row.id, extractedLinks)
-        : getLinkTitle(row.url, flatMeta, extractedLinks),
-      meta_json: JSON.stringify(metadata),
-      extraction_state: "complete",
-      extraction_error: null,
+      metadata,
+      row: {
+        ...this.settledRow(row),
+        title: isUntitledFolder(row.url, flatMeta, extractedLinks)
+          ? this.untitledFolderTitle(row.id, extractedLinks)
+          : getLinkTitle(row.url, flatMeta, extractedLinks),
+        extraction_state: "complete",
+        extraction_error: null,
+      },
     }
   }
 
@@ -754,7 +683,7 @@ export class Library {
   private settle = (
     claim: LinkClaim,
     entry: LinkDebugLogEntry,
-    next: (row: LinkRow) => LinkRow
+    next: (row: LinkRow) => SettledLink
   ): boolean =>
     this.store.mutate(() => {
       const row = this.read(claim.id)
@@ -762,7 +691,13 @@ export class Library {
         return { result: false }
       }
       const now = this.store.now()
-      this.write({ ...next(row), updated_at: now }, row)
+      const { row: settledRow, metadata } = next(row)
+      const updated = { ...settledRow, updated_at: now }
+      if (metadata) {
+        this.write(updated, metadata)
+      } else {
+        this.links.write(updated)
+      }
       this.appendDebugEntries(claim.id, [JSON.stringify(entry)], now)
       return this.changed<boolean>(claim.id, true)
     }).result
@@ -779,13 +714,13 @@ export class Library {
         }
         const metadata = createLinkMetadata({
           extractedLinks,
-          previous: parseCanonicalLinkMetadataJson(row.meta_json),
+          previous: this.metadata(row),
         })
-        this.write({ ...row, meta_json: JSON.stringify(metadata) }, row)
+        this.write(row, metadata)
         return this.changed(claim.id, undefined)
       })
     } catch (error) {
-      if (!isLibraryLimitError(error) && !isLinkTooLargeError(error)) {
+      if (!isLibraryLimitError(error)) {
         throw error
       }
     }
@@ -795,20 +730,6 @@ export class Library {
     row.extraction_state === "running" &&
     row.extraction_lease_expires_at === claim.leaseExpiresAt &&
     row.extraction_attempts === claim.attempt
-
-  private write = (row: LinkRow, previous: LinkRow | undefined): void => {
-    const size = linkBytes(row)
-    if (size > LINK_LIMIT_BYTES && (!previous || size > linkBytes(previous))) {
-      throw new LinkTooLargeError(size)
-    }
-    const columns = Object.keys(row)
-    const values = Object.values(row)
-    this.store.sql.exec(
-      `INSERT INTO links (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})
-       ON CONFLICT(id) DO UPDATE SET ${columns.map((column) => `${column} = excluded.${column}`).join(", ")}`,
-      ...values
-    )
-  }
 
   private appendDebugEntries = (
     linkId: string,

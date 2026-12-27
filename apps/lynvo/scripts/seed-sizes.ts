@@ -1,7 +1,5 @@
 import {
   LIBRARY_LIMIT_BYTES,
-  LIBRARY_LIMIT_LINKS,
-  LINK_LIMIT_BYTES,
   LYNVO_PLUGIN_SERVER_ID,
 } from "../shared/constants.ts"
 import {
@@ -16,12 +14,19 @@ import {
 } from "./seed-fixtures.ts"
 import type { LinkFixture } from "./seed-fixtures.ts"
 
-export const SEED_SIZES = ["empty", "small", "docs", "large", "full"] as const
+export const SEED_SIZES = [
+  "empty",
+  "small",
+  "docs",
+  "large",
+  "full",
+  "most",
+  "widest",
+] as const
 export type SeedSize = (typeof SEED_SIZES)[number]
 
 const LARGE_LINK_COUNT = 250
-const FULL_LIBRARY_BYTES = LIBRARY_LIMIT_BYTES - 8 * 1024
-const FULLEST_LINK_BYTES = LINK_LIMIT_BYTES - 1024
+const FULL_LIBRARY_BYTES = LIBRARY_LIMIT_BYTES - 16 * 1024
 const DEEPEST_FOLDER_LEVELS = 60
 const LONGEST_SEASON_EPISODES = 400
 const DAYS_KEPT = 29
@@ -174,34 +179,44 @@ const largeFixtures = (seedTime: number): ReadonlyArray<LinkFixture> => {
   return [...fixtures, ...films(LARGE_LINK_COUNT - fixtures.length)]
 }
 
-const fullFixtures = (seedTime: number): ReadonlyArray<LinkFixture> => {
-  const fixtures = [
-    ...createDocsLinkFixtures(seedTime),
-    longSeason(LONGEST_SEASON_EPISODES),
-    deepFolder(DEEPEST_FOLDER_LEVELS),
-    wideFolder("widest", FULLEST_LINK_BYTES),
-  ]
-  const folders: Array<LinkFixture> = []
-  const singles = [...films(LIBRARY_LIMIT_LINKS - fixtures.length)]
-  let used = [...fixtures, ...singles].reduce(
-    (total, fixture) => total + measureLink(fixture),
-    0
-  )
-  while (FULL_LIBRARY_BYTES - used > 2048) {
-    const replaced = singles.pop()
-    if (!replaced) {
-      break
+const fillLibrary = (
+  first: ReadonlyArray<LinkFixture>,
+  create: (index: number) => LinkFixture
+): ReadonlyArray<LinkFixture> => {
+  const fixtures = [...first]
+  let free =
+    FULL_LIBRARY_BYTES -
+    first.reduce((total, fixture) => total + measureLink(fixture), 0)
+  for (let index = 0; ; index += 1) {
+    const fixture = create(index)
+    free -= measureLink(fixture)
+    if (free < 0) {
+      return fixtures
     }
-    used -= measureLink(replaced)
-    const folder = wideFolder(
-      `wide-${pad(folders.length + 1)}`,
-      Math.min(FULLEST_LINK_BYTES, FULL_LIBRARY_BYTES - used)
-    )
-    folders.push(folder)
-    used += measureLink(folder)
+    fixtures.push(fixture)
   }
-  return [...fixtures, ...folders, ...singles]
 }
+
+const fullFixtures = (seedTime: number): ReadonlyArray<LinkFixture> =>
+  fillLibrary(
+    [
+      ...createDocsLinkFixtures(seedTime),
+      longSeason(LONGEST_SEASON_EPISODES),
+      deepFolder(DEEPEST_FOLDER_LEVELS),
+      wideFolder("wide", 256 * 1024),
+    ],
+    filmFixture
+  )
+
+const smallestFixture = (index: number): LinkFixture => ({
+  slug: `link-${index}`,
+  url: `https://a.example/${index}`,
+  title: String(index),
+  daysAgo: index % DAYS_KEPT,
+  pluginId: "",
+  pluginName: "",
+  nodes: [],
+})
 
 export const createSeedFixtures = (
   size: SeedSize,
@@ -216,6 +231,10 @@ export const createSeedFixtures = (
       return largeFixtures(seedTime)
     case "full":
       return fullFixtures(seedTime)
+    case "most":
+      return fillLibrary([], smallestFixture)
+    case "widest":
+      return [wideFolder("widest", FULL_LIBRARY_BYTES)]
     default:
       return createDocsLinkFixtures(seedTime)
   }

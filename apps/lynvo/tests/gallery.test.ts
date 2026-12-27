@@ -2,11 +2,9 @@ import type { JsonValue } from "@dg02002/lynvo-plugin-server-protocol"
 import { expect, it } from "vitest"
 import { getFolderCollectionMembers } from "~shared/folder-media-identity"
 
+import { getSharedSeasonIdentity } from "~/features/links/link-card"
 import { getCollectionSearchQueries } from "~/features/links/media-artwork/collection-search-queries"
-import {
-  getGalleryGroups,
-  getSharedSeasonIdentity,
-} from "~/features/links/media-artwork/gallery-grouping"
+import { getGalleryGroups } from "~/features/links/media-artwork/gallery-grouping"
 import {
   getCollectionArtworkRequest,
   getMediaArtworkRequest,

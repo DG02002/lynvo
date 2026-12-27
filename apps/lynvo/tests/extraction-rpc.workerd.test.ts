@@ -157,8 +157,8 @@ it("shows the first page of a folder before the rest has loaded", async () => {
       return []
     }
     return message.op.upsert.map(
-      ({ extractionState, metaJson }) =>
-        `${extractionState} ${metaJson.match(/cdn\.example/g)?.length ?? 0}`
+      ({ extractionState, card }) =>
+        `${extractionState} ${card?.fileCount ?? 0}`
     )
   })
   expect(views.slice(0, 3)).toEqual(["running 0", "running 1", "complete 2"])

@@ -3,61 +3,18 @@ import {
   choices,
   flag,
   json,
-  lazy,
   list,
   literal,
-  nonempty,
   numeric,
   optional,
   record,
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { extractedLinkSchema } from "~shared/extracted-link"
+import { linkDebugLogEntrySchema } from "~shared/link-debug-log"
 
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkMetadata,
-  MetaData,
-} from "./types"
-
-const hasConsistentNodeKind = (link: ExtractedLink): boolean => {
-  const canResolve = Boolean(link.nodeUrl || link.resourceId)
-  switch (link.mediaNodeKind) {
-    case "playable":
-      return Boolean(link.url) && link.type === "file" && !canResolve
-    case "resolvable":
-      return canResolve && link.type === "folder"
-    default:
-      return !link.url && link.type === "folder" && !canResolve
-  }
-}
-
-export const extractedLinkSchema: Decoder<ExtractedLink> = struct({
-  nodeKey: optional(nonempty),
-  url: optional(nonempty),
-  nodeUrl: optional(nonempty),
-  resourceId: optional(nonempty),
-  label: text,
-  id: optional(text),
-  badge: optional(text),
-  type: optional(choices(["file", "folder"])),
-  children: optional(list(lazy(() => extractedLinkSchema))),
-  childrenResolved: optional(flag),
-  rangeRequest: optional(choices(["supported", "unsupported", "unknown"])),
-  expiry: optional(numeric),
-  expirySource: optional(
-    choices(["signed-url", "expires-header", "cache-control"])
-  ),
-  status: optional(choices(["up", "down"])),
-  opened: optional(flag),
-  size: optional(text),
-  sourceName: optional(text),
-  selectable: optional(flag),
-  copyOnly: optional(flag),
-  mediaNodeKind: choices(["group", "resolvable", "playable"]),
-  resolutionKind: optional(choices(["folder", "mirrors"])),
-}).refine(hasConsistentNodeKind, "Invalid media node invariants")
+import type { LinkMetadata, MetaData } from "./types"
 
 export const metadataSchema: Decoder<MetaData> = struct({
   filename: optional(text),
@@ -82,20 +39,6 @@ export const metadataSchema: Decoder<MetaData> = struct({
   title: optional(text),
   badge: optional(text),
   pluginServerId: optional(text),
-})
-
-export const linkDebugLogEntrySchema: Decoder<LinkDebugLogEntry> = struct({
-  at: numeric,
-  pluginServerId: optional(text),
-  pluginId: optional(text),
-  outcome: choices(["complete", "failed", "pending", "requeued"]),
-  requestId: optional(text),
-  errorCode: optional(text),
-  detail: optional(text),
-  httpStatus: optional(numeric),
-  nodeCount: optional(numeric),
-  durationMs: optional(numeric),
-  attempt: optional(numeric),
 })
 
 export const linkMetadataSchema: Decoder<LinkMetadata> = struct({

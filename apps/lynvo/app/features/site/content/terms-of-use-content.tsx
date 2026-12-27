@@ -94,10 +94,9 @@ const TermsOfUseRetentionContent = () => (
 const TermsOfUseLimitsContent = () => (
   <>
     <p>
-      Each account currently has a 3 MB storage limit for account records. A
-      single saved link can use up to 256 KB, and an account can contain up to
-      1,000 saved links. These limits cover stored records and metadata, not the
-      size of a linked video file.
+      Each account currently has a 3 MB storage limit for account records. You
+      can use that space for any number of saved links. The limit covers stored
+      records and metadata, not the size of a linked video file.
     </p>
     <p>
       Lynvo Plugin Server extraction requests, including Direct Media, share an

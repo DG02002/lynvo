@@ -1,11 +1,13 @@
-import { Archive04Icon } from "@hugeicons/core-free-icons"
+import { AlertCircleIcon, Archive04Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
 import type { ReactNode } from "react"
 
+import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { cn } from "~/lib/utils"
 
+import { BrowserTitle } from "./browser-title"
 import {
   GALLERY_CARD_RADIUS_CLASS,
   FINDER_FOLDER_CONTENT_GRID_CLASS,
@@ -219,6 +221,43 @@ export const SaveListImmersiveLoadingState = ({
     </section>
   )
 }
+
+interface SaveListFolderFailedStateProps {
+  readonly title: string
+  readonly onNavigateBack: () => void
+  readonly onRetry: () => void
+}
+
+export const SaveListFolderFailedState = ({
+  title,
+  onNavigateBack,
+  onRetry,
+}: SaveListFolderFailedStateProps) => (
+  <section
+    className={cn(
+      SAVE_LIST_BROWSER_LAYOUT_CLASS,
+      "flex h-svh flex-col overflow-hidden bg-background"
+    )}
+  >
+    <ImmersiveBrowserHeader
+      onNavigateBack={onNavigateBack}
+      title={<BrowserTitle title={title} />}
+      menu={null}
+    />
+    <SaveListState
+      title="Couldn’t open this folder"
+      titleId="save-list-folder-failed-title"
+      description="Check your connection, then try again."
+      icon={AlertCircleIcon}
+      role="alert"
+      action={
+        <Button type="button" className="mt-5" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    />
+  </section>
+)
 
 export const SaveListEmptyState = () => (
   <SaveListState

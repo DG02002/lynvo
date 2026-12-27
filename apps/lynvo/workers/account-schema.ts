@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS account_meta (key TEXT PRIMARY KEY, value TEXT NOT NU
 CREATE TABLE IF NOT EXISTS links (
   id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, meta_json TEXT NOT NULL,
   opened_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER,
+  card_json TEXT NOT NULL DEFAULT '{"fileCount":0}', files_version INTEGER,
   extraction_state TEXT NOT NULL DEFAULT 'complete' CHECK (extraction_state IN ('queued','running','complete','failed')),
   extraction_error TEXT, extraction_attempts INTEGER NOT NULL DEFAULT 0, pending_attempts INTEGER NOT NULL DEFAULT 0,
   resume_node_id TEXT, extraction_available_at INTEGER, extraction_lease_expires_at INTEGER,
@@ -19,6 +20,14 @@ CREATE TABLE IF NOT EXISTS links (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_links_created ON links(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_links_queue ON links(extraction_state, extraction_available_at, extraction_lease_expires_at) WHERE extraction_state IN ('queued','running');
+CREATE TABLE IF NOT EXISTS link_files (
+  link_id TEXT NOT NULL, part INTEGER NOT NULL, files_json TEXT NOT NULL, PRIMARY KEY (link_id, part)
+) STRICT;
+CREATE TABLE IF NOT EXISTS link_opened (link_id TEXT NOT NULL, url TEXT NOT NULL, PRIMARY KEY (link_id, url)) STRICT;
+CREATE TABLE IF NOT EXISTS link_mirrors (
+  link_id TEXT NOT NULL, target TEXT NOT NULL, mirrors_json TEXT NOT NULL, expires_at INTEGER, PRIMARY KEY (link_id, target)
+) STRICT;
+CREATE TABLE IF NOT EXISTS library_usage (links INTEGER NOT NULL, bytes INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS plugin_servers (
   id TEXT PRIMARY KEY, base_url TEXT NOT NULL, normalized_base_url TEXT NOT NULL UNIQUE,
   api_key_ciphertext TEXT, api_key_nonce TEXT, api_key_version INTEGER,

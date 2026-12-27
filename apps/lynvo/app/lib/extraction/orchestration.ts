@@ -3,7 +3,6 @@ import {
   getLinkViewItemPluginServerId,
 } from "~/features/links/link-metadata-accessors"
 import { mergeDefinedMeta } from "~/features/links/link-metadata-normalization"
-import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
 import type {
   ExtractedLink,
   MetaData,
@@ -43,11 +42,6 @@ declare global {
       folderUrl: string
       pluginServerId?: string
       pluginId?: string
-    }) => Promise<Array<ExtractedLink>>
-    expandFolder: (options: {
-      item: LinkViewItem
-      linkId: string
-      linkUrl: string
     }) => Promise<Array<ExtractedLink>>
   }
 }
@@ -117,19 +111,6 @@ const createExtractionOrchestration = (
       (await extractSavedItemNode(item, lazyItemUrl)).links,
     resolveFolder: async ({ folderUrl, pluginServerId, pluginId }) =>
       await extractFolder(folderUrl, pluginServerId, pluginId),
-    expandFolder: async ({ item, linkId, linkUrl }) => {
-      const resolvedChildren = await extractFolder(
-        linkUrl,
-        getSavedPluginServerId(item),
-        getSavedSourceId(item)
-      )
-      return attachResolvedChildren({
-        links: item.metadata.extraction.extractedLinks,
-        linkId,
-        linkUrl,
-        resolvedChildren,
-      })
-    },
   }
 }
 

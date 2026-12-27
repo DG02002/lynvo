@@ -1,52 +1,18 @@
 import type {
-  ExpirySource,
   JsonValue,
   RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
-import type { SavedArtwork } from "~shared/api-contracts"
+import type { LinkCard, SavedArtwork } from "~shared/api-contracts"
+import type { ExtractedLink } from "~shared/extracted-link"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
-export interface ExtractedLink {
-  nodeKey?: string
-  url?: string
-  nodeUrl?: string
-  resourceId?: string
-  label: string
-  id?: string
-  badge?: string
-  type?: "file" | "folder"
-  children?: Array<ExtractedLink>
-  childrenResolved?: boolean
-  rangeRequest?: RangeRequestCapability
-  expiry?: number
-  expirySource?: ExpirySource
-  status?: "up" | "down"
-  opened?: boolean
-  size?: string
-  sourceName?: string
-  selectable?: boolean
-  copyOnly?: boolean
-  mediaNodeKind: "group" | "resolvable" | "playable"
-  resolutionKind?: "folder" | "mirrors"
-}
+export type { ExtractedLink } from "~shared/extracted-link"
+export type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
 export interface LinkExtractionStatus {
   state: "queued" | "running" | "complete" | "failed"
   error?: string
-}
-
-export interface LinkDebugLogEntry {
-  at: number
-  pluginServerId?: string
-  pluginId?: string
-  outcome: "complete" | "failed" | "pending" | "requeued"
-  requestId?: string
-  errorCode?: string
-  detail?: string
-  httpStatus?: number
-  nodeCount?: number
-  durationMs?: number
-  attempt?: number
 }
 
 export interface LinkMetadata {
@@ -97,6 +63,8 @@ export interface LinkViewItem {
   metadata: LinkMetadata
   extractionStatus?: LinkExtractionStatus
   artwork?: SavedArtwork
+  card?: LinkCard
+  isMissingFiles?: boolean
 }
 
 export type LinkWriteResult =

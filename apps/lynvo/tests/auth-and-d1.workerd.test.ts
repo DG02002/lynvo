@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers"
 import { afterEach, expect, it, vi } from "vitest"
+import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
 
 import { signSession } from "../workers/auth"
 import { runScheduled } from "../workers/cron"
@@ -314,7 +315,7 @@ it("limits request size and sign-in attempts", async () => {
     cookie,
     body: {
       ...saveBody("https://films.example/a"),
-      title: "x".repeat(2 ** 20),
+      title: "x".repeat(LIBRARY_LIMIT_BYTES + 2 ** 20),
     },
   })
   expect(large.status).toBe(413)

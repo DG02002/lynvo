@@ -1,29 +1,34 @@
 {
   const root = document.documentElement
+  const { pathname } = location
   let stored
   try {
-    stored =
-      localStorage.getItem("lynvo-theme") ?? localStorage.getItem("theme")
+    stored = Object.fromEntries(
+      ["lynvo-theme", "theme", "lynvo-session:v1", "lynvo-library-saved"].map(
+        (key) => [key, localStorage.getItem(key)]
+      )
+    )
   } catch {
-    stored = null
+    stored = {}
   }
+  const theme = stored["lynvo-theme"] ?? stored.theme
   const dark =
-    stored === "dark" ||
-    (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+    theme === "dark" ||
+    (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
   root.classList.toggle("dark", dark)
   root.style.colorScheme = dark ? "dark" : "light"
-  if (location.pathname === "/") {
+  if (pathname === "/") {
     const hero = "/images/homepage/home-hero-app"
-    const theme = dark ? "-dark" : ""
+    const variant = dark ? "-dark" : ""
     const sources = [
       {
         media: "(max-width: 639px)",
-        stem: `${hero}-phone${theme}`,
+        stem: `${hero}-phone${variant}`,
         widths: [828, 1236],
       },
       {
         media: "(min-width: 640px)",
-        stem: `${hero}${theme}`,
+        stem: `${hero}${variant}`,
         widths: [828, 1280, 1920, 2940],
       },
     ]
@@ -44,22 +49,34 @@
       document.head.append(link)
     }
   }
-  if (location.pathname.startsWith("/save")) {
+  const isSavePage = pathname.startsWith("/save")
+  const hasLibrary = Boolean(stored["lynvo-library-saved"])
+  if (isSavePage) {
     const isItemOpen =
-      location.pathname.startsWith("/save/folder/") ||
+      pathname.startsWith("/save/folder/") ||
       new URLSearchParams(location.search).has("group")
-    let hasLibrary
-    try {
-      hasLibrary = Object.keys(localStorage).some((key) =>
-        key.startsWith("lynvo-links-snapshot:v1:")
-      )
-    } catch {
-      hasLibrary = false
-    }
     if (isItemOpen) {
       root.dataset.saveShell = "item"
     } else if (hasLibrary) {
       root.dataset.saveShell = "library"
+    }
+  }
+  if (/(?:^|; )lynvo_signed_in=1(?:;|$)/.test(document.cookie)) {
+    const isAppPage = isSavePage || pathname.startsWith("/settings")
+    const early = {
+      session:
+        isAppPage && !stored["lynvo-session:v1"] && "/api/auth/session/status",
+      links: isSavePage && !hasLibrary && "/api/data/links",
+    }
+    window.lynvoEarlyResponses = {}
+    for (const [name, path] of Object.entries(early)) {
+      if (path) {
+        window.lynvoEarlyResponses[name] = fetch(path, {
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        }).catch(() => undefined)
+      }
     }
   }
   if ("TVBro" in window) {

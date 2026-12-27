@@ -31,6 +31,18 @@ export interface Versioned<Result> {
   readonly result: Result
 }
 
+const fitsInLog = (op: SyncOp): boolean =>
+  new TextEncoder().encode(JSON.stringify(op)).byteLength <= SYNC_OP_BYTES
+
+const toLoggedOp = (op: SyncOp): SyncOp => {
+  if (fitsInLog(op)) {
+    return op
+  }
+  const smaller: SyncOp =
+    op.kind === "links" ? { ...op, fileChange: undefined } : op
+  return fitsInLog(smaller) ? smaller : { kind: "resync" }
+}
+
 const isResync = (op: SyncOp): boolean => op.kind === "resync"
 
 export class AccountStore {
@@ -62,14 +74,18 @@ export class AccountStore {
 
   readVersion = (): number => Number(readMeta(this.sql, "data_version") ?? 1)
 
-  mutate = <Result>(change: () => Change<Result>): Versioned<Result> => {
-    const outcome = changeLibrary(this.storage, () => {
+  mutate = <Result>(
+    change: () => Change<Result>,
+    headroomBytes?: number
+  ): Versioned<Result> => {
+    const applyChange = () => {
       const { op, result } = change()
       const fromVersion = this.readVersion()
       return op
         ? { result, delta: this.record(fromVersion, op), fromVersion }
         : { result, delta: undefined, fromVersion }
-    })
+    }
+    const outcome = changeLibrary(this.storage, applyChange, headroomBytes)
     if (outcome.delta) {
       this.publish(outcome.delta)
     }
@@ -81,7 +97,8 @@ export class AccountStore {
 
   mutateOnce = <Result extends object>(
     operationId: string,
-    change: () => Change<Result>
+    change: () => Change<Result>,
+    headroomBytes?: number
   ): Versioned<Result> & { readonly replayed: boolean } => {
     const [previous] = this.sql
       .exec<{ result_json: string }>(
@@ -108,44 +125,42 @@ export class AccountStore {
         `DELETE FROM recent_operations WHERE rowid <= (SELECT max(rowid) FROM recent_operations) - ${RECENT_OPERATIONS}`
       )
       return changed
-    })
+    }, headroomBytes)
     return Object.assign(outcome, { replayed: false })
   }
 
-  syncSince = (
-    sinceVersion: number | undefined,
-    readLinks: () => Extract<SyncState, { kind: "snapshot" }>["links"]
-  ): SyncState => {
+  syncSince = (sinceVersion: number | undefined): SyncState => {
     const version = this.readVersion()
     if (sinceVersion === version) {
       return { kind: "up_to_date", version }
     }
-    if (sinceVersion !== undefined && sinceVersion < version) {
-      const ops = this.sql
-        .exec<{ op_json: string }>(
-          "SELECT op_json FROM sync_log WHERE version > ? ORDER BY version",
-          sinceVersion
-        )
-        .toArray()
-        .map((row) => JSON.parse(row.op_json) as SyncOp)
-      if (ops.length === version - sinceVersion && !ops.some(isResync)) {
-        return { kind: "delta", fromVersion: sinceVersion, version, ops }
-      }
+    const fromVersion = sinceVersion ?? 0
+    const ops = this.sql
+      .exec<{ op_json: string }>(
+        "SELECT op_json FROM sync_log WHERE version > ? ORDER BY version",
+        fromVersion
+      )
+      .toArray()
+      .map((row) => JSON.parse(row.op_json) as SyncOp)
+    return {
+      kind: "delta",
+      fromVersion,
+      version,
+      ops:
+        ops.length === version - fromVersion && !ops.some(isResync)
+          ? ops
+          : [{ kind: "resync" }],
     }
-    return { kind: "snapshot", version, links: readLinks() }
   }
 
   private record = (fromVersion: number, requested: SyncOp): SyncDelta => {
     const version = fromVersion + 1
-    const requestedJson = JSON.stringify(requested)
-    const fits =
-      new TextEncoder().encode(requestedJson).byteLength <= SYNC_OP_BYTES
-    const op: SyncOp = fits ? requested : { kind: "resync" }
+    const op = toLoggedOp(requested)
     writeMeta(this.sql, "data_version", version)
     this.sql.exec(
       "INSERT INTO sync_log (version, op_json, created_at) VALUES (?, ?, ?)",
       version,
-      fits ? requestedJson : JSON.stringify(op),
+      JSON.stringify(op),
       this.now()
     )
     this.sql.exec(PRUNE_SYNC_LOG)

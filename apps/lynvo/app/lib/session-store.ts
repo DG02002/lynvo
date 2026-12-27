@@ -14,6 +14,7 @@ import {
   wipeAccountStorage,
   writeStorageItem,
 } from "./browser-storage"
+import { takeEarlyResponse } from "./early-responses"
 import { createExternalStore } from "./external-store"
 import { hasSignedInHint } from "./signed-in-hint"
 
@@ -93,11 +94,13 @@ export const becomeGuest = (): Session => {
 let pendingCheck: Promise<Session> | undefined
 
 const fetchSession = async (): Promise<Session> => {
-  const response = await fetch("/api/auth/session/status", {
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: { Accept: "application/json" },
-  })
+  const response =
+    (await takeEarlyResponse("session")) ??
+    (await fetch("/api/auth/session/status", {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    }))
   if (!response.ok) {
     throw new Error(`Session check failed with status ${response.status}`)
   }

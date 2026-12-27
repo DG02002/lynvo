@@ -1,9 +1,11 @@
-import type { SavedLinkApiRecord } from "~shared/api-contracts"
+import type { LinkFiles, SavedLinkApiRecord } from "~shared/api-contracts"
 import type { SyncOp, SyncState } from "~shared/realtime-messages"
 
 import type { LinkViewItem } from "~/features/links/types"
 
-import { savedLinkApiRecordToViewItem } from "./link-record"
+import { createRecordViews } from "./link-record"
+import { createLoadedFiles } from "./loaded-files"
+import type { LinkFilesState } from "./loaded-files"
 
 interface LinksState {
   readonly items: ReadonlyArray<LinkViewItem>
@@ -54,7 +56,18 @@ const isSameRecord = (
   left.extractionState === right.extractionState &&
   left.extractionError === right.extractionError &&
   left.metaJson === right.metaJson &&
-  JSON.stringify(left.artwork) === JSON.stringify(right.artwork)
+  left.filesVersion === right.filesVersion &&
+  JSON.stringify([left.artwork, left.card]) ===
+    JSON.stringify([right.artwork, right.card])
+
+const putRecord = (
+  records: Map<string, SavedLinkApiRecord>,
+  record: SavedLinkApiRecord,
+  previous: ReadonlyMap<string, SavedLinkApiRecord>
+): void => {
+  const known = previous.get(record.id)
+  records.set(record.id, known && isSameRecord(known, record) ? known : record)
+}
 
 const byNewest = (left: SavedLinkApiRecord, right: SavedLinkApiRecord) =>
   right.createdAt - left.createdAt || right.id.localeCompare(left.id)
@@ -65,29 +78,23 @@ export const createLinksStore = () => {
   let isLoaded = false
   let state = EMPTY_STATE
   let clearedAt: number | null = null
-  const views = new WeakMap<SavedLinkApiRecord, LinkViewItem>()
+  const files = createLoadedFiles()
+  const views = createRecordViews()
   const updates = new Map<string, Array<PendingUpdate>>()
   const removals = new Map<string, number>()
   const adds = new Map<string, PendingAdd>()
   const listeners = new Set<() => void>()
 
-  const viewOf = (record: SavedLinkApiRecord): LinkViewItem | undefined => {
-    const cached = views.get(record)
-    if (cached) {
-      return cached
-    }
-    const view = savedLinkApiRecordToViewItem(record)
-    if (view) {
-      views.set(record, view)
-    }
-    return view
-  }
+  const getFilesState = (linkId: string): LinkFilesState =>
+    files.getState(linkId, records.get(linkId))
 
   const visibleItems = (): Array<LinkViewItem> => {
     const items: Array<LinkViewItem> = []
     if (clearedAt === null) {
       for (const record of [...records.values()].toSorted(byNewest)) {
-        const view = removals.has(record.id) ? undefined : viewOf(record)
+        const view = removals.has(record.id)
+          ? undefined
+          : views.read(record, files.get(record.id))
         if (view) {
           items.push(
             (updates.get(record.id) ?? []).reduce(
@@ -131,7 +138,12 @@ export const createLinksStore = () => {
 
   const dropSettled = (): void => {
     for (const [linkId, pending] of updates) {
-      const waiting = pending.filter((update) => update.settledAt > version)
+      const hasStaleFiles = getFilesState(linkId) === "stale"
+      const waiting = pending.filter(
+        (update) =>
+          update.settledAt > version ||
+          (hasStaleFiles && update.settledAt !== UNSETTLED)
+      )
       if (waiting.length === 0) {
         updates.delete(linkId)
       } else if (waiting.length < pending.length) {
@@ -153,24 +165,24 @@ export const createLinksStore = () => {
     }
   }
 
-  const upsert = (record: SavedLinkApiRecord): void => {
-    const current = records.get(record.id)
-    records.set(
-      record.id,
-      current && isSameRecord(current, record) ? current : record
-    )
-  }
-
   const applyOp = (op: SyncOp): boolean => {
     switch (op.kind) {
       case "links":
         for (const linkId of op.remove) {
           records.delete(linkId)
+          files.remove(linkId)
         }
-        op.upsert.forEach(upsert)
+        op.upsert.forEach((record) => putRecord(records, record, records))
+        if (op.fileChange) {
+          files.follow(
+            op.fileChange,
+            records.get(op.fileChange.id)?.filesVersion
+          )
+        }
         return true
       case "clear":
         records = new Map()
+        files.clear()
         return true
       case "settings":
         return true
@@ -185,13 +197,8 @@ export const createLinksStore = () => {
     }
     const previous = records
     records = new Map()
-    for (const link of snapshot.links) {
-      const current = previous.get(link.id)
-      records.set(
-        link.id,
-        current && isSameRecord(current, link) ? current : link
-      )
-    }
+    snapshot.links.forEach((record) => putRecord(records, record, previous))
+    files.keepOnly(records)
     ;({ version } = snapshot)
     isLoaded = true
     dropSettled()
@@ -238,23 +245,32 @@ export const createLinksStore = () => {
         listeners.delete(listener)
       }
     },
-    getSnapshotToPersist: (): LinksSnapshot => ({
+    getCopy: () => ({
       version,
-      links: [...records.values()],
+      records: new Map(records),
+      files: files.copy(),
     }),
+    getFilesState,
+    listStaleFiles: (): ReadonlyArray<string> =>
+      files.ids().filter((id) => getFilesState(id) === "stale"),
+    applyFiles: (loaded: ReadonlyArray<LinkFiles>): void => {
+      for (const entry of loaded) {
+        if (!isLoaded || records.has(entry.id)) {
+          files.put(entry)
+        }
+      }
+      dropSettled()
+      publish()
+    },
     applySnapshot,
     applyDelta,
-    applySync: (sync: SyncState): boolean => {
-      if (sync.kind === "snapshot") {
-        return applySnapshot(sync)
-      }
-      if (sync.kind === "delta") {
-        return applyDelta(sync) !== "gap"
-      }
-      return isLoaded && sync.version === version
-    },
+    applySync: (sync: SyncState): boolean =>
+      sync.kind === "delta"
+        ? applyDelta(sync) !== "gap"
+        : isLoaded && sync.version === version,
     reset: () => {
       records = new Map()
+      files.clear()
       version = 0
       isLoaded = false
       clearedAt = null

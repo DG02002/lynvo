@@ -14,6 +14,7 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { SavedLinkApiRecordSchema } from "./api-contracts"
+import { linkOperationSchema } from "./link-operations"
 import { playerPreferencesSchema } from "./player-preferences"
 
 const receiverSchema = struct({
@@ -32,6 +33,13 @@ const syncOpSchema = union([
     kind: literal("links"),
     upsert: list(SavedLinkApiRecordSchema),
     remove: list(nonempty),
+    fileChange: optional(
+      struct({
+        id: nonempty,
+        fromVersion: integer,
+        operation: linkOperationSchema,
+      })
+    ),
   }),
   struct({ kind: literal("clear") }),
   struct({ kind: literal("settings"), scope: settingsScopeSchema }),
@@ -45,11 +53,6 @@ const syncStateSchema = union([
     fromVersion: integer,
     version: integer,
     ops: list(syncOpSchema),
-  }),
-  struct({
-    kind: literal("snapshot"),
-    version: integer,
-    links: list(SavedLinkApiRecordSchema),
   }),
 ])
 
@@ -90,11 +93,6 @@ export const serverMessageSchema = union([
     op: syncOpSchema,
   }),
   struct({
-    type: literal("sync.snapshot"),
-    version: integer,
-    links: list(SavedLinkApiRecordSchema),
-  }),
-  struct({
     type: literal("remote.play"),
     commandId: nonempty,
     intent: remotePlaybackIntentSchema,
@@ -119,7 +117,6 @@ export const serverMessageSchema = union([
 ])
 
 export const clientMessageSchema = union([
-  struct({ type: literal("sync.resync") }),
   struct({
     type: literal("remote.control"),
     targetId: nullable(nonempty),

@@ -12,7 +12,7 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { Button } from "~/components/ui/button"
 import { linkCopy } from "~/features/links/link-copy"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
-import { getLinkViewItemExtractedLinks } from "~/features/links/link-metadata-accessors"
+import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import type { GalleryGroup } from "~/features/links/media-artwork"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
@@ -39,6 +39,7 @@ import type {
   LinkExtractionState,
   ExtractionStatusTitleSpec,
 } from "./extraction-status-utils"
+import { getFolderPreloadHandlers } from "./folder-preload"
 import {
   GalleryCardArtworkFrame,
   GalleryCardArtworkGloss,
@@ -259,7 +260,7 @@ const getGallerySingleItemState = (
       isSingleItem &&
       item !== undefined &&
       directLink === undefined &&
-      getLinkViewItemExtractedLinks(item).length > 0,
+      getLinkFileCount(item) > 0,
     statusSpec,
   }
 }
@@ -304,7 +305,7 @@ const GallerySaveItem = ({
     item !== undefined &&
     !isExtractionVisual &&
     !item.metadata.extraction.selectionFinalized &&
-    (item.metadata?.extraction?.extractedLinks?.length ?? 0) > 1
+    getLinkFileCount(item) > 1
   const {
     menuGestureHandlers,
     consumeLongPress,
@@ -362,6 +363,7 @@ const GallerySaveItem = ({
           data-nav-key={group.key}
           onClick={handleActivate}
           {...menuGestureHandlers}
+          {...getFolderPreloadHandlers(item, actions)}
           className={cn(
             GALLERY_CARD_RADIUS_CLASS,
             "absolute inset-0 z-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

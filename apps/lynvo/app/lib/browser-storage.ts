@@ -69,7 +69,19 @@ const isAccountKey = (key: string): boolean =>
   !DEVICE_KEYS.has(key) &&
   !key.startsWith("lynvo:development:")
 
+export const LIBRARY_DATABASE_NAME = "lynvo-library"
+export const LIBRARY_HINT_KEY = "lynvo-library-saved"
+
+const deleteLibraryDatabase = (): void => {
+  try {
+    indexedDB.deleteDatabase(LIBRARY_DATABASE_NAME)
+  } catch {
+    return
+  }
+}
+
 export const wipeAccountStorage = (): void => {
+  deleteLibraryDatabase()
   for (const kind of ["localStorage", "sessionStorage"] as const) {
     try {
       const storage = openStorage(kind)

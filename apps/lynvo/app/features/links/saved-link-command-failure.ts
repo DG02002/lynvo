@@ -6,11 +6,6 @@ export type SavedLinkCommandFailure =
       readonly usedBytes: number
       readonly limitBytes: number
     }
-  | {
-      readonly kind: "link-too-large"
-      readonly sizeBytes: number
-      readonly limitBytes: number
-    }
   | { readonly kind: "session-changed" }
   | { readonly kind: "validation"; readonly message: string }
   | { readonly kind: "temporarily-unavailable"; readonly reference: string }

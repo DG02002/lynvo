@@ -185,7 +185,9 @@ export const confirmSelection = async (
       return
     }
     if (result.kind === "updated") {
-      libraryActions.updateLinks(result.itemUrl, result.links, {
+      libraryActions.change(result.itemUrl, {
+        kind: "replaceExtraction",
+        extractedLinks: result.links,
         selectionFinalized: result.selectionFinalized,
       })
     }

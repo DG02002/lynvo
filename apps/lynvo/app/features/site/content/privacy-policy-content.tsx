@@ -296,8 +296,7 @@ export const PrivacyPolicyContent = () => (
         Saved links use a 30-day retention window by default. You can change the
         window to 7, 15, or 30 days in Settings. Lynvo checks daily for saved
         links older than the selected window and deletes them. An account can
-        contain up to 1,000 saved links within 3 MB of account-record storage;
-        each saved link can use up to 256 KB.
+        hold any number of saved links within 3 MB of account-record storage.
       </p>
       <p>
         When TMDB artwork is enabled, Lynvo resolves artwork on demand for the

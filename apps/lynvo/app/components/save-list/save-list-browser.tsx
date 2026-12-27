@@ -4,6 +4,7 @@ import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { NewBadge } from "~/components/save-list/new-badge"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
+import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
 import { toLinkViewModel } from "~/features/links/link-view-models"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
@@ -23,6 +24,7 @@ import {
   getItemExtractionState,
   isPendingExtractionState,
 } from "./extraction-status-utils"
+import { getFolderPreloadHandlers } from "./folder-preload"
 import { getSaveListItemAriaLabel } from "./item-aria-label"
 import {
   getSaveListItemFallbackIcon,
@@ -176,6 +178,7 @@ export const SaveListBrowser = ({
                     <button
                       type="button"
                       data-nav-key={item.url}
+                      {...getFolderPreloadHandlers(item, actions)}
                       disabled={isExtractionIncomplete}
                       aria-label={getSaveListItemAriaLabel({
                         itemTitle: getItemTitle(item),
@@ -245,9 +248,7 @@ export const SaveListBrowser = ({
                               }
                               size={directLink?.size}
                               itemCount={
-                                directLink
-                                  ? undefined
-                                  : view.extractedLinks.length
+                                directLink ? undefined : getLinkFileCount(item)
                               }
                             />
                             {directLink?.expiry !== undefined && (

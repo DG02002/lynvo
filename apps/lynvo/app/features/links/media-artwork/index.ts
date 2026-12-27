@@ -2,11 +2,8 @@ import "./media-artwork-types"
 
 export type { GalleryGroup } from "./media-artwork-types"
 export { getFolderCollectionMembers } from "~shared/folder-media-identity"
-export {
-  getGalleryGroups,
-  getGalleryItemLabel,
-  getSharedSeasonIdentity,
-} from "./gallery-grouping"
+export { getGalleryGroups } from "./gallery-grouping"
+export { getGalleryItemLabel, getSharedSeasonIdentity } from "../link-card"
 export {
   getCollectionArtworkRequest,
   getEpisodeListingLabels,

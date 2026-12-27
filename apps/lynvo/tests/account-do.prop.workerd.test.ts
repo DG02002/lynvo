@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test"
-import { env, exports } from "cloudflare:workers"
+import { env } from "cloudflare:workers"
 import {
   array,
   assert,
@@ -14,19 +14,14 @@ import {
 } from "fast-check"
 import { expect, it } from "vitest"
 import type { SavedLinkApiRecord } from "~shared/api-contracts"
-import {
-  LIBRARY_LIMIT_BYTES,
-  LIBRARY_LIMIT_LINKS,
-  LINK_LIMIT_BYTES,
-} from "~shared/constants"
+import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
 import type { ServerMessage, SyncOp } from "~shared/realtime-messages"
 
-import { createAccountTables, writeMeta } from "../workers/account-schema"
-import { AccountStore } from "../workers/account-store"
-import type { SyncDelta } from "../workers/account-store"
-import { Library } from "../workers/library"
 import type { LinkClaim } from "../workers/library"
-import { readLibraryUsage } from "../workers/library-storage"
+import {
+  measureLibraryUsage,
+  readLibraryUsage,
+} from "../workers/library-storage"
 import { deleteAccount, finishErasure } from "../workers/sessions"
 import {
   connect,
@@ -37,6 +32,7 @@ import {
   openRoom,
   saveBody,
 } from "./support/account"
+import { openLibrary } from "./support/library"
 
 const URLS = ["a", "b", "c"].map((name) => `https://files.example/${name}.mkv`)
 const urlIndex = nat({ max: URLS.length - 1 })
@@ -71,10 +67,8 @@ const replay = (messages: ReadonlyArray<ServerMessage>) => {
   const links = new Map<string, SavedLinkApiRecord>()
   let version = 0
   for (const message of messages) {
-    if (message.type === "session_hello" && message.sync.kind === "snapshot") {
+    if (message.type === "session_hello") {
       ;({ version } = message.sync)
-      links.clear()
-      applyOp(links, { kind: "links", upsert: message.sync.links, remove: [] })
     }
     if (message.type === "sync.delta") {
       expect(message.fromVersion).toBe(version)
@@ -169,33 +163,6 @@ it("brings every open tab to the server's state in any request order", async () 
   )
 })
 
-const openLibrary = async <Result>(
-  run: (context: {
-    library: Library
-    store: AccountStore
-    clock: { now: number }
-    deltas: Array<SyncDelta>
-  }) => Result
-) => {
-  const name = `library-${crypto.randomUUID()}`
-  const stub = exports.UserRealtimeRoom.getByName(name)
-  return await runInDurableObject(stub, async (_instance, state) => {
-    createAccountTables(state.storage.sql)
-    writeMeta(state.storage.sql, "user_id", name)
-    writeMeta(state.storage.sql, "data_version", 1)
-    const clock = { now: 1_800_000_000_000 }
-    const deltas: Array<SyncDelta> = []
-    const store = new AccountStore(
-      state.storage,
-      () => clock.now,
-      (delta) => deltas.push(delta)
-    )
-    const result = run({ library: new Library(store), store, clock, deltas })
-    await state.storage.deleteAll()
-    return result
-  })
-}
-
 const attempt = <Result>(run: () => Result): Result | undefined => {
   try {
     return run()
@@ -210,7 +177,7 @@ const libraryChange = oneof(
     arbitrary: record({
       kind: constant("save" as const),
       url: nat({ max: 24 }),
-      titleBytes: constantFrom(10, 100_000, 200_000, LINK_LIMIT_BYTES + 1),
+      titleBytes: constantFrom(10, 300_000, 900_000, LIBRARY_LIMIT_BYTES + 1),
       queued: constantFrom(true, false),
     }),
   },
@@ -326,16 +293,11 @@ it("keeps the library inside its limits and settles each claim at most once", as
             expect(
               after.bytes <= Math.max(LIBRARY_LIMIT_BYTES, before.bytes)
             ).toBe(true)
-            expect(after.links).toBeLessThanOrEqual(LIBRARY_LIMIT_LINKS)
+            expect(after).toEqual(measureLibraryUsage(store.sql))
             expect(store.readVersion()).toBe(
               versionBefore +
                 deltas.filter(({ version }) => version > versionBefore).length
             )
-          }
-          for (const link of library.list()) {
-            expect(
-              new TextEncoder().encode(link.title + link.metaJson).byteLength
-            ).toBeLessThanOrEqual(LINK_LIMIT_BYTES)
           }
         })
       }
@@ -344,29 +306,42 @@ it("keeps the library inside its limits and settles each claim at most once", as
   )
 })
 
-it("stops at 1,000 links but always lets the library shrink", async () => {
+it("limits a library only by its total size and always lets it shrink", async () => {
   await openLibrary(({ library, store }) => {
-    const save = (index: number) =>
+    const save = (index: number, titleLength: number) =>
       library.save({
-        operationId: `operation-${index}`,
+        operationId: `operation-${index}-${titleLength}`,
         url: `https://files.example/${index}`,
+        title: "x".repeat(titleLength),
         metaJson: EMPTY_META,
         queued: false,
       })
     store.sql.exec(
-      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 999)
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2999)
        INSERT INTO links (id, url, meta_json, created_at, updated_at, expires_at)
        SELECT 'link-' || i, 'https://files.example/' || i, ?, 1, 1, 9e15 FROM n`,
       EMPTY_META
     )
-    expect(() => save(1000)).toThrow("1001 of 1000")
-    expect(save(5).result.id).toBe("link-5")
-    library.remove("remove-1", ["link-7"])
-    expect(save(1000).result.id).not.toBe("")
+    expect(readLibraryUsage(store.sql)).toEqual(measureLibraryUsage(store.sql))
+    expect(readLibraryUsage(store.sql).links).toBe(3000)
+    const large = save(3000, 1_000_000).result.id
+    save(3002, 1_000_000)
+    expect(() => save(3001, 1_000_000)).toThrow("Library limit reached")
+    save(3003, LIBRARY_LIMIT_BYTES - readLibraryUsage(store.sql).bytes - 500)
+    expect(() => save(3001, 1000)).toThrow("Library limit reached")
+    library.applyOperation("open-1", large, {
+      kind: "markOpened",
+      linkUrl: `https://files.example/${"x".repeat(1000)}`,
+    })
+    expect(readLibraryUsage(store.sql).bytes).toBeGreaterThan(
+      LIBRARY_LIMIT_BYTES
+    )
+    library.remove("remove-1", [large])
+    expect(save(3001, 1_000_000).result.id).not.toBe("")
   })
 })
 
-it("sends a delta or a full copy that always rebuilds the current library", async () => {
+it("sends changes that rebuild the current library or asks for a full copy", async () => {
   await openLibrary(({ library, store, clock, deltas }) => {
     const views = new Map([[1, sorted(library.list())]])
     for (let index = 0; index < 260; index += 1) {
@@ -388,19 +363,16 @@ it("sends a delta or a full copy that always rebuilds the current library", asyn
     const current = sorted(library.list())
     const kinds = new Set<string>()
     for (const [version, view] of views) {
-      const sync = store.syncSince(version, library.list)
-      kinds.add(sync.kind)
+      const sync = store.syncSince(version)
       const links = new Map(view.map((link) => [link.id, link]))
-      if (sync.kind === "delta") {
-        for (const op of sync.ops) {
-          applyOp(links, op)
-        }
-      }
-      expect(
-        sync.kind === "snapshot" ? sorted(sync.links) : sorted(links.values())
-      ).toEqual(current)
+      const outcomes = (sync.kind === "delta" ? sync.ops : []).map((op) =>
+        applyOp(links, op)
+      )
+      const needsFullCopy = outcomes.includes("resync")
+      kinds.add(needsFullCopy ? "resync" : sync.kind)
+      expect(needsFullCopy ? current : sorted(links.values())).toEqual(current)
     }
-    expect(kinds).toEqual(new Set(["snapshot", "delta", "up_to_date"]))
+    expect(kinds).toEqual(new Set(["resync", "delta", "up_to_date"]))
     expect(deltas.at(-1)?.version).toBe(store.readVersion())
   })
 })

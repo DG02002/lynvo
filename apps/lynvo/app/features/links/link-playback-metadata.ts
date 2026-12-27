@@ -1,6 +1,5 @@
-import { mergeUnique } from "./link-tree-metadata"
 import { getMediaNodeTargetOrUndefined } from "./media-node-interaction"
-import type { ExtractedLink, LinkMetadata } from "./types"
+import type { ExtractedLink } from "./types"
 
 export const applyOpenedState = (
   links: Array<ExtractedLink>,
@@ -20,36 +19,6 @@ export const applyOpenedState = (
       children: applyOpenedState(link.children, openedUrls),
     }
   })
-
-export const withOpenedUrl = (
-  metadata: LinkMetadata,
-  linkUrl: string
-): LinkMetadata => {
-  return {
-    ...metadata,
-    playback: {
-      ...metadata.playback,
-      openedUrls: mergeUnique(metadata.playback.openedUrls, [linkUrl]),
-    },
-  }
-}
-
-export const withResolvedMirrors = (
-  metadata: LinkMetadata,
-  lazyItemUrl: string,
-  mirrors: Array<ExtractedLink>
-): LinkMetadata => {
-  return {
-    ...metadata,
-    playback: {
-      ...metadata.playback,
-      resolvedMirrors: {
-        ...metadata.playback.resolvedMirrors,
-        [lazyItemUrl]: mirrors,
-      },
-    },
-  }
-}
 
 export const isPlayableLinkFresh = (
   link: ExtractedLink,

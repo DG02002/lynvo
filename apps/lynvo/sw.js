@@ -10,7 +10,11 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       await cache.addAll(
-        PRECACHE.map((path) => new Request(path, { cache: "reload" }))
+        PRECACHE.map((path) =>
+          path.startsWith("/assets/")
+            ? path
+            : new Request(path, { cache: "reload" })
+        )
       )
     })()
   )
@@ -56,7 +60,7 @@ self.addEventListener("fetch", (event) => {
   const key =
     request.mode === "navigate"
       ? shellFor(url.pathname)
-      : PRECACHE.find((path) => path === url.pathname)
+      : PRECACHE.find((path) => path === url.pathname + url.search)
   if (key) {
     event.respondWith(respondFromCache(key, request))
   }

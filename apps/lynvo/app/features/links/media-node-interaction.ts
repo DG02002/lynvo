@@ -58,3 +58,15 @@ export const isMirrorResolvableMediaNode = (link: ExtractedLink) => {
   const state = getMediaNodeInteractionState(link)
   return state.kind === "resolvable" && state.resolutionKind === "mirrors"
 }
+
+export const getDirectLink = (
+  links: ReadonlyArray<ExtractedLink>
+): ExtractedLink | undefined => {
+  const [onlyLink] = links
+  return links.length === 1 &&
+    onlyLink &&
+    (!getMediaNodeInteractionState(onlyLink).isFolder ||
+      isMirrorResolvableMediaNode(onlyLink))
+    ? onlyLink
+    : undefined
+}

@@ -101,10 +101,10 @@ export const UsagePolicyContent = () => (
 
     <PolicySection title="5. Follow account and request limits">
       <p>
-        Each account can store up to 1,000 saved links within 3 MB of
-        account-record storage. A single saved link can use up to 256 KB. Lynvo
-        Plugin Server extraction requests, including Direct Media, share an
-        allowance of 30 requests per day and 200 requests per month.
+        Each account can store any number of saved links within 3 MB of
+        account-record storage. Lynvo Plugin Server extraction requests,
+        including Direct Media, share an allowance of 30 requests per day and
+        200 requests per month.
       </p>
       <p>
         Custom Plugin Servers report and enforce their own finite limits. Do not

@@ -4,15 +4,21 @@ import {
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import { SavedLinkListResponseSchema } from "~shared/api-contracts"
-import type {
-  SavedLinkListResponse,
-  DeleteSavedLinksByIdsResponse,
+import {
+  linkFilesResponseSchema,
+  SavedLinkListResponseSchema,
 } from "~shared/api-contracts"
+import type {
+  DeleteSavedLinksByIdsResponse,
+  LinkFiles,
+  SavedLinkListResponse,
+} from "~shared/api-contracts"
+import type { LinkOperation } from "~shared/link-operations"
 
 import { client, requestSameOrigin } from "~/lib/api/client"
 import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
+import { takeEarlyResponse } from "~/lib/early-responses"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
 
@@ -35,7 +41,6 @@ const failureBodySchema = struct({
     kind: text,
     message: optional(text),
     usedBytes: optional(numeric),
-    sizeBytes: optional(numeric),
     limitBytes: optional(numeric),
     reference: optional(text),
   }),
@@ -63,17 +68,6 @@ const toCommandError = async (
           failure: {
             kind: "storage-limit",
             usedBytes: failure.usedBytes,
-            limitBytes: failure.limitBytes,
-          },
-        })
-      }
-      break
-    case "link-too-large":
-      if (failure.sizeBytes !== undefined && failure.limitBytes !== undefined) {
-        return new SavedLinkCommandError({
-          failure: {
-            kind: "link-too-large",
-            sizeBytes: failure.sizeBytes,
             limitBytes: failure.limitBytes,
           },
         })
@@ -141,50 +135,17 @@ export interface CreateOrUpdateSavedLinkInput {
   readonly extractionState?: "queued"
 }
 
-export interface ApplyMetadataOperationInput {
+export interface ApplyLinkOperationInput {
   readonly operationId: string
   readonly id: string
-  readonly operation:
-    | {
-        readonly kind: "markOpened"
-        readonly linkUrl: string
-      }
-    | {
-        readonly kind: "cacheMirrors"
-        readonly lazyItemUrl: string
-        readonly mirrorsJson: string
-      }
-    | {
-        readonly kind: "removeExtractedLink"
-        readonly linkKey: string
-        readonly linkUrl: string
-      }
-    | {
-        readonly kind: "replaceExtraction"
-        readonly expectedExtractionJson: string
-        readonly extractedLinksJson: string
-        readonly debugLogEntryJson?: string
-        readonly selectionFinalized?: boolean
-      }
-    | {
-        readonly kind: "appendDebugLog"
-        readonly debugLogEntryJson: string
-      }
-    | {
-        readonly kind: "setArtwork"
-        readonly providerId: number
-        readonly title: string
-        readonly year?: number
-        readonly mediaKind?: "movie" | "tv"
-      }
+  readonly operation: LinkOperation
 }
-
-export type SavedLinkApiMetadataOperation =
-  ApplyMetadataOperationInput["operation"]
 
 export const linksDataApi = {
   listSavedLinks: async (): Promise<SavedLinkListResponse> => {
-    const httpResponse = await sendDataRequest("/api/data/links")
+    const httpResponse =
+      (await takeEarlyResponse("links")) ??
+      (await sendDataRequest("/api/data/links"))
     const body = SavedLinkListResponseSchema.parse(await httpResponse.json())
     return {
       links: body.links,
@@ -200,8 +161,15 @@ export const linksDataApi = {
       method: "POST",
       payload: input,
     }),
-  applyMetadataOperation: (
-    input: ApplyMetadataOperationInput
+  listFiles: async (
+    ids: ReadonlyArray<string>
+  ): Promise<ReadonlyArray<LinkFiles>> => {
+    const query = new URLSearchParams({ ids: ids.join(",") })
+    const body = await requestDataJson(`/api/data/links/files?${query}`)
+    return linkFilesResponseSchema.parse(body).files
+  },
+  applyOperation: (
+    input: ApplyLinkOperationInput
   ): Promise<SavedLinkMutationResponse> =>
     requestDataJson("/api/data/links/apply-metadata-operation", {
       method: "POST",

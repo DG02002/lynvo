@@ -5,7 +5,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
@@ -145,6 +145,10 @@ interface MediaListRowProps {
   readonly newBadge?: MediaListRowNewBadge
   readonly overlay?: ReactNode
   readonly onActivate: () => void
+  readonly preloadHandlers?: Pick<
+    ComponentProps<"button">,
+    "onPointerEnter" | "onFocus"
+  >
   readonly disabled?: boolean
   readonly isOpened?: boolean
   readonly wrapperClassName?: string
@@ -164,6 +168,7 @@ export const MediaListRow = ({
   newBadge,
   overlay,
   onActivate,
+  preloadHandlers,
   disabled = false,
   isOpened = false,
   wrapperClassName,
@@ -201,6 +206,7 @@ export const MediaListRow = ({
         buttonClassName
       )}
       onClick={onActivate}
+      {...preloadHandlers}
     />
     <div
       className={cn(

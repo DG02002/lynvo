@@ -27,12 +27,25 @@ const reporter: SavedLinkInteractionReporter = {
         openSelectionDialog(outcome.selection)
         break
       case "links-updated":
-        libraryActions.updateLinks(outcome.itemUrl, outcome.links, {
+        libraryActions.change(outcome.itemUrl, {
+          kind: "replaceExtraction",
+          extractedLinks: outcome.links,
           debugLogEntry: outcome.debugLogEntry,
         })
         break
+      case "folder-expanded":
+        libraryActions.change(outcome.itemUrl, {
+          kind: "attachFolder",
+          linkKey: outcome.linkKey,
+          linkUrl: outcome.linkUrl,
+          children: outcome.children,
+        })
+        break
       case "refresh-attempt":
-        libraryActions.appendDebugLog(outcome.itemUrl, outcome.debugLogEntry)
+        libraryActions.change(outcome.itemUrl, {
+          kind: "appendDebugLog",
+          debugLogEntry: outcome.debugLogEntry,
+        })
         break
       case "error":
         showErrorToast({
@@ -99,7 +112,11 @@ const resolveMirrors = (
     links: getLinks(),
   })
     .then((mirrors) => {
-      libraryActions.cacheResolvedMirrors(itemUrl, lazyItemUrl, mirrors)
+      libraryActions.change(itemUrl, {
+        kind: "cacheMirrors",
+        lazyItemUrl,
+        mirrors,
+      })
       return mirrors
     })
     .finally(() => pendingMirrors.delete(key))

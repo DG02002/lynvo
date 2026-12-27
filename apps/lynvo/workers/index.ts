@@ -11,6 +11,7 @@ import {
 import { exports } from "cloudflare:workers"
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono/tiny"
+import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
 
 import {
   clearedSessionCookies,
@@ -42,6 +43,7 @@ export { DevicePairingRoom } from "./device-pairing-do"
 export { UserRealtimeRoom } from "./user-account-do"
 
 const BODY_LIMIT_BYTES = 1024 * 1024
+const LINKS_PATH = "/api/data/links/"
 const RETRY_AFTER_SECONDS = 60
 const LAST_SEEN_INTERVAL_MS = 60 * 60 * 1000
 const PAIRING_ATTEMPTS = 5
@@ -87,7 +89,10 @@ const tooLarge = () =>
 
 const limitBody: MiddlewareHandler<AppEnvironment> = async (context, next) => {
   const { body, headers } = context.req.raw
-  if (Number(headers.get("Content-Length")) > BODY_LIMIT_BYTES) {
+  const limitBytes = context.req.path.startsWith(LINKS_PATH)
+    ? BODY_LIMIT_BYTES + LIBRARY_LIMIT_BYTES
+    : BODY_LIMIT_BYTES
+  if (Number(headers.get("Content-Length")) > limitBytes) {
     context.res = tooLarge()
     return
   }
@@ -101,7 +106,7 @@ const limitBody: MiddlewareHandler<AppEnvironment> = async (context, next) => {
     new TransformStream<Uint8Array, Uint8Array>({
       transform: (chunk, controller) => {
         receivedBytes += chunk.byteLength
-        if (receivedBytes > BODY_LIMIT_BYTES) {
+        if (receivedBytes > limitBytes) {
           isOverLimit = true
           controller.error(new Error("This request is too large."))
           return

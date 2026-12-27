@@ -1,17 +1,11 @@
-import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { LinkOperation } from "~shared/link-operations"
 
 import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
 import type {
   ExtractedLink,
-  LinkDebugLogEntry,
   LinkWriteResult,
   MetaData,
 } from "~/features/links/types"
-
-export interface UpdateLinksOptions {
-  debugLogEntry?: LinkDebugLogEntry
-  selectionFinalized?: boolean
-}
 
 export interface LinksActions {
   add: (
@@ -22,18 +16,5 @@ export interface LinksActions {
   enqueue: (url: string, sourceUrl?: string) => Promise<LinkWriteResult>
   remove: (url: string, id?: string, silent?: boolean) => Promise<void>
   removeMany: (items: ReadonlyArray<SavedLinkRemovalTarget>) => Promise<void>
-  updateLinks: (
-    url: string,
-    links: Array<ExtractedLink>,
-    options?: UpdateLinksOptions
-  ) => void
-  appendDebugLog: (url: string, debugLogEntry: LinkDebugLogEntry) => void
-  markOpened: (itemUrl: string, linkUrl: string) => void
-  cacheResolvedMirrors: (
-    itemUrl: string,
-    lazyItemUrl: string,
-    mirrors: Array<ExtractedLink>
-  ) => void
-  removeLink: (itemUrl: string, linkKey: string, linkUrl: string) => void
-  setArtwork: (itemUrl: string, identity: MediaArtworkIdentity) => void
+  change: (itemUrl: string, operation: LinkOperation) => void
 }

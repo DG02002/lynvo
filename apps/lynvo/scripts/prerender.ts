@@ -114,13 +114,26 @@ const writeOutput = async (file: string, content: string): Promise<void> => {
   await writeFile(target, content)
 }
 
-const main = async (): Promise<void> => {
-  const [app, manifest, routeFiles, template] = await Promise.all([
-    importPrerenderModule(),
-    readManifest(),
-    readRouteFiles(),
+const hashOf = (content: string): string =>
+  createHash("sha256").update(content).digest("hex").slice(0, 16)
+
+const readTemplate = async () => {
+  const [html, init] = await Promise.all([
     readFile(path.join(OUTPUT_DIRECTORY, "index.html"), "utf8"),
+    readFile(path.join(OUTPUT_DIRECTORY, "init.js"), "utf8"),
   ])
+  const initScript = `/init.js?v=${hashOf(init)}`
+  return { template: html.replace("/init.js", initScript), initScript }
+}
+
+const main = async (): Promise<void> => {
+  const [app, manifest, routeFiles, { template, initScript }] =
+    await Promise.all([
+      importPrerenderModule(),
+      readManifest(),
+      readRouteFiles(),
+      readTemplate(),
+    ])
   const fontFile = Object.values(manifest)
     .flatMap((chunk) => chunk.assets ?? [])
     .find((file) => CORE_FONT.test(file))
@@ -222,7 +235,7 @@ const main = async (): Promise<void> => {
   ].map(([, href]) => href)
   const precache = unique([
     ...precacheShells.map(({ shellPath }) => shellPath),
-    "/init.js",
+    initScript,
     `/${fontFile}`,
     ...entryStyles,
     ...precacheShells.flatMap(({ assets }) => [
@@ -233,10 +246,7 @@ const main = async (): Promise<void> => {
       (chunk) => `/${chunk.file}`
     ),
   ])
-  const buildId = createHash("sha256")
-    .update(precacheShells.map(({ html }) => html).join("\n"))
-    .digest("hex")
-    .slice(0, 16)
+  const buildId = hashOf(precacheShells.map(({ html }) => html).join("\n"))
   const workerTemplate = await readFile(
     path.join(APP_DIRECTORY, "sw.js"),
     "utf8"

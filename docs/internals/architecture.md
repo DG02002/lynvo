@@ -36,7 +36,24 @@ Redirects are in `apps/lynvo/public/_redirects`, and response headers are in
 
 The build targets current browsers. `apps/lynvo/public/init.js` runs before the
 app and loads the small set of missing browser features for old TV Bro
-versions, so other browsers download nothing for them.
+versions, so other browsers download nothing for them. For a signed-in visitor
+it also asks for the session and the Saved links straight away when the browser
+has no saved copy, so those answers arrive while the app is still loading.
+
+## Loading and caching
+
+- The browser keeps the library in IndexedDB. The Save page shows that copy at
+  once and then asks the server only for what changed.
+- The Saved-link list holds a small card for each link: its title, artwork and
+  file count. The files inside a link are loaded when it is opened, and ahead of
+  time when the pointer or focus reaches it.
+- Long lists draw only the part near the screen.
+- Settings data lives in
+  [`resource.ts`](../../apps/lynvo/app/lib/resource.ts). A page shows the last
+  data for the tab at once and refreshes it in the background. A change on
+  another device marks the matching data as outdated.
+- Header, settings and previous/next links load their page before the click,
+  unless the browser asks to save data.
 
 ## Account data
 
@@ -61,7 +78,14 @@ them.
    transaction. A repeated request returns the first result.
 3. The account's version number goes up by one.
 4. Every connected browser gets the change with the version it follows. A
-   browser that missed a version asks for a full copy.
+   browser that missed changes gets them when it connects, or loads a full copy
+   when they are too old or too large to send.
+
+A Saved link's card and its files are stored in separate tables in
+[`link-storage.ts`](../../apps/lynvo/workers/link-storage.ts), so opening one
+item writes one small row. The account has one limit for all of its links
+together, counted by database triggers in
+[`library-storage.ts`](../../apps/lynvo/workers/library-storage.ts).
 
 Saved links use server-assigned IDs. A URL is a value inside a Saved link, not
 its identity.

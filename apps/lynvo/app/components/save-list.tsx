@@ -1,7 +1,11 @@
 import { lazy, useEffect, useMemo } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
-import { SaveListImmersiveLoadingState } from "~/components/save-list/save-list-state"
+import { getItemTitle } from "~/components/save-list/save-list-browser-model"
+import {
+  SaveListFolderFailedState,
+  SaveListImmersiveLoadingState,
+} from "~/components/save-list/save-list-state"
 import {
   FinderBrowser,
   GalleryLibrary,
@@ -19,7 +23,7 @@ import {
   highlightLink,
   useLinkActions,
 } from "~/features/links/use-link-actions"
-import { useLinks } from "~/features/links/use-links"
+import { useLinkFiles, useLinks } from "~/features/links/use-links"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
 import { takeSavedLinkId } from "~/lib/shared-link"
@@ -54,6 +58,7 @@ export const SaveList = () => {
   const { links, isLoading } = useLinks()
   const { selectedItem, isFolderRoute, openSavedFolder, closeSavedFolder } =
     useSaveFolderRoute(links, isLoading)
+  const folderFiles = useLinkFiles(selectedItem)
   const {
     input,
     extractingItems,
@@ -91,7 +96,16 @@ export const SaveList = () => {
     () => new Set(links.map((link) => link.url)),
     [links]
   )
-  if (isImmersiveRoute && isLoading) {
+  if (selectedItem && folderFiles.status === "failed") {
+    return (
+      <SaveListFolderFailedState
+        title={getItemTitle(selectedItem)}
+        onNavigateBack={closeSavedFolder}
+        onRetry={folderFiles.retry}
+      />
+    )
+  }
+  if (isImmersiveRoute && (isLoading || folderFiles.status === "loading")) {
     return (
       <SaveListImmersiveLoadingState
         onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}

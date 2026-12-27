@@ -111,7 +111,6 @@ export const StorageSettingsSnapshotSchema = struct({
   averageLinkBytes: numeric,
   storageLimitBytes: numeric,
   storageWarningBytes: numeric,
-  linkLimitBytes: numeric,
   retentionDays: numeric,
   retentionDayOptions: list(numeric),
   defaultRetentionDays: numeric,

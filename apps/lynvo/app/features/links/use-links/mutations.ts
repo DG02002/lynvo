@@ -1,14 +1,11 @@
-import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { SAVED_LINK_BULK_DELETE_LIMIT } from "~shared/api-contracts"
+import type { LinkOperation } from "~shared/link-operations"
 
 import type { SavedLinkRemovalTarget } from "~/features/links/link-item-actions"
-import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
-import { withResolvedMirrors } from "~/features/links/link-playback-metadata"
-import { removeLinkFromTree } from "~/features/links/link-tree-metadata"
+import { applyLinkOperation } from "~/features/links/link-operations"
 import { linkMetadataSchema } from "~/features/links/storage-schemas"
 import type {
   ExtractedLink,
-  LinkDebugLogEntry,
   LinkMetadata,
   LinkWriteResult,
   LinkViewItem,
@@ -16,96 +13,38 @@ import type {
 } from "~/features/links/types"
 import { showErrorToast } from "~/lib/toast-notifications"
 
-import type { LinksActions, UpdateLinksOptions } from "./actions"
+import type { LinksActions } from "./actions"
 import { linksDataApi } from "./api"
-import type { SavedLinkApiMetadataOperation } from "./api"
 import {
   buildLinkViewItem,
   buildQueuedLinkViewItem,
   showSaveError,
 } from "./link-add"
-import {
-  createUpdatedItemFromMetadata,
-  createUpdatedItemWithDebugLog,
-  createUpdatedItemWithLinks,
-} from "./link-items"
-import { createOpenedLinkItem } from "./link-playback"
 import { isTemporaryLinkId } from "./links-store"
 import type { LinksStore } from "./links-store"
-
-interface LinkMetadataOperation {
-  readonly kind: SavedLinkApiMetadataOperation["kind"]
-  readonly linkUrl?: string
-  readonly providerId?: number
-  readonly title?: string
-  readonly year?: number
-  readonly mediaKind?: "movie" | "tv"
-  readonly lazyItemUrl?: string
-  readonly mirrors?: ReadonlyArray<ExtractedLink>
-  readonly linkKey?: string
-  readonly extractedLinks?: ReadonlyArray<ExtractedLink>
-  readonly debugLogEntry?: MetaData
-  readonly selectionFinalized?: boolean
-}
 
 const toJsonMetadata = (metadata: LinkMetadata): LinkMetadata =>
   linkMetadataSchema.parse(structuredClone(metadata))
 
-const toApiOperation = (
-  operation: LinkMetadataOperation,
-  expectedExtraction: ReadonlyArray<ExtractedLink> | undefined
-): SavedLinkApiMetadataOperation | undefined => {
+const applyToItem = (
+  item: LinkViewItem,
+  operation: LinkOperation
+): LinkViewItem => {
+  const metadata = applyLinkOperation(item.metadata, operation, Date.now())
   switch (operation.kind) {
-    case "markOpened": {
-      const { linkUrl } = operation
-      return linkUrl ? { kind: "markOpened", linkUrl } : undefined
-    }
-    case "setArtwork": {
-      const { providerId, title, year, mediaKind } = operation
-      return providerId !== undefined && title !== undefined
-        ? { kind: "setArtwork", providerId, title, year, mediaKind }
-        : undefined
-    }
-    case "cacheMirrors": {
-      const { lazyItemUrl, mirrors } = operation
-      return lazyItemUrl && mirrors
-        ? {
-            kind: "cacheMirrors",
-            lazyItemUrl,
-            mirrorsJson: JSON.stringify(mirrors),
-          }
-        : undefined
-    }
-    case "removeExtractedLink": {
-      const { linkKey, linkUrl } = operation
-      return linkKey && linkUrl
-        ? { kind: "removeExtractedLink", linkKey, linkUrl }
-        : undefined
-    }
-    case "replaceExtraction": {
-      const { extractedLinks, debugLogEntry, selectionFinalized } = operation
-      return extractedLinks && expectedExtraction
-        ? {
-            kind: "replaceExtraction",
-            expectedExtractionJson: JSON.stringify(expectedExtraction),
-            extractedLinksJson: JSON.stringify(extractedLinks),
-            debugLogEntryJson: debugLogEntry
-              ? JSON.stringify(debugLogEntry)
-              : undefined,
-            selectionFinalized: selectionFinalized === true,
-          }
-        : undefined
-    }
-    case "appendDebugLog": {
-      return operation.debugLogEntry
-        ? {
-            kind: "appendDebugLog",
-            debugLogEntryJson: JSON.stringify(operation.debugLogEntry),
-          }
-        : undefined
-    }
+    case "setArtwork":
+      return item
+    case "replaceExtraction":
+      return {
+        ...item,
+        metadata,
+        card: undefined,
+        isMissingFiles: false,
+        extractionStatus: { state: "complete" },
+      }
+    default:
+      return { ...item, metadata }
   }
-  return undefined
 }
 
 export interface LinksMutationTargets {
@@ -253,29 +192,18 @@ export const createLinksMutations = ({
     return await persistLink(targetUrl, item, sourceUrl)
   }
 
-  const runMetadataUpdate = async (
+  const change = async (
     itemUrl: string,
-    metadataOperation: LinkMetadataOperation,
-    updateVisibleItem: (item: LinkViewItem) => LinkViewItem
+    operation: LinkOperation
   ): Promise<void> => {
-    const item = store.find(itemUrl)
-    if (!item?.id || isTemporaryLinkId(item.id)) {
+    const id = store.find(itemUrl)?.id
+    if (!id || isTemporaryLinkId(id)) {
       return
     }
-    const { id } = item
-    const operation = toApiOperation(
-      metadataOperation,
-      metadataOperation.kind === "replaceExtraction"
-        ? item.metadata.extraction.extractedLinks
-        : undefined
-    )
-    if (!operation) {
-      return
-    }
-    const token = store.beginUpdate(id, updateVisibleItem)
+    const token = store.beginUpdate(id, (item) => applyToItem(item, operation))
     try {
       await runExclusive(async () => {
-        const result = await linksDataApi.applyMetadataOperation({
+        const result = await linksDataApi.applyOperation({
           operationId: crypto.randomUUID(),
           id,
           operation,
@@ -290,120 +218,11 @@ export const createLinksMutations = ({
     }
   }
 
-  const updateLinks = (
-    targetUrl: string,
-    links: Array<ExtractedLink>,
-    { debugLogEntry, selectionFinalized }: UpdateLinksOptions = {}
-  ): void => {
-    void runMetadataUpdate(
-      targetUrl,
-      {
-        kind: "replaceExtraction",
-        extractedLinks: links,
-        debugLogEntry,
-        selectionFinalized,
-      },
-      (item) =>
-        createUpdatedItemWithLinks({
-          item,
-          links,
-          debugLogEntry,
-          selectionFinalized,
-        })
-    )
-  }
-
-  const appendDebugLog = (
-    targetUrl: string,
-    debugLogEntry: LinkDebugLogEntry
-  ): void => {
-    void runMetadataUpdate(
-      targetUrl,
-      { kind: "appendDebugLog", debugLogEntry },
-      (item) => createUpdatedItemWithDebugLog(item, debugLogEntry)
-    )
-  }
-
-  const markLinkAsOpened = (itemUrl: string, linkUrl: string): void => {
-    void runMetadataUpdate(itemUrl, { kind: "markOpened", linkUrl }, (item) =>
-      createOpenedLinkItem(item, linkUrl)
-    )
-  }
-
-  const cacheResolvedMirrors = (
-    itemUrl: string,
-    lazyItemUrl: string,
-    mirrors: Array<ExtractedLink>
-  ): void => {
-    void runMetadataUpdate(
-      itemUrl,
-      { kind: "cacheMirrors", lazyItemUrl, mirrors },
-      (item) =>
-        createUpdatedItemFromMetadata(
-          item,
-          withResolvedMirrors(
-            getLinkViewItemMetadata(item),
-            lazyItemUrl,
-            mirrors
-          )
-        )
-    )
-  }
-
-  const setArtwork = (
-    itemUrl: string,
-    identity: MediaArtworkIdentity
-  ): void => {
-    const operation: LinkMetadataOperation = {
-      kind: "setArtwork",
-      providerId: identity.providerId,
-      title: identity.title,
-      year: identity.year,
-      mediaKind: identity.mediaKind,
-    }
-    void runMetadataUpdate(itemUrl, operation, (item) => item)
-  }
-
-  const removeLink = (
-    itemUrl: string,
-    linkKey: string,
-    linkUrl: string
-  ): void => {
-    void runMetadataUpdate(
-      itemUrl,
-      { kind: "removeExtractedLink", linkKey, linkUrl },
-      (item) => {
-        const metadata = getLinkViewItemMetadata(item)
-        return createUpdatedItemFromMetadata(item, {
-          ...metadata,
-          extraction: {
-            ...metadata.extraction,
-            extractedLinks: removeLinkFromTree(
-              metadata.extraction.extractedLinks,
-              linkKey
-            ),
-          },
-          playback: {
-            ...metadata.playback,
-            openedUrls: metadata.playback.openedUrls.filter(
-              (openedUrl) => openedUrl !== linkUrl
-            ),
-          },
-        })
-      }
-    )
-  }
-
   return {
     remove,
     removeMany,
     add: addLink,
     enqueue: enqueueLink,
-    updateLinks,
-    appendDebugLog,
-    markOpened: markLinkAsOpened,
-    cacheResolvedMirrors,
-    setArtwork,
-    removeLink,
+    change: (itemUrl, operation) => void change(itemUrl, operation),
   }
 }

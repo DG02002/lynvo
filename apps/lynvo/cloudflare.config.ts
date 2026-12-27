@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
         }),
         RL_MUTATION: bindings.rateLimit({
           namespace: "3002",
-          simple: { limit: isDev ? 10_000 : 60, period: 60 },
+          simple: { limit: isDev ? 100_000 : 60, period: 60 },
         }),
         RL_EXTRACT: bindings.rateLimit({
           namespace: "3003",
@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
         }),
         RL_ARTWORK: bindings.rateLimit({
           namespace: "3004",
-          simple: { limit: isDev ? 1000 : 30, period: 60 },
+          simple: { limit: isDev ? 1000 : 120, period: 60 },
         }),
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),

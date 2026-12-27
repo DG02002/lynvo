@@ -2,6 +2,7 @@ import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import {
   choices,
   flag,
+  list,
   literal,
   nonempty,
   numeric,
@@ -10,6 +11,9 @@ import {
   text,
   union,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+
+import { extractedLinkSchema } from "./extracted-link"
+import { linkDebugLogEntrySchema } from "./link-debug-log"
 
 const operations = {
   markOpened: struct({ kind: literal("markOpened"), linkUrl: nonempty }),
@@ -23,7 +27,13 @@ const operations = {
   cacheMirrors: struct({
     kind: literal("cacheMirrors"),
     lazyItemUrl: nonempty,
-    mirrorsJson: nonempty,
+    mirrors: list(extractedLinkSchema),
+  }),
+  attachFolder: struct({
+    kind: literal("attachFolder"),
+    linkKey: nonempty,
+    linkUrl: nonempty,
+    children: list(extractedLinkSchema),
   }),
   removeExtractedLink: struct({
     kind: literal("removeExtractedLink"),
@@ -32,31 +42,31 @@ const operations = {
   }),
   replaceExtraction: struct({
     kind: literal("replaceExtraction"),
-    expectedExtractionJson: nonempty,
-    extractedLinksJson: nonempty,
-    debugLogEntryJson: optional(nonempty),
+    extractedLinks: list(extractedLinkSchema),
+    debugLogEntry: optional(linkDebugLogEntrySchema),
     selectionFinalized: optional(flag),
   }),
   appendDebugLog: struct({
     kind: literal("appendDebugLog"),
-    debugLogEntryJson: nonempty,
+    debugLogEntry: linkDebugLogEntrySchema,
   }),
 }
 
-export type SavedLinkMetadataOperation =
+export type LinkOperation =
   | typeof operations.markOpened.Type
   | typeof operations.setArtwork.Type
   | typeof operations.cacheMirrors.Type
+  | typeof operations.attachFolder.Type
   | typeof operations.removeExtractedLink.Type
   | typeof operations.replaceExtraction.Type
   | typeof operations.appendDebugLog.Type
 
-export const savedLinkMetadataOperationSchema: Decoder<SavedLinkMetadataOperation> =
-  union([
-    operations.markOpened,
-    operations.setArtwork,
-    operations.cacheMirrors,
-    operations.removeExtractedLink,
-    operations.replaceExtraction,
-    operations.appendDebugLog,
-  ])
+export const linkOperationSchema: Decoder<LinkOperation> = union([
+  operations.markOpened,
+  operations.setArtwork,
+  operations.cacheMirrors,
+  operations.attachFolder,
+  operations.removeExtractedLink,
+  operations.replaceExtraction,
+  operations.appendDebugLog,
+])

@@ -2,9 +2,9 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 
 import type { SavedLinkCommandFailure } from "~/features/links/saved-link-command-failure"
 
-import { LINK_LIMIT_BYTES } from "../shared/constants"
+import { LIBRARY_LIMIT_BYTES } from "../shared/constants"
 import type { LibraryLimitError } from "./library-storage"
-import { isLibraryLimitError, isLinkTooLargeError } from "./library-storage"
+import { isLibraryLimitError } from "./library-storage"
 
 type FailureTag =
   | "BackendError"
@@ -83,22 +83,17 @@ export const linkFailure = (
 export const LINK_MISSING_MESSAGE = "Link not found or no longer available"
 
 const limitFailure = (error: LibraryLimitError): RequestError =>
-  error.kind === "links"
-    ? linkFailure(
-        422,
-        `Your library holds ${error.limit} links. Remove some links and try again.`
-      )
-    : new RequestError({
-        status: 422,
-        message: error.message,
-        body: {
-          failure: {
-            kind: "storage-limit",
-            usedBytes: error.used,
-            limitBytes: error.limit,
-          } satisfies SavedLinkCommandFailure,
-        },
-      })
+  new RequestError({
+    status: 422,
+    message: error.message,
+    body: {
+      failure: {
+        kind: "storage-limit",
+        usedBytes: error.used,
+        limitBytes: LIBRARY_LIMIT_BYTES,
+      } satisfies SavedLinkCommandFailure,
+    },
+  })
 
 const toRequestError = (error: unknown): RequestError => {
   if (isRequestError(error)) {
@@ -106,19 +101,6 @@ const toRequestError = (error: unknown): RequestError => {
   }
   if (isLibraryLimitError(error)) {
     return limitFailure(error)
-  }
-  if (isLinkTooLargeError(error)) {
-    return new RequestError({
-      status: 422,
-      message: error.message,
-      body: {
-        failure: {
-          kind: "link-too-large",
-          sizeBytes: error.sizeBytes,
-          limitBytes: LINK_LIMIT_BYTES,
-        } satisfies SavedLinkCommandFailure,
-      },
-    })
   }
   return failure(
     "BackendError",

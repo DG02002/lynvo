@@ -28,3 +28,8 @@ export const getLinkViewItemFlatMeta = (item: LinkViewItem): MetaData =>
 
 export const getLinkViewItemExtractedLinks = (item: LinkViewItem) =>
   getLinkViewItemMetadata(item).extraction.extractedLinks
+
+export const getLinkFileCount = (item: LinkViewItem): number =>
+  item.isMissingFiles
+    ? (item.card?.fileCount ?? 0)
+    : getLinkViewItemExtractedLinks(item).length

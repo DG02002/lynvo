@@ -16,8 +16,6 @@ const presentSavedLinkCommandFailure = (
   switch (failure.kind) {
     case "storage-limit":
       return "Account storage is full. Remove a saved link, then try again."
-    case "link-too-large":
-      return "This saved link is too large. Remove some extracted items, then try again."
     case "session-expired":
     case "transient":
     case "rate-limited":

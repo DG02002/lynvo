@@ -11,12 +11,10 @@ import {
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { extractedLinkSchema } from "~shared/extracted-link"
 import { parseRetryAfterMs } from "~shared/retry"
 
-import {
-  extractedLinkSchema,
-  metadataSchema,
-} from "~/features/links/storage-schemas"
+import { metadataSchema } from "~/features/links/storage-schemas"
 import type { MetaData } from "~/features/links/types"
 import { ApiClientError, requestJson } from "~/lib/api/client"
 

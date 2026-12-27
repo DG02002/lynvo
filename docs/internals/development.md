@@ -177,13 +177,15 @@ an earlier size, so you can switch between them:
 pnpm dev:seed --size full
 ```
 
-| Size    | Saved links | Use it to test                                     |
-| ------- | ----------: | -------------------------------------------------- |
-| `empty` |           0 | The empty library                                  |
-| `small` |           3 | A new account                                      |
-| `docs`  |          45 | The default, and the scenario in the docs pictures |
-| `large` |         250 | A busy account, a 400-episode season, deep folders |
-| `full`  |       1,000 | The library limits for links and storage           |
+| Size     |  Saved links | Use it to test                                         |
+| -------- | -----------: | ------------------------------------------------------ |
+| `empty`  |            0 | The empty library                                      |
+| `small`  |            3 | A new account                                          |
+| `docs`   |           45 | The default, and the scenario in the docs pictures     |
+| `large`  |          250 | A busy account, a long season, deep folders            |
+| `full`   |  about 4,500 | A realistic library that fills the 3 MB of storage     |
+| `most`   | about 11,800 | The most links that fit, each as small as possible     |
+| `widest` |            1 | The biggest single folder that fits, with 15,263 files |
 
 `apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
 

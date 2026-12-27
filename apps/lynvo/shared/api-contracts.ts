@@ -1,14 +1,21 @@
 import {
   choices,
   flag,
+  integer,
   list,
   nonempty,
   nullable,
   numeric,
   optional,
+  record,
   struct,
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+
+import { extractedLinkSchema } from "./extracted-link"
+import type { GalleryIdentity } from "./folder-media-identity"
 
 const savedArtworkSchema = struct({
   providerId: optional(numeric),
@@ -23,6 +30,38 @@ const savedArtworkSchema = struct({
 
 export type SavedArtwork = typeof savedArtworkSchema.Type
 
+const galleryIdentitySchema: Decoder<GalleryIdentity> = struct({
+  mediaKind: choices(["movie", "tv"]),
+  normalizedTitle: text,
+  requestTitle: text,
+  displayTitle: text,
+  requireExactTitleMatch: optional(flag),
+  year: optional(numeric),
+  seasonNumber: optional(numeric),
+})
+
+const linkCardSchema = struct({
+  fileCount: integer,
+  identity: optional(galleryIdentitySchema),
+  collection: optional(MediaArtworkRequestSchema),
+})
+
+export type LinkCard = typeof linkCardSchema.Type
+
+export const linkFilesSchema = struct({
+  id: nonempty,
+  version: integer,
+  extractedLinks: list(extractedLinkSchema),
+  openedUrls: list(text),
+  resolvedMirrors: record(list(extractedLinkSchema)),
+})
+
+export type LinkFiles = typeof linkFilesSchema.Type
+
+export const linkFilesResponseSchema = struct({ files: list(linkFilesSchema) })
+
+export const LINK_FILES_REQUEST_LIMIT = 24
+
 export const SavedLinkApiRecordSchema = struct({
   id: text,
   url: text,
@@ -35,6 +74,8 @@ export const SavedLinkApiRecordSchema = struct({
   ),
   extractionError: optional(nullable(text)),
   artwork: optional(savedArtworkSchema),
+  card: optional(linkCardSchema),
+  filesVersion: optional(integer),
 })
 
 export const SavedLinkListResponseSchema = struct({

@@ -29,5 +29,6 @@ export interface LinkItemActions {
   ) => Promise<Array<ExtractedLink> | null>
   prefetchMirror?: (itemUrl: string, lazyItemUrl: string) => void
   chooseLinks?: (item: LinkViewItem) => void
+  preloadFolder?: (item: LinkViewItem) => void
   setArtwork?: (itemUrl: string, identity: MediaArtworkIdentity) => void
 }

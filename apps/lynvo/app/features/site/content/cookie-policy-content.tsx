@@ -45,7 +45,7 @@ const browserStorageRows = [
   },
   {
     source: "Lynvo",
-    name: "lynvo-links-snapshot:v1",
+    name: "lynvo-library and lynvo-library-saved",
     duration: "Until you sign out or clear it",
     purpose: "Showing your saved links before the server answers",
     domain: "Lynvo origin",
@@ -83,6 +83,13 @@ const browserStorageRows = [
     name: "lynvo:pending-share",
     duration: "Until you sign in or close the tab",
     purpose: "Keeping a shared link while you sign in",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo-data",
+    duration: "Until you sign out or close the tab",
+    purpose: "Showing your settings pages without waiting for the server",
     domain: "Lynvo origin",
   },
   {
