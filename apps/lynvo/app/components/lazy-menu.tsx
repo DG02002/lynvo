@@ -1,5 +1,8 @@
-import { Suspense, useState } from "react"
+import { useState } from "react"
 import type { ReactElement, ReactNode } from "react"
+
+import { LazyWhen } from "./lazy-when"
+import type { LazyPart } from "./lazy-when"
 
 interface LazyMenuTriggerProps {
   readonly "aria-haspopup": "menu"
@@ -12,7 +15,7 @@ interface LazyMenuTriggerProps {
 interface LazyMenuProps {
   readonly isOpen?: boolean
   readonly onOpen?: () => void
-  readonly preload: () => Promise<object>
+  readonly part: LazyPart
   readonly renderTrigger: (props: LazyMenuTriggerProps) => ReactElement
   readonly children: ReactNode
 }
@@ -20,12 +23,12 @@ interface LazyMenuProps {
 export const LazyMenu = ({
   isOpen = false,
   onOpen,
-  preload,
+  part,
   renderTrigger,
   children,
 }: LazyMenuProps) => {
   const [isActivated, setIsActivated] = useState(false)
-  const startLoading = () => void preload().catch(() => undefined)
+  const startLoading = () => void part.preload?.()
   const trigger = renderTrigger({
     "aria-haspopup": "menu",
     "aria-expanded": false,
@@ -36,9 +39,9 @@ export const LazyMenu = ({
       onOpen?.()
     },
   })
-  return isActivated || isOpen ? (
-    <Suspense fallback={trigger}>{children}</Suspense>
-  ) : (
-    trigger
+  return (
+    <LazyWhen part={part} isNeeded={isActivated || isOpen} fallback={trigger}>
+      {children}
+    </LazyWhen>
   )
 }

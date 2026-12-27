@@ -378,12 +378,20 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   }
 }
 
-::view-transition-old(root) {
-  animation: var(--duration-enter) ease-in both page-fade-out;
+::view-transition-group(*) {
+  animation-duration: var(--duration-enter);
 }
 
-::view-transition-new(root) {
+::view-transition-old(*) {
+  animation: none;
+}
+
+::view-transition-new(*) {
   animation: var(--duration-enter) ease-out both page-fade;
+}
+
+::view-transition-old(*):only-child {
+  animation: var(--duration-enter) ease-out both page-fade-out;
 }
 
 [data-site-header] {
@@ -392,19 +400,6 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
 
 [data-site-footer] {
   view-transition-name: site-footer;
-}
-
-::view-transition-old(site-header),
-::view-transition-new(site-header) {
-  animation: none;
-}
-
-::view-transition-old(site-footer) {
-  animation: var(--duration-enter) ease-in both page-fade-out;
-}
-
-::view-transition-new(site-footer) {
-  animation: var(--duration-enter) ease-out both page-fade;
 }
 
 @layer base {

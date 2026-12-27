@@ -1,10 +1,11 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 
-const loadDropdown = () => import("./resolvable-link-dropdown")
-const ResolvableLinkDropdown = lazy(loadDropdown)
+const ResolvableLinkDropdown = lazyRouteComponent(
+  () => import("./resolvable-link-dropdown")
+)
 
 export interface ResolvableLinkMenuProps {
   readonly itemLabel: string
@@ -15,7 +16,7 @@ export interface ResolvableLinkMenuProps {
 
 export const ResolvableLinkMenu = (props: ResolvableLinkMenuProps) => (
   <LazyMenu
-    preload={loadDropdown}
+    part={ResolvableLinkDropdown}
     renderTrigger={(triggerProps) => (
       <RowMenuTrigger {...triggerProps} itemLabel={props.itemLabel} />
     )}

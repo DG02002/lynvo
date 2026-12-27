@@ -1,4 +1,4 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import type { DocumentationFrontmatter } from "./docs-frontmatter"
 import { assertDocumentationPageIcons } from "./docs-navigation-icons"
@@ -86,8 +86,7 @@ for (const [path, loadContent] of Object.entries(contentModules)) {
     title: frontmatter.title,
     description: frontmatter.description,
     contentType: frontmatter.contentType,
-    Content: lazy(loadContent),
-    loadContent,
+    Content: lazyRouteComponent(loadContent),
   }
 
   state.pagesBySlug.set(slug, page)

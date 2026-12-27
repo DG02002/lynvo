@@ -1,6 +1,7 @@
 import { ArrowRight02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import React, { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import React from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { Spinner } from "~/components/spinner"
@@ -22,10 +23,9 @@ import { cn } from "~/lib/utils"
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
 import { useClipboardUrl } from "./use-clipboard-url"
 
-const ClipboardPermissionDialog = lazy(() =>
-  import("./clipboard-permission-dialog").then((module) => ({
-    default: module.ClipboardPermissionDialog,
-  }))
+const ClipboardPermissionDialog = lazyRouteComponent(
+  () => import("./clipboard-permission-dialog"),
+  "ClipboardPermissionDialog"
 )
 
 const errorTitles = {
@@ -211,7 +211,10 @@ export function LinkInputSection({
         </InputGroupAddon>
       </InputGroup>
 
-      <LazyWhen isNeeded={isClipboardDialogOpen}>
+      <LazyWhen
+        part={ClipboardPermissionDialog}
+        isNeeded={isClipboardDialogOpen}
+      >
         <ClipboardPermissionDialog
           open={isClipboardDialogOpen}
           onOpenChange={setIsClipboardDialogOpen}

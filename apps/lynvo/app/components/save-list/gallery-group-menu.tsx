@@ -1,12 +1,13 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 
 import { GalleryGroupMenuTrigger } from "./gallery-group-menu-trigger"
 import type { GalleryGroupMenuProps } from "./gallery-group-menu-trigger"
 
-const loadDropdown = () => import("./gallery-group-dropdown")
-const GalleryGroupDropdown = lazy(loadDropdown)
+const GalleryGroupDropdown = lazyRouteComponent(
+  () => import("./gallery-group-dropdown")
+)
 
 export const GalleryGroupMenu = (props: GalleryGroupMenuProps) => {
   const { group, triggerLook, menuOpen, onMenuOpenChange } = props
@@ -14,7 +15,7 @@ export const GalleryGroupMenu = (props: GalleryGroupMenuProps) => {
     <LazyMenu
       isOpen={menuOpen}
       onOpen={() => onMenuOpenChange?.(true)}
-      preload={loadDropdown}
+      part={GalleryGroupDropdown}
       renderTrigger={(triggerProps) => (
         <GalleryGroupMenuTrigger
           {...triggerProps}

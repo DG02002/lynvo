@@ -1,9 +1,9 @@
-import { Outlet } from "@tanstack/react-router"
-import { lazy, Suspense } from "react"
+import { Outlet, lazyRouteComponent } from "@tanstack/react-router"
 
 import { Footer } from "~/components/footer"
 import { Header } from "~/components/header"
 import { HeaderAccountControls } from "~/components/header/account-controls"
+import { LazyWhen } from "~/components/lazy-when"
 import { NavigationProgress } from "~/components/navigation-progress"
 import { ToasterHost } from "~/components/toaster-host"
 import { useAppLocation } from "~/lib/navigation"
@@ -12,18 +12,17 @@ import { useRemotePlay } from "~/lib/remote-play"
 
 import { PlaybackDialogs } from "./playback-dialogs"
 
-const ReceiverOverlay = lazy(() =>
-  import("~/components/receiver-overlay").then((module) => ({
-    default: module.ReceiverOverlay,
-  }))
+const ReceiverOverlay = lazyRouteComponent(
+  () => import("~/components/receiver-overlay"),
+  "ReceiverOverlay"
 )
 
 const RemotePlayReceiver = () => {
   const { controllers } = useRemotePlay()
   return controllers.length > 0 ? (
-    <Suspense>
+    <LazyWhen part={ReceiverOverlay} isNeeded>
       <ReceiverOverlay />
-    </Suspense>
+    </LazyWhen>
   ) : null
 }
 

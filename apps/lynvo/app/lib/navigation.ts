@@ -2,8 +2,10 @@ import {
   useLocation as useRouterLocation,
   useRouter,
 } from "@tanstack/react-router"
-import type { RouterHistory } from "@tanstack/react-router"
+import type { ParsedLocation, RegisteredRouter } from "@tanstack/react-router"
 import { useCallback, useMemo } from "react"
+
+import { createExternalStore, useExternalStore } from "./external-store"
 
 export type NavigationType = "push" | "replace" | "pop"
 
@@ -23,8 +25,14 @@ export interface NavigateOptions {
 
 let navigationType: NavigationType = "pop"
 
-export const trackNavigationType = (history: RouterHistory): void => {
-  history.subscribe(({ action }) => {
+const shownLocationStore = createExternalStore<ParsedLocation | null>(null)
+
+export const trackNavigation = (router: RegisteredRouter): void => {
+  shownLocationStore.set(router.stores.location.get())
+  router.subscribe("onLoad", ({ toLocation }) =>
+    shownLocationStore.set(toLocation)
+  )
+  router.history.subscribe(({ action }) => {
     if (action.type === "PUSH") {
       navigationType = "push"
     } else if (action.type === "REPLACE") {
@@ -38,7 +46,9 @@ export const trackNavigationType = (history: RouterHistory): void => {
 export const getNavigationType = (): NavigationType => navigationType
 
 export const useAppLocation = (): AppLocation => {
-  const { pathname, searchStr, hash, state } = useRouterLocation()
+  const startLocation = useRouterLocation()
+  const shownLocation = useExternalStore(shownLocationStore)
+  const { pathname, searchStr, hash, state } = shownLocation ?? startLocation
   return useMemo(
     () => ({
       pathname,

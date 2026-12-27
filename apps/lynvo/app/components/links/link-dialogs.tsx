@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
+import { LazyWhen } from "~/components/lazy-when"
 import type {
   LinkItemActions,
   SavedLinkRemovalTarget,
@@ -7,20 +8,17 @@ import type {
 import type { LinkViewItem } from "~/features/links/types"
 import { createExternalStore, useExternalStore } from "~/lib/external-store"
 
-const RemoveLinkAlertDialog = lazy(() =>
-  import("./remove-link-alert-dialog").then((module) => ({
-    default: module.RemoveLinkAlertDialog,
-  }))
+const RemoveLinkAlertDialog = lazyRouteComponent(
+  () => import("./remove-link-alert-dialog"),
+  "RemoveLinkAlertDialog"
 )
-const ReportIssueDialog = lazy(() =>
-  import("./report-issue-dialog").then((module) => ({
-    default: module.ReportIssueDialog,
-  }))
+const ReportIssueDialog = lazyRouteComponent(
+  () => import("./report-issue-dialog"),
+  "ReportIssueDialog"
 )
-const ChangeArtworkDialog = lazy(() =>
-  import("./change-artwork-dialog").then((module) => ({
-    default: module.ChangeArtworkDialog,
-  }))
+const ChangeArtworkDialog = lazyRouteComponent(
+  () => import("./change-artwork-dialog"),
+  "ChangeArtworkDialog"
 )
 
 type LinkDialog =
@@ -54,37 +52,43 @@ const setOpen = (isOpen: boolean): void =>
 
 export const LinkDialogs = () => {
   const { dialog, isOpen } = useExternalStore(dialogStore)
-  if (!dialog) {
-    return null
-  }
-  if (dialog.kind === "remove") {
-    return (
-      <Suspense fallback={null}>
-        <RemoveLinkAlertDialog
-          item={dialog.target}
-          open={isOpen}
-          onOpenChange={setOpen}
-          onRemove={dialog.onRemove}
-        />
-      </Suspense>
-    )
-  }
   return (
-    <Suspense fallback={null}>
-      {dialog.kind === "report" ? (
-        <ReportIssueDialog
-          item={dialog.item}
-          open={isOpen}
-          onOpenChange={setOpen}
-        />
-      ) : (
-        <ChangeArtworkDialog
-          item={dialog.item}
-          open={isOpen}
-          onOpenChange={setOpen}
-          setArtwork={dialog.setArtwork}
-        />
-      )}
-    </Suspense>
+    <>
+      <LazyWhen
+        part={RemoveLinkAlertDialog}
+        isNeeded={dialog?.kind === "remove"}
+      >
+        {dialog?.kind === "remove" && (
+          <RemoveLinkAlertDialog
+            item={dialog.target}
+            open={isOpen}
+            onOpenChange={setOpen}
+            onRemove={dialog.onRemove}
+          />
+        )}
+      </LazyWhen>
+      <LazyWhen part={ReportIssueDialog} isNeeded={dialog?.kind === "report"}>
+        {dialog?.kind === "report" && (
+          <ReportIssueDialog
+            item={dialog.item}
+            open={isOpen}
+            onOpenChange={setOpen}
+          />
+        )}
+      </LazyWhen>
+      <LazyWhen
+        part={ChangeArtworkDialog}
+        isNeeded={dialog?.kind === "artwork"}
+      >
+        {dialog?.kind === "artwork" && (
+          <ChangeArtworkDialog
+            item={dialog.item}
+            open={isOpen}
+            onOpenChange={setOpen}
+            setArtwork={dialog.setArtwork}
+          />
+        )}
+      </LazyWhen>
+    </>
   )
 }

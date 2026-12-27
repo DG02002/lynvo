@@ -19,7 +19,13 @@ export const createAppRouter = ({
     history,
     defaultPreload: "intent",
     defaultPreloadDelay: 0,
-    defaultViewTransition: hasViewTransitions,
+    defaultViewTransition: hasViewTransitions && {
+      types: ({ fromLocation, toLocation }) =>
+        fromLocation?.pathname === toLocation.pathname &&
+        fromLocation.searchStr === toLocation.searchStr
+          ? false
+          : [],
+    },
     parseSearch: parseSearchValues,
     stringifySearch: stringifySearchValues,
     scrollRestoration: hasScrollRestoration,

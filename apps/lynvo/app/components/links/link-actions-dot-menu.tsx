@@ -1,11 +1,12 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import type { PlayerDefinition } from "~/lib/player-utils"
 
-const loadDropdown = () => import("./link-actions-dropdown")
-const LinkActionsDropdown = lazy(loadDropdown)
+const LinkActionsDropdown = lazyRouteComponent(
+  () => import("./link-actions-dropdown")
+)
 
 interface LinkActionsRemoveRequest {
   readonly url: string
@@ -26,7 +27,7 @@ export interface LinkActionsDotMenuProps {
 
 export const LinkActionsDotMenu = (props: LinkActionsDotMenuProps) => (
   <LazyMenu
-    preload={loadDropdown}
+    part={LinkActionsDropdown}
     renderTrigger={(triggerProps) => (
       <RowMenuTrigger
         {...triggerProps}

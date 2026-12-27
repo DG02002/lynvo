@@ -1,12 +1,13 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 
 import { LinkItemMenuTrigger } from "./link-item-menu-trigger"
 import type { LinkItemMenuProps } from "./link-item-menu-trigger"
 
-const loadDropdown = () => import("./link-item-dropdown")
-const LinkItemDropdown = lazy(loadDropdown)
+const LinkItemDropdown = lazyRouteComponent(
+  () => import("./link-item-dropdown")
+)
 
 export const LinkItemMenu = (props: LinkItemMenuProps) => {
   const { item, isRefreshing, triggerLook, menuOpen, onMenuOpenChange } = props
@@ -14,7 +15,7 @@ export const LinkItemMenu = (props: LinkItemMenuProps) => {
     <LazyMenu
       isOpen={menuOpen}
       onOpen={() => onMenuOpenChange?.(true)}
-      preload={loadDropdown}
+      part={LinkItemDropdown}
       renderTrigger={(triggerProps) => (
         <LinkItemMenuTrigger
           {...triggerProps}

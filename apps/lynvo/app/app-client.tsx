@@ -9,7 +9,7 @@ import {
 } from "~/lib/client-profile"
 import { syncDevelopmentFreezeUsageCookie } from "~/lib/development-settings"
 import { keepEarlyLinkInput } from "~/lib/early-link-input"
-import { trackNavigationType } from "~/lib/navigation"
+import { trackNavigation } from "~/lib/navigation"
 import { isAppRoutePathname } from "~/lib/paths"
 import { getSessionUser } from "~/lib/session-store"
 import { applyTheme, followSystemTheme } from "~/lib/theme"
@@ -86,7 +86,7 @@ export const startApp = async (): Promise<void> => {
     router.ssr = { manifest: undefined }
   }
   await router.load()
-  trackNavigationType(router.history)
+  trackNavigation(router)
   if (canHydrate) {
     hydrateRoot(container, app)
     return

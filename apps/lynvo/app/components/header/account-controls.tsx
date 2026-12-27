@@ -1,4 +1,5 @@
-import { lazy, useState } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import { useState } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { signOut } from "~/lib/account-session"
@@ -6,10 +7,9 @@ import { useSessionUser } from "~/lib/session-store"
 
 import { UserNavActions } from "./user-nav-actions"
 
-const LogoutDialog = lazy(() =>
-  import("./logout-dialog").then((module) => ({
-    default: module.LogoutDialog,
-  }))
+const LogoutDialog = lazyRouteComponent(
+  () => import("./logout-dialog"),
+  "LogoutDialog"
 )
 
 export const HeaderAccountControls = ({
@@ -35,7 +35,7 @@ export const HeaderAccountControls = ({
         onRemotePlayOpenChange={setRemotePlayOpen}
         onLogoutDialogOpen={() => setLogoutDialogOpen(true)}
       />
-      <LazyWhen isNeeded={logoutDialogOpen}>
+      <LazyWhen part={LogoutDialog} isNeeded={logoutDialogOpen}>
         <LogoutDialog
           open={logoutDialogOpen}
           onOpenChange={setLogoutDialogOpen}

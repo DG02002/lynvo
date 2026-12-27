@@ -34,6 +34,7 @@ import {
 import type { FolderLevel } from "./save-list-browser-model"
 import {
   areFolderIdsEqual,
+  keepBrowserHistoryOffset,
   useFinderFolderHistory,
 } from "./use-finder-folder-history"
 import { useFinderScrollRestoration } from "./use-finder-scroll-restoration"
@@ -170,7 +171,6 @@ export const useFinderBrowserState = ({
     replace: boolean
   ) => {
     const currentLocation = locationRef.current
-    const state: unknown = currentLocation.state
     const nextSearch = createFolderPathSearch(
       currentLocation.search,
       nextFolderPath
@@ -183,7 +183,7 @@ export const useFinderBrowserState = ({
       {
         preventScrollReset: true,
         replace,
-        state: state && typeof state === "object" ? state : undefined,
+        state: keepBrowserHistoryOffset(currentLocation.state),
       }
     )
   }

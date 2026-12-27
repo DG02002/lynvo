@@ -1,4 +1,5 @@
-import { lazy, useEffect, useMemo } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import { useEffect, useMemo } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { getItemTitle } from "~/components/save-list/save-list-browser-model"
@@ -32,15 +33,13 @@ import { cn } from "~/lib/utils"
 
 import { SaveListSessionProvider } from "./save-list/save-list-session"
 
-const AddPluginDomainAlertDialog = lazy(() =>
-  import("~/components/links/add-plugin-domain-alert-dialog").then(
-    (module) => ({ default: module.AddPluginDomainAlertDialog })
-  )
+const AddPluginDomainAlertDialog = lazyRouteComponent(
+  () => import("~/components/links/add-plugin-domain-alert-dialog"),
+  "AddPluginDomainAlertDialog"
 )
-const LinkSelectionDialog = lazy(() =>
-  import("~/components/send-link/link-selection-dialog").then((module) => ({
-    default: module.LinkSelectionDialog,
-  }))
+const LinkSelectionDialog = lazyRouteComponent(
+  () => import("~/components/send-link/link-selection-dialog"),
+  "LinkSelectionDialog"
 )
 
 const useHighlightedSavedLink = () => {
@@ -170,7 +169,10 @@ export const SaveList = () => {
         </div>
       </SaveListSessionProvider>
 
-      <LazyWhen isNeeded={selectionDialog.state.open}>
+      <LazyWhen
+        part={LinkSelectionDialog}
+        isNeeded={selectionDialog.state.open}
+      >
         <LinkSelectionDialog
           open={selectionDialog.state.open}
           onOpenChange={selectionDialog.setOpen}
@@ -185,7 +187,10 @@ export const SaveList = () => {
           audioInfo={selectionDialog.display.audioInfo}
         />
       </LazyWhen>
-      <LazyWhen isNeeded={pluginDomainDialog.suggestion !== null}>
+      <LazyWhen
+        part={AddPluginDomainAlertDialog}
+        isNeeded={pluginDomainDialog.suggestion !== null}
+      >
         <AddPluginDomainAlertDialog
           suggestion={pluginDomainDialog.suggestion}
           isAdding={pluginDomainDialog.isAdding}

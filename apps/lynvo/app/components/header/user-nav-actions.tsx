@@ -1,6 +1,6 @@
 import { Bookmark01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { Link } from "~/components/app-link"
 import { LazyWhen } from "~/components/lazy-when"
@@ -10,10 +10,9 @@ import { cn } from "~/lib/utils"
 
 import { UserMenu } from "./user-menu"
 
-const RemotePlayDialog = lazy(() =>
-  import("~/components/remote-play/remote-play-dialog").then((module) => ({
-    default: module.RemotePlayDialog,
-  }))
+const RemotePlayDialog = lazyRouteComponent(
+  () => import("~/components/remote-play/remote-play-dialog"),
+  "RemotePlayDialog"
 )
 
 const SavedLibraryLink = () => (
@@ -50,7 +49,7 @@ export const UserNavActions = ({
     <>
       {showSaveAction && <SavedLibraryLink />}
 
-      <LazyWhen isNeeded={remotePlayOpen}>
+      <LazyWhen part={RemotePlayDialog} isNeeded={remotePlayOpen}>
         <RemotePlayDialog
           open={remotePlayOpen}
           onOpenChange={onRemotePlayOpenChange}

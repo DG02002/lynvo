@@ -1,3 +1,5 @@
+import type { Locator } from "playwright/test"
+
 import { E2E_ORIGIN } from "./environment.ts"
 import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
 
@@ -145,6 +147,60 @@ test("signing out clears this device", async ({ context, page, signIn }) => {
   expect(stored).not.toContain("e2e-sign-out")
   const cookies = await context.cookies()
   expect(cookies.map(({ name }) => name)).toEqual([])
+})
+
+test("menus and dialogs open right after the first click", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-instant")
+  await page.goto("/save", { waitUntil: "networkidle" })
+  const measureOpening = (control: Locator, opened: string): Promise<number> =>
+    control.evaluate(
+      (element, selector) =>
+        new Promise<number>((resolve) => {
+          const clickedAt = performance.now()
+          const check = () => {
+            if (document.querySelector(selector)) {
+              resolve(performance.now() - clickedAt)
+              return
+            }
+            requestAnimationFrame(check)
+          }
+          element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+          check()
+        }),
+      opened
+    )
+  const account = page.getByRole("button", { name: /e2e-instant/ })
+  expect(await measureOpening(account, "[role=menu]")).toBeLessThan(250)
+  const signOut = page.getByRole("menuitem", { name: "Sign out" })
+  expect(
+    await measureOpening(signOut, "[role=alertdialog], [role=dialog]")
+  ).toBeLessThan(250)
+})
+
+test("a page stays in place until its transition starts", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-instant")
+  await saveLink(page, "https://files.example.com/Quiet.Harbor.2019.mkv")
+  await page.goto("/save", { waitUntil: "networkidle" })
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = (update) => {
+      const cards = document.querySelectorAll("[data-testid=gallery-save-item]")
+      const { dataset } = document.documentElement
+      dataset.cardsBefore = `${dataset.cardsBefore ?? ""}${cards.length}`
+      return start(update)
+    }
+  })
+  await page
+    .getByRole("button", { name: /View Quiet.Harbor/ })
+    .click({ position: { x: 20, y: 20 } })
+  await expect(page.getByTestId("gallery-save-item")).toHaveCount(0)
+  await expect(page.locator("html")).toHaveAttribute("data-cards-before", "1")
 })
 
 test("a file that is missing once does not break the app", async ({

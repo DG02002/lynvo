@@ -1,5 +1,6 @@
+import type { AsyncRouteComponent } from "@tanstack/react-router"
 import type { MDXComponents } from "mdx/types.js"
-import type { ComponentType, LazyExoticComponent } from "react"
+import type { ComponentProps, ComponentType } from "react"
 
 import type { LynvoPlugin } from "~/features/site/settings/plugin-settings-data"
 
@@ -63,8 +64,9 @@ declare global {
     title: string
     description: string
     contentType: "Tutorial" | "How-to" | "Reference" | "Conceptual"
-    Content: LazyExoticComponent<DocumentationMdxModule["default"]>
-    loadContent: () => Promise<DocumentationMdxModule>
+    Content: AsyncRouteComponent<
+      ComponentProps<DocumentationMdxModule["default"]>
+    >
   }
 
   interface DocumentationHeading {

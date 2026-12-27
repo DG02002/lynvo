@@ -40,6 +40,14 @@ const getBrowserHistoryState = () => {
   return !state.ok ? undefined : state.success
 }
 
+export const keepBrowserHistoryOffset = (state: unknown): object => {
+  const offset = getBrowserHistoryState()?.[BROWSER_HISTORY_OFFSET_KEY]
+  return {
+    ...(typeof state === "object" && state),
+    ...(offset !== undefined && { [BROWSER_HISTORY_OFFSET_KEY]: offset }),
+  }
+}
+
 const syncBrowserHistoryOffset = () => {
   const state = getBrowserHistoryState()
   const { __TSR_index: idx, [BROWSER_HISTORY_OFFSET_KEY]: offset } = state ?? {}
@@ -50,7 +58,8 @@ const syncBrowserHistoryOffset = () => {
     return
   }
   try {
-    window.history.replaceState(
+    History.prototype.replaceState.call(
+      window.history,
       {
         ...window.history.state,
         [BROWSER_HISTORY_OFFSET_KEY]: window.history.length - idx - 1,

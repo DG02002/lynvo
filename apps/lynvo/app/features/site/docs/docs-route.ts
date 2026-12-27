@@ -1,5 +1,6 @@
 import { notFound, redirect } from "@tanstack/react-router"
 
+import { loadDocsHeaderParts } from "~/components/header/docs-header-parts"
 import { pageHead } from "~/lib/page-head"
 
 import type { DocsPageData } from "./docs-page-loader"
@@ -24,8 +25,11 @@ export const loadDocsRoute = async (
       replace: true,
     })
   }
-  const { loadDocsPage } = await import("./docs-page-loader")
-  const page = await loadDocsPage(section, slug)
+  const loadPage = async () => {
+    const { loadDocsPage } = await import("./docs-page-loader")
+    return loadDocsPage(section, slug)
+  }
+  const [page] = await Promise.all([loadPage(), loadDocsHeaderParts()])
   if (!page) {
     throw notFound()
   }

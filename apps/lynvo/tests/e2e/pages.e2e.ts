@@ -87,6 +87,41 @@ for (const { name, colorScheme, stored, isDark } of HERO_VARIANTS) {
   })
 }
 
+test("the home changelog line reaches the page edge and posts open at the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await page.goto("/", { waitUntil: "networkidle" })
+  const row = page.locator(".home-changelog-row")
+  const line = await row.locator("ol").boundingBox()
+  expect((line?.x ?? 0) + (line?.width ?? 0)).toBe(1920)
+
+  const post = row.getByRole("link").first()
+  const title = await post.locator("span").first().innerText()
+  await post.click()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test("switching documentation pages shows no loading state", async ({
+  page,
+}) => {
+  await page.goto("/docs/start-guide", { waitUntil: "networkidle" })
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector("[aria-label='Loading documentation']")) {
+        document.documentElement.dataset.sawLoading = "true"
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  const link = page.locator('main a[href^="/docs/"]:visible').last()
+  const heading = page.getByRole("heading", { level: 1 })
+  const title = await heading.innerText()
+  await link.click()
+  await expect(heading).not.toHaveText(title)
+  await expect(page.locator("html")).not.toHaveAttribute("data-saw-loading")
+})
+
 test("docs, share image, manifest and old addresses are served", async ({
   request,
 }) => {

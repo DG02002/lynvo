@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense } from "react"
+import { Component, Suspense } from "react"
 import type { ReactNode } from "react"
 
 import { LogoLink } from "~/components/logo"
@@ -8,19 +8,10 @@ import { useAppLocation } from "~/lib/navigation"
 import { isDeveloperDocsRoutePathname, isDocsRoutePathname } from "~/lib/paths"
 import { cn } from "~/lib/utils"
 
-const DocsSectionSwitcher = lazy(() =>
-  import("./header/docs-section-switcher").then((module) => ({
-    default: module.DocsSectionSwitcher,
-  }))
-)
-
-const DocsMobileNavigation = lazy(() =>
-  import("./header/docs-mobile-navigation-with-catalog").then(
-    ({ DocsMobileNavigationWithCatalog }) => ({
-      default: DocsMobileNavigationWithCatalog,
-    })
-  )
-)
+import {
+  DocsMobileNavigation,
+  DocsSectionSwitcher,
+} from "./header/docs-header-parts"
 
 const DocsMobileNavigationFallback = () => (
   <a

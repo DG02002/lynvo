@@ -1,17 +1,20 @@
-import { lazy } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { useExternalStore } from "~/lib/external-store"
 import { toasterWantedStore } from "~/lib/toaster"
 
-const AppToaster = lazy(() =>
-  import("~/components/app-toaster").then((module) => ({
-    default: module.AppToaster,
-  }))
+const AppToaster = lazyRouteComponent(
+  () => import("~/components/app-toaster"),
+  "AppToaster"
 )
 
 export const ToasterHost = () => (
-  <LazyWhen isNeeded={useExternalStore(toasterWantedStore)}>
+  <LazyWhen
+    part={AppToaster}
+    loadsWhenIdle={false}
+    isNeeded={useExternalStore(toasterWantedStore)}
+  >
     <AppToaster />
   </LazyWhen>
 )

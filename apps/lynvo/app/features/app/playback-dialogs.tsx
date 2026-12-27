@@ -1,14 +1,15 @@
-import { lazy, useEffect, useState } from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
 import { OPENED_CONFIRMATION_EVENT } from "~/lib/opened-confirmation-events"
 import { subscribeToPlayerLaunchErrors } from "~/lib/player-launch-events"
 import type { PlayerLaunchErrorDetail } from "~/lib/player-launch-events"
 
-const OpenedConfirmationDialog = lazy(
+const OpenedConfirmationDialog = lazyRouteComponent(
   () => import("~/components/opened-confirmation-dialog")
 )
-const PlayerLaunchErrorDialog = lazy(
+const PlayerLaunchErrorDialog = lazyRouteComponent(
   () => import("~/components/player-launch-error-dialog")
 )
 
@@ -43,13 +44,16 @@ export const PlaybackDialogs = () => {
   const failure = usePlayerLaunchError()
   return (
     <>
-      <LazyWhen isNeeded={opened.confirmation !== null}>
+      <LazyWhen
+        part={OpenedConfirmationDialog}
+        isNeeded={opened.confirmation !== null}
+      >
         <OpenedConfirmationDialog
           confirmation={opened.confirmation}
           onClose={opened.close}
         />
       </LazyWhen>
-      <LazyWhen isNeeded={failure.isOpen}>
+      <LazyWhen part={PlayerLaunchErrorDialog} isNeeded={failure.isOpen}>
         <PlayerLaunchErrorDialog
           error={failure.error}
           isOpen={failure.isOpen}

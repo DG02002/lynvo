@@ -30,7 +30,7 @@ export const loadDocsPage = async (
   }
   const [{ headings, lastModified }] = await Promise.all([
     loadDetails(),
-    page.loadContent(),
+    page.Content.preload?.(),
   ])
   return {
     slug,
