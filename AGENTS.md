@@ -325,9 +325,6 @@ Playable links to an external Android player.
   discard explicit in code, such as `catch { return }`.
 - When implementing async operations that may fail, make sure the error
   reaches the UI so the user gets meaningful feedback.
-- Do not write code comments. `lynvo/no-comments` rejects every comment except a
-  shebang line. Make the reason clear through names, types, and tests, and put
-  longer explanations in `docs/`.
 - Use full words in names (no abbreviations like `q` for `queue`).
 - A lying spinner, stale label, or dropped realtime update is a product bug.
 
