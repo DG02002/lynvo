@@ -10,7 +10,7 @@
   background: var(--background);
   content: "";
   opacity: 0;
-  transition: opacity 260ms var(--ease-out-strong) 380ms;
+  transition: opacity 240ms var(--ease-out-strong) 180ms;
 }
 
 [data-library-active="gallery"]::before {
