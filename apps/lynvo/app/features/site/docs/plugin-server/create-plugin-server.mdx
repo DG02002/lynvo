@@ -26,7 +26,7 @@ pnpm build
 
 `pnpm check` type-checks the project, `pnpm test` runs the contract tests, and `pnpm build` optimizes Plugin icons and bundles the Worker without deploying it. None of them require a live Cloudflare Worker.
 
-Set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars`, then run `pnpm dev` to start the local Worker. The generator installs dependencies for you; if you pass `--skip-install`, run `pnpm install` before the checks.
+Run `pnpm dev` to start the local Worker. It needs no API key on `localhost`; set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars` to test with one. The generator installs dependencies for you; if you pass `--skip-install`, run `pnpm install` before the checks.
 
 ## What the generator creates
 

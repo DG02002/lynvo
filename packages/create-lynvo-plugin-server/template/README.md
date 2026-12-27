@@ -9,17 +9,10 @@ link launching.
 
 ## Start locally
 
-Install dependencies and create a local secret file:
+Install dependencies, run the quality gates, and start the Worker:
 
 ```sh
 pnpm install
-cp .dev.vars.example .dev.vars
-```
-
-Set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars` to a local-only value, then
-run the quality gates:
-
-```sh
 pnpm check
 pnpm test
 pnpm build
@@ -29,6 +22,10 @@ pnpm dev
 Register `http://localhost:8787` when Lynvo runs on the same machine. Use the
 origin only, without `/manifest`. Lynvo permits local HTTP only for the exact
 `localhost` hostname.
+
+Leave the API key empty: a development Worker accepts requests to `localhost`
+without one. To test with a key, copy `.dev.vars.example` to `.dev.vars` and set
+`LYNVO_PLUGIN_SERVER_API_KEY`. Deployed Workers and tunnels always need the key.
 
 For a remote Lynvo instance, use a trusted HTTPS tunnel and configure its
 public origin explicitly. Keep the tunnel running while testing.

@@ -1,3 +1,5 @@
+import { readPluginServerAddress } from "~shared/plugin-server-address"
+
 const PLUGIN_SERVER_URL_MAX_LENGTH = 2048
 const PLUGIN_SERVER_API_KEY_MAX_LENGTH = 4096
 
@@ -6,35 +8,42 @@ export interface CustomPluginServerFormValues {
   apiKey: string
 }
 
-const isSecurePluginServerUrl = (value: string): boolean => {
-  const url = URL.canParse(value) ? new URL(value) : undefined
-  return url?.protocol === "https:" || url?.hostname === "localhost"
-}
-
-const findBaseUrlProblem = (baseUrl: string): string | undefined => {
-  if (baseUrl.length === 0) {
-    return "Base URL is required."
-  }
-  if (baseUrl.length > PLUGIN_SERVER_URL_MAX_LENGTH) {
-    return "Plugin server URL is too long."
-  }
-  return isSecurePluginServerUrl(baseUrl)
-    ? undefined
-    : "Plugin server base URL must use HTTPS."
-}
-
 export interface CustomPluginServerFieldErrors {
   readonly baseUrl?: string
   readonly apiKey?: string
 }
 
-export const validateCustomPluginServer = ({
+const readAddress = (baseUrl: string) =>
+  readPluginServerAddress(baseUrl, { allowLocal: import.meta.env.DEV })
+
+export const isApiKeyOptional = (baseUrl: string): boolean => {
+  const address = readAddress(baseUrl)
+  return address.ok && !address.requiresApiKey
+}
+
+const findBaseUrlProblem = (baseUrl: string): string | undefined => {
+  if (baseUrl.length > PLUGIN_SERVER_URL_MAX_LENGTH) {
+    return "Plugin Server URL is too long."
+  }
+  const address = readAddress(baseUrl)
+  return address.ok ? undefined : address.problem
+}
+
+const findApiKeyProblem = ({
   baseUrl,
   apiKey,
-}: CustomPluginServerFormValues): CustomPluginServerFieldErrors => ({
-  baseUrl: findBaseUrlProblem(baseUrl.trim()),
-  apiKey:
-    apiKey.length > PLUGIN_SERVER_API_KEY_MAX_LENGTH
-      ? "API key is too long."
-      : undefined,
+}: CustomPluginServerFormValues): string | undefined => {
+  if (apiKey.length > PLUGIN_SERVER_API_KEY_MAX_LENGTH) {
+    return "API key is too long."
+  }
+  return apiKey.trim() || isApiKeyOptional(baseUrl)
+    ? undefined
+    : "Enter the Plugin Server API key."
+}
+
+export const validateCustomPluginServer = (
+  values: CustomPluginServerFormValues
+): CustomPluginServerFieldErrors => ({
+  baseUrl: findBaseUrlProblem(values.baseUrl),
+  apiKey: findApiKeyProblem(values),
 })

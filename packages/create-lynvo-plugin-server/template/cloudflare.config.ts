@@ -12,6 +12,11 @@ export default defineConfig(({ mode }) => ({
     compatibilityFlags:
       mode === "development" ? [] : ["global_fetch_strictly_public"],
     assets: {},
-    env: { LYNVO_PLUGIN_SERVER_API_KEY: bindings.secret() },
+    env: {
+      ENVIRONMENT: bindings.text(
+        mode === "development" ? "development" : "production"
+      ),
+      LYNVO_PLUGIN_SERVER_API_KEY: bindings.secret(),
+    },
   },
 }))

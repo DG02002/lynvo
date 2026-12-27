@@ -63,12 +63,13 @@ export const pluginServer = (
   extract: (
     call: UpstreamCall,
     attempt: number
-  ) => object | Response | Promise<object | Response>
+  ) => object | Response | Promise<object | Response>,
+  serverOrigin = SERVER_ORIGIN
 ) => {
   const calls: Array<UpstreamCall> = []
   const answer = async (request: Request): Promise<Response> => {
     const { pathname, origin } = new URL(request.url)
-    if (origin !== SERVER_ORIGIN) {
+    if (origin !== serverOrigin) {
       return new Response(null, { status: 404 })
     }
     switch (pathname) {

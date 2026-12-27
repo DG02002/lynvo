@@ -11,6 +11,8 @@ import type {
 import type { CustomPluginServerFormValues } from "./plugin-settings-schemas"
 import { usePluginSettingsOperations } from "./use-plugin-settings-operations"
 
+const ADD_FAILURE =
+  "The Plugin Server couldn’t be added. Check its details and try again."
 const MANIFEST_FRESHNESS_MS = 15 * 60 * 1000
 
 interface StaleManifestRefreshInput {
@@ -64,19 +66,20 @@ export const usePluginServerSettings = ({
 
   const handleAddPluginServer = React.useCallback(
     async (value: CustomPluginServerFormValues) => {
+      let problem = ADD_FAILURE
       const didAdd = await run({
         key: `create:${value.baseUrl}`,
         operation: () => commands.createPluginServer(value),
         messages: {
           success: "Plugin server added",
-          failure:
-            "The Plugin Server couldn’t be added. Check its details and try again.",
+          failure: ADD_FAILURE,
         },
         target: "server",
+        onFailure: (message) => {
+          problem = message
+        },
       })
-      return didAdd
-        ? null
-        : "The Plugin Server couldn’t be added. Check its details and try again."
+      return didAdd ? null : problem
     },
     [commands, run]
   )

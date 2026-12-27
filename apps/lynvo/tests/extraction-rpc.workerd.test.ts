@@ -73,6 +73,26 @@ const openCustomAccount = async (
   return { ...account, calls: upstream.calls }
 }
 
+it("adds a local server without a key and opens links through it", async () => {
+  const origin = "http://localhost:8798"
+  const upstream = pluginServer(() => extracted([playable("one.mkv")]), origin)
+  vi.stubGlobal("fetch", upstream.fetchUpstream)
+  const account = await openAccount()
+  const refused = await account.send("/api/plugin-servers", {
+    baseUrl: SERVER_ORIGIN,
+    apiKey: "",
+  })
+  expect(refused.status).toBe(422)
+  const added = await account.send("/api/plugin-servers", {
+    baseUrl: "localhost:8798",
+    apiKey: "",
+  })
+  expect(await added.json()).toMatchObject({ success: true })
+  const id = await account.save("https://films.example/one")
+  await account.reaches(id, "complete")
+  expect(upstream.calls).toMatchObject([{ authorization: null }])
+})
+
 it("saves through the managed server and fills in links and artwork", async () => {
   const account = await openAccount()
   const url = "https://media.example/Heat.1995.1080p.mkv"

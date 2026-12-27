@@ -14,6 +14,7 @@ The shared route runtime owns authentication, request validation, usage, and pro
 ```ts
 import {
   createPluginServerRuntime,
+  isKeylessLocalRequest,
   ProtocolError,
   validUsageResponseFixture,
   validateBearerCredential,
@@ -23,6 +24,7 @@ const runtime = createPluginServerRuntime<Env>({
   manifest,
   auth: {
     validate: ({ request, env }) =>
+      isKeylessLocalRequest(request, env.ENVIRONMENT) ||
       validateBearerCredential(request, env.LYNVO_PLUGIN_SERVER_API_KEY),
   },
   usage: () => validUsageResponseFixture,

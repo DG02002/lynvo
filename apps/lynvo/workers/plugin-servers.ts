@@ -4,6 +4,7 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
 import { isLynvoPluginServerId } from "~shared/constants"
+import { readPluginServerAddress } from "~shared/plugin-server-address"
 import type { PluginServerUsage } from "~shared/usage-contracts"
 
 import type {
@@ -96,27 +97,20 @@ export const readManifest = (
   return manifest
 }
 
-const normalizeServerUrl = (value: string): string => {
-  const url = URL.parse(value.trim())
-  if (!url) {
+const checkAddress = (requestedUrl: string, apiKey: string): string => {
+  const address = readPluginServerAddress(requestedUrl, {
+    allowLocal: import.meta.env.DEV,
+  })
+  if (!address.ok) {
+    throw failure("PluginServerRegistrationError", address.problem)
+  }
+  if (address.requiresApiKey && !apiKey.trim()) {
     throw failure(
       "PluginServerRegistrationError",
-      "Plugin Server base URL must be a valid URL."
+      "Enter the Plugin Server API key."
     )
   }
-  if (
-    url.protocol !== "https:" &&
-    !(import.meta.env.DEV && url.hostname === "localhost")
-  ) {
-    throw failure(
-      "PluginServerRegistrationError",
-      "Plugin Server base URL must use HTTPS."
-    )
-  }
-  url.pathname = url.pathname.replace(/\/+$/, "")
-  url.search = ""
-  url.hash = ""
-  return url.toString().replace(/\/$/, "")
+  return address.baseUrl
 }
 
 type CheckStep = "manifest" | "verify" | "usage"
@@ -125,7 +119,10 @@ const checkFailure = (error: unknown, step: CheckStep) => {
   if (!(error instanceof PluginServerClientError)) {
     return `Plugin Server ${step} request failed.`
   }
-  if (step === "verify" && error.status === 401) {
+  if (error.code === "TEMPORARY_FAILURE" && !error.status) {
+    return "The Plugin Server didn’t answer. Check that it’s running and that its URL is correct."
+  }
+  if (step !== "manifest" && error.status === 401) {
     return "API key verification failed."
   }
   if (step === "usage" && error.status) {
@@ -254,7 +251,7 @@ export class PluginRegistry {
     requestedUrl: string,
     apiKey: string
   ): Promise<Versioned<{ id: string }>> => {
-    const baseUrl = normalizeServerUrl(requestedUrl)
+    const baseUrl = checkAddress(requestedUrl, apiKey)
     this.assertRoomFor(baseUrl)
     const manifest = await checkPluginServer(baseUrl, apiKey)
     const id = randomId()

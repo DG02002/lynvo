@@ -14,10 +14,15 @@ export interface PluginSettingsRunInput {
   messages: { success?: string; failure: string }
   target?: "domain" | "server"
   feedback?: boolean
+  onFailure?: (message: string) => void
 }
 
 interface UsePluginSettingsOperationsOptions {
   reloadPluginSettings: () => Promise<void>
+}
+
+const showFailureToast = (message: string) => {
+  showErrorToast({ title: message })
 }
 
 const failureMessage = (cause: unknown, fallback: string) =>
@@ -41,6 +46,7 @@ export const usePluginSettingsOperations = ({
       messages,
       target = "domain",
       feedback = true,
+      onFailure = feedback ? showFailureToast : undefined,
     }: PluginSettingsRunInput) => {
       if (pendingOperationKeysRef.current.has(key)) {
         return false
@@ -69,9 +75,7 @@ export const usePluginSettingsOperations = ({
           ...current,
           [key]: { status: "error", error: message },
         }))
-        if (feedback) {
-          showErrorToast({ title: message })
-        }
+        onFailure?.(message)
         return false
       } finally {
         pendingOperationKeysRef.current.delete(key)

@@ -214,6 +214,8 @@ Recommended behavior:
 
 - reject missing auth on `POST /verify`, `GET /usage`, `POST /discover`, and
   `POST /extract`
+- skip the key only through `isKeylessLocalRequest`, which accepts keyless
+  `localhost` requests while the server runs in development
 - validate the bearer token before doing expensive extraction work
 - report finite credential-scoped usage and enforce it before extraction work
 - return structured protocol errors

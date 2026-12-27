@@ -1,4 +1,16 @@
+import { isLocalUrl } from "./ip-address-policy.js"
+
 const BEARER_CREDENTIAL_PATTERN = /^Bearer\s+(.+)$/i
+const DIRECT_FETCH_SITES = new Set([null, "none", "same-origin"])
+
+export const isKeylessLocalRequest = (
+  request: Request,
+  environment: string | undefined
+): boolean =>
+  environment === "development" &&
+  !request.headers.has("authorization") &&
+  DIRECT_FETCH_SITES.has(request.headers.get("sec-fetch-site")) &&
+  isLocalUrl(new URL(request.url))
 
 export const validateBearerCredential = async (
   request: Request,

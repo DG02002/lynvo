@@ -25,7 +25,10 @@ import type {
   CustomPluginServer,
   PluginDomain,
 } from "./plugin-settings-interaction"
-import { validateCustomPluginServer } from "./plugin-settings-schemas"
+import {
+  isApiKeyOptional,
+  validateCustomPluginServer,
+} from "./plugin-settings-schemas"
 import type {
   CustomPluginServerFieldErrors,
   CustomPluginServerFormValues,
@@ -587,7 +590,11 @@ const CustomPluginServersSection = ({
               >
                 <FormDialogInput
                   id="custom-plugin-server-api-key"
-                  label="API key"
+                  label={
+                    isApiKeyOptional(values.baseUrl)
+                      ? "API key (optional)"
+                      : "API key"
+                  }
                   value={values.apiKey}
                   onChange={changeValue("apiKey")}
                   type="password"

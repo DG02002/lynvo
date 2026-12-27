@@ -35,13 +35,12 @@ curl http://localhost:8787/manifest
 
 </CodeBlock>
 
-To verify the local bearer key, call:
+The local Worker needs no key on `localhost`. To confirm that it accepts Lynvo, call:
 
 <CodeBlock label="Terminal">
 
 ```sh
-curl -X POST http://localhost:8787/verify \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY"
+curl -X POST http://localhost:8787/verify
 ```
 
 </CodeBlock>
@@ -51,8 +50,7 @@ Lynvo also reads usage when it connects a server, so confirm the usage response 
 <CodeBlock label="Terminal">
 
 ```sh
-curl http://localhost:8787/usage \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY"
+curl http://localhost:8787/usage
 ```
 
 </CodeBlock>
@@ -63,7 +61,6 @@ To test a Source Extraction, send a request like:
 
 ```sh
 curl -X POST http://localhost:8787/extract \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "input": {

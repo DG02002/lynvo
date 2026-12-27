@@ -1,5 +1,6 @@
 import {
   createPluginServerRuntime,
+  isKeylessLocalRequest,
   ProtocolError,
   validPluginServerManifestFixture,
   validUsageResponseFixture,
@@ -11,6 +12,7 @@ import { Hono } from "hono/tiny"
 import { extractExampleSource } from "./plugins/example.js"
 
 interface Env {
+  ENVIRONMENT?: string
   LYNVO_PLUGIN_SERVER_API_KEY?: string
 }
 
@@ -40,6 +42,7 @@ const runtime = createPluginServerRuntime<Env>({
   manifest,
   auth: {
     validate: ({ request, env }) =>
+      isKeylessLocalRequest(request, env.ENVIRONMENT) ||
       validateBearerCredential(request, env.LYNVO_PLUGIN_SERVER_API_KEY),
   },
   usage: () => validUsageResponseFixture,

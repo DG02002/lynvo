@@ -20,6 +20,8 @@ The wire protocol remains at `1.0`. The JavaScript API has changed.
 - Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
 - Import request logging from the separate `./wide-event` entry point.
 - Build your own validators with the small `./decoder` entry point.
+- Use `isKeylessLocalRequest` to accept `localhost` requests without a key
+  while a Plugin Server runs in development.
 - Redirects share one deadline. Private endpoints return `no-store` and
   reject request bodies larger than 64 KiB before decoding.
 
