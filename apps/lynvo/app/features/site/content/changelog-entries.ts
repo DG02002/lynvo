@@ -1,5 +1,3 @@
-import { sitePaths } from "~/lib/paths"
-
 import googleDriveIndexImage from "../changelog/images/2026-08-08-google-drive-index.webp"
 import androidPlayerSelectionImage from "../changelog/images/2026-08-08-player-selection.webp"
 import libraryViewsImage from "../changelog/images/2026-08-31-library-view-setting.webp"
@@ -683,6 +681,3 @@ export const changelogEntries: Array<ChangelogEntry> = [
     ],
   },
 ]
-
-export const getChangelogEntryPath = (entry: ChangelogEntry) =>
-  `${sitePaths.changelog}/${entry.dateTime}?type=${entry.type}#${entry.slug}`

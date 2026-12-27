@@ -1,9 +1,9 @@
 import { Link } from "~/components/app-link"
 import { buttonVariants } from "~/components/ui/button"
 import {
-  changelogEntries,
-  getChangelogEntryPath,
-} from "~/features/site/content/changelog-entries"
+  allChangelogGroups,
+  getChangelogPostPath,
+} from "~/features/site/content/changelog-releases"
 import {
   FREE_PLAN,
   formatPlanCount,
@@ -15,16 +15,16 @@ import { cn } from "~/lib/utils"
 
 import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
-const HOME_CHANGELOG_ENTRY_COUNT = 3
+const HOME_CHANGELOG_POST_COUNT = 3
 
 const quietLinkClassName =
   "rounded-sm text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
 const CHANGELOG_ROW_CLASS =
-  "home-changelog-row overflow-x-auto pl-6 pr-6 scroll-pl-6 lg:pl-8 lg:pr-8 lg:scroll-pl-8 xl:pl-10 xl:pr-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
+  "home-changelog-row overflow-x-auto pl-6 scroll-pl-6 lg:pl-8 lg:scroll-pl-8 xl:pl-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 
 export const HomeChangelogSection = () => {
-  const latestEntries = changelogEntries.slice(0, HOME_CHANGELOG_ENTRY_COUNT)
+  const latestPosts = allChangelogGroups.slice(0, HOME_CHANGELOG_POST_COUNT)
 
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
@@ -44,34 +44,34 @@ export const HomeChangelogSection = () => {
         </div>
 
         <div className={CHANGELOG_ROW_CLASS}>
-          <ol className="relative flex w-max gap-8 before:absolute before:inset-x-0 before:top-1 before:h-px before:bg-border before:content-['']">
-            {latestEntries.map((entry, entryIndex) => (
+          <ol className="relative flex w-max min-w-full gap-8 pr-6 lg:pr-8 xl:pr-10 before:absolute before:inset-x-0 before:top-1 before:h-px before:bg-border before:content-['']">
+            {latestPosts.map((post, postIndex) => (
               <li
-                key={entry.slug}
+                key={getChangelogPostPath(post)}
                 className="relative w-[72vw] shrink-0 snap-start pt-7 md:w-[28vw] md:max-w-96"
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     "absolute top-0 left-0 size-2.5 rounded-full",
-                    entryIndex === 0 ? "bg-warning" : "bg-foreground"
+                    postIndex === 0 ? "bg-warning" : "bg-foreground"
                   )}
                 />
                 <Link
-                  to={getChangelogEntryPath(entry)}
+                  to={getChangelogPostPath(post)}
                   className="group flex flex-col gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <time
-                    dateTime={entry.dateTime}
+                    dateTime={post.dateTime}
                     className="font-mono text-xs tracking-wider text-muted-foreground uppercase"
                   >
-                    {entry.date}
+                    {post.date}
                   </time>
                   <span className="text-lg text-foreground underline-offset-4 group-hover:underline">
-                    {entry.title}
+                    {post.title}
                   </span>
                   <span className="line-clamp-1 text-sm text-muted-foreground">
-                    {entry.description[0]}
+                    {post.description[0]}
                   </span>
                 </Link>
               </li>

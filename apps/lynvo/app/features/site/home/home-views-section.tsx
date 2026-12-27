@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils"
 import "./home-views.css"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
 import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
+import { LibraryPosters } from "./library-posters"
 
 type HomeViewName = "gallery" | "list"
 
@@ -18,16 +19,16 @@ const VIEW_TABS: Array<{
   alt: string
 }> = [
   {
-    view: "gallery",
-    label: "Gallery",
-    capture: "library-view-gallery",
-    alt: "Lynvo Library in Gallery view",
-  },
-  {
     view: "list",
     label: "List",
     capture: "library-view-list",
     alt: "Lynvo Library in List view",
+  },
+  {
+    view: "gallery",
+    label: "Gallery",
+    capture: "library-view-gallery",
+    alt: "Lynvo Library in Gallery view",
   },
 ]
 
@@ -37,13 +38,29 @@ const LIBRARY_DESKTOP_SIZES =
 const LIBRARY_PHONE_SIZES = "calc(100vw - 48px)"
 
 export const HomeViewsSection = () => {
-  const [activeView, setActiveView] = useState<HomeViewName>("gallery")
+  const [activeView, setActiveView] = useState<HomeViewName>("list")
+  const panelRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<
     Partial<Record<HomeViewName, HTMLButtonElement | null>>
   >({})
   const idPrefix = useId()
   const panelId = `${idPrefix}-panel`
   const getTabId = (view: HomeViewName) => `${idPrefix}-tab-${view}`
+
+  const showView = (view: HomeViewName) => {
+    const panel = panelRef.current
+    const images = panel?.querySelectorAll<HTMLImageElement>(
+      '[data-library-view="gallery"] img'
+    )
+    const visible = [...(images ?? [])].find((image) => image.offsetWidth > 0)
+    if (visible?.complete && visible.currentSrc) {
+      panel?.style.setProperty(
+        "--library-posters",
+        `url("${visible.currentSrc}")`
+      )
+    }
+    setActiveView(view)
+  }
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -55,7 +72,7 @@ export const HomeViewsSection = () => {
     event.preventDefault()
     const step = event.key === "ArrowRight" ? 1 : -1
     const next = VIEW_TABS[(index + step + VIEW_TABS.length) % VIEW_TABS.length]
-    setActiveView(next.view)
+    showView(next.view)
     tabRefs.current[next.view]?.focus()
   }
 
@@ -72,9 +89,9 @@ export const HomeViewsSection = () => {
           Two ways to see your Library.
         </h2>
         <p className="max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          Gallery groups related movies and shows with Artwork. List shows each
-          Saved link in a row with its file name, size, and Source. Pick a tab
-          to compare them. You can change the view in Settings &gt; General.
+          List shows each Saved link in a row with its file name, size, and
+          Source. Gallery groups related movies and shows with Artwork. Pick a
+          tab to compare them. You can change the view in Settings &gt; General.
         </p>
         <Link
           to="/docs/library-views"
@@ -105,7 +122,7 @@ export const HomeViewsSection = () => {
                 aria-controls={panelId}
                 tabIndex={isActive ? 0 : -1}
                 className="min-h-10 cursor-pointer rounded-full px-5 text-base font-medium text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
-                onClick={() => setActiveView(view)}
+                onClick={() => showView(view)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
                 {label}
@@ -115,10 +132,12 @@ export const HomeViewsSection = () => {
         </div>
 
         <div
+          ref={panelRef}
           id={panelId}
           role="tabpanel"
+          data-library-active={activeView}
           aria-labelledby={getTabId(activeView)}
-          className="grid overflow-hidden rounded-xl border border-border"
+          className="relative isolate grid overflow-hidden rounded-xl border border-border"
         >
           {VIEW_TABS.map(({ view, capture, alt }) => {
             const isActive = view === activeView
@@ -126,8 +145,7 @@ export const HomeViewsSection = () => {
               <div
                 key={view}
                 aria-hidden={!isActive}
-                data-state={isActive ? "active" : "inactive"}
-                data-library-view=""
+                data-library-view={view}
                 className="col-start-1 row-start-1"
               >
                 <HomeScreenshotPicture
@@ -151,6 +169,7 @@ export const HomeViewsSection = () => {
               </div>
             )
           })}
+          <LibraryPosters />
         </div>
       </div>
     </section>

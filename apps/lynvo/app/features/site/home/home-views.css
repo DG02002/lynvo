@@ -1,16 +1,77 @@
-[data-library-view] {
-  transition:
-    opacity 300ms var(--ease-out-strong),
-    scale 300ms var(--ease-out-strong);
+[data-library-active] {
+  --poster-flight: 540ms;
+  --poster-landing: 660ms;
 }
 
-[data-library-view][data-state="inactive"] {
+[data-library-active]::before {
+  position: absolute;
+  z-index: 1;
+  inset: 16.5% 0 0;
+  background: var(--background);
+  content: "";
   opacity: 0;
-  scale: 0.98;
+  transition: opacity 260ms var(--ease-out-strong) 380ms;
+}
+
+[data-library-active="gallery"]::before {
+  opacity: 1;
+  transition-delay: 0ms;
+}
+
+[data-library-poster] {
+  position: absolute;
+  z-index: 2;
+  top: var(--poster-top);
+  left: var(--poster-left);
+  width: var(--poster-width);
+  height: var(--poster-height);
+  overflow: hidden;
+  border-radius: var(--poster-radius);
+  background-image: var(--library-posters);
+  background-position: var(--poster-image-position);
+  background-repeat: no-repeat;
+  background-size: var(--poster-image-size);
+  opacity: 0;
+  translate: var(--poster-start-x) var(--poster-start-y);
+  scale: var(--poster-start-scale);
+  transition:
+    translate var(--poster-flight) var(--ease-in-out-strong),
+    scale var(--poster-flight) var(--ease-in-out-strong),
+    opacity 140ms linear 420ms;
+}
+
+[data-library-active="gallery"] [data-library-poster] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    translate var(--poster-flight) var(--ease-out-strong) var(--poster-delay),
+    scale var(--poster-flight) var(--ease-out-overshoot) var(--poster-delay),
+    opacity 50ms linear var(--poster-delay);
+}
+
+[data-library-active] [data-library-poster="below"] {
+  opacity: 1;
+}
+
+[data-library-view="gallery"] {
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+[data-library-active="gallery"] [data-library-view="gallery"] {
+  opacity: 1;
+  transition: opacity 220ms linear var(--poster-landing);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-library-view] {
+  [data-library-active]::before,
+  [data-library-poster] {
+    display: none;
+  }
+
+  [data-library-active] [data-library-view] {
     transition: none;
   }
 }
