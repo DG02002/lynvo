@@ -52,6 +52,7 @@ const CONTEXT_VIEWPORTS = {
   phone: { height: 924, width: 412 },
   tv: { height: 540, width: 960 },
 }
+const PIXEL_RATIOS = { desktop: [2], phone: [2, 3], tv: [2] }
 const STEP_TIMEOUT_MS = 15_000
 const IMAGE_TIMEOUT_MS = 45_000
 const SEED_TIMEOUT_MS = 120_000
@@ -210,7 +211,7 @@ const expandShotSetup = (shot, setups) => {
 const validateViewport = (shot) => {
   const expectedViewport = CONTEXT_VIEWPORTS[shot.context]
   if (
-    shot.viewport.deviceScaleFactor !== 2 ||
+    !PIXEL_RATIOS[shot.context].includes(shot.viewport.deviceScaleFactor) ||
     shot.viewport.width !== expectedViewport.width ||
     shot.viewport.height !== expectedViewport.height ||
     shot.steps.length === 0

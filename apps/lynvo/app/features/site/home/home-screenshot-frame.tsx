@@ -4,11 +4,11 @@ import screenshotFrameSpec from "./screenshot-frame-spec.json"
 
 const DESKTOP_IMAGE_WIDTH = 2940
 const PHONE_MEDIA_QUERY = "(max-width: 639px)"
-const PHONE_VARIANT_WIDTHS = [480, 640]
+const PHONE_VARIANT_WIDTHS = [480, 640, 960]
 
-// Phone captures are 412 CSS px at DPR 2 (see the phone context in
+// Phone captures are 412 CSS px at DPR 3 (see the phone context in
 // scripts/screenshot-manifest.json).
-const PHONE_IMAGE_WIDTH = 824
+const PHONE_IMAGE_WIDTH = 1236
 
 type HomeScreenshotPictureProps = {
   // Desktop capture name without the theme suffix, e.g. "library-view-list".

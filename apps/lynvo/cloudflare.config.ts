@@ -67,13 +67,7 @@ export default defineConfig(({ mode }) => {
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         PLUGIN_CREDENTIAL_ENCRYPTION_KEY: bindings.secret(),
-        MANAGED_PLUGIN_SERVER_API_KEY: bindings.secret(),
-        SESSION_SIGNING_KEY: isDev
-          ? bindings.text(
-              process.env.SESSION_SIGNING_KEY ??
-                "lynvo-local-session-signing-key"
-            )
-          : bindings.secret(),
+        SESSION_SIGNING_KEY: bindings.secret(),
         ENVIRONMENT: bindings.text(isDev ? "development" : "production"),
         SERVICE_VERSION: bindings.text(
           process.env.SERVICE_VERSION ?? pkg.version

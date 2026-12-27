@@ -44,13 +44,12 @@ https://lynvo.dg02002.workers.dev/api/auth/callback/google
 ```
 
 Keep Worker-only secrets in Cloudflare. The application Worker requires
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SIGNING_KEY`,
-`PLUGIN_CREDENTIAL_ENCRYPTION_KEY`, and `MANAGED_PLUGIN_SERVER_API_KEY`. The
-managed Plugin Server requires `TMDB_API_READ_ACCESS_TOKEN` and
-`PLUGIN_SERVER_AUTH_KEY`; the second must match the application's managed
-Plugin Server key. Create `SESSION_SIGNING_KEY` with `openssl rand -base64 32`.
-Changing it signs everyone out. Never copy a secret into the repository or GitHub unless a
-workflow genuinely needs its plaintext value.
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SIGNING_KEY`, and
+`PLUGIN_CREDENTIAL_ENCRYPTION_KEY`. The managed Plugin Server requires
+`TMDB_API_READ_ACCESS_TOKEN` and `PLUGIN_SERVER_AUTH_KEY`. Create
+`SESSION_SIGNING_KEY` with `openssl rand -base64 32`. Changing it signs everyone
+out. Never copy a secret into the repository or GitHub unless a workflow
+genuinely needs its plaintext value.
 
 Protect `main`, require pull requests, and require the successful
 `Verify / Repository verification` check before merging. Protect the stable
@@ -133,6 +132,9 @@ out once. Before it:
    `link:` override from `first10-plugin-server/pnpm-workspace.yaml`.
 3. Deploy in this order: `lynvo-plugin-server`, `first10-plugin-server`,
    `lynvo`.
+
+After it, delete the unused `MANAGED_PLUGIN_SERVER_API_KEY` secret from `lynvo`.
+The application now calls the managed Plugin Server through its service binding.
 
 Accounts are copied when they are first used. Keep the old D1 tables until a
 later release confirms that every account has moved.

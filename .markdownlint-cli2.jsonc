@@ -15,7 +15,6 @@
     ".claude/**",
     ".zcode/**",
     "**/.cache/**",
-    ".react-router/**",
     ".cache/**",
     "build/**",
     "**/build/**",

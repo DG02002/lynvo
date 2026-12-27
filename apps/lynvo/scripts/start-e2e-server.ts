@@ -26,7 +26,6 @@ const secrets = {
   GOOGLE_CLIENT_ID: "e2e-client",
   GOOGLE_CLIENT_SECRET: createSecret(),
   PLUGIN_CREDENTIAL_ENCRYPTION_KEY: createSecret(),
-  MANAGED_PLUGIN_SERVER_API_KEY: createSecret(),
   SESSION_SIGNING_KEY: createSecret(),
 }
 

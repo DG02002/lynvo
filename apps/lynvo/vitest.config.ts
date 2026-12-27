@@ -38,7 +38,6 @@ export default defineConfig({
                 PLUGIN_CREDENTIAL_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString(
                   "base64"
                 ),
-                MANAGED_PLUGIN_SERVER_API_KEY: "test-managed-key",
                 SESSION_SIGNING_KEY: "test-session-signing-key",
                 LOG_SAMPLE_RATE: "0",
                 TEST_MIGRATIONS: await readD1Migrations(

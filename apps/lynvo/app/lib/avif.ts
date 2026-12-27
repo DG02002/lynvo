@@ -1,5 +1,5 @@
 const REDUCED_WIDTHS = [828, 1280, 1920] as const
-const SMALLEST_RESIZED_SOURCE = 1280
+const SMALLEST_RESIZED_SOURCE = 1200
 
 export const getAvifWidths = (sourceWidth: number): ReadonlyArray<number> =>
   sourceWidth < SMALLEST_RESIZED_SOURCE

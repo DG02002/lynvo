@@ -15,14 +15,22 @@
   if (location.pathname === "/") {
     const hero = "/images/homepage/home-hero-app"
     const theme = dark ? "-dark" : ""
-    const wide = [828, 1280, 1920, 2940]
-      .map((width) => `${hero}${theme}-${width}.avif ${width}w`)
-      .join(", ")
-    const sources = {
-      "(max-width: 639px)": `${hero}-phone${theme}-824.avif 824w`,
-      "(min-width: 640px)": wide,
-    }
-    for (const [media, imageSrcset] of Object.entries(sources)) {
+    const sources = [
+      {
+        media: "(max-width: 639px)",
+        stem: `${hero}-phone${theme}`,
+        widths: [828, 1236],
+      },
+      {
+        media: "(min-width: 640px)",
+        stem: `${hero}${theme}`,
+        widths: [828, 1280, 1920, 2940],
+      },
+    ]
+    for (const { media, stem, widths } of sources) {
+      const imageSrcset = widths
+        .map((width) => `${stem}-${width}.avif ${width}w`)
+        .join(", ")
       const link = document.createElement("link")
       Object.assign(link, {
         rel: "preload",

@@ -138,7 +138,7 @@ export const HomeViewsSection = () => {
                   theme="light"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
-                  phoneHeight={1848}
+                  phoneHeight={2772}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
                 />
@@ -147,7 +147,7 @@ export const HomeViewsSection = () => {
                   theme="dark"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
-                  phoneHeight={1848}
+                  phoneHeight={2772}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
                 />

@@ -6,9 +6,6 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 # Generate with: openssl rand -base64 32
 PLUGIN_CREDENTIAL_ENCRYPTION_KEY=
 
-# Managed Plugin Server API Key (must match PLUGIN_SERVER_AUTH_KEY in lynvo-plugin-server)
+# Signs the session cookie
 # Generate with: openssl rand -base64 32
-MANAGED_PLUGIN_SERVER_API_KEY=dev-local-api-key
-
-# SESSION_SIGNING_KEY signs the session cookie. Local development has a built-in
-# value, so set it only in production, with: openssl rand -base64 32
+SESSION_SIGNING_KEY=lynvo-local-session-signing-key

@@ -39,9 +39,9 @@ Register this redirect URI in the Google OAuth client:
 http://localhost:5173/api/auth/callback/google
 ```
 
-The two `.dev.vars.example` files use the same local managed Plugin Server key.
-Keep those values matching if you change either one. Never commit `.dev.vars`,
-`.env`, credentials, test links, or local database state.
+Posters need a TMDB read access token in `apps/lynvo-plugin-server/.dev.vars`.
+Never commit `.dev.vars`, `.env`, credentials, test links, or local database
+state.
 
 ## Run the app
 
