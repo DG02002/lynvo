@@ -31,12 +31,6 @@ export default defineConfig(({ mode }) => {
             ? "http://localhost:5173/lynvo-plugin-server-assets"
             : "https://lynvo.dg02002.workers.dev/lynvo-plugin-server-assets"
         ),
-        DOCS_SEED_PROXY_FIXTURE: bindings.text(
-          (local && process.env.DOCS_SEED_PROXY_FIXTURE) || "false"
-        ),
-        PLUGIN_SERVER_DISPLAY_NAME: bindings.text(
-          (local && process.env.PLUGIN_SERVER_DISPLAY_NAME) || ""
-        ),
         PLUGIN_SERVER_AUTH_KEY: bindings.secret(),
         TMDB_API_READ_ACCESS_TOKEN: bindings.secret(),
         CF_VERSION_METADATA: bindings.versionMetadata(),

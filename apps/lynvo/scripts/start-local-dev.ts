@@ -1,12 +1,11 @@
 import { spawn, spawnSync } from "node:child_process"
 import type { ChildProcess } from "node:child_process"
-import { once } from "node:events"
 import path from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { parseArgs } from "node:util"
 
 import { readLocalAppOrigin } from "./local-origin.ts"
-import { SEED_PLUGIN_SERVERS } from "./seed-plugin-servers.ts"
+import { serveSeedPluginServers } from "./serve-seed-plugin-servers.ts"
 
 const DATABASE_ID = "73b57c79-ae21-4da3-b531-0966a21041c1"
 const DEFAULT_PORT = "5173"
@@ -15,10 +14,6 @@ const READINESS_INTERVAL_MS = 250
 const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
 
 const appDirectory = path.resolve(import.meta.dirname, "..")
-const pluginServerDirectory = path.resolve(
-  appDirectory,
-  "../lynvo-plugin-server"
-)
 
 const { values: options } = parseArgs({
   options: {
@@ -54,42 +49,27 @@ const applyMigrations = (): void => {
   }
 }
 
-const children = new Set<ChildProcess>()
-
-const start = (
-  directory: string,
-  viteArguments: ReadonlyArray<string>,
-  environment: Readonly<Record<string, string>>
-): ChildProcess => {
-  const child = spawn(
+const startApp = (): ChildProcess =>
+  spawn(
     process.execPath,
     [
-      path.join(directory, "node_modules/vite/bin/vite.js"),
+      path.join(appDirectory, "node_modules/vite/bin/vite.js"),
       "dev",
       "--strictPort",
-      ...viteArguments,
+      "--port",
+      options.port,
+      ...(options.host ? ["--host"] : []),
     ],
     {
-      cwd: directory,
-      env: { ...process.env, ...environment },
+      cwd: appDirectory,
+      env: {
+        ...process.env,
+        LYNVO_NO_AUTH: String(options["no-auth"] || options.seed),
+        DISABLE_USAGE_LIMITS: options["no-usage"] ? "true" : "",
+      },
       stdio: ["ignore", "inherit", "inherit"],
     }
   )
-  children.add(child)
-  child.once("exit", () => children.delete(child))
-  return child
-}
-
-const stopChildren = async (): Promise<void> => {
-  const running = [...children]
-  await Promise.all(
-    running.map(async (child) => {
-      const exited = once(child, "exit")
-      child.kill("SIGTERM")
-      await exited
-    })
-  )
-}
 
 const isReady = async (url: URL): Promise<boolean> => {
   try {
@@ -119,20 +99,6 @@ const waitUntilReady = async (
   await waitUntilReady(url, server, deadline)
 }
 
-const startSeedPluginServers = async (): Promise<void> => {
-  await Array.fromAsync(SEED_PLUGIN_SERVERS, async ({ url, displayName }) => {
-    const server = start(
-      pluginServerDirectory,
-      ["--bypass-lock", "--port", new URL(url).port],
-      {
-        DOCS_SEED_PROXY_FIXTURE: "true",
-        PLUGIN_SERVER_DISPLAY_NAME: displayName,
-      }
-    )
-    await waitUntilReady(new URL("/manifest", url), server)
-  })
-}
-
 const runSeed = async (): Promise<void> => {
   const seed = spawn(process.execPath, ["scripts/seed.ts", "docs"], {
     cwd: appDirectory,
@@ -154,26 +120,26 @@ const run = async (): Promise<void> => {
     )
   }
   applyMigrations()
-  const app = start(
-    appDirectory,
-    ["--port", options.port, ...(options.host ? ["--host"] : [])],
-    {
-      LYNVO_NO_AUTH: String(options["no-auth"] || options.seed),
-      DISABLE_USAGE_LIMITS: options["no-usage"] ? "true" : "",
-    }
-  )
-  app.once("exit", (exitCode) => {
-    process.exitCode = exitCode ?? 1
-    void stopChildren()
-  })
+  const app = startApp()
+  const stop = () => app.kill("SIGTERM")
   for (const signal of SHUTDOWN_SIGNALS) {
-    process.once(signal, () => void stopChildren())
+    process.once(signal, stop)
   }
-  if (options.seed) {
+  app.once("exit", (exitCode) => {
+    process.exitCode ??= exitCode ?? 1
+  })
+  if (!options.seed) {
+    return
+  }
+  try {
     await waitUntilReady(new URL("/healthz", seedOrigin), app)
-    await startSeedPluginServers()
+    app.once("exit", await serveSeedPluginServers())
     await runSeed()
     write(`The seeded app keeps running at ${seedOrigin.origin}.`)
+  } catch (error) {
+    process.exitCode = 1
+    stop()
+    throw error
   }
 }
 
@@ -184,5 +150,4 @@ try {
     `${error instanceof Error ? error.message : String(error)}\n`
   )
   process.exitCode = 1
-  await stopChildren()
 }

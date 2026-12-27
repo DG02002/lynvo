@@ -62,11 +62,6 @@ const toPluginDefinition = (
 export const LYNVO_PLUGIN_CATALOG: ReadonlyArray<LynvoPluginDefinition> =
   PLUGIN_DETAILS.map(toPluginDefinition)
 
-const DOCS_SEED_PROXY_PLUGIN_IDS = new Set([
-  BHADOO_SOURCE_ID,
-  ONEDRIVE_SOURCE_ID,
-])
-
 export const findLynvoPlugin = (
   targetUrl: string,
   pluginId?: string
@@ -81,13 +76,8 @@ export const findLynvoPlugin = (
       ) ?? LYNVO_PLUGIN_CATALOG.find((plugin) => isProbePlugin(plugin)))
 
 export const createLynvoPluginServerManifest = (
-  publicAssetOrigin?: string,
-  options: {
-    readonly docsSeedProxyFixture?: boolean
-    readonly displayName?: string
-  } = {}
+  publicAssetOrigin?: string
 ): PluginServerManifest => {
-  const { docsSeedProxyFixture = false, displayName } = options
   const plugins = LYNVO_PLUGIN_CATALOG.map((plugin): PluginMetadata => {
     const publishedMatchers = isProbePlugin(plugin)
       ? undefined
@@ -113,24 +103,15 @@ export const createLynvoPluginServerManifest = (
             iconUrl: `${publicAssetOrigin}${plugin.iconPath}`,
           }
         : withMatchers
-    const withCredential = plugin.credential
+    return plugin.credential
       ? { ...withIconUrl, credential: plugin.credential }
       : withIconUrl
-    return docsSeedProxyFixture && DOCS_SEED_PROXY_PLUGIN_IDS.has(plugin.id)
-      ? {
-          ...withCredential,
-          proxyCreditUsage: "Demo estimate: 2 credits per Extraction.",
-        }
-      : withCredential
   })
-  const lynvoExtension = docsSeedProxyFixture
-    ? { plugins, proxyProvider: "scrape-do" as const }
-    : { plugins }
 
   return {
     protocolVersion: "1.0",
     pluginServerId: PLUGIN_SERVER_ID,
-    displayName: displayName?.trim() || PLUGIN_SERVER_NAME,
+    displayName: PLUGIN_SERVER_NAME,
     homepage: "https://lynvo.dg02002.workers.dev",
     auth: { type: "bearer" },
     usage: { endpoint: "/usage" },
@@ -143,7 +124,7 @@ export const createLynvoPluginServerManifest = (
       basicAuth: true,
       discovery: true,
     },
-    extensions: { lynvo: lynvoExtension },
+    extensions: { lynvo: { plugins } },
   }
 }
 

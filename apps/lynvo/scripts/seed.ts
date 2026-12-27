@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto"
-import { readFile } from "node:fs/promises"
-import { parseEnv } from "node:util"
 
 import {
   flag,
@@ -25,13 +23,13 @@ import {
   playableUrl,
 } from "./seed-fixtures.ts"
 import {
-  PRIMARY_SEED_PLUGIN_SERVER,
   SEED_PLUGIN_SERVERS,
+  seedPluginServerUrl,
 } from "./seed-plugin-servers.ts"
+import type { SeedPluginServer } from "./seed-plugin-servers.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 30_000
-const DEFAULT_PLUGIN_SERVER_KEY = "dev-local-api-key"
 const DEVICE_NAMES = ["Android TV", "Phone browser"]
 const PLUGIN_DOMAINS = [
   {
@@ -141,14 +139,6 @@ const createApi = async (origin: URL) => {
 
 type SeedApi = Awaited<ReturnType<typeof createApi>>
 
-const readPluginServerKey = async (): Promise<string> => {
-  const file = await readFile(
-    new URL("../../lynvo-plugin-server/.dev.vars", import.meta.url),
-    "utf8"
-  ).catch(() => "")
-  return parseEnv(file).PLUGIN_SERVER_AUTH_KEY || DEFAULT_PLUGIN_SERVER_KEY
-}
-
 const listPluginServers = async (api: SeedApi) =>
   await api.request({
     path: "/api/plugin-servers",
@@ -159,24 +149,20 @@ const originOf = (url: string): string => new URL(url).origin
 
 const seedPluginServer = async (
   api: SeedApi,
-  fixture: (typeof SEED_PLUGIN_SERVERS)[number]
-): Promise<string> => {
+  fixture: SeedPluginServer
+): Promise<void> => {
+  const url = seedPluginServerUrl(fixture)
   const find = async () => {
     const servers = await listPluginServers(api)
-    return servers.find(
-      (server) => originOf(server.baseUrl) === originOf(fixture.url)
-    )
+    return servers.find((server) => originOf(server.baseUrl) === url)
   }
   const existing = await find()
   await (existing
     ? api.post(`/api/plugin-servers/${encodeURIComponent(existing.id)}/refresh`)
-    : api.post("/api/plugin-servers", {
-        baseUrl: fixture.url,
-        apiKey: await readPluginServerKey(),
-      }))
+    : api.post("/api/plugin-servers", { baseUrl: url }))
   const server = await find()
   if (server?.verificationStatus !== "verified") {
-    throw new Error(`The Plugin Server at ${fixture.url} was not verified.`)
+    throw new Error(`The Plugin Server at ${url} was not verified.`)
   }
   const serverPath = `/api/plugin-servers/${encodeURIComponent(server.id)}`
   if (server.enabled !== fixture.enabled) {
@@ -187,10 +173,9 @@ const seedPluginServer = async (
       enabled: fixture.proxyEnabled,
     })
   }
-  return server.id
 }
 
-const seedSettings = async (api: SeedApi): Promise<string> => {
+const seedSettings = async (api: SeedApi): Promise<void> => {
   const domains = await api.request({
     path: "/api/plugin-domains",
     schema: identifiedSchema,
@@ -199,18 +184,15 @@ const seedSettings = async (api: SeedApi): Promise<string> => {
     await api.remove(`/api/plugin-domains/${encodeURIComponent(id)}`)
   })
 
-  const seededOrigins = new Set(
-    SEED_PLUGIN_SERVERS.map(({ url }) => originOf(url))
-  )
+  const seededOrigins = new Set(SEED_PLUGIN_SERVERS.map(seedPluginServerUrl))
   await Array.fromAsync(await listPluginServers(api), async (server) => {
     if (!seededOrigins.has(originOf(server.baseUrl))) {
       await api.remove(`/api/plugin-servers/${encodeURIComponent(server.id)}`)
     }
   })
-  const pluginServerIds = await Array.fromAsync(
-    SEED_PLUGIN_SERVERS,
-    async (fixture) => await seedPluginServer(api, fixture)
-  )
+  await Array.fromAsync(SEED_PLUGIN_SERVERS, async (fixture) => {
+    await seedPluginServer(api, fixture)
+  })
 
   await Array.fromAsync(PLUGIN_DOMAINS, async (domain) => {
     await api.post("/api/plugin-domains", {
@@ -226,15 +208,9 @@ const seedSettings = async (api: SeedApi): Promise<string> => {
     operationId: `${DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX}${randomUUID()}`,
     used: 1,
   })
-  return pluginServerIds[
-    SEED_PLUGIN_SERVERS.indexOf(PRIMARY_SEED_PLUGIN_SERVER)
-  ]
 }
 
-const seedLinks = async (
-  api: SeedApi,
-  pluginServerId: string
-): Promise<number> => {
+const seedLinks = async (api: SeedApi): Promise<number> => {
   const seedTime = Date.now()
   const fixtures = createDocsLinkFixtures(seedTime)
   const expectedUrls = new Set(fixtures.map(({ url }) => url))
@@ -258,7 +234,7 @@ const seedLinks = async (
         operationId: randomUUID(),
         url: fixture.url,
         title: fixture.title,
-        meta: linkMetadata(fixture, pluginServerId, seedTime),
+        meta: linkMetadata(fixture, LYNVO_PLUGIN_SERVER_ID, seedTime),
         seedFixture: {
           createdAt: seedTime - fixture.daysAgo * DAY_MS,
           extractionFailure: fixture.failure,
@@ -306,7 +282,8 @@ const run = async (): Promise<void> => {
   }
   const origin = readLocalAppOrigin()
   const api = await createApi(origin)
-  const links = await seedLinks(api, await seedSettings(api))
+  await seedSettings(api)
+  const links = await seedLinks(api)
   const sessions = await seedSessions(api)
   process.stdout.write(
     `Seeded ${links} Saved links and ${sessions} active sessions at ${origin.origin}.\n`

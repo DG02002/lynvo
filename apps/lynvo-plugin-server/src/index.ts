@@ -8,6 +8,7 @@ import {
 import type {
   ExtractRequest,
   MediaNode,
+  PluginServerManifest,
   PluginServerRuntimeExtractOptions,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import {
@@ -36,26 +37,13 @@ import {
   settleUsage,
 } from "./usage-limiter"
 
-const buildManifest = (env: Env) => {
-  const isDevelopmentEnvironment = env.ENVIRONMENT === "development"
-  const docsSeedProxyFixtureFlag: string | undefined =
-    env.DOCS_SEED_PROXY_FIXTURE
-  return createLynvoPluginServerManifest(env.PUBLIC_ASSET_ORIGIN, {
-    docsSeedProxyFixture:
-      isDevelopmentEnvironment && docsSeedProxyFixtureFlag === "true",
-    displayName: isDevelopmentEnvironment
-      ? env.PLUGIN_SERVER_DISPLAY_NAME
-      : undefined,
-  })
-}
-
-const manifests = new WeakMap<Env, ReturnType<typeof buildManifest>>()
+const manifests = new WeakMap<Env, PluginServerManifest>()
 const manifestFor = (env: Env) => {
   const cached = manifests.get(env)
   if (cached) {
     return cached
   }
-  const manifest = buildManifest(env)
+  const manifest = createLynvoPluginServerManifest(env.PUBLIC_ASSET_ORIGIN)
   manifests.set(env, manifest)
   return manifest
 }

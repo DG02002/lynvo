@@ -176,23 +176,16 @@ its port instead of moving to a free one. The launcher seeds the origin from
 set `LYNVO_SEED_ORIGIN` to the same port, or the launcher exits before
 migrations.
 
-The scenario registers one Custom Plugin Server per fixture Worker so the
-Plugins and proxy settings pages render every state. The current ports, names,
-and enabled/proxy states are defined in
-`apps/lynvo/scripts/seed-plugin-servers.ts`; proxy keys and balances are in
+The launcher also serves three small Custom Plugin Servers from
+`apps/lynvo/scripts/serve-seed-plugin-servers.ts`, so the Plugins and proxy
+settings pages show every state. Each one has its own Plugins, defined with the
+ports, names, usage, and enabled/proxy states in
+`apps/lynvo/scripts/seed-plugin-servers.ts`. They use the real protocol package
+and need no API key. Proxy keys and balances are in
 `apps/lynvo/shared/docs-seed-constants.ts`.
 
-A Lynvo Plugin Server already serving one of these ports is reused and left
-running; otherwise the launcher starts the fixture Worker there. The Workers
-keep serving the dev session after the seed finishes and stop when the dev
-server exits, so the seeded servers stay verified while you browse. Stop one
-of the Workers and reopen Settings > Plugins to see the down state. When a
-port serves something else, seeding fails with an error while the app keeps
-running.
-
-Run `pnpm dev:seed` to start the no-auth app, start and verify the fixture
-Workers in sequence, and seed the docs scenario. The app and Workers stay
-available until the dev server exits.
+The Plugin Servers stop when the dev server exits. When another program uses
+one of their ports, the command stops with an error.
 
 ## Capture the screenshot manifest
 
