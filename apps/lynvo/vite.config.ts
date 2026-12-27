@@ -14,10 +14,13 @@ import {
 const SERVER_PATH =
   /^\/(?:api|healthz|cdn-cgi|lynvo-plugin-server-assets)(?:\/|$)/
 
+const REACT_REFRESH_MODULE = "/@react-refresh"
+
 const servePagesFromTemplate = (): Plugin => ({
   name: "lynvo-dev-pages",
   apply: "serve",
   configureServer(server) {
+    server.environments.client.addSafeModule(REACT_REFRESH_MODULE)
     server.middlewares.use((request, _response, next) => {
       const pathname = request.url?.split("?", 1)[0] ?? "/"
       const isPage =
