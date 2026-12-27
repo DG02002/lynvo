@@ -41,6 +41,7 @@ import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
 import { BrowserTitle } from "./browser-title"
+import { ChunkedItems } from "./chunked-items"
 import {
   EpisodeStillSlot,
   FinderArtworkDisplay,
@@ -610,9 +611,12 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     [isEpisodeListing, sortedCurrentLinks]
   )
   const browserRef = useRef<HTMLElement>(null)
+  const viewKey = [item.url, ...folderPath.map((folder) => folder.id)].join(
+    "\n"
+  )
   useSpatialNavigation({
     containerRef: browserRef,
-    viewKey: [item.url, ...folderPath.map((folder) => folder.id)].join("\n"),
+    viewKey,
     initialKey: nextEpisodeKey,
     isReady: rootLinks.length > 0,
   })
@@ -730,65 +734,76 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
               : "overflow-x-hidden overflow-y-auto overscroll-y-contain"
           )}
         >
-          {sortedCurrentLinks.map((link) => {
-            const linkKey = getMediaNodeKey(link)
-            const linkTarget = getMediaNodeTargetOrUndefined(link)
-            if (linkTarget !== undefined && isMirrorResolvableMediaNode(link)) {
+          <ChunkedItems
+            key={viewKey}
+            items={sortedCurrentLinks}
+            viewKey={viewKey}
+            initialKey={nextEpisodeKey}
+            chunkClassName="border-b last:border-b-0"
+            getKey={getMediaNodeKey}
+            renderItem={(link) => {
+              const linkKey = getMediaNodeKey(link)
+              const linkTarget = getMediaNodeTargetOrUndefined(link)
+              if (
+                linkTarget !== undefined &&
+                isMirrorResolvableMediaNode(link)
+              ) {
+                return (
+                  <ResolvableContainerRow
+                    key={linkKey}
+                    item={item}
+                    link={link}
+                    actions={actions}
+                    isResolving={extractingItems.has(linkTarget)}
+                    episodeStill={
+                      isEpisodeListing &&
+                      hasEpisodeMarker(link.label, parentFolderName)
+                        ? {
+                            parentFolderName,
+                            showYear: seasonArtworkRequest?.year,
+                            titleDisplay: currentTitleDisplay,
+                            stackOnMobile: Boolean(sharedSeasonIdentity),
+                          }
+                        : undefined
+                    }
+                    displayTitle={getFinderRowDisplayTitle(
+                      link,
+                      currentTitleDisplay,
+                      parentFolderName
+                    )}
+                    onRemove={() =>
+                      actions.removeLink?.(item.url, linkKey, linkTarget)
+                    }
+                  />
+                )
+              }
+
               return (
-                <ResolvableContainerRow
+                <FinderBrowserLinkRow
                   key={linkKey}
                   item={item}
                   link={link}
+                  linkKey={linkKey}
                   actions={actions}
-                  isResolving={extractingItems.has(linkTarget)}
-                  episodeStill={
-                    isEpisodeListing &&
-                    hasEpisodeMarker(link.label, parentFolderName)
-                      ? {
-                          parentFolderName,
-                          showYear: seasonArtworkRequest?.year,
-                          titleDisplay: currentTitleDisplay,
-                          stackOnMobile: Boolean(sharedSeasonIdentity),
-                        }
-                      : undefined
+                  extractingItems={extractingItems}
+                  parentFolderName={parentFolderName}
+                  showYear={seasonArtworkRequest?.year}
+                  isEpisodeListing={isEpisodeListing}
+                  shouldStackEpisodeStill={
+                    isEpisodeListing && sharedSeasonIdentity !== undefined
                   }
+                  titleDisplay={currentTitleDisplay}
                   displayTitle={getFinderRowDisplayTitle(
                     link,
                     currentTitleDisplay,
                     parentFolderName
                   )}
-                  onRemove={() =>
-                    actions.removeLink?.(item.url, linkKey, linkTarget)
-                  }
+                  onActivate={() => void openLink(link)}
+                  onRefreshFolder={(key, url) => void refreshFolder(key, url)}
                 />
               )
-            }
-
-            return (
-              <FinderBrowserLinkRow
-                key={linkKey}
-                item={item}
-                link={link}
-                linkKey={linkKey}
-                actions={actions}
-                extractingItems={extractingItems}
-                parentFolderName={parentFolderName}
-                showYear={seasonArtworkRequest?.year}
-                isEpisodeListing={isEpisodeListing}
-                shouldStackEpisodeStill={
-                  isEpisodeListing && sharedSeasonIdentity !== undefined
-                }
-                titleDisplay={currentTitleDisplay}
-                displayTitle={getFinderRowDisplayTitle(
-                  link,
-                  currentTitleDisplay,
-                  parentFolderName
-                )}
-                onActivate={() => void openLink(link)}
-                onRefreshFolder={(key, url) => void refreshFolder(key, url)}
-              />
-            )
-          })}
+            }}
+          />
         </div>
       </div>
     </section>

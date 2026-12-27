@@ -170,6 +170,23 @@ sessions in one command:
 pnpm dev:seed
 ```
 
+Choose how much to load with `--size`. The command replaces the Saved links from
+an earlier size, so you can switch between them:
+
+```sh
+pnpm dev:seed --size full
+```
+
+| Size    | Saved links | Use it to test                                     |
+| ------- | ----------: | -------------------------------------------------- |
+| `empty` |           0 | The empty library                                  |
+| `small` |           3 | A new account                                      |
+| `docs`  |          45 | The default, and the scenario in the docs pictures |
+| `large` |         250 | A busy account, a 400-episode season, deep folders |
+| `full`  |       1,000 | The library limits for links and storage           |
+
+`apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
+
 `pnpm dev:seed` signs you in like `pnpm dev:no-auth`, and the dev server keeps
 its port instead of moving to a free one. The launcher seeds the origin from
 `LYNVO_SEED_ORIGIN`, which defaults to `http://localhost:5173`. With `--port`,

@@ -14,6 +14,11 @@ import {
 } from "fast-check"
 import { expect, it } from "vitest"
 import type { SavedLinkApiRecord } from "~shared/api-contracts"
+import {
+  LIBRARY_LIMIT_BYTES,
+  LIBRARY_LIMIT_LINKS,
+  LINK_LIMIT_BYTES,
+} from "~shared/constants"
 import type { ServerMessage, SyncOp } from "~shared/realtime-messages"
 
 import { createAccountTables, writeMeta } from "../workers/account-schema"
@@ -21,12 +26,7 @@ import { AccountStore } from "../workers/account-store"
 import type { SyncDelta } from "../workers/account-store"
 import { Library } from "../workers/library"
 import type { LinkClaim } from "../workers/library"
-import {
-  LIBRARY_LIMIT_BYTES,
-  LIBRARY_LIMIT_LINKS,
-  LINK_LIMIT_BYTES,
-  readLibraryUsage,
-} from "../workers/library-storage"
+import { readLibraryUsage } from "../workers/library-storage"
 import { deleteAccount, finishErasure } from "../workers/sessions"
 import {
   connect,

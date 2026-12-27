@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app")({
       )
     }
     const { startAppRuntime } = await import("~/app-runtime")
-    startAppRuntime()
+    void startAppRuntime()
   },
   component: AppLayout,
   errorComponent: AppUnavailablePage,

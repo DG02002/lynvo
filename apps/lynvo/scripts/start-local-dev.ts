@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { parseArgs } from "node:util"
 
 import { readLocalAppOrigin } from "./local-origin.ts"
+import { readSeedSize } from "./seed-sizes.ts"
 import { serveSeedPluginServers } from "./serve-seed-plugin-servers.ts"
 
 const DATABASE_ID = "73b57c79-ae21-4da3-b531-0966a21041c1"
@@ -20,6 +21,7 @@ const { values: options } = parseArgs({
     port: { type: "string", default: DEFAULT_PORT },
     host: { type: "boolean", default: false },
     seed: { type: "boolean", default: false },
+    size: { type: "string", default: "docs" },
     "no-auth": { type: "boolean", default: false },
     "no-usage": { type: "boolean", default: false },
   },
@@ -100,7 +102,7 @@ const waitUntilReady = async (
 }
 
 const runSeed = async (): Promise<void> => {
-  const seed = spawn(process.execPath, ["scripts/seed.ts", "docs"], {
+  const seed = spawn(process.execPath, ["scripts/seed.ts", options.size], {
     cwd: appDirectory,
     stdio: "inherit",
   })
@@ -113,6 +115,7 @@ const runSeed = async (): Promise<void> => {
 }
 
 const run = async (): Promise<void> => {
+  readSeedSize(options.size)
   const seedOrigin = readLocalAppOrigin()
   if (options.seed && (seedOrigin.port || "80") !== options.port) {
     throw new Error(

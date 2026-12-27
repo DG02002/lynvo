@@ -13,6 +13,7 @@ import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
+import { ChunkedItems } from "./chunked-items"
 import { ExtractionFailedActions } from "./extraction-failed-actions"
 import { ExtractionStatusTitle } from "./extraction-status"
 import {
@@ -43,6 +44,7 @@ import {
 import { getItemTitle } from "./save-list-browser-model"
 import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import { groupSaveListItems } from "./save-list-groups"
+import { LIBRARY_VIEW_KEY } from "./save-list-layout-constants"
 import { useSaveListSession } from "./save-list-session"
 import { SaveListEmptyState, SaveListLoadingState } from "./save-list-state"
 
@@ -95,7 +97,7 @@ export const SaveListBrowser = ({
   const listRef = useRef<HTMLElement>(null)
   useSpatialNavigation({
     containerRef: listRef,
-    viewKey: "library",
+    viewKey: LIBRARY_VIEW_KEY,
     isReady: !isLoading && items.length > 0,
   })
 
@@ -111,10 +113,16 @@ export const SaveListBrowser = ({
 
   return (
     <section ref={listRef} className={SAVE_LIST_SECTION_STACK_CLASS}>
-      {groupedItems.map((group) => (
+      {groupedItems.map((group, groupIndex) => (
         <SaveDateGroupSection key={group.key} label={group.label}>
-          <div className="flex flex-col divide-y divide-border/70">
-            {group.items.map((item) => {
+          <ChunkedItems
+            items={group.items}
+            viewKey={LIBRARY_VIEW_KEY}
+            startsNear={groupIndex === 0}
+            className="divide-y divide-border/70"
+            chunkClassName="flex flex-col divide-y divide-border/70"
+            getKey={(item) => item.url}
+            renderItem={(item) => {
               const itemKey = item.id ?? item.url
               const view = toLinkViewModel(item)
               const interactionState = getSavedLinkInteractionState(
@@ -292,8 +300,8 @@ export const SaveListBrowser = ({
                   </div>
                 </div>
               )
-            })}
-          </div>
+            }}
+          />
         </SaveDateGroupSection>
       ))}
     </section>

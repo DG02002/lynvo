@@ -2,12 +2,9 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 
 import type { SavedLinkCommandFailure } from "~/features/links/saved-link-command-failure"
 
+import { LINK_LIMIT_BYTES } from "../shared/constants"
 import type { LibraryLimitError } from "./library-storage"
-import {
-  isLibraryLimitError,
-  isLinkTooLargeError,
-  LINK_LIMIT_BYTES,
-} from "./library-storage"
+import { isLibraryLimitError, isLinkTooLargeError } from "./library-storage"
 
 type FailureTag =
   | "BackendError"

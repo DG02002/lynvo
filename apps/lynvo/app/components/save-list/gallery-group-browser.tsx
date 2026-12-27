@@ -23,6 +23,7 @@ import {
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
 import { BrowserTitle } from "./browser-title"
+import { ChunkedItems } from "./chunked-items"
 import {
   getExtractionStatusInput,
   getExtractionStatusTitleSpec,
@@ -297,9 +298,10 @@ export const GalleryGroupBrowser = ({
     [canShowEpisodeNames, currentTimeMs, sortedItemEntries]
   )
   const browserRef = useRef<HTMLElement>(null)
+  const viewKey = `group\n${group.key}`
   useSpatialNavigation({
     containerRef: browserRef,
-    viewKey: `group\n${group.key}`,
+    viewKey,
     initialKey: nextEpisodeKey,
   })
   useBackKey(onExit)
@@ -339,8 +341,14 @@ export const GalleryGroupBrowser = ({
           />
         </SeasonArtworkAside>
         <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
-          <div className="flex flex-col divide-y divide-border/70">
-            {sortedItemEntries.map(({ item, itemLabel, artworkSource }) => {
+          <ChunkedItems
+            items={sortedItemEntries}
+            viewKey={viewKey}
+            initialKey={nextEpisodeKey}
+            className="divide-y divide-border/70"
+            chunkClassName="flex flex-col divide-y divide-border/70"
+            getKey={({ item }) => item.url}
+            renderItem={({ item, itemLabel, artworkSource }) => {
               const displayTitle =
                 groupTitleDisplay === "episode"
                   ? (getMediaDisplayTitle(itemLabel) ?? itemLabel)
@@ -365,8 +373,8 @@ export const GalleryGroupBrowser = ({
                   artworkSource={artworkSource}
                 />
               )
-            })}
-          </div>
+            }}
+          />
         </div>
       </div>
     </section>

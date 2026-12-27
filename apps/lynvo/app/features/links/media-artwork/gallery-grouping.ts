@@ -449,6 +449,24 @@ export const getSharedSeasonIdentity = (
   }
 }
 
+interface ItemIdentity {
+  readonly label: string
+  readonly identity: GalleryIdentity | undefined
+}
+
+const itemIdentities = new WeakMap<LinkListItem, ItemIdentity>()
+
+const readItemIdentity = (item: LinkListItem): ItemIdentity => {
+  const known = itemIdentities.get(item)
+  if (known) {
+    return known
+  }
+  const label = getGalleryItemLabel(item)
+  const found = { label, identity: getGalleryItemIdentity(item, label) }
+  itemIdentities.set(item, found)
+  return found
+}
+
 export const getGalleryGroups = (
   items: ReadonlyArray<LinkListItem>
 ): ReadonlyArray<GalleryGroup> => {
@@ -459,8 +477,7 @@ export const getGalleryGroups = (
   )
 
   for (const item of sortedItems) {
-    const itemLabel = getGalleryItemLabel(item)
-    const identity = getGalleryItemIdentity(item, itemLabel)
+    const { label: itemLabel, identity } = readItemIdentity(item)
 
     if (!identity) {
       unmatchedGroups.push(toUnmatchedGroup(item, itemLabel))

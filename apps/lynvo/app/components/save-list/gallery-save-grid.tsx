@@ -25,6 +25,7 @@ import type { CSSVariableStyle } from "~/lib/style"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
+import { ChunkedItems } from "./chunked-items"
 import { ExtractionStatusTitle } from "./extraction-status"
 import {
   getExtractionStatusLabel,
@@ -52,6 +53,7 @@ import {
   GALLERY_CARD_RADIUS_CLASS,
   GALLERY_GRID_CLASS,
   GALLERY_IMAGE_SIZES,
+  LIBRARY_VIEW_KEY,
 } from "./save-list-layout-constants"
 import { useSaveListSession } from "./save-list-session"
 import {
@@ -498,7 +500,7 @@ export const GallerySaveGrid = ({
   const gridRef = useRef<HTMLDivElement>(null)
   useSpatialNavigation({
     containerRef: gridRef,
-    viewKey: "library",
+    viewKey: LIBRARY_VIEW_KEY,
     isReady: !isLoading && groups.length > 0,
   })
   if (isLoading) {
@@ -512,22 +514,29 @@ export const GallerySaveGrid = ({
 
   return (
     <SaveDateGroupSection label="Recent">
-      <div ref={gridRef} className={GALLERY_GRID_CLASS}>
-        {groups.map((group, index) => (
-          <GallerySaveItem
-            key={group.key}
-            group={group}
-            actions={actions}
-            extractingItems={extractingItems}
-            isHighlighted={group.items.some(
-              (item) => item.id === highlightedId
-            )}
-            isPriority={index < PRIORITY_CARD_COUNT}
-            currentTimeMs={currentTimeMs}
-            onOpenItem={onOpenItem}
-            onOpenGroup={onOpenGroup}
-          />
-        ))}
+      <div ref={gridRef}>
+        <ChunkedItems
+          items={groups}
+          viewKey={LIBRARY_VIEW_KEY}
+          className="gap-y-8"
+          chunkClassName={GALLERY_GRID_CLASS}
+          getKey={(group) => group.key}
+          renderItem={(group, index) => (
+            <GallerySaveItem
+              key={group.key}
+              group={group}
+              actions={actions}
+              extractingItems={extractingItems}
+              isHighlighted={group.items.some(
+                (item) => item.id === highlightedId
+              )}
+              isPriority={index < PRIORITY_CARD_COUNT}
+              currentTimeMs={currentTimeMs}
+              onOpenItem={onOpenItem}
+              onOpenGroup={onOpenGroup}
+            />
+          )}
+        />
       </div>
     </SaveDateGroupSection>
   )

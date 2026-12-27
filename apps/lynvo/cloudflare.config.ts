@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
         }),
         RL_MUTATION: bindings.rateLimit({
           namespace: "3002",
-          simple: { limit: isDev ? 1000 : 60, period: 60 },
+          simple: { limit: isDev ? 10_000 : 60, period: 60 },
         }),
         RL_EXTRACT: bindings.rateLimit({
           namespace: "3003",

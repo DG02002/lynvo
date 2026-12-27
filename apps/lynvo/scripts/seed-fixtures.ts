@@ -29,13 +29,13 @@ interface PlayableNodeInput {
   readonly size?: string
 }
 
-const sourceUrl = (path: string): string =>
+export const sourceUrl = (path: string): string =>
   `https://drive.example.invalid/0:/Lynvo%20Demo/${path}`
 
 export const playableUrl = (slug: string): string =>
   `https://media.example.invalid/lynvo-demo/${slug}.mkv`
 
-const playableNode = ({
+export const playableNode = ({
   key,
   label,
   url,
@@ -53,7 +53,7 @@ const playableNode = ({
   size,
 })
 
-const groupNode = (
+export const groupNode = (
   key: string,
   label: string,
   children: ReadonlyArray<LinkNode>
@@ -66,7 +66,7 @@ const groupNode = (
   children: [...children],
 })
 
-const resolvableNode = (key: string, label: string): LinkNode => ({
+export const resolvableNode = (key: string, label: string): LinkNode => ({
   nodeKey: key,
   label,
   type: "folder",
@@ -87,7 +87,7 @@ interface DocsMediaFixtureInput {
   readonly expiry?: number
 }
 
-const docsMediaFixture = ({
+export const docsMediaFixture = ({
   slug,
   title,
   filename,

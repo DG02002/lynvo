@@ -22,7 +22,7 @@ const SHELL_HEAD_SELECTOR = "title, meta[name=description], meta[name=robots]"
 const startRuntimeEarly = async (): Promise<void> => {
   if (isAppRoutePathname(window.location.pathname) && getSessionUser()) {
     const { startAppRuntime } = await import("./app-runtime")
-    startAppRuntime()
+    void startAppRuntime()
   }
 }
 

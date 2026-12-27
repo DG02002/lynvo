@@ -17,19 +17,19 @@ import {
   DOCS_SEED_PROXY_KEY,
 } from "../shared/docs-seed-constants.ts"
 import { readLocalAppOrigin } from "./local-origin.ts"
-import {
-  createDocsLinkFixtures,
-  linkMetadata,
-  playableUrl,
-} from "./seed-fixtures.ts"
+import { linkMetadata, playableUrl } from "./seed-fixtures.ts"
+import type { LinkFixture } from "./seed-fixtures.ts"
 import {
   SEED_PLUGIN_SERVERS,
   seedPluginServerUrl,
 } from "./seed-plugin-servers.ts"
 import type { SeedPluginServer } from "./seed-plugin-servers.ts"
+import { createSeedFixtures, readSeedSize } from "./seed-sizes.ts"
+import type { SeedSize } from "./seed-sizes.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 30_000
+const LINKS_PER_DELETE = 50
 const DEVICE_NAMES = ["Android TV", "Phone browser"]
 const PLUGIN_DOMAINS = [
   {
@@ -210,45 +210,59 @@ const seedSettings = async (api: SeedApi): Promise<void> => {
   })
 }
 
-const seedLinks = async (api: SeedApi): Promise<number> => {
+const seedLink = async (
+  api: SeedApi,
+  fixture: LinkFixture,
+  seedTime: number
+): Promise<void> => {
+  const { id } = await api.request({
+    method: "POST",
+    path: "/api/data/links/create-or-update",
+    body: {
+      operationId: randomUUID(),
+      url: fixture.url,
+      title: fixture.title,
+      meta: linkMetadata(fixture, LYNVO_PLUGIN_SERVER_ID, seedTime),
+      seedFixture: {
+        createdAt: seedTime - fixture.daysAgo * DAY_MS,
+        extractionFailure: fixture.failure,
+      },
+    },
+    schema: createdLinkSchema,
+  })
+  await Array.fromAsync(fixture.openedPlayableSlugs ?? [], async (slug) => {
+    await api.post("/api/data/links/apply-metadata-operation", {
+      operationId: randomUUID(),
+      id,
+      operation: { kind: "markOpened", linkUrl: playableUrl(slug) },
+    })
+  })
+}
+
+const seedLinks = async (api: SeedApi, size: SeedSize): Promise<number> => {
   const seedTime = Date.now()
-  const fixtures = createDocsLinkFixtures(seedTime)
+  const fixtures = createSeedFixtures(size, seedTime)
   const expectedUrls = new Set(fixtures.map(({ url }) => url))
   const { links } = await api.request({
     path: "/api/data/links",
     schema: linksSchema,
   })
-  await Array.fromAsync(links, async ({ id, url }) => {
-    if (!expectedUrls.has(url)) {
-      await api.post("/api/data/links/delete", {
-        operationId: randomUUID(),
-        id,
-      })
-    }
+  const staleIds = links
+    .filter(({ url }) => !expectedUrls.has(url))
+    .map(({ id }) => id)
+  const deletions = Array.from(
+    { length: Math.ceil(staleIds.length / LINKS_PER_DELETE) },
+    (_, index) =>
+      staleIds.slice(index * LINKS_PER_DELETE, (index + 1) * LINKS_PER_DELETE)
+  )
+  await Array.fromAsync(deletions, async (ids) => {
+    await api.post("/api/data/links/delete-many", {
+      operationId: randomUUID(),
+      ids,
+    })
   })
   await Array.fromAsync(fixtures, async (fixture) => {
-    const { id } = await api.request({
-      method: "POST",
-      path: "/api/data/links/create-or-update",
-      body: {
-        operationId: randomUUID(),
-        url: fixture.url,
-        title: fixture.title,
-        meta: linkMetadata(fixture, LYNVO_PLUGIN_SERVER_ID, seedTime),
-        seedFixture: {
-          createdAt: seedTime - fixture.daysAgo * DAY_MS,
-          extractionFailure: fixture.failure,
-        },
-      },
-      schema: createdLinkSchema,
-    })
-    await Array.fromAsync(fixture.openedPlayableSlugs ?? [], async (slug) => {
-      await api.post("/api/data/links/apply-metadata-operation", {
-        operationId: randomUUID(),
-        id,
-        operation: { kind: "markOpened", linkUrl: playableUrl(slug) },
-      })
-    })
+    await seedLink(api, fixture, seedTime)
   })
   return fixtures.length
 }
@@ -277,16 +291,14 @@ const seedSessions = async (api: SeedApi): Promise<number> => {
 }
 
 const run = async (): Promise<void> => {
-  if (process.argv.length !== 3 || process.argv[2] !== "docs") {
-    throw new Error("Usage: node scripts/seed.ts docs")
-  }
+  const size = readSeedSize(process.argv[2])
   const origin = readLocalAppOrigin()
   const api = await createApi(origin)
   await seedSettings(api)
-  const links = await seedLinks(api)
+  const links = await seedLinks(api, size)
   const sessions = await seedSessions(api)
   process.stdout.write(
-    `Seeded ${links} Saved links and ${sessions} active sessions at ${origin.origin}.\n`
+    `Seeded the ${size} library with ${links} Saved links and ${sessions} active sessions at ${origin.origin}.\n`
   )
 }
 

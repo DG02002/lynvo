@@ -7,7 +7,7 @@ import { SavedLinkApiRecordSchema } from "~shared/api-contracts"
 import type { ServerMessage } from "~shared/realtime-messages"
 
 import { readStorageJson, writeStorageItem } from "~/lib/browser-storage"
-import { sendToServer, subscribeToServerMessages } from "~/lib/realtime/client"
+import { subscribeToServerMessages } from "~/lib/realtime/client"
 import { getSessionUser } from "~/lib/session-store"
 import { subscribeToTabMessages, tellOtherTabs } from "~/lib/tab-channel"
 import { whenIdle } from "~/lib/when-idle"
@@ -83,15 +83,9 @@ export const refreshLibrary = (): Promise<void> => {
   return pendingFetch
 }
 
-const requestResync = (): void => {
-  if (!sendToServer({ type: "sync.resync" })) {
-    void refreshLibrary()
-  }
-}
-
 const applyDelta = (delta: SyncDelta): void => {
   if (libraryStore.applyDelta(delta) === "gap") {
-    requestResync()
+    void refreshLibrary()
   }
 }
 
@@ -99,7 +93,7 @@ const receive = (message: ServerMessage): void => {
   switch (message.type) {
     case "session_hello":
       if (!libraryStore.applySync(message.sync)) {
-        requestResync()
+        void refreshLibrary()
       }
       break
     case "sync.snapshot":
@@ -117,7 +111,7 @@ const receive = (message: ServerMessage): void => {
   }
 }
 
-export const startLibrary = (): void => {
+export const startLibrary = async (): Promise<void> => {
   restoreLibrary()
   subscribeToServerMessages(receive)
   subscribeToTabMessages((message) => {
@@ -127,4 +121,7 @@ export const startLibrary = (): void => {
   })
   libraryStore.subscribe(schedulePersist)
   window.addEventListener("pagehide", persistSnapshot)
+  if (!libraryStore.getState().isLoaded) {
+    await refreshLibrary()
+  }
 }

@@ -1,3 +1,5 @@
+export const LIBRARY_VIEW_KEY = "library"
+
 export const GALLERY_CARD_RADIUS_CLASS = "rounded-xl sm:rounded-2xl"
 
 export const GALLERY_GRID_CLASS =

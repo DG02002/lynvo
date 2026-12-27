@@ -1,11 +1,7 @@
 import type { ServerMessage } from "~shared/realtime-messages"
 
 import { openPlaybackHere } from "~/features/links/playable-link-handoff"
-import {
-  libraryStore,
-  refreshLibrary,
-  startLibrary,
-} from "~/features/links/use-links"
+import { libraryStore, startLibrary } from "~/features/links/use-links"
 import { clearSettingsDataCacheForUser } from "~/features/site/settings/settings-data-cache"
 import { endSession, followSignOutInOtherTabs } from "~/lib/account-session"
 import {
@@ -22,8 +18,6 @@ import { getSessionUser, refreshSession } from "~/lib/session-store"
 import { whenIdle } from "~/lib/when-idle"
 
 import { startAppUpdates } from "./app-update"
-
-const LIBRARY_FALLBACK_DELAY_MS = 4000
 
 let isStarted = false
 
@@ -51,20 +45,12 @@ const followSettingsChanges = (message: ServerMessage): void => {
   }
 }
 
-const loadLibraryWithoutSocket = (): void => {
-  window.setTimeout(() => {
-    if (!libraryStore.getState().isLoaded) {
-      void refreshLibrary()
-    }
-  }, LIBRARY_FALLBACK_DELAY_MS)
-}
-
-export const startAppRuntime = (): void => {
+export const startAppRuntime = async (): Promise<void> => {
   if (isStarted || !getSessionUser()) {
     return
   }
   isStarted = true
-  startLibrary()
+  const libraryReady = startLibrary()
   remotePlay.restore()
   setRemotePlaybackOpener((intent) => Promise.resolve(openPlaybackHere(intent)))
   subscribeToServerMessages(remotePlay.receive)
@@ -72,6 +58,7 @@ export const startAppRuntime = (): void => {
   serverPlayerPreferencesStore.subscribe(() =>
     receivePlayerPreferences(serverPlayerPreferencesStore.getSnapshot())
   )
+  await libraryReady
   startRealtime({
     getSinceVersion: () => {
       const { isLoaded, version } = libraryStore.getState()
@@ -81,6 +68,5 @@ export const startAppRuntime = (): void => {
     onSessionEnded: () => endSession(),
   })
   followSignOutInOtherTabs()
-  loadLibraryWithoutSocket()
   whenIdle(() => void startAppUpdates())
 }

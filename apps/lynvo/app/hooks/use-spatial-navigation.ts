@@ -20,6 +20,9 @@ const EDITABLE = "input, textarea, select, [contenteditable='true']"
 const lastFocusedKeys = new Map<string, string>()
 let isUsingKeys = false
 
+export const getRememberedFocusKey = (viewKey: string): string | undefined =>
+  lastFocusedKeys.get(viewKey)
+
 if (globalThis.window !== undefined) {
   window.addEventListener("keydown", () => (isUsingKeys = true), true)
   window.addEventListener("pointerdown", () => (isUsingKeys = false), true)
@@ -67,7 +70,7 @@ export const useSpatialNavigation = ({
       return
     }
     const target =
-      findByKey(container, lastFocusedKeys.get(currentViewKey)) ??
+      findByKey(container, getRememberedFocusKey(currentViewKey)) ??
       findByKey(container, initialKey) ??
       container.querySelector<HTMLElement>("[data-nav-key]")
     if (target) {

@@ -1,6 +1,8 @@
-export const LIBRARY_LIMIT_BYTES = 3 * 1024 * 1024
-export const LIBRARY_LIMIT_LINKS = 1000
-export const LINK_LIMIT_BYTES = 256 * 1024
+import {
+  LIBRARY_LIMIT_BYTES,
+  LIBRARY_LIMIT_LINKS,
+  LINK_LIMIT_BYTES,
+} from "../shared/constants"
 
 type LimitKind = "bytes" | "links"
 

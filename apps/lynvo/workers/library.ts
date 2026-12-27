@@ -1,6 +1,6 @@
 import { list } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import type { SavedArtwork, SavedLinkApiRecord } from "~shared/api-contracts"
-import { DAY_MS } from "~shared/constants"
+import { DAY_MS, LINK_LIMIT_BYTES } from "~shared/constants"
 import { getFolderTitleFromContents } from "~shared/folder-media-identity"
 import type { SavedLinkMetadataOperation } from "~shared/link-operations"
 import {
@@ -38,7 +38,6 @@ import { linkFailure, LINK_MISSING_MESSAGE } from "./failure"
 import {
   isLibraryLimitError,
   isLinkTooLargeError,
-  LINK_LIMIT_BYTES,
   LinkTooLargeError,
   readLibraryUsage,
 } from "./library-storage"

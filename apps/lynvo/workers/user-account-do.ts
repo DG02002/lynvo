@@ -17,6 +17,7 @@ import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-co
 import { DurableObject } from "cloudflare:workers"
 import { Hono } from "hono/tiny"
 import { DeleteSavedLinksByIdsPayloadSchema } from "~shared/api-contracts"
+import { LIBRARY_LIMIT_BYTES, LINK_LIMIT_BYTES } from "~shared/constants"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "~shared/docs-seed-constants"
 import { savedLinkMetadataOperationSchema } from "~shared/link-operations"
 import { getFilenameFromUrl } from "~shared/link-title"
@@ -67,11 +68,7 @@ import {
 } from "./failure"
 import { Library } from "./library"
 import type { SaveLinkInput } from "./library"
-import {
-  LIBRARY_LIMIT_BYTES,
-  LINK_LIMIT_BYTES,
-  readLibraryUsage,
-} from "./library-storage"
+import { readLibraryUsage } from "./library-storage"
 import { EXTRACTION_DEADLINE_MS, LinkRunner } from "./link-runner"
 import { ManagedUsage } from "./managed-usage"
 import { PluginRegistry } from "./plugin-servers"

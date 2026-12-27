@@ -1,7 +1,7 @@
 import type { ContractIssue, JsonValue } from "./models.js"
 
 type Decoded<T> = { ok: true; success: T } | { ok: false; issue: ContractIssue }
-type Reader<T> = (value: unknown, path: string) => T
+type Reader<T> = (value: unknown) => T
 
 class Invalid extends Error {
   static is(value: unknown): value is Invalid {
@@ -10,11 +10,21 @@ class Invalid extends Error {
     )
   }
 
-  constructor(
-    readonly path: string,
-    message: string
-  ) {
-    super(message)
+  path = ""
+}
+
+const readChild = <T>(
+  item: Decoder<T>,
+  value: unknown,
+  name: string | number
+): T => {
+  try {
+    return item.read(value)
+  } catch (error) {
+    if (Invalid.is(error)) {
+      error.path = error.path ? `${name}.${error.path}` : String(name)
+    }
+    throw error
   }
 }
 
@@ -22,7 +32,7 @@ export class Decoder<T> {
   declare readonly Type: T
   constructor(readonly read: Reader<T>) {}
   parse(value: unknown): T {
-    return this.read(value, "")
+    return this.read(value)
   }
   decode(value: unknown): Decoded<T> {
     try {
@@ -38,27 +48,27 @@ export class Decoder<T> {
     }
   }
   refine(test: (value: T) => boolean, message: string): Decoder<T> {
-    return new Decoder((value, path) => {
-      const decoded = this.read(value, path)
+    return new Decoder((value) => {
+      const decoded = this.read(value)
       if (!test(decoded)) {
-        throw new Invalid(path, message)
+        throw new Invalid(message)
       }
       return decoded
     })
   }
   map<U>(change: (value: T) => U): Decoder<U> {
-    return new Decoder((value, path) => change(this.read(value, path)))
+    return new Decoder((value) => change(this.read(value)))
   }
   fallback(create: () => T): Decoder<T> {
-    return new Decoder((value, path) =>
-      value === undefined ? create() : this.read(value, path)
+    return new Decoder((value) =>
+      value === undefined ? create() : this.read(value)
     )
   }
 }
 
-export const text = new Decoder((value, path) => {
+export const text = new Decoder((value) => {
   if (typeof value !== "string") {
-    throw new Invalid(path, "Expected a string")
+    throw new Invalid("Expected a string")
   }
   return value
 })
@@ -66,15 +76,15 @@ export const nonempty = text.refine(
   (value) => value.length > 0,
   "Expected a nonempty string"
 )
-export const flag = new Decoder((value, path) => {
+export const flag = new Decoder((value) => {
   if (typeof value !== "boolean") {
-    throw new Invalid(path, "Expected a boolean")
+    throw new Invalid("Expected a boolean")
   }
   return value
 })
-export const numeric = new Decoder((value, path) => {
+export const numeric = new Decoder((value) => {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Invalid(path, "Expected a finite number")
+    throw new Invalid("Expected a finite number")
   }
   return value
 })
@@ -90,9 +100,9 @@ export const multiplier = positive.refine(
   Number.isSafeInteger,
   "Expected a positive integer"
 )
-export const fields = new Decoder((value, path) => {
+export const fields = new Decoder((value) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Invalid(path, "Expected an object")
+    throw new Invalid("Expected an object")
   }
   return value
 })
@@ -100,49 +110,43 @@ export const integer = numeric.refine(
   Number.isSafeInteger,
   "Expected an integer"
 )
-export const json = new Decoder((value, path): JsonValue => {
+export const json = new Decoder((value): JsonValue => {
   if (value === undefined || typeof value === "function") {
-    throw new Invalid(path, "Expected a JSON value")
+    throw new Invalid("Expected a JSON value")
   }
   return value as JsonValue
 })
 export const nullable = <T>(item: Decoder<T>) =>
-  new Decoder((value, path) => (value === null ? null : item.read(value, path)))
+  new Decoder((value) => (value === null ? null : item.read(value)))
 export const record = <T>(item: Decoder<T>) =>
-  new Decoder((value, path): Record<string, T> =>
+  new Decoder((value): Record<string, T> =>
     Object.fromEntries(
-      Object.entries(fields.read(value, path)).map(([key, entry]) => [
+      Object.entries(fields.read(value)).map(([key, entry]) => [
         key,
-        item.read(entry, child(path, key)),
+        readChild(item, entry, key),
       ])
     )
   )
 export const optional = <T>(item: Decoder<T>) =>
-  new Decoder((value, path) =>
-    value === undefined ? undefined : item.read(value, path)
-  )
+  new Decoder((value) => (value === undefined ? undefined : item.read(value)))
 export const choices = <const T extends string | boolean | number>(
   values: ReadonlyArray<T>
 ) =>
-  new Decoder((value, path) => {
+  new Decoder((value) => {
     const choice = values.find((candidate) => candidate === value)
     if (choice === undefined) {
-      throw new Invalid(path, "Unexpected literal")
+      throw new Invalid("Unexpected literal")
     }
     return choice
   })
 export const literal = <const T extends string | boolean | number>(value: T) =>
   choices([value])
-const child = (path: string, name: string | number) =>
-  path ? `${path}.${name}` : String(name)
 export const list = <T>(item: Decoder<T>) =>
-  new Decoder((value, path) => {
+  new Decoder((value) => {
     if (!Array.isArray(value)) {
-      throw new Invalid(path, "Expected an array")
+      throw new Invalid("Expected an array")
     }
-    return value.map((entry: unknown, index) =>
-      item.read(entry, child(path, index))
-    )
+    return value.map((entry: unknown, index) => readChild(item, entry, index))
   })
 export const requiredList = <T>(item: Decoder<T>) =>
   list(item).refine((values) => values.length > 0, "Expected a nonempty array")
@@ -160,14 +164,14 @@ export const struct = <S extends Shape>(
   shape: S
 ): Decoder<DecodedFields<S>> => {
   const entries = Object.entries(shape)
-  return new Decoder((value, path) => {
-    const source = fields.read(value, path)
-    const output: object = {}
+  return new Decoder((value) => {
+    const source = fields.read(value) as Partial<Record<string, JsonValue>>
+    const output: Partial<Record<string, typeof Decoder.prototype.Type>> = {}
     for (const [key, decoder] of entries) {
-      const raw: unknown = Object.getOwnPropertyDescriptor(source, key)?.value
-      const decoded = decoder.read(raw, child(path, key))
+      const raw = Object.hasOwn(source, key) ? source[key] : undefined
+      const decoded = readChild(decoder, raw, key)
       if (decoded !== undefined) {
-        Object.assign(output, { [key]: decoded })
+        output[key] = decoded
       }
     }
     return output as DecodedFields<S>
@@ -176,17 +180,17 @@ export const struct = <S extends Shape>(
 export const union = <T extends Decoder<unknown>>(
   alternatives: ReadonlyArray<T>
 ) =>
-  new Decoder<Output<T>>((value, path) => {
+  new Decoder<Output<T>>((value) => {
     for (const alternative of alternatives) {
       try {
-        return alternative.read(value, path) as Output<T>
+        return alternative.read(value) as Output<T>
       } catch (error) {
         if (!Invalid.is(error)) {
           throw error
         }
       }
     }
-    throw new Invalid(path, "No matching variant")
+    throw new Invalid("No matching variant")
   })
 export const lazy = <T>(resolve: () => Decoder<T>) =>
-  new Decoder((value, path) => resolve().read(value, path))
+  new Decoder((value) => resolve().read(value))
