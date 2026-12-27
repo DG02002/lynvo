@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from "react"
+import { useRef } from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
@@ -34,8 +34,8 @@ import {
   MEDIA_LIST_ROW_MENU_CELL_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
-  SAVE_LIST_ROW_ENTER_ANIMATION_CLASS,
 } from "./media-list-row-constants"
+import { ResolvableContainerRow } from "./resolvable-container-row"
 import {
   SAVE_LIST_SECTION_STACK_CLASS,
   SaveDateGroupSection,
@@ -48,41 +48,20 @@ import { SaveListEmptyState, SaveListLoadingState } from "./save-list-state"
 
 interface SaveListBrowserProps {
   items: Array<LinkListItem>
-  selectedItemUrl: string | null
-  onSelectedItemUrlChange: (url: string | null) => void
+  onOpenItem: (itemUrl: string) => void
 }
 
 interface SaveListRootRowIconProps {
   readonly item: LinkListItem
   readonly isExtracting: boolean
-  readonly shouldShowRowPosters: boolean
   readonly directLinkLabel: string | undefined
-  readonly itemTitle: string
   readonly isDirectLinkExpired: boolean
 }
-
-const ResolvableContainerRow = lazy(() =>
-  import("./resolvable-container-row").then((module) => ({
-    default: module.ResolvableContainerRow,
-  }))
-)
-const SaveListRowPoster = lazy(() =>
-  import("./save-list-row-poster").then((module) => ({
-    default: module.SaveListRowPoster,
-  }))
-)
-const FinderBrowser = lazy(() =>
-  import("./finder-browser").then((module) => ({
-    default: module.FinderBrowser,
-  }))
-)
 
 const SaveListRootRowIcon = ({
   item,
   isExtracting,
-  shouldShowRowPosters,
   directLinkLabel,
-  itemTitle,
   isDirectLinkExpired,
 }: SaveListRootRowIconProps) => {
   const extractionInput = getExtractionStatusInput(item, isExtracting)
@@ -94,16 +73,6 @@ const SaveListRootRowIcon = ({
     <SaveListItemFallbackIcon descriptor={fallbackIconDescriptor} />
   )
 
-  if (shouldShowRowPosters) {
-    return (
-      <SaveListRowPoster
-        label={directLinkLabel ?? itemTitle}
-        isContainer={!directLinkLabel}
-        fallbackIcon={fallbackIcon}
-        isDimmed={isDirectLinkExpired}
-      />
-    )
-  }
   if (directLinkLabel) {
     return (
       <SaveListRowIcon
@@ -118,34 +87,17 @@ const SaveListRootRowIcon = ({
 
 export const SaveListBrowser = ({
   items,
-  selectedItemUrl,
-  onSelectedItemUrlChange,
+  onOpenItem,
 }: SaveListBrowserProps) => {
-  const {
-    actions,
-    extractingItems,
-    highlightedId,
-    isLoading,
-    shouldShowRowPosters,
-  } = useSaveListSession()
+  const { actions, extractingItems, highlightedId, isLoading } =
+    useSaveListSession()
   const minuteTimeBucket = useMinuteTimeBucket()
-  const selectedItem = items.find((item) => item.url === selectedItemUrl)
   const listRef = useRef<HTMLElement>(null)
   useSpatialNavigation({
     containerRef: listRef,
     viewKey: "library",
-    isReady: selectedItem === undefined && !isLoading && items.length > 0,
+    isReady: !isLoading && items.length > 0,
   })
-
-  if (selectedItem?.kind === "saved") {
-    return (
-      <FinderBrowser
-        key={selectedItem.url}
-        item={selectedItem}
-        onExit={() => onSelectedItemUrlChange(null)}
-      />
-    )
-  }
 
   if (isLoading) {
     return <SaveListLoadingState label="Loading saved links…" />
@@ -161,7 +113,7 @@ export const SaveListBrowser = ({
     <section ref={listRef} className={SAVE_LIST_SECTION_STACK_CLASS}>
       {groupedItems.map((group) => (
         <SaveDateGroupSection key={group.key} label={group.label}>
-          <div className="stagger-children flex flex-col divide-y divide-border/70">
+          <div className="flex flex-col divide-y divide-border/70">
             {group.items.map((item) => {
               const itemKey = item.id ?? item.url
               const view = toLinkViewModel(item)
@@ -188,18 +140,14 @@ export const SaveListBrowser = ({
                 !isExtractionIncomplete
               ) {
                 return (
-                  <Suspense
+                  <ResolvableContainerRow
                     key={itemKey}
-                    fallback={<div className="min-h-20 md:min-h-24" />}
-                  >
-                    <ResolvableContainerRow
-                      item={item}
-                      link={directLink}
-                      actions={actions}
-                      isResolving={extractingItems.has(directLinkTarget)}
-                      onRemove={() => actions.remove(item.url, item.id)}
-                    />
-                  </Suspense>
+                    item={item}
+                    link={directLink}
+                    actions={actions}
+                    isResolving={extractingItems.has(directLinkTarget)}
+                    onRemove={() => actions.remove(item.url, item.id)}
+                  />
                 )
               }
 
@@ -208,7 +156,6 @@ export const SaveListBrowser = ({
                   key={itemKey}
                   className={cn(
                     "group relative flex items-stretch",
-                    SAVE_LIST_ROW_ENTER_ANIMATION_CLASS,
                     SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted,
                     SAVE_LIST_FEEDBACK_RING_CLASSES.row.failed
                   )}
@@ -256,7 +203,7 @@ export const SaveListBrowser = ({
                           return
                         }
                         actions.markOpened(item.url, item.url)
-                        onSelectedItemUrlChange(item.url)
+                        onOpenItem(item.url)
                       }}
                     />
                     <div
@@ -270,9 +217,7 @@ export const SaveListBrowser = ({
                       <SaveListRootRowIcon
                         item={item}
                         isExtracting={isExtracting}
-                        shouldShowRowPosters={shouldShowRowPosters}
                         directLinkLabel={directLink?.label}
-                        itemTitle={getItemTitle(item)}
                         isDirectLinkExpired={isDirectLinkExpired}
                       />
                       <span className="min-w-0 flex-1">

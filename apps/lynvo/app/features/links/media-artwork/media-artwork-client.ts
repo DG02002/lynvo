@@ -33,7 +33,6 @@ import {
   MEDIA_ARTWORK_CACHE_ENTRY_LIMIT,
   MEDIA_ARTWORK_CACHE_STORAGE_KEY,
   MEDIA_ARTWORK_CACHE_VERSION,
-  MEDIA_ARTWORK_FLUSH_DELAY_MS,
   MEDIA_ARTWORK_FOUND_TTL_MS,
   MEDIA_ARTWORK_NOT_FOUND_TTL_MS,
 } from "~/lib/constants"
@@ -70,6 +69,7 @@ const mediaArtworkResults = new Map<
 >()
 const mediaArtworkListeners = new Map<string, Set<() => void>>()
 const pendingMediaArtworkRequests = new Map<string, MediaArtworkRequest>()
+const loadingMediaArtworkKeys = new Set<string>()
 let mediaArtworkFlushTimer: ReturnType<typeof setTimeout> | undefined
 
 const cachedMediaArtworkEntrySchema = struct({
@@ -184,8 +184,8 @@ const scheduleMediaArtworkFlush = (): void => {
   }
   mediaArtworkFlushTimer = setTimeout(() => {
     mediaArtworkFlushTimer = undefined
-    void flushPendingMediaArtwork()
-  }, MEDIA_ARTWORK_FLUSH_DELAY_MS)
+    flushPendingMediaArtwork()
+  })
 }
 
 export const requestMediaArtwork = (
@@ -195,7 +195,11 @@ export const requestMediaArtwork = (
   if (mediaArtworkResults.get(key) === MEDIA_ARTWORK_LOOKUP_FAILED) {
     mediaArtworkResults.delete(key)
   }
-  if (mediaArtworkResults.has(key) || pendingMediaArtworkRequests.has(key)) {
+  if (
+    mediaArtworkResults.has(key) ||
+    pendingMediaArtworkRequests.has(key) ||
+    loadingMediaArtworkKeys.has(key)
+  ) {
     return
   }
   const cachedResult = getMediaArtworkForKey(key)
@@ -229,40 +233,38 @@ export const fetchMediaArtwork = async (
   }
 }
 
-const flushPendingMediaArtwork = async (): Promise<void> => {
-  const batchEntries = [...pendingMediaArtworkRequests.entries()].slice(
-    0,
-    MEDIA_ARTWORK_BATCH_SIZE
-  )
-  if (batchEntries.length === 0) {
-    return
-  }
-  for (const [key] of batchEntries) {
-    pendingMediaArtworkRequests.delete(key)
-  }
-  if (pendingMediaArtworkRequests.size > 0) {
-    scheduleMediaArtworkFlush()
-  }
-
-  try {
-    const parsed = await fetchMediaArtwork(
-      batchEntries.map(([, request]) => request)
-    )
-    batchEntries.forEach(([key], index) => {
-      const lookupResult = parsed.results[index] ?? null
-      if (lookupResult?.failed) {
-        mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
-        notifyMediaArtworkListeners(key)
-        return
-      }
-      mediaArtworkResults.set(key, lookupResult)
-      writeCachedMediaArtwork(key, lookupResult)
-      notifyMediaArtworkListeners(key)
-    })
-  } catch {
-    batchEntries.forEach(([key]) => {
+const loadMediaArtworkBatch = async (
+  entries: ReadonlyArray<[string, MediaArtworkRequest]>
+): Promise<void> => {
+  const { results } = await fetchMediaArtwork(
+    entries.map(([, request]) => request)
+  ).catch(() => ({ results: undefined }))
+  entries.forEach(([key], index) => {
+    const result = results?.[index] ?? null
+    loadingMediaArtworkKeys.delete(key)
+    if (!results || result?.failed) {
       mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
-      notifyMediaArtworkListeners(key)
-    })
+    } else {
+      mediaArtworkResults.set(key, result)
+      writeCachedMediaArtwork(key, result)
+    }
+    notifyMediaArtworkListeners(key)
+  })
+}
+
+const flushPendingMediaArtwork = (): void => {
+  const entries = [...pendingMediaArtworkRequests]
+  pendingMediaArtworkRequests.clear()
+  for (const [key] of entries) {
+    loadingMediaArtworkKeys.add(key)
+  }
+  for (
+    let start = 0;
+    start < entries.length;
+    start += MEDIA_ARTWORK_BATCH_SIZE
+  ) {
+    void loadMediaArtworkBatch(
+      entries.slice(start, start + MEDIA_ARTWORK_BATCH_SIZE)
+    )
   }
 }

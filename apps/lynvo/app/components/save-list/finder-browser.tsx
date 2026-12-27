@@ -4,7 +4,6 @@ import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-con
 import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 
-import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
@@ -30,12 +29,8 @@ import {
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { findNextUnwatched } from "~/features/links/watch-progress"
 import {
-  getEpisodeCode,
-  getWatchProgress,
-} from "~/features/links/watch-progress"
-import {
-  openNavItem,
   useBackKey,
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
@@ -45,6 +40,7 @@ import type { PlayerDefinition } from "~/lib/player-utils"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
+import { BrowserTitle } from "./browser-title"
 import {
   EpisodeStillSlot,
   FinderArtworkDisplay,
@@ -111,6 +107,20 @@ const getFinderRowDisplayTitle = (
     ? (getMediaDisplayTitle(link.label, parentFolderName) ?? link.label)
     : link.label
 
+const getStoredArtworkRequest = (
+  item: LinkViewItem
+): MediaArtworkRequest | undefined => {
+  const { artwork } = getLinkViewItemMetadata(item)
+  return (
+    artwork && {
+      mediaKind: artwork.mediaKind ?? "tv",
+      title: artwork.title,
+      providerId: artwork.providerId,
+      year: artwork.year,
+    }
+  )
+}
+
 const getShowFolderArtworkRequestForListing = ({
   currentFolderLabel,
   currentLinks,
@@ -126,17 +136,10 @@ const getShowFolderArtworkRequestForListing = ({
     return undefined
   }
 
-  const storedArtwork = getLinkViewItemMetadata(item).artwork
-  if (storedArtwork) {
-    return {
-      mediaKind: storedArtwork.mediaKind ?? "tv",
-      title: storedArtwork.title,
-      providerId: storedArtwork.providerId,
-      year: storedArtwork.year,
-    }
-  }
-
-  return getShowFolderArtworkRequest(currentFolderLabel)
+  return (
+    getStoredArtworkRequest(item) ??
+    getShowFolderArtworkRequest(currentFolderLabel)
+  )
 }
 
 interface SaveListBrowserItemIconProps {
@@ -217,20 +220,7 @@ const FinderEmptyState = ({
   >
     <ImmersiveBrowserHeader
       onNavigateBack={onExit}
-      title={
-        <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
-          <h1
-            aria-label={getItemTitle(item)}
-            className="hidden text-lg font-medium tracking-tight md:block"
-          >
-            <ExpandableFilename
-              value={getItemTitle(item)}
-              clampClassName="line-clamp-1"
-              className="w-full"
-            />
-          </h1>
-        </div>
-      }
+      title={<BrowserTitle title={getItemTitle(item)} />}
       menu={
         <LinkItemMenu
           item={item}
@@ -549,21 +539,14 @@ const useFinderListing = ({
     if (!sharedSeasonIdentity) {
       return undefined
     }
-    const storedArtwork = getLinkViewItemMetadata(item).artwork
-    if (storedArtwork) {
-      return {
-        mediaKind: storedArtwork.mediaKind ?? "tv",
-        title: storedArtwork.title,
-        providerId: storedArtwork.providerId,
-        year: storedArtwork.year,
+    return (
+      getStoredArtworkRequest(item) ?? {
+        mediaKind: "tv",
+        title: sharedSeasonIdentity.requestTitle,
+        year: sharedSeasonIdentity.year,
+        seasonNumber: sharedSeasonIdentity.seasonNumber,
       }
-    }
-    return {
-      mediaKind: "tv",
-      title: sharedSeasonIdentity.requestTitle,
-      year: sharedSeasonIdentity.year,
-      seasonNumber: sharedSeasonIdentity.seasonNumber,
-    }
+    )
   }, [item, sharedSeasonIdentity])
   return {
     parentFolderName,
@@ -614,25 +597,23 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     shouldShowRowPosters ? "episode" : "filename"
   )
   const currentTitleDisplay = isEpisodeListing ? titleDisplay : "filename"
-  const progress = useMemo(
+  const nextEpisodeKey = useMemo(
     () =>
       isEpisodeListing
-        ? getWatchProgress(
+        ? findNextUnwatched(
             sortedCurrentLinks.map((link) => ({
               key: getMediaNodeKey(link),
-              label: link.label,
               isWatched: link.opened === true,
             }))
           )
         : undefined,
     [isEpisodeListing, sortedCurrentLinks]
   )
-  const nextEpisode = progress?.next
   const browserRef = useRef<HTMLElement>(null)
   useSpatialNavigation({
     containerRef: browserRef,
     viewKey: [item.url, ...folderPath.map((folder) => folder.id)].join("\n"),
-    initialKey: nextEpisode?.key,
+    initialKey: nextEpisodeKey,
     isReady: rootLinks.length > 0,
   })
   useBackKey(navigateToParentFolder)
@@ -661,20 +642,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     >
       <ImmersiveBrowserHeader
         onNavigateBack={navigateToParentFolder}
-        title={
-          <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
-            <h1
-              aria-label={headerTitle}
-              className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"
-            >
-              <ExpandableFilename
-                value={headerTitle}
-                clampClassName="line-clamp-1"
-                className="w-full"
-              />
-            </h1>
-          </div>
-        }
+        title={<BrowserTitle title={headerTitle} />}
         center={
           isEpisodeListing ? (
             <div className="flex items-center justify-center px-1 md:px-0">
@@ -714,14 +682,6 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 sharedSeasonIdentity
                   ? seasonArtworkRequest
                   : folderArtworkRequest
-              }
-              progress={progress}
-              nextEpisodeCode={
-                nextEpisode &&
-                getEpisodeCode(nextEpisode.label, parentFolderName)
-              }
-              onContinue={() =>
-                nextEpisode && openNavItem(browserRef.current, nextEpisode.key)
               }
             />
           </SeasonArtworkAside>

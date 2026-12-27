@@ -7,7 +7,6 @@ export const SAVE_LIST_OLDER_AFTER_DAY_COUNT = 7
 export const DATA_VERSION_RESPONSE_HEADER = "X-Lynvo-Data-Version"
 export const MEDIA_ARTWORK_API_TIMEOUT_MS = 15_000
 export const MEDIA_ARTWORK_BATCH_SIZE = 12
-export const MEDIA_ARTWORK_FLUSH_DELAY_MS = 150
 export const MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS = 300
 export const TMDB_SITE_URL = "https://www.themoviedb.org"
 export const TMDB_LOGO_SHORT_SRC = "/images/tmdb-logo-blue-short.svg"

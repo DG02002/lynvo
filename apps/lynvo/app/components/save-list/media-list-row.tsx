@@ -25,7 +25,6 @@ import {
   MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
-  SAVE_LIST_ROW_ENTER_ANIMATION_CLASS,
 } from "./media-list-row-constants"
 import { NewBadge } from "./new-badge"
 
@@ -177,7 +176,6 @@ export const MediaListRow = ({
     className={cn(
       "group relative flex w-full items-stretch border-b last:border-b-0",
       shouldStackIconOnMobile && "flex-col md:flex-row",
-      SAVE_LIST_ROW_ENTER_ANIMATION_CLASS,
       wrapperClassName
     )}
     {...buttonDataAttributes}

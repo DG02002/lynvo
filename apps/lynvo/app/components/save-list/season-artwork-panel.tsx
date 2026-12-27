@@ -1,9 +1,7 @@
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 
-import { Button } from "~/components/ui/button"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
-import type { WatchProgress } from "~/features/links/watch-progress"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
@@ -12,9 +10,6 @@ import { SaveListCardSkeleton } from "./save-list-state"
 interface SeasonArtworkPanelProps {
   readonly displayTitle: string
   readonly artworkRequest: MediaArtworkRequest | undefined
-  readonly progress?: WatchProgress
-  readonly nextEpisodeCode?: string
-  readonly onContinue?: () => void
 }
 
 interface SeasonArtworkImageProps {
@@ -60,19 +55,10 @@ const SeasonArtworkImage = ({
 export const SeasonArtworkPanel = ({
   displayTitle,
   artworkRequest,
-  progress,
-  nextEpisodeCode,
-  onContinue,
 }: SeasonArtworkPanelProps) => {
-  const lookup = useMediaArtworkLookup(artworkRequest)
-  const artwork = lookup.artwork ?? undefined
+  const { artwork, imagePath, imageType, isPending } =
+    useMediaArtworkLookup(artworkRequest)
   const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
-  const imagePath = artwork?.stillPath ?? artwork?.posterPath
-  const imageType = artwork?.stillPath ? "still" : "poster"
-  const isArtworkPending =
-    artworkRequest !== undefined &&
-    lookup.artwork === undefined &&
-    !lookup.isFailed
   const genres = artwork?.genres
   const contentRating = artwork?.contentRating
   const displayContentRating =
@@ -87,7 +73,7 @@ export const SeasonArtworkPanel = ({
               displayTitle={artworkDisplayTitle}
               imagePath={imagePath}
               imageType={imageType}
-              isArtworkPending={isArtworkPending}
+              isArtworkPending={isPending}
             />
             <span
               aria-hidden="true"
@@ -95,18 +81,6 @@ export const SeasonArtworkPanel = ({
             />
           </div>
         </div>
-        {progress && progress.watchedCount > 0 ? (
-          <div className="flex flex-col items-center gap-2">
-            {progress.next ? (
-              <Button type="button" className="w-full" onClick={onContinue}>
-                {nextEpisodeCode ? `Continue: ${nextEpisodeCode}` : "Continue"}
-              </Button>
-            ) : null}
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {progress.watchedCount} of {progress.totalCount} watched
-            </span>
-          </div>
-        ) : null}
         {genres?.length || displayContentRating ? (
           <div className="mx-auto flex w-full flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
             {displayContentRating ? (

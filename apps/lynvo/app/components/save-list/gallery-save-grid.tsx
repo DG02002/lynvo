@@ -53,7 +53,6 @@ import {
   GALLERY_GRID_CLASS,
   GALLERY_IMAGE_SIZES,
 } from "./save-list-layout-constants"
-import { TVBRO_FILTER_FREE_ENTER_CLASS } from "./save-list-motion-constants"
 import { useSaveListSession } from "./save-list-session"
 import {
   SaveListCardSkeleton,
@@ -61,7 +60,7 @@ import {
   SaveListLoadingState,
 } from "./save-list-state"
 
-const PRIORITY_CARD_COUNT = 6
+const PRIORITY_CARD_COUNT = 12
 
 type MenuAnchorStyle = CSSVariableStyle<
   "--menu-anchor-left" | "--menu-anchor-top"
@@ -265,16 +264,6 @@ const getGallerySingleItemState = (
 const getSavedArtwork = (items: GalleryGroup["items"]) =>
   items.find((item) => item.artwork?.posterPath)?.artwork
 
-const useGalleryCardArtwork = (group: GalleryGroup) => {
-  const artworkLookup = useMediaArtworkLookup(
-    group.artworkRequest,
-    getSavedArtwork(group.items)
-  )
-  const artwork = artworkLookup.artwork ?? undefined
-  const cardTitle = artwork?.collection?.title ?? group.displayTitle
-  return { artworkLookup, artwork, cardTitle }
-}
-
 const GallerySaveItem = ({
   group,
   actions,
@@ -296,13 +285,13 @@ const GallerySaveItem = ({
     isFolderContainer,
     statusSpec,
   } = getGallerySingleItemState(group, extractingItems, currentTimeMs)
-  const { artworkLookup, artwork, cardTitle } = useGalleryCardArtwork(group)
-  const imagePath = artwork?.stillPath ?? artwork?.posterPath
-  const imageType = artwork?.stillPath ? "still" : "poster"
-  const isArtworkPending =
-    group.artworkRequest !== undefined &&
-    artworkLookup.artwork === undefined &&
-    !artworkLookup.isFailed
+  const {
+    artwork,
+    imagePath,
+    imageType,
+    isPending: isArtworkPending,
+  } = useMediaArtworkLookup(group.artworkRequest, getSavedArtwork(group.items))
+  const cardTitle = artwork?.collection?.title ?? group.displayTitle
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
   const issueItem = failedItem ?? item
@@ -363,11 +352,7 @@ const GallerySaveItem = ({
       data-testid="gallery-save-item"
       data-highlighted={isHighlighted ? true : undefined}
       data-extraction-state={extractionState}
-      className={cn(
-        "group relative w-full",
-        TVBRO_FILTER_FREE_ENTER_CLASS,
-        "animate-in animation-duration-500 fill-mode-both fade-in slide-in-from-bottom-4 zoom-in-95 motion-reduce:animate-none"
-      )}
+      className="group relative w-full"
     >
       {isExtractionVisual && !isExtractionFailed ? null : (
         <button

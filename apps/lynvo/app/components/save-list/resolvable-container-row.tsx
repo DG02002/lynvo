@@ -22,7 +22,6 @@ import {
   MediaListRowMeta,
   SaveListRowIcon,
 } from "~/components/save-list/media-list-row"
-import { SAVE_LIST_ROW_ENTER_ANIMATION_CLASS } from "~/components/save-list/media-list-row-constants"
 import { ResolvableLinkMenu } from "~/components/save-list/resolvable-link-menu"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
@@ -288,7 +287,7 @@ const ResolvedMirrorRows = ({
 }: ResolvedMirrorRowsProps) => {
   return (
     <div
-      className="stagger-children relative flex flex-col divide-y divide-border/50 border-t border-border/70 bg-muted/60 ps-12 md:ps-14"
+      className="relative flex flex-col divide-y divide-border/50 border-t border-border/70 bg-muted/60 ps-12 md:ps-14"
       data-container-children
     >
       <span
@@ -426,10 +425,7 @@ export const ResolvableContainerRow = ({
   return (
     <div
       {...prefetchHandlers}
-      className={cn(
-        "flex flex-col border-b last:border-b-0",
-        SAVE_LIST_ROW_ENTER_ANIMATION_CLASS
-      )}
+      className="flex flex-col border-b last:border-b-0"
     >
       <MediaListRow
         navKey={getMediaNodeKey(link)}

@@ -32,14 +32,12 @@ interface SaveListLoadingStateProps {
   readonly variant?: "list" | "gallery"
 }
 
-const SKELETON_BLOCK_CLASS = "loading-skeleton-pulse rounded-xl bg-muted"
-
 const SaveListSkeletonRow = () => (
   <div className="flex items-center gap-4 py-4">
-    <div className={`size-10 shrink-0 rounded-full ${SKELETON_BLOCK_CLASS}`} />
+    <Skeleton radius="full" className="size-10 shrink-0" />
     <div className="flex w-full max-w-md flex-col gap-2">
-      <div className={`h-4 w-3/5 ${SKELETON_BLOCK_CLASS}`} />
-      <div className={`h-3 w-2/5 ${SKELETON_BLOCK_CLASS}`} />
+      <Skeleton className="h-4 w-3/5" />
+      <Skeleton className="h-3 w-2/5" />
     </div>
   </div>
 )
@@ -49,11 +47,12 @@ const SaveListSkeletonTile = () => (
     <div
       className={cn(
         GALLERY_CARD_RADIUS_CLASS,
-        "aspect-2/3 w-full",
-        SKELETON_BLOCK_CLASS
+        "aspect-2/3 w-full overflow-hidden"
       )}
-    />
-    <div className={`mx-auto mt-3 h-4 w-2/3 ${SKELETON_BLOCK_CLASS}`} />
+    >
+      <Skeleton radius="none" className="size-full" />
+    </div>
+    <Skeleton className="mx-auto mt-3 h-4 w-2/3" />
   </div>
 )
 
@@ -159,7 +158,6 @@ interface ImmersiveLoadingPreset {
   readonly contentGridClass: string
   readonly contentScrollClass: string
   readonly loadingLabel: string
-  readonly loadingVariant: "list" | "gallery"
   readonly Aside: () => ReactNode
 }
 
@@ -169,7 +167,6 @@ const immersiveLoadingPresets = {
     contentScrollClass:
       "overflow-x-hidden overflow-y-auto overscroll-y-contain",
     loadingLabel: "Loading folder…",
-    loadingVariant: "gallery",
     Aside: FolderAside,
   },
   "gallery-group": {
@@ -177,7 +174,6 @@ const immersiveLoadingPresets = {
     contentScrollClass:
       "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain",
     loadingLabel: "Loading gallery group…",
-    loadingVariant: "list",
     Aside: GalleryGroupAside,
   },
 } satisfies Record<"folder" | "gallery-group", ImmersiveLoadingPreset>
@@ -217,10 +213,7 @@ export const SaveListImmersiveLoadingState = ({
             preset.contentScrollClass
           )}
         >
-          <SaveListLoadingState
-            label={preset.loadingLabel}
-            variant={preset.loadingVariant}
-          />
+          <SaveListLoadingState label={preset.loadingLabel} />
         </div>
       </div>
     </section>

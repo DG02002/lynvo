@@ -1,10 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo } from "react"
+import { lazy, useEffect, useMemo } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
+import { SaveListImmersiveLoadingState } from "~/components/save-list/save-list-state"
 import {
-  SaveListImmersiveLoadingState,
-  SaveListLoadingState,
-} from "~/components/save-list/save-list-state"
+  FinderBrowser,
+  GalleryLibrary,
+  loadOtherViewsWhenIdle,
+  SaveListBrowser,
+} from "~/components/save-list/save-views"
 import { useGalleryGroupRoute } from "~/components/save-list/use-gallery-group-route"
 import { useSaveFolderRoute } from "~/components/save-list/use-save-folder-route"
 import {
@@ -17,7 +20,6 @@ import {
   useLinkActions,
 } from "~/features/links/use-link-actions"
 import { useLinks } from "~/features/links/use-links"
-import { getMediaView } from "~/features/site/settings/media-view-preference"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
 import { takeSavedLinkId } from "~/lib/shared-link"
@@ -30,21 +32,6 @@ const AddPluginDomainAlertDialog = lazy(() =>
   import("~/components/links/add-plugin-domain-alert-dialog").then(
     (module) => ({ default: module.AddPluginDomainAlertDialog })
   )
-)
-const loadGalleryLibrary = () =>
-  import("~/components/save-list/gallery-library")
-const loadSaveListBrowser = () =>
-  import("~/components/save-list/save-list-browser")
-const preloadLibraryView = () =>
-  getMediaView() === "gallery" ? loadGalleryLibrary() : loadSaveListBrowser()
-
-if (!import.meta.env.SSR) {
-  void preloadLibraryView().catch(() => undefined)
-}
-
-const GalleryLibrary = lazy(loadGalleryLibrary)
-const SaveListBrowser = lazy(() =>
-  loadSaveListBrowser().then((module) => ({ default: module.SaveListBrowser }))
 )
 const LinkSelectionDialog = lazy(() =>
   import("~/components/send-link/link-selection-dialog").then((module) => ({
@@ -65,7 +52,7 @@ export const SaveList = () => {
   const location = useAppLocation()
   const isTvBroSaveInputHidden = useIsTvBroAndroidTv()
   const { links, isLoading } = useLinks()
-  const { selectedItemUrl, isFolderRoute, openSavedFolder, closeSavedFolder } =
+  const { selectedItem, isFolderRoute, openSavedFolder, closeSavedFolder } =
     useSaveFolderRoute(links, isLoading)
   const {
     input,
@@ -76,6 +63,7 @@ export const SaveList = () => {
     pluginDomainDialog,
   } = useLinkActions()
   useHighlightedSavedLink()
+  useEffect(loadOtherViewsWhenIdle, [])
   const {
     isGalleryMediaView,
     openGroupKey,
@@ -141,15 +129,15 @@ export const SaveList = () => {
         shouldShowRowPosters={isGalleryMediaView}
       >
         <div className="w-full">
-          <Suspense
-            fallback={
-              <SaveListLoadingState
-                label="Loading saved links…"
-                variant={isGalleryMediaView ? "gallery" : "list"}
-              />
-            }
-          >
-            {isGalleryMediaView && !isFolderRoute ? (
+          {selectedItem && (
+            <FinderBrowser
+              key={selectedItem.url}
+              item={selectedItem}
+              onExit={closeSavedFolder}
+            />
+          )}
+          {!isFolderRoute &&
+            (isGalleryMediaView ? (
               <GalleryLibrary
                 links={links}
                 openGroupKey={openGroupKey}
@@ -162,15 +150,9 @@ export const SaveList = () => {
             ) : (
               <SaveListBrowser
                 items={links}
-                selectedItemUrl={selectedItemUrl}
-                onSelectedItemUrlChange={(itemUrl) =>
-                  itemUrl
-                    ? openSavedFolderFromLibrary(itemUrl)
-                    : closeSavedFolder()
-                }
+                onOpenItem={openSavedFolderFromLibrary}
               />
-            )}
-          </Suspense>
+            ))}
         </div>
       </SaveListSessionProvider>
 

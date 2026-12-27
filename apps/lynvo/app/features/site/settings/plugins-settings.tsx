@@ -290,6 +290,19 @@ const AddPluginDomainDialog = ({
   onAdded,
 }: AddPluginDomainDialogProps) => {
   const [open, setOpen] = React.useState(false)
+  const passwordField = (
+    <Field className="gap-1.5">
+      <FormDialogInput
+        id={`plugin-password-${plugin.id}`}
+        label="Password"
+        type="password"
+        value={password}
+        onChange={(event) => onPasswordChange(event.target.value)}
+        autoComplete="new-password"
+        required
+      />
+    </Field>
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -352,17 +365,7 @@ const AddPluginDomainDialog = ({
                       required
                     />
                   </Field>
-                  <Field className="gap-1.5">
-                    <FormDialogInput
-                      id={`plugin-password-${plugin.id}`}
-                      label="Password"
-                      type="password"
-                      value={password}
-                      onChange={(event) => onPasswordChange(event.target.value)}
-                      autoComplete="new-password"
-                      required
-                    />
-                  </Field>
+                  {passwordField}
                 </FieldGroup>
               )}
             </FieldGroup>
@@ -381,19 +384,7 @@ const AddPluginDomainDialog = ({
                   This domain requires a password
                 </FieldLabel>
               </Field>
-              {isPasswordProtected && (
-                <Field className="gap-1.5">
-                  <FormDialogInput
-                    id={`plugin-password-${plugin.id}`}
-                    label="Password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => onPasswordChange(event.target.value)}
-                    autoComplete="new-password"
-                    required
-                  />
-                </Field>
-              )}
+              {isPasswordProtected && passwordField}
             </FieldGroup>
           )}
           {error && (

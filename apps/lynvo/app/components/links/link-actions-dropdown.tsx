@@ -5,9 +5,9 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useRef } from "react"
 
 import { openLinkDialog } from "~/components/links/link-dialogs"
+import { useCopyLink } from "~/components/links/use-copy-link"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import { PlayerOption } from "~/components/player-option"
 import {
@@ -20,9 +20,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { notifyClipboardWrite } from "~/lib/clipboard-events"
 import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
-import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 import type { LinkActionsDotMenuProps } from "./link-actions-dot-menu"
 
@@ -60,29 +58,9 @@ const LinkActionsDropdown = ({
   removeRequest,
   removeLabel = "Remove saved link",
 }: LinkActionsDotMenuProps) => {
-  const copyInFlight = useRef(false)
-  const handleCopy = async () => {
-    if (copyInFlight.current) {
-      return
-    }
-    copyInFlight.current = true
-    try {
-      if (resolveCopyLink) {
-        await copyResolvedLink(resolveCopyLink())
-      } else {
-        await onCopyLink()
-      }
-      notifyClipboardWrite()
-      showLinkCopiedToast()
-    } catch (error) {
-      showErrorToast({
-        title: "Couldn’t copy the link",
-        description: error instanceof Error ? error.message : undefined,
-      })
-    } finally {
-      copyInFlight.current = false
-    }
-  }
+  const handleCopy = useCopyLink(() =>
+    resolveCopyLink ? copyResolvedLink(resolveCopyLink()) : onCopyLink()
+  )
 
   return (
     <DropdownMenu defaultOpen>

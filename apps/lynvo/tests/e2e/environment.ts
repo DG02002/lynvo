@@ -18,4 +18,5 @@ export const E2E_USERS = [
   "e2e-early-save",
   "e2e-early-typing",
   "e2e-leave-and-remove",
+  "e2e-refresh",
 ] as const

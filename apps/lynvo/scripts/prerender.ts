@@ -15,7 +15,13 @@ const OUTPUT_DIRECTORY = path.join(
 const ROUTES_DIRECTORY = path.join(APP_DIRECTORY, "app/routes")
 const ENTRY_MODULES = ["index.html", "app/app-client.tsx"]
 const APP_SHELL_MODULES = ["app/app-runtime.ts"]
-const LINK_COMMANDS_MODULE = "app/features/links/use-link-actions/commands.ts"
+const SAVE_LIBRARY_MODULE = "app/components/save-list/gallery-library.tsx"
+const OFFLINE_MODULES = [
+  "app/features/links/use-link-actions/commands.ts",
+  "app/components/save-list/gallery-group-browser.tsx",
+  "app/components/save-list/finder-browser.tsx",
+  "app/components/save-list/save-list-browser.tsx",
+]
 const CORE_FONT = /inter-core-[^/]*\.woff2$/
 const HOISTED_TAG = /^(?:<title>[\s\S]*?<\/title>|<(?:meta|link)\b[^>]*?\/?>)/
 
@@ -32,6 +38,12 @@ const readManifest = async (): Promise<Manifest> => {
   const manifest: Manifest = JSON.parse(
     await readFile(path.join(OUTPUT_DIRECTORY, ".vite/manifest.json"), "utf8")
   )
+  const missingModule = [SAVE_LIBRARY_MODULE, ...OFFLINE_MODULES].find(
+    (file) => !manifest[file]
+  )
+  if (missingModule) {
+    throw new Error(`${missingModule} is missing from the client build.`)
+  }
   return manifest
 }
 
@@ -156,6 +168,7 @@ const main = async (): Promise<void> => {
     const assets = findAssets(routeIds, [
       ...modules,
       ...(isApp ? APP_SHELL_MODULES : []),
+      ...(pagePath === "/save" ? [SAVE_LIBRARY_MODULE] : []),
     ])
     const preload = [
       `<link rel="preload" href="/${fontFile}" as="font" type="font/woff2" crossorigin />`,
@@ -207,9 +220,6 @@ const main = async (): Promise<void> => {
   const entryStyles = [
     ...template.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g),
   ].map(([, href]) => href)
-  if (!manifest[LINK_COMMANDS_MODULE]) {
-    throw new Error("The link actions are missing from the client build.")
-  }
   const precache = unique([
     ...precacheShells.map(({ shellPath }) => shellPath),
     "/init.js",
@@ -219,7 +229,7 @@ const main = async (): Promise<void> => {
       ...assets.scripts,
       ...assets.styles,
     ]),
-    ...collectChunks(manifest, [LINK_COMMANDS_MODULE]).map(
+    ...collectChunks(manifest, OFFLINE_MODULES).map(
       (chunk) => `/${chunk.file}`
     ),
   ])

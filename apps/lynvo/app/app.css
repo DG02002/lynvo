@@ -332,6 +332,11 @@
   }
 }
 
+html[data-save-shell="item"] [data-prerendered="shell"],
+html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
+  visibility: hidden;
+}
+
 .loading-skeleton-pulse {
   animation: loading-skeleton-pulse 800ms ease-in-out infinite;
 }

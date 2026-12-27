@@ -15,8 +15,10 @@ import {
 import type { MediaArtworkSnapshot } from "./media-artwork-client"
 
 export interface MediaArtworkLookup {
-  readonly artwork: MediaArtworkResult | null | undefined
-  readonly isFailed: boolean
+  readonly artwork: MediaArtworkResult | undefined
+  readonly imagePath: string | undefined
+  readonly imageType: "poster" | "still"
+  readonly isPending: boolean
 }
 const getServerMediaArtworkSnapshot = (): undefined => undefined
 
@@ -79,13 +81,11 @@ export const useMediaArtworkLookup = (
   )
 
   const isFailed = snapshot === MEDIA_ARTWORK_LOOKUP_FAILED
+  const artwork = (isFailed ? undefined : snapshot) ?? savedArtwork
   return {
-    artwork: isFailed ? undefined : (snapshot ?? savedArtwork ?? snapshot),
-    isFailed,
+    artwork,
+    imagePath: artwork?.stillPath ?? artwork?.posterPath,
+    imageType: artwork?.stillPath ? "still" : "poster",
+    isPending: request !== undefined && !artwork && snapshot === undefined,
   }
 }
-
-export const useMediaArtwork = (
-  request: MediaArtworkRequest | undefined
-): MediaArtworkResult | undefined =>
-  useMediaArtworkLookup(request).artwork ?? undefined

@@ -59,6 +59,50 @@ test("the library opens again without a network", async ({
   await expect(card).toBeVisible()
 })
 
+test("a saved library shows no loading state on a refresh or when it opens", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-refresh")
+  for (const episode of ["S01E01", "S01E02"]) {
+    await saveLink(
+      page,
+      `https://files.example.com/Night.Harbor.${episode}.mkv`
+    )
+  }
+  await page.goto("/save")
+  const group = page.getByRole("button", { name: /Open Night Harbor/ })
+  await expect(group).toBeVisible()
+  await page.addInitScript(() => {
+    const look = () => {
+      for (const status of document.querySelectorAll("[role=status]")) {
+        const label = status.getAttribute("aria-label") ?? ""
+        if (
+          /^Loading (?:saved links|folder|gallery group)/.test(label) &&
+          status.checkVisibility({ visibilityProperty: true })
+        ) {
+          document.documentElement.dataset.seenLoadingState = label
+        }
+      }
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  const root = page.locator("html")
+
+  await page.reload()
+  await expect(group).toBeVisible()
+  await group.click({ position: { x: 20, y: 20 } })
+  const episodes = page.locator("[data-nav-key]")
+  await expect(episodes).toHaveCount(2)
+  await expect(root).not.toHaveAttribute("data-seen-loading-state")
+  await expect(page.getByText(/watched/i)).toHaveCount(0)
+
+  await page.reload()
+  await expect(episodes).toHaveCount(2)
+  await expect(root).not.toHaveAttribute("data-seen-loading-state")
+})
+
 test("arrow keys move between cards in the TV browser", async ({
   page,
   signIn,

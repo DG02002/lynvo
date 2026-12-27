@@ -32,8 +32,7 @@ import {
 } from "./settings-layout"
 import { settingsRowIconClass } from "./settings-layout-classes"
 
-interface CustomPluginServerRowProps {
-  pluginServer: CustomPluginServer
+interface CustomPluginServerActions {
   requestOrigin: string
   onDeletePluginServer: (pluginServerId: string) => Promise<void>
   onRefreshPluginServer: (pluginServerId: string) => void
@@ -41,6 +40,10 @@ interface CustomPluginServerRowProps {
     pluginServerId: string,
     currentEnabled: boolean
   ) => void
+}
+
+interface CustomPluginServerRowProps extends CustomPluginServerActions {
+  pluginServer: CustomPluginServer
 }
 
 const CustomPluginServerRow = ({
@@ -209,29 +212,16 @@ const CustomPluginServerRow = ({
 
 export const CustomPluginServerTable = ({
   pluginServers,
-  requestOrigin,
-  onDeletePluginServer,
-  onRefreshPluginServer,
-  onTogglePluginServer,
-}: {
+  ...actions
+}: CustomPluginServerActions & {
   pluginServers: ReadonlyArray<CustomPluginServer>
-  requestOrigin: string
-  onDeletePluginServer: (pluginServerId: string) => Promise<void>
-  onRefreshPluginServer: (pluginServerId: string) => void
-  onTogglePluginServer: (
-    pluginServerId: string,
-    currentEnabled: boolean
-  ) => void
 }) => (
   <SettingsList>
     {pluginServers.map((pluginServer) => (
       <CustomPluginServerRow
         key={pluginServer.id}
         pluginServer={pluginServer}
-        requestOrigin={requestOrigin}
-        onDeletePluginServer={onDeletePluginServer}
-        onRefreshPluginServer={onRefreshPluginServer}
-        onTogglePluginServer={onTogglePluginServer}
+        {...actions}
       />
     ))}
   </SettingsList>

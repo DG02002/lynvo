@@ -557,34 +557,6 @@ const toResolvedEpisodeOutcome = (
   },
 })
 
-const lookupUnmappedEpisodeArtwork = async ({
-  adapter,
-  show,
-  searchResults,
-  episodeTitle,
-}: {
-  readonly adapter: TmdbAdapter
-  readonly show: TmdbSearchResult
-  readonly searchResults: ReadonlyArray<TmdbSearchResult>
-  readonly episodeTitle: string | undefined
-}): Promise<MediaArtworkLookupOutcome> => {
-  if (episodeTitle === undefined) {
-    return toEmptyOutcome("tv", searchResults)
-  }
-  const titledSearch = await searchEpisodesByTitle(
-    adapter,
-    show.providerId,
-    episodeTitle
-  )
-  if (titledSearch.kind === "failed") {
-    return failedOutcome
-  }
-  if (titledSearch.kind === "unmatched") {
-    return toEmptyOutcome("tv", searchResults)
-  }
-  return toResolvedEpisodeOutcome(show, searchResults, titledSearch.episode)
-}
-
 const lookupEpisodeArtworkByTitle = async ({
   adapter,
   show,
@@ -607,6 +579,30 @@ const lookupEpisodeArtworkByTitle = async ({
   return titledSearch.kind === "matched"
     ? toResolvedEpisodeOutcome(show, searchResults, titledSearch.episode)
     : undefined
+}
+
+const lookupUnmappedEpisodeArtwork = async ({
+  adapter,
+  show,
+  searchResults,
+  episodeTitle,
+}: {
+  readonly adapter: TmdbAdapter
+  readonly show: TmdbSearchResult
+  readonly searchResults: ReadonlyArray<TmdbSearchResult>
+  readonly episodeTitle: string | undefined
+}): Promise<MediaArtworkLookupOutcome> => {
+  if (episodeTitle === undefined) {
+    return toEmptyOutcome("tv", searchResults)
+  }
+  return (
+    (await lookupEpisodeArtworkByTitle({
+      adapter,
+      show,
+      searchResults,
+      episodeTitle,
+    })) ?? toEmptyOutcome("tv", searchResults)
+  )
 }
 
 const lookupEpisodeArtworkForShow = async ({

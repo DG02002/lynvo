@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react"
 
-import type { LinkListItem, SavedLinkListItem } from "~/features/links/types"
+import type { SavedLinkListItem } from "~/features/links/types"
 import { useAppLocation, useAppNavigate } from "~/lib/navigation"
 import { savePaths } from "~/lib/paths"
 
@@ -22,36 +22,29 @@ const readSavedLinkId = (pathname: string): string | null => {
 }
 
 export const useSaveFolderRoute = (
-  items: Array<LinkListItem>,
+  items: ReadonlyArray<SavedLinkListItem>,
   isPending: boolean
 ) => {
   const location = useAppLocation()
   const navigate = useAppNavigate()
   const savedLinkId = readSavedLinkId(location.pathname)
-  const selectedItemUrl = useMemo(() => {
-    if (!savedLinkId) {
-      return null
-    }
-    return (
-      items.find((item) => item.kind === "saved" && item.id === savedLinkId)
-        ?.url ?? null
-    )
-  }, [items, savedLinkId])
+  const selectedItem = useMemo(
+    () =>
+      savedLinkId ? items.find((item) => item.id === savedLinkId) : undefined,
+    [items, savedLinkId]
+  )
 
   useEffect(() => {
-    if (savedLinkId !== null && !isPending && !selectedItemUrl) {
+    if (savedLinkId !== null && !isPending && !selectedItem) {
       void navigate(savePaths.root, { replace: true })
     }
-  }, [isPending, navigate, savedLinkId, selectedItemUrl])
+  }, [isPending, navigate, savedLinkId, selectedItem])
 
   return {
-    selectedItemUrl,
+    selectedItem,
     isFolderRoute: Boolean(savedLinkId),
     openSavedFolder: (itemUrl: string, scrollPosition: number) => {
-      const savedLink = items.find(
-        (item): item is SavedLinkListItem =>
-          item.kind === "saved" && item.url === itemUrl && item.id !== undefined
-      )
+      const savedLink = items.find((item) => item.url === itemUrl)
       if (savedLink?.id) {
         void navigate(
           `${savePaths.folderPrefix}${encodeURIComponent(savedLink.id)}`,

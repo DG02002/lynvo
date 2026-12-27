@@ -1,7 +1,7 @@
 export const GALLERY_CARD_RADIUS_CLASS = "rounded-xl sm:rounded-2xl"
 
 export const GALLERY_GRID_CLASS =
-  "stagger-children grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
+  "grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
 
 export const GALLERY_IMAGE_SIZES =
   "(min-width: 1024px) 14vw, (min-width: 768px) 18vw, (min-width: 640px) 28vw, 45vw"

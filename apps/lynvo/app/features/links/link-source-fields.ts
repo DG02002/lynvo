@@ -17,26 +17,10 @@ export const getMetadataPluginServerId = (
   return metadata.pluginServerId
 }
 
-export interface LinkSourceFields {
-  filename?: string
-  contentType?: string
-  contentLength?: number
-  lastModified?: string
-  rangeRequest?: "supported" | "unsupported" | "unknown"
-  pluginName?: string
-  pluginIcon?: string
-  pluginId?: string
-  sourceName?: string
-  sourceIconUrl?: string
-  sourceStatus?: "active" | "maintenance" | "degraded" | "down"
-  sourceVersion?: string
-  sourceCredentialKind?: "domain-password" | "http-basic"
-  audio?: string
-  pageTitle?: string
-  title?: string
-  badge?: string
-  pluginServerId?: string
-}
+export type LinkSourceFields = Omit<
+  MetaData,
+  "routeSourceName" | "routeSourceIconUrl"
+>
 
 const getSourceString = (
   source: LinkMetadata["source"] | undefined,

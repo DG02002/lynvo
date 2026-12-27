@@ -45,17 +45,6 @@ const findByKey = (
         (element) => element.dataset.navKey === key
       )
 
-export const openNavItem = (
-  container: HTMLElement | null,
-  key: string
-): void => {
-  const target = container ? findByKey(container, key) : undefined
-  if (target) {
-    focusItem(target)
-    target.click()
-  }
-}
-
 interface SpatialNavigationOptions {
   readonly containerRef: RefObject<HTMLElement | null>
   readonly viewKey: string

@@ -2,6 +2,7 @@ import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-con
 import { useMemo } from "react"
 import type { ReactNode } from "react"
 
+import { Skeleton } from "~/components/ui/skeleton"
 import {
   getCollectionArtworkRequest,
   getFolderCollectionMembers,
@@ -103,9 +104,7 @@ const FinderArtworkImage = ({
   }
 
   if (isLookupPending) {
-    return (
-      <span className="loading-skeleton-pulse absolute inset-0 size-full rounded-xl bg-muted" />
-    )
+    return <Skeleton className="absolute inset-0 size-full" />
   }
 
   if (isResolving) {
@@ -126,19 +125,14 @@ export const useFinderArtwork = (
   artworkRequest: MediaArtworkRequest | undefined,
   preferredImageType: "poster" | "still"
 ): FinderArtworkLookupState => {
-  const lookup = useMediaArtworkLookup(artworkRequest)
-  const artwork = lookup.artwork ?? undefined
+  const { artwork, isPending } = useMediaArtworkLookup(artworkRequest)
   const imagePath =
     preferredImageType === "poster" ? artwork?.posterPath : artwork?.stillPath
-  const isLookupPending =
-    artworkRequest !== undefined &&
-    lookup.artwork === undefined &&
-    !lookup.isFailed
 
   return {
     imagePath,
     imageType: preferredImageType,
-    isLookupPending,
+    isLookupPending: isPending,
     isResolved: artwork?.identity !== undefined,
     episodeTitle: artwork?.episodeTitle,
   }

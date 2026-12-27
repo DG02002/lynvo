@@ -9,13 +9,13 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useSyncExternalStore } from "react"
 
-import { getCookieValueFromHeader, SIGNED_IN_COOKIE_NAME } from "./auth-cookie"
 import {
   readStorageJson,
   wipeAccountStorage,
   writeStorageItem,
 } from "./browser-storage"
 import { createExternalStore } from "./external-store"
+import { hasSignedInHint } from "./signed-in-hint"
 
 const SESSION_STORAGE_KEY = "lynvo-session:v1"
 
@@ -48,10 +48,6 @@ export type Session =
 
 const UNKNOWN: Session = { status: "unknown" }
 const GUEST: Session = { status: "guest" }
-
-const hasSignedInHint = (): boolean =>
-  globalThis.document !== undefined &&
-  getCookieValueFromHeader(document.cookie, SIGNED_IN_COOKIE_NAME) === "1"
 
 const readCachedSession = (): Session => {
   if (!hasSignedInHint()) {

@@ -37,6 +37,8 @@ const getSources = (path: string, imageType: TmdbImageType) =>
           .join(", "),
       }
 
+const loadedSources = new Map<string, string>()
+
 const LoadingImage = ({
   path,
   alt,
@@ -48,13 +50,27 @@ const LoadingImage = ({
   className,
 }: TmdbImageProps & { readonly path: string }) => {
   const [isLoaded, setIsLoaded] = useState(false)
+  const preview = loadedSources.get(path)
+  const showImage = (element: HTMLImageElement) => {
+    loadedSources.set(path, element.currentSrc)
+    setIsLoaded(true)
+  }
   return (
     <>
-      {!isLoaded && <Skeleton className="absolute inset-0 size-full" />}
+      {!isLoaded &&
+        (preview ? (
+          <img
+            src={preview}
+            alt=""
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <Skeleton className="absolute inset-0 size-full" />
+        ))}
       <img
         ref={(element) => {
           if (element?.complete && element.naturalWidth > 0) {
-            setIsLoaded(true)
+            showImage(element)
           }
         }}
         {...getSources(path, imageType)}
@@ -66,7 +82,7 @@ const LoadingImage = ({
         loading={isPriority ? "eager" : "lazy"}
         fetchPriority={isPriority ? "high" : undefined}
         decoding="async"
-        onLoad={() => setIsLoaded(true)}
+        onLoad={(event) => showImage(event.currentTarget)}
       />
     </>
   )

@@ -44,6 +44,24 @@
       document.head.append(link)
     }
   }
+  if (location.pathname.startsWith("/save")) {
+    const isItemOpen =
+      location.pathname.startsWith("/save/folder/") ||
+      new URLSearchParams(location.search).has("group")
+    let hasLibrary
+    try {
+      hasLibrary = Object.keys(localStorage).some((key) =>
+        key.startsWith("lynvo-links-snapshot:v1:")
+      )
+    } catch {
+      hasLibrary = false
+    }
+    if (isItemOpen) {
+      root.dataset.saveShell = "item"
+    } else if (hasLibrary) {
+      root.dataset.saveShell = "library"
+    }
+  }
   if ("TVBro" in window) {
     root.dataset.lynvoClientProfile = "tvbro-android-tv"
   }

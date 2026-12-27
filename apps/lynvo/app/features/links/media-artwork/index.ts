@@ -19,4 +19,4 @@ export {
   isShowSeasonListing,
 } from "./media-artwork-identity"
 export { fetchMediaArtwork } from "./media-artwork-client"
-export { useMediaArtwork, useMediaArtworkLookup } from "./use-media-artwork"
+export { useMediaArtworkLookup } from "./use-media-artwork"

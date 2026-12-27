@@ -4,9 +4,10 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
+import { useCopyLink } from "~/components/links/use-copy-link"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import {
   DropdownMenu,
@@ -16,8 +17,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { notifyClipboardWrite } from "~/lib/clipboard-events"
-import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
 
@@ -28,26 +27,7 @@ const ResolvableLinkDropdown = ({
   onRemove,
 }: ResolvableLinkMenuProps) => {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
-  const copyInFlight = useRef(false)
-
-  const handleCopy = async () => {
-    if (copyInFlight.current) {
-      return
-    }
-    copyInFlight.current = true
-    try {
-      await onCopyLink()
-      notifyClipboardWrite()
-      showLinkCopiedToast()
-    } catch (error) {
-      showErrorToast({
-        title: "Couldn’t copy the link",
-        description: error instanceof Error ? error.message : undefined,
-      })
-    } finally {
-      copyInFlight.current = false
-    }
-  }
+  const handleCopy = useCopyLink(onCopyLink)
 
   return (
     <>

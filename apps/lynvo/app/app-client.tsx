@@ -1,5 +1,6 @@
 import { RouterProvider } from "@tanstack/react-router"
-import { StrictMode } from "react"
+import { StrictMode, useLayoutEffect } from "react"
+import type { ReactNode } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 
 import {
@@ -43,6 +44,25 @@ const removeShellHead = (): void => {
   }
 }
 
+const AfterFirstRender = ({ run }: { readonly run: () => void }) => {
+  useLayoutEffect(run, [run])
+  return null
+}
+
+const renderOverShell = (container: HTMLElement, app: ReactNode): void => {
+  const markShellReplaced = () => {
+    delete container.dataset.prerendered
+  }
+  removeShellHead()
+  keepEarlyLinkInput()
+  createRoot(container).render(
+    <>
+      {app}
+      <AfterFirstRender run={markShellReplaced} />
+    </>
+  )
+}
+
 export const startApp = async (): Promise<void> => {
   recoverFromMissingChunks()
   applyTheme()
@@ -71,7 +91,5 @@ export const startApp = async (): Promise<void> => {
     hydrateRoot(container, app)
     return
   }
-  removeShellHead()
-  keepEarlyLinkInput()
-  createRoot(container).render(app)
+  renderOverShell(container, app)
 }

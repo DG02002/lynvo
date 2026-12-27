@@ -1,15 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo } from "react"
+import { useEffect, useMemo } from "react"
 
 import { getGalleryGroups } from "~/features/links/media-artwork"
 import type { SavedLinkListItem } from "~/features/links/types"
 
+import { GalleryGroupBrowser } from "./gallery-group-view"
 import { GallerySaveGrid } from "./gallery-save-grid"
-
-const GalleryGroupBrowser = lazy(() =>
-  import("./gallery-group-browser").then((module) => ({
-    default: module.GalleryGroupBrowser,
-  }))
-)
 
 interface GalleryLibraryProps {
   readonly links: Array<SavedLinkListItem>
@@ -21,7 +16,7 @@ interface GalleryLibraryProps {
   readonly onMissingGroup: () => void
 }
 
-const GalleryLibrary = ({
+export const GalleryLibrary = ({
   links,
   openGroupKey,
   isLoading,
@@ -41,13 +36,11 @@ const GalleryLibrary = ({
   }, [isGroupMissing, onMissingGroup])
 
   return openGroup ? (
-    <Suspense>
-      <GalleryGroupBrowser
-        group={openGroup}
-        onExit={onExitGroup}
-        onOpenItem={onOpenItem}
-      />
-    </Suspense>
+    <GalleryGroupBrowser
+      group={openGroup}
+      onExit={onExitGroup}
+      onOpenItem={onOpenItem}
+    />
   ) : (
     <GallerySaveGrid
       groups={groups}
@@ -56,5 +49,3 @@ const GalleryLibrary = ({
     />
   )
 }
-
-export default GalleryLibrary

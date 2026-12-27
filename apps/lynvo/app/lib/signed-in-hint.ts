@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 
 import { getCookieValueFromHeader, SIGNED_IN_COOKIE_NAME } from "./auth-cookie"
 
-const hasSignedInHint = (): boolean =>
+export const hasSignedInHint = (): boolean =>
   globalThis.document !== undefined &&
   getCookieValueFromHeader(document.cookie, SIGNED_IN_COOKIE_NAME) === "1"
 

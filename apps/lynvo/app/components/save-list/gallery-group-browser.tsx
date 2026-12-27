@@ -1,7 +1,6 @@
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef } from "react"
 
-import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { toLinkViewModel } from "~/features/links/link-view-models"
@@ -16,17 +15,14 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
+import { findNextUnwatched } from "~/features/links/watch-progress"
 import {
-  getEpisodeCode,
-  getWatchProgress,
-} from "~/features/links/watch-progress"
-import {
-  openNavItem,
   useBackKey,
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
+import { BrowserTitle } from "./browser-title"
 import {
   getExtractionStatusInput,
   getExtractionStatusTitleSpec,
@@ -287,13 +283,12 @@ export const GalleryGroupBrowser = ({
           : undefined,
     }))
   }, [group.items, itemLabels, itemArtworkSources])
-  const progress = useMemo(
+  const nextEpisodeKey = useMemo(
     () =>
       canShowEpisodeNames
-        ? getWatchProgress(
-            sortedItemEntries.map(({ item, itemLabel }) => ({
+        ? findNextUnwatched(
+            sortedItemEntries.map(({ item }) => ({
               key: item.url,
-              label: itemLabel,
               isWatched: !getSavedLinkInteractionState(item, currentTimeMs)
                 .isNew,
             }))
@@ -301,12 +296,11 @@ export const GalleryGroupBrowser = ({
         : undefined,
     [canShowEpisodeNames, currentTimeMs, sortedItemEntries]
   )
-  const nextEpisode = progress?.next
   const browserRef = useRef<HTMLElement>(null)
   useSpatialNavigation({
     containerRef: browserRef,
     viewKey: `group\n${group.key}`,
-    initialKey: nextEpisode?.key,
+    initialKey: nextEpisodeKey,
   })
   useBackKey(onExit)
 
@@ -317,20 +311,7 @@ export const GalleryGroupBrowser = ({
     >
       <ImmersiveBrowserHeader
         onNavigateBack={onExit}
-        title={
-          <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
-            <h1
-              aria-label={group.displayTitle}
-              className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"
-            >
-              <ExpandableFilename
-                value={group.displayTitle}
-                clampClassName="line-clamp-1"
-                className="w-full"
-              />
-            </h1>
-          </div>
-        }
+        title={<BrowserTitle title={group.displayTitle} />}
         center={
           canShowEpisodeNames ? (
             <div className="flex items-center justify-center px-1 md:px-0">
@@ -355,15 +336,10 @@ export const GalleryGroupBrowser = ({
           <SeasonArtworkPanel
             displayTitle={group.displayTitle}
             artworkRequest={group.artworkRequest}
-            progress={progress}
-            nextEpisodeCode={nextEpisode && getEpisodeCode(nextEpisode.label)}
-            onContinue={() =>
-              nextEpisode && openNavItem(browserRef.current, nextEpisode.key)
-            }
           />
         </SeasonArtworkAside>
         <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
-          <div className="stagger-children flex flex-col divide-y divide-border/70">
+          <div className="flex flex-col divide-y divide-border/70">
             {sortedItemEntries.map(({ item, itemLabel, artworkSource }) => {
               const displayTitle =
                 groupTitleDisplay === "episode"
