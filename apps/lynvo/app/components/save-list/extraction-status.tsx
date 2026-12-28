@@ -14,7 +14,6 @@ import { TVBRO_FILTER_FREE_ENTER_CLASS } from "./save-list-motion-constants"
 interface ExtractionStatusTitleProps {
   readonly status: ExtractionStatusInput
   readonly fallbackLabel?: string
-  readonly error?: string
   readonly titleClassName?: string
   readonly children: ReactNode
 }
@@ -172,7 +171,6 @@ const renderExtractionStatusChildren = (
 export const ExtractionStatusTitle = ({
   status,
   fallbackLabel = DEFAULT_FALLBACK_LABEL,
-  error,
   titleClassName,
   children,
 }: ExtractionStatusTitleProps) => {
@@ -181,23 +179,6 @@ export const ExtractionStatusTitle = ({
     fallbackLabel,
     shouldRotateMessages: true,
   })
-
-  if (status === "failed") {
-    return (
-      <span
-        className={cn(
-          "flex min-w-0 items-center gap-1.5 text-destructive",
-          titleClassName ?? MEDIA_LIST_ROW_TITLE_CLASS
-        )}
-        role="alert"
-        title={error || fallbackLabel}
-      >
-        <span className="min-w-0 text-wrap wrap-anywhere">
-          {error || fallbackLabel}
-        </span>
-      </span>
-    )
-  }
 
   if (lifecycle.phase === "idle") {
     return renderExtractionStatusChildren(

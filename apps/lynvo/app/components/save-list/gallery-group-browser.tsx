@@ -164,7 +164,7 @@ const GalleryGroupItemRow = ({
             <FinderArtworkDisplay
               label={itemLabel}
               fallbackIcon={rowFallbackIcon}
-              isResolving={isExtractionVisual}
+              isResolving={extractionStatus === "waiting"}
               isDimmed={isDirectLinkExpired}
               isWatched={directLink?.opened === true}
               imagePath={rowArtwork.imagePath}
@@ -179,6 +179,7 @@ const GalleryGroupItemRow = ({
       }
       title={{ value: rowDisplayTitle }}
       titleExtractionStatus={getExtractionStatusTitleSpec(item, isExtracting)}
+      onRetry={() => actions.retry(item.url)}
       meta={
         <>
           <MediaListRowMeta
@@ -340,7 +341,7 @@ export const GalleryGroupBrowser = ({
             title={<BrowserTitle title={groupTitle} />}
             menu={
               <GalleryGroupMenu
-                episodeNames={episodeNames}
+                folderOptions={{ episodeNames }}
                 group={group}
                 actions={actions}
                 onExit={onExit}

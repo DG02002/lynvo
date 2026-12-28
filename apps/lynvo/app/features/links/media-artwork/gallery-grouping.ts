@@ -45,7 +45,20 @@ const getGalleryGroupKey = (identity: GalleryIdentity): string => {
     identity.seasonNumber === undefined
       ? ""
       : `:S${getTwoDigitSeasonLabel(identity.seasonNumber)}`
-  return `${identity.mediaKind}:${identity.normalizedTitle}:${identity.year ?? ""}${seasonSegment}`
+  return `${identity.mediaKind}:${identity.normalizedTitle}${seasonSegment}`
+}
+
+const nameGroups = (
+  bucket: ReadonlyArray<MutableGalleryGroup>,
+  bucketKey: string,
+  oldestGroup: MutableGalleryGroup
+): void => {
+  for (const group of bucket) {
+    group.key =
+      group === oldestGroup
+        ? bucketKey
+        : `${bucketKey}:${group.anchorYear ?? ""}`
+  }
 }
 
 const findOrAdoptYearGroup = (
@@ -214,7 +227,7 @@ export const getGalleryGroups = (
       continue
     }
 
-    const bucketKey = `${identity.mediaKind}:${identity.normalizedTitle}:${identity.seasonNumber ?? ""}`
+    const bucketKey = getGalleryGroupKey(identity)
     const bucket = titleBuckets.get(bucketKey) ?? []
     const targetGroup = findOrAdoptYearGroup(bucket, identity)
     if (
@@ -229,6 +242,7 @@ export const getGalleryGroups = (
     targetGroup.items.push(item)
     targetGroup.lastAddedAt = Math.max(targetGroup.lastAddedAt, item.timestamp)
     titleBuckets.set(bucketKey, bucket)
+    nameGroups(bucket, bucketKey, targetGroup)
   }
 
   const groups = [...[...titleBuckets.values()].flat(), ...unmatchedGroups]

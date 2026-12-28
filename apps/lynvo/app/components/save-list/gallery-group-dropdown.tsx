@@ -16,7 +16,7 @@ import { linkCopy } from "~/features/links/link-copy"
 import { useCanChangeArtwork } from "~/features/links/media-artwork"
 import { formatItemCount } from "~/lib/format-item-count"
 
-import { EpisodeNamesMenuItem } from "./episode-names-menu-item"
+import { FolderMenuItems } from "./folder-menu-items"
 import {
   createGalleryGroupArtworkSetter,
   GalleryGroupMenuTrigger,
@@ -39,7 +39,7 @@ const GalleryGroupDropdown = ({
   onMenuOpenChange,
   onMenuOpenChangeComplete,
   menuAlign = "end",
-  episodeNames,
+  folderOptions,
 }: GalleryGroupDropdownProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const { setArtwork } = actions
@@ -71,9 +71,9 @@ const GalleryGroupDropdown = ({
         />
         <DropdownMenuContent
           align={menuAlign}
-          className={episodeNames ? "w-60" : "w-48"}
+          className={folderOptions ? "w-60" : "w-48"}
         >
-          {episodeNames && <EpisodeNamesMenuItem {...episodeNames} />}
+          {folderOptions && <FolderMenuItems {...folderOptions} />}
           {setArtwork && canChangeArtwork && (
             <>
               <DropdownMenuGroup>

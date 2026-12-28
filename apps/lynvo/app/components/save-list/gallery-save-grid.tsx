@@ -1,9 +1,4 @@
-import {
-  AlertCircleIcon,
-  Bug01Icon,
-  Delete02Icon,
-  Folder02Icon,
-} from "@hugeicons/core-free-icons"
+import { AlertCircleIcon, Folder02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useRef } from "react"
 
@@ -28,6 +23,7 @@ import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
 import { ChunkedItems } from "./chunked-items"
+import { ExtractionFailure } from "./extraction-failure"
 import { ExtractionStatusTitle } from "./extraction-status"
 import {
   getExtractionStatusLabel,
@@ -90,8 +86,8 @@ interface GallerySaveItemArtworkProps {
   readonly isExtractionFailed: boolean
   readonly isFolderContainer: boolean
   readonly isPriority: boolean
-  readonly onDelete: () => void
-  readonly onReportIssue: () => void
+  readonly failureMessage: string
+  readonly onRetry: () => void
   readonly onChooseArtwork?: () => void
 }
 
@@ -104,8 +100,8 @@ const GallerySaveItemArtwork = ({
   isExtractionFailed,
   isFolderContainer,
   isPriority,
-  onDelete,
-  onReportIssue,
+  failureMessage,
+  onRetry,
   onChooseArtwork,
 }: GallerySaveItemArtworkProps) => {
   if (isExtractionVisual) {
@@ -119,24 +115,14 @@ const GallerySaveItemArtwork = ({
       <div className="flex size-full flex-col items-center justify-center gap-3 bg-muted p-4">
         <HugeiconsIcon
           icon={AlertCircleIcon}
-          aria-label="Extraction failed"
+          aria-hidden="true"
           className="size-8 text-muted-foreground"
         />
-        <div className="z-10 flex flex-col items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onDelete}>
-            <HugeiconsIcon icon={Delete02Icon} />
-            Delete
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onReportIssue}
-          >
-            <HugeiconsIcon icon={Bug01Icon} />
-            {linkCopy.actions.reportIssue}
-          </Button>
-        </div>
+        <ExtractionFailure
+          message={failureMessage}
+          onRetry={onRetry}
+          className="flex-col text-center"
+        />
       </div>
     )
   }
@@ -191,7 +177,6 @@ const GallerySaveItemArtwork = ({
 
 interface GallerySingleItemState {
   readonly item: LinkListItem | undefined
-  readonly failedItem: LinkListItem | undefined
   readonly isSingleItem: boolean
   readonly directLink: ExtractedLink | undefined
   readonly extractionState: LinkExtractionState
@@ -238,11 +223,9 @@ const getGallerySingleItemState = (
               pendingMember.extractionStatus?.error
             )
           : undefined,
-        error: failedMember?.extractionStatus?.error,
       }
   return {
     item,
-    failedItem: failedMember,
     isSingleItem,
     directLink,
     extractionState,
@@ -273,7 +256,6 @@ const GallerySaveItem = ({
 }: GallerySaveItemProps) => {
   const {
     item,
-    failedItem,
     isSingleItem,
     directLink,
     extractionState,
@@ -296,7 +278,6 @@ const GallerySaveItem = ({
   const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
-  const issueItem = failedItem ?? item
   const {
     menuGestureHandlers,
     consumeLongPress,
@@ -371,14 +352,13 @@ const GallerySaveItem = ({
           isExtractionFailed={isExtractionFailed}
           isFolderContainer={isFolderContainer}
           isPriority={isPriority}
-          onDelete={() => {
-            if (issueItem) {
-              actions.remove(issueItem.url, issueItem.id)
-            }
-          }}
-          onReportIssue={() => {
-            if (issueItem) {
-              openLinkDialog({ kind: "report", item: issueItem })
+          failureMessage={getExtractionStatusLabel(
+            "failed",
+            item?.extractionStatus?.error
+          )}
+          onRetry={() => {
+            if (item) {
+              actions.retry(item.url)
             }
           }}
           onChooseArtwork={

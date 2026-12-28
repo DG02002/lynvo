@@ -17,7 +17,7 @@ import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
 import { ChunkedItems } from "./chunked-items"
-import { ExtractionFailedActions } from "./extraction-failed-actions"
+import { ExtractionFailure } from "./extraction-failure"
 import { ExtractionStatusTitle } from "./extraction-status"
 import {
   getExtractionStatusInput,
@@ -147,7 +147,7 @@ export const SaveListBrowser = ({
               const isExtractionIncomplete =
                 isPendingExtractionState(extractionState)
               const isRootItemNew =
-                !isExtractionIncomplete && interactionState.isNew
+                extractionState === "complete" && interactionState.isNew
 
               if (
                 directLink &&
@@ -177,15 +177,14 @@ export const SaveListBrowser = ({
                   key={itemKey}
                   className={cn(
                     "group relative flex items-stretch",
-                    SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted,
-                    SAVE_LIST_FEEDBACK_RING_CLASSES.row.failed
+                    SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
                   )}
                   data-highlighted={
                     highlightedId === item.id ? true : undefined
                   }
                   data-extraction-state={extractionState}
                 >
-                  <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
+                  <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 py-4 ps-3 md:gap-3 md:px-4 md:py-5">
                     <button
                       type="button"
                       data-nav-key={item.url}
@@ -252,49 +251,53 @@ export const SaveListBrowser = ({
                             className={MEDIA_LIST_ROW_TITLE_CLASS}
                             isInsideActivationOverlay
                           />
-                          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:flex-nowrap">
-                            <MediaListRowMeta
-                              sourceName={getRowSourceName(
-                                item,
-                                repeatedNames.has(getItemShowTitle(item))
+                          {extractionState === "failed" ? (
+                            <ExtractionFailure
+                              message={getExtractionStatusLabel(
+                                extractionState,
+                                item.extractionStatus?.error
                               )}
-                              size={directLink?.size}
-                              itemCount={
-                                directLink ? undefined : getLinkFileCount(item)
-                              }
-                              hasMoreItems={isLinkIncomplete(item)}
+                              onRetry={() => actions.retry(item.url)}
+                              className="mt-1"
                             />
-                            {directLink?.expiry !== undefined && (
-                              <>
-                                <span
-                                  aria-hidden="true"
-                                  className="hidden md:inline"
-                                >
-                                  ·
-                                </span>
-                                <PlayableExpiryBadge
-                                  expiresAt={directLink.expiry}
+                          ) : (
+                            <span className="mt-1 flex min-w-0 items-center gap-2">
+                              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:flex-nowrap">
+                                <MediaListRowMeta
+                                  sourceName={getRowSourceName(
+                                    item,
+                                    repeatedNames.has(getItemShowTitle(item))
+                                  )}
+                                  size={directLink?.size}
+                                  itemCount={
+                                    directLink
+                                      ? undefined
+                                      : getLinkFileCount(item)
+                                  }
+                                  hasMoreItems={isLinkIncomplete(item)}
                                 />
-                              </>
-                            )}
-                            {isRootItemNew && (
-                              <NewBadge className="md:hidden" />
-                            )}
-                          </span>
+                                {directLink?.expiry !== undefined && (
+                                  <>
+                                    <span
+                                      aria-hidden="true"
+                                      className="hidden md:inline"
+                                    >
+                                      ·
+                                    </span>
+                                    <PlayableExpiryBadge
+                                      expiresAt={directLink.expiry}
+                                    />
+                                  </>
+                                )}
+                              </span>
+                              {isRootItemNew && (
+                                <NewBadge placement="details" />
+                              )}
+                            </span>
+                          )}
                         </ExtractionStatusTitle>
-                        {extractionState === "failed" && (
-                          <ExtractionFailedActions
-                            item={item}
-                            onDelete={() => actions.remove(item.url, item.id)}
-                            onRetry={() => actions.retry(item.url)}
-                            isRetrying={isExtracting}
-                            className="mt-1.5"
-                          />
-                        )}
                       </span>
-                      {isRootItemNew && (
-                        <NewBadge className="hidden md:inline-flex" />
-                      )}
+                      {isRootItemNew && <NewBadge placement="row-end" />}
                     </div>
                   </div>
                   <div

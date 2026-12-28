@@ -18,6 +18,7 @@ import {
   getSaveListScrollPosition,
   useSaveListFullscreen,
 } from "~/components/save-list/use-save-list-fullscreen"
+import { FolderAddLink } from "~/components/send-link/folder-add-link"
 import { LinkInputSection } from "~/components/send-link/link-input-section"
 import { getItemTitle } from "~/features/links/episode-listing"
 import {
@@ -74,6 +75,7 @@ export const SaveList = () => {
     exitGroup,
     openGroup,
     clearGroupParam,
+    showInLibrary,
   } = useGalleryGroupRoute()
   const isGroupRoute = openGroupKey !== null
   const isImmersiveRoute = isFolderRoute || isGroupRoute
@@ -91,10 +93,13 @@ export const SaveList = () => {
     rememberScrollPosition()
     openGroup(groupKey, getRememberedScrollPosition())
   }
-  const savedUrls = useMemo(
-    () => new Set(links.map((link) => link.url)),
-    [links]
-  )
+  const linkInput = {
+    onSave: (url?: string) => void input.saveLink(url),
+    isSaving: input.isSaving,
+    error: input.error,
+    setError: input.setError,
+    savedUrls: useMemo(() => new Set(links.map((link) => link.url)), [links]),
+  }
   if (selectedItem && folderFiles.status === "failed") {
     return (
       <SaveListFolderFailedState
@@ -123,14 +128,8 @@ export const SaveList = () => {
       )}
     >
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
-        <div className="w-full">
-          <LinkInputSection
-            onSave={(url) => void input.saveLink(url)}
-            isSaving={input.isSaving}
-            error={input.error}
-            setError={input.setError}
-            savedUrls={savedUrls}
-          />
+        <div className="mb-8 w-full">
+          <LinkInputSection {...linkInput} />
         </div>
       )}
 
@@ -169,6 +168,21 @@ export const SaveList = () => {
         </div>
       </SaveListSessionProvider>
 
+      {isImmersiveRoute && (
+        <FolderAddLink
+          links={links}
+          savedLinkId={input.savedLinkId}
+          input={linkInput}
+          actions={linkItemActions}
+          extractingItems={extractingItems}
+          onOpenFolder={(itemUrl) =>
+            openSavedFolder(itemUrl, getRememberedScrollPosition())
+          }
+          onOpenMedia={(item) =>
+            showInLibrary(item, links, getRememberedScrollPosition())
+          }
+        />
+      )}
       <LazyWhen
         part={LinkSelectionDialog}
         isNeeded={selectionDialog.state.open}

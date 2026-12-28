@@ -21,6 +21,7 @@ interface SaveStatus {
   readonly isSaving: boolean
   readonly error: SavedLinkInteractionError | null
   readonly duplicateLinkId: string | null
+  readonly savedLinkId: string | null
   readonly pendingLinkIds: ReadonlySet<string>
   readonly pluginDomainSuggestion: PluginDomainSuggestion | null
   readonly isAddingPluginDomain: boolean
@@ -30,6 +31,7 @@ const IDLE_SAVE_STATUS: SaveStatus = {
   isSaving: false,
   error: null,
   duplicateLinkId: null,
+  savedLinkId: null,
   pendingLinkIds: new Set(),
   pluginDomainSuggestion: null,
   isAddingPluginDomain: false,
@@ -41,6 +43,23 @@ export const updateSaveStatus = (changes: Partial<SaveStatus>): void =>
   saveStatusStore.set({ ...saveStatusStore.getSnapshot(), ...changes })
 
 export const resetSaveStatus = (): void => saveStatusStore.set(IDLE_SAVE_STATUS)
+
+export const clearSaveInput = (): void => {
+  saveInputStore.set("")
+  updateSaveStatus({ error: null, duplicateLinkId: null, savedLinkId: null })
+}
+
+export const addLinkDialogStore = createExternalStore(false)
+
+export const openAddLinkDialog = (): void => {
+  clearSaveInput()
+  addLinkDialogStore.set(true)
+}
+
+export const closeAddLinkDialog = (): void => {
+  addLinkDialogStore.set(false)
+  clearSaveInput()
+}
 
 export const selectionDialogStore = createExternalStore<SelectionDialogState>({
   open: false,

@@ -4,7 +4,7 @@ import type { ComponentProps } from "react"
 
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
 import type { MenuTriggerLook } from "~/components/menu-trigger-button"
-import type { EpisodeNamesOption } from "~/components/save-list/episode-names-menu-item"
+import type { FolderMenuOptions } from "~/components/save-list/folder-menu-items"
 import { Spinner } from "~/components/spinner"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
@@ -33,7 +33,7 @@ export interface LinkItemMenuProps {
   readonly onMenuOpenChangeComplete?: (open: boolean) => void
   readonly menuAlign?: "start" | "end"
   readonly showChangeArtwork?: boolean
-  readonly episodeNames?: EpisodeNamesOption
+  readonly folderOptions?: FolderMenuOptions
 }
 
 type LinkItemMenuTriggerProps = Pick<

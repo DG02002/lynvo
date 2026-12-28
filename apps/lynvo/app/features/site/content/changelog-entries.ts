@@ -251,6 +251,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
             area: "Save",
             text: "Install Lynvo on Android to send it links from the share menu of other apps.",
           },
+          {
+            area: "Save",
+            text: "Add link, in the menu of an open folder or show, saves a link without leaving the page.",
+          },
         ],
       },
       {
@@ -283,6 +287,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
           {
             area: "Library",
             text: "Show episode names moved into the menu of an open show.",
+          },
+          {
+            area: "Library",
+            text: "A link that failed to load keeps its name, with the reason and Retry under it.",
           },
           {
             area: "Library",

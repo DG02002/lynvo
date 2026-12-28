@@ -107,7 +107,7 @@ export function LinkInputSection({
   })
 
   return (
-    <div className="w-full mx-auto mb-8 flex flex-col gap-4">
+    <div className="mx-auto flex w-full flex-col gap-4">
       <div
         inert={!clipboardUrl}
         className={cn(

@@ -720,8 +720,18 @@
           "action": "click",
           "target": {
             "role": "button",
-            "name": "Report issue",
-            "index": 0
+            "name": "Open menu for The Sopranos"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Report issue"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Report issue"
           },
           "expectVisible": {
             "text": "Report an issue",

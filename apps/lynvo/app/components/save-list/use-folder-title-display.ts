@@ -1,6 +1,6 @@
 import { createBrowserPreference } from "~/lib/browser-preference"
 
-import type { EpisodeNamesOption } from "./episode-names-menu-item"
+import type { EpisodeNamesOption } from "./folder-menu-items"
 
 declare global {
   type FolderTitleDisplay = "episode" | "filename"

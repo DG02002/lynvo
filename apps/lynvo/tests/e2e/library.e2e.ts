@@ -223,6 +223,38 @@ test("arrow keys move between cards in the TV browser", async ({
   await expect(cards.nth(1)).toBeFocused()
 })
 
+test("a link added inside an open show joins it without leaving the page", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-add-link")
+  await saveLink(page, "https://files.example.com/Tide.Watch.2019.S01E01.mkv")
+  await saveLink(page, "https://files.example.com/Tide.Watch.2019.S01E02.mkv")
+  await page.goto("/save")
+  await page
+    .getByRole("button", { name: /Open Tide Watch/ })
+    .click({ position: { x: 20, y: 20 } })
+  await expect(page).toHaveURL(/group=/)
+  const openShow = page.url()
+
+  await page
+    .locator("header")
+    .getByRole("button", { name: /Open menu/ })
+    .click()
+  await page.getByRole("menuitem", { name: "Add link" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add link" })
+  const input = dialog.getByRole("textbox", { name: "Link" })
+  await input.fill("https://files.example.com/Tide.Watch.S01E03.mkv")
+  await input.press("Enter")
+  await expect(dialog.getByRole("status", { name: "Added link" })).toBeVisible()
+  await expect(page).toHaveURL(openShow)
+
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(openShow)
+  await expect(page.locator("[data-nav-key]")).toHaveCount(3)
+})
+
 test("signing out clears this device", async ({ context, page, signIn }) => {
   await signIn("e2e-sign-out")
   await saveLink(page, "https://files.example.com/private-film.mkv")
@@ -399,7 +431,12 @@ test("a save error is gone after leaving the page, and a link can be removed", a
 
   await input.fill("https://files.example.com/remove-me.mkv")
   await page.keyboard.press("Enter")
-  await page.getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
+  await page
+    .getByRole("button", { name: "Open actions for remove me" })
+    .click({ position: { x: 20, y: 20 } })
+  await page.getByRole("menuitem", { name: "Remove saved link" }).click()
+  await page.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(page.getByText("No saved links yet")).toBeVisible()
 })
 

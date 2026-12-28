@@ -64,6 +64,7 @@ export const useLinkActions = () => {
       setError: setSaveError,
       saveLink,
       isSaving: status.isSaving,
+      savedLinkId: status.savedLinkId ?? status.duplicateLinkId,
     },
     extractingItems,
     highlightedId,
@@ -89,4 +90,11 @@ export const useLinkActions = () => {
   }
 }
 
-export { highlightLink, saveInputStore } from "./stores"
+export {
+  addLinkDialogStore,
+  clearSaveInput,
+  closeAddLinkDialog,
+  highlightLink,
+  openAddLinkDialog,
+  saveInputStore,
+} from "./stores"

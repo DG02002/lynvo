@@ -1,5 +1,8 @@
 import { useCallback, useEffect } from "react"
 
+import { getGalleryGroups } from "~/features/links/media-artwork"
+import type { SavedLinkListItem } from "~/features/links/types"
+import { highlightLink } from "~/features/links/use-link-actions"
 import { useMediaView } from "~/features/site/settings/media-view-preference"
 import { useAppLocation, useAppNavigate } from "~/lib/navigation"
 import { SAVE_GROUP_SEARCH_PARAM, savePaths } from "~/lib/paths"
@@ -42,11 +45,30 @@ export const useGalleryGroupRoute = () => {
       { state: createSaveListScrollLocationState(scrollPosition) }
     )
 
+  const showInLibrary = (
+    { id, url }: SavedLinkListItem,
+    links: ReadonlyArray<SavedLinkListItem>,
+    scrollPosition: number
+  ) => {
+    if (!isGalleryMediaView) {
+      clearGroupParam()
+      highlightLink(id ?? url)
+      return
+    }
+    const group = getGalleryGroups(links).find(({ items }) =>
+      items.some((item) => item.url === url)
+    )
+    if (group && group.key !== openGroupKey) {
+      openGroup(group.key, scrollPosition)
+    }
+  }
+
   return {
     isGalleryMediaView,
     openGroupKey,
     exitGroup,
     openGroup,
     clearGroupParam,
+    showInLibrary,
   }
 }

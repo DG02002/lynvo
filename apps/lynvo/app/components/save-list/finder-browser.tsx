@@ -202,6 +202,7 @@ const FinderEmptyState = ({
           onRemoved={onExit}
           isRefreshing={extractingItems.has(item.url)}
           triggerLook="media-row"
+          folderOptions={{}}
         />
       }
     />
@@ -645,7 +646,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             title={<BrowserTitle title={headerTitle} />}
             menu={
               <LinkItemMenu
-                episodeNames={episodeNames}
+                folderOptions={{ episodeNames }}
                 item={item}
                 actions={actions}
                 showRemove

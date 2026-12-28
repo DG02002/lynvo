@@ -13,7 +13,9 @@ import { PRESS_TINT_CLASS } from "~/lib/constants"
 import { formatItemCount } from "~/lib/format-item-count"
 import { cn } from "~/lib/utils"
 
+import { ExtractionFailure } from "./extraction-failure"
 import { ExtractionStatusTitle } from "./extraction-status"
+import { UNABLE_TO_LOAD_LABEL } from "./extraction-status-utils"
 import type {
   ExtractionStatusInput,
   ExtractionStatusTitleSpec,
@@ -142,6 +144,7 @@ interface MediaListRowProps {
   readonly icon: ReactNode
   readonly title: MediaListRowTitleText
   readonly titleExtractionStatus?: ExtractionStatusTitleSpec
+  readonly onRetry?: () => void
   readonly meta?: ReactNode
   readonly isNew?: boolean
   readonly overlay?: ReactNode
@@ -165,8 +168,9 @@ export const MediaListRow = ({
   icon,
   title,
   titleExtractionStatus,
+  onRetry,
   meta,
-  isNew = false,
+  isNew: isUnopened = false,
   overlay,
   onActivate,
   preloadHandlers,
@@ -178,6 +182,7 @@ export const MediaListRow = ({
   buttonDataAttributes,
   shouldStackIconOnMobile = false,
 }: MediaListRowProps) => {
+  const isNew = isUnopened && titleExtractionStatus?.status !== "failed"
   const selection = useRowSelection()
   const isSelecting =
     navKey !== undefined && selection?.selectedKeys !== undefined
@@ -241,7 +246,10 @@ export const MediaListRow = ({
           "pointer-events-none relative flex min-h-24 flex-1",
           shouldStackIconOnMobile
             ? "min-w-0 flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
-            : "min-w-0 items-center gap-3 px-4 py-6",
+            : cn(
+                "min-w-0 items-center gap-3 px-4 py-6",
+                rowEnd && "pe-0 md:pe-4"
+              ),
           contentClassName,
           disabled && "opacity-60"
         )}
@@ -259,7 +267,6 @@ export const MediaListRow = ({
             <ExtractionStatusTitle
               status={titleExtractionStatus?.status ?? "idle"}
               fallbackLabel={titleExtractionStatus?.fallbackLabel}
-              error={titleExtractionStatus?.error}
               titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
             >
               <ExpandableFilename
@@ -271,13 +278,23 @@ export const MediaListRow = ({
                 isInsideActivationOverlay
               />
             </ExtractionStatusTitle>
-            {(meta || isNew) && (
-              <span className={MEDIA_LIST_ROW_META_CLASS}>
-                {meta}
-                {isNew && <NewBadge className="md:hidden" />}
-              </span>
+            {titleExtractionStatus?.status === "failed" ? (
+              <ExtractionFailure
+                message={
+                  titleExtractionStatus.fallbackLabel ?? UNABLE_TO_LOAD_LABEL
+                }
+                onRetry={onRetry}
+              />
+            ) : (
+              (meta || isNew) && (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={MEDIA_LIST_ROW_META_CLASS}>{meta}</span>
+                  {isNew && <NewBadge placement="details" />}
+                </span>
+              )
             )}
           </span>
+          {isNew && <NewBadge placement="row-end" />}
           {shouldStackIconOnMobile && rowEnd && (
             <span
               className={cn(
@@ -290,7 +307,6 @@ export const MediaListRow = ({
             </span>
           )}
         </span>
-        {isNew && <NewBadge className="hidden md:inline-flex" />}
       </div>
       {rowEnd && (
         <div

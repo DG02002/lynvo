@@ -54,13 +54,17 @@ When automatic saving is off, **Choose links** opens as soon as Lynvo has found 
   alt="Choose links dialog showing Media Nodes, Select all, Cancel, and Save"
 />
 
+### Add a link from inside a folder
+
+Open the menu of an open folder or show and choose **Add link**. The new link is saved to your Library, and you stay where you are. **Open** takes you to it. An episode of the show you have open joins that show in Gallery view. A folder shows what its Source has, so a link you add never appears inside it.
+
 ### Follow Extraction status
 
-A Saved link can show **Waiting to load…** while Extraction is queued, then **Loading links…** while it runs. If it fails, Lynvo shows the returned error and offers **Delete** and **Report issue**. Open the item menu and choose **Refresh** to try Extraction again. **Report issue** prefills a message with the full Source URL, the returned error, and a Request ID that finds the same request in the server logs. When a file inside the link failed, its URL is included too. You can review or edit the message before sending.
+A Saved link can show **Waiting to load…** while Extraction is queued, then **Loading links…** while it runs. If it fails, Lynvo shows the returned error under the name with **Retry**, which tries Extraction again. The item menu has **Report issue** and **Remove saved link**. **Report issue** prefills a message with the full Source URL, the returned error, and a Request ID that finds the same request in the server logs. When a file inside the link failed, its URL is included too. You can review or edit the message before sending.
 
 <DocsScreenshot
   name="saving-links-extraction-failed"
-  alt="Saved link with a failed Extraction message and Delete and Report issue actions"
+  alt="Report an issue dialog for a Saved link that failed to load, with Telegram and GitHub choices"
 />
 
 ### Read Source status
@@ -125,10 +129,10 @@ If the site needs a sign-in, Lynvo asks **Sign in to load this link?** instead. 
 
 <DocsFaq question="What should I do when Extraction fails?">
   Match the message under [Recover from Extraction
-  errors](#recover-from-extraction-errors), then choose **Refresh** to retry. If
-  it keeps failing, use **Report issue** to send the Request ID and error
-  details to maintainers. Choose **Delete** if you no longer want the Saved
-  link.
+  errors](#recover-from-extraction-errors), then choose **Retry**. If it keeps
+  failing, use **Report issue** in the item menu to send the Request ID and
+  error details to maintainers. Choose **Remove saved link** there if you no
+  longer want the Saved link.
 </DocsFaq>
 
 </DocSection>

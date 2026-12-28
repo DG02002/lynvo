@@ -39,6 +39,7 @@ import {
   vibrateSaveSuccess,
 } from "./save-feedback"
 import {
+  addLinkDialogStore,
   highlightLink,
   openSelectionDialog,
   saveInputStore,
@@ -99,6 +100,10 @@ const offerLinkChoice = async ({ id, url }: LinkViewItem): Promise<void> => {
   }
 }
 
+const isShownInAddLinkDialog = ({ id }: LinkViewItem): boolean =>
+  addLinkDialogStore.getSnapshot() &&
+  saveStatusStore.getSnapshot().savedLinkId === id
+
 const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
   const failed = item.extractionStatus?.state === "failed"
   if (failed) {
@@ -122,7 +127,7 @@ const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
   const wasOffered = await offerPluginDomain(
     pluginDomainSuggestion ? undefined : suggestion
   )
-  if (failed && !wasOffered) {
+  if (failed && !wasOffered && !isShownInAddLinkDialog(item)) {
     showErrorToast({
       title: "Couldn’t load the saved link",
       description:
@@ -165,7 +170,7 @@ export const saveLink = async (overrideUrl?: string): Promise<void> => {
   if ((overrideUrl ?? currentUrl).trim()) {
     vibrateSaveStart()
   }
-  updateSaveStatus({ error: null, duplicateLinkId: null })
+  updateSaveStatus({ error: null, duplicateLinkId: null, savedLinkId: null })
   try {
     const result = await resolveSaveIntent({
       overrideUrl,
@@ -187,6 +192,7 @@ export const saveLink = async (overrideUrl?: string): Promise<void> => {
     }
     saveInputStore.set("")
     updateSaveStatus({
+      savedLinkId: result.linkId,
       pendingLinkIds: new Set(saveStatusStore.getSnapshot().pendingLinkIds).add(
         result.linkId
       ),

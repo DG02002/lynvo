@@ -25,4 +25,5 @@ export const E2E_USERS = [
   "e2e-settings",
   "e2e-settings-tabs",
   "e2e-clipboard",
+  "e2e-add-link",
 ] as const
