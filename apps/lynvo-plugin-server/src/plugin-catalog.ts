@@ -5,12 +5,11 @@ import {
   ProtocolError,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
-  PluginServerManifest,
   PluginMetadata,
+  PluginServerManifest,
   ExtractSuccessResponse,
   ExtractRequest,
   ExtractTarget,
-  DiscoverResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
@@ -76,83 +75,42 @@ export const findLynvoPlugin = (
           matchPluginServerUrl(targetUrl, plugin.matchers)
       ) ?? LYNVO_PLUGIN_CATALOG.find((plugin) => isProbePlugin(plugin)))
 
+const toPluginMetadata = (
+  {
+    iconPath,
+    retry: _retry,
+    extract: _extract,
+    ...plugin
+  }: LynvoPluginDefinition,
+  publicAssetOrigin?: string
+): PluginMetadata =>
+  publicAssetOrigin && iconPath
+    ? { ...plugin, iconUrl: `${publicAssetOrigin}${iconPath}` }
+    : plugin
+
 export const createLynvoPluginServerManifest = (
   publicAssetOrigin?: string
-): PluginServerManifest => {
-  const plugins = LYNVO_PLUGIN_CATALOG.map((plugin): PluginMetadata => {
-    const publishedMatchers = isProbePlugin(plugin)
-      ? undefined
-      : plugin.matchers
-    const base = {
-      id: plugin.id,
-      displayName: plugin.displayName,
-      description: plugin.description,
-      homepage: plugin.homepage,
-      hasIcon: Boolean(publicAssetOrigin && plugin.iconPath),
-      status: plugin.status,
-      version: plugin.version,
-      matchStrategy: plugin.matchStrategy ?? "static",
-      hosts: publishedMatchers?.flatMap((matcher) => matcher.hosts) ?? [],
-    }
-    const withMatchers = publishedMatchers
-      ? { ...base, matchers: publishedMatchers }
-      : base
-    const withIconUrl =
-      publicAssetOrigin && plugin.iconPath
-        ? {
-            ...withMatchers,
-            iconUrl: `${publicAssetOrigin}${plugin.iconPath}`,
-          }
-        : withMatchers
-    return plugin.credential
-      ? { ...withIconUrl, credential: plugin.credential }
-      : withIconUrl
-  })
-
-  return {
-    protocolVersion: PROTOCOL_VERSION,
-    pluginServerId: PLUGIN_SERVER_ID,
-    displayName: PLUGIN_SERVER_NAME,
-    homepage: "https://lynvo.dg02002.workers.dev",
-    auth: { type: "bearer" },
-    usage: { endpoint: "/usage" },
-    matchers: LYNVO_PLUGIN_CATALOG.filter(
-      (plugin) => !isProbePlugin(plugin)
-    ).flatMap((plugin) => plugin.matchers ?? []),
-    features: {
-      password: true,
-      lazyNodes: true,
-      basicAuth: true,
-      discovery: true,
-    },
-    extensions: { lynvo: { plugins } },
-  }
-}
+): PluginServerManifest => ({
+  protocolVersion: PROTOCOL_VERSION,
+  pluginServerId: PLUGIN_SERVER_ID,
+  displayName: PLUGIN_SERVER_NAME,
+  homepage: "https://lynvo.dg02002.workers.dev",
+  features: { basicAuth: true },
+  plugins: LYNVO_PLUGIN_CATALOG.map((plugin) =>
+    toPluginMetadata(plugin, publicAssetOrigin)
+  ),
+})
 
 export const discoverLynvoPlugin = async (
   targetUrl: string
-): Promise<DiscoverResponse> => {
-  const plugin = LYNVO_PLUGIN_CATALOG.find(
-    (candidate) =>
-      candidate.discovery &&
-      candidate.matchers &&
-      matchPluginServerUrl(targetUrl, candidate.matchers)
-  )
-  if (plugin?.discovery) {
-    return {
-      matched: true,
-      pluginId: plugin.id,
-      confidence: plugin.discovery.confidence,
-    }
-  }
-
+): Promise<string | undefined> => {
   try {
     const response = await fetchValidatedUpstream(targetUrl, {
       headers: { Accept: "text/html" },
     })
     if (!response.ok) {
       await response.body?.cancel()
-      return { matched: false }
+      return undefined
     }
     const links = new Set<string>()
     await collectHtml(await readBoundedUpstreamText(response), {
@@ -164,31 +122,19 @@ export const discoverLynvoPlugin = async (
         },
       },
     })
-    if (links.size > 0) {
-      return {
-        matched: true,
-        pluginId: ONEDRIVE_SOURCE_ID,
-        confidence: "verified",
-      }
-    }
+    return links.size > 0 ? ONEDRIVE_SOURCE_ID : undefined
   } catch {
-    return { matched: false }
+    return undefined
   }
-
-  return { matched: false }
 }
 
 export const extractWithLynvoPlugin = async (
   request: ExtractRequest,
   target: ExtractTarget,
   {
-    publicAssetOrigin,
     signal,
     onFirstPages,
-  }: { publicAssetOrigin?: string } & Pick<
-    SourceRequestContext,
-    "signal" | "onFirstPages"
-  > = {}
+  }: Pick<SourceRequestContext, "signal" | "onFirstPages"> = {}
 ): Promise<ExtractSuccessResponse> => {
   if (target.kind !== "url") {
     throw new ProtocolError(
@@ -202,11 +148,10 @@ export const extractWithLynvoPlugin = async (
   if (!plugin) {
     throw new ProtocolError("UNSUPPORTED_URL", "No Plugin matches this link.")
   }
-  return plugin.extract({
+  const result = await plugin.extract({
     request,
     targetUrl,
     plugin,
-    publicAssetOrigin,
     sourceRequestContext: {
       retry: plugin.retry,
       startedAtMs: Date.now(),
@@ -214,4 +159,5 @@ export const extractWithLynvoPlugin = async (
       onFirstPages,
     },
   })
+  return { ...result, pluginId: plugin.id }
 }

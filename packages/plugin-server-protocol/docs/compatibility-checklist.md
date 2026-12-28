@@ -14,38 +14,27 @@ Use this before registering a Custom Plugin Server in Lynvo.
 - `POST /verify` validates the bearer token Lynvo will use.
 - `GET /usage` returns authenticated finite usage metrics for the bearer credential.
 - `POST /extract` returns protocol nodes for a source URL or unresolved item.
-- Plugin Servers advertising `features.discovery` implement authenticated
-  `POST /discover` and return a stable source id with pattern or verified
-  confidence.
 
 ## Manifest rules
 
 - `protocolVersion` must be exactly `2.0`.
 - `pluginServerId` is stable and namespaced, for example `com.example.plugin-server`.
 - `displayName` is human readable.
-- `auth.type` is `bearer`.
-- `matchers` declare the URLs statically matched by the Plugin Server.
-- `matchStrategy` is `static` by default or `probe` for a lowest-priority
-  bounded capability check.
-- `features.password`, `features.lazyNodes`, and `features.basicAuth` describe supported behavior.
-- `usage.endpoint` is `/usage`.
-- Plugin Servers declaring `features.basicAuth` receive Source credentials in `request.basicAuth`, never in the target URL.
+- `plugins` lists at least one Plugin.
+- `features.basicAuth` is `true` only when the server uses `request.basicAuth`.
+  Credentials are never part of the target URL.
 
-## Source and Plugin metadata
+## Plugin metadata
 
-Declare each user-visible plugin under `extensions.lynvo.plugins`.
+Each entry in `plugins` includes:
 
-Each source should include:
-
-- Stable `id`.
+- Stable `id`, unique in the manifest.
 - Human readable `displayName`.
-- Direct HTTPS WebP `iconUrl` on each Plugin.
 - `status`: `active`, `maintenance`, `degraded`, or `down`.
-- `version`, updated when source behavior changes.
-- `hosts` or `matchers` when `matchStrategy` is `static`, so Lynvo can match
-  URLs to the correct Plugin.
-- Neither `hosts` nor `matchers` when `matchStrategy` is `probe`; probe Plugins
-  must not claim arbitrary URLs with wildcard matchers.
+- `version`, updated when the Plugin changes.
+- `matchers` for the URLs it handles. A `matchStrategy: "probe"` Plugin has no
+  matchers and must not claim every URL with a wildcard.
+- Direct HTTPS `iconUrl` in WebP, PNG, or SVG.
 
 ## Icon rules
 
@@ -60,8 +49,8 @@ Custom Plugin Servers should validate:
 
 - Manifest schema.
 - Plugin metadata.
-- Direct WebP icon URLs.
-- Duplicate source ids.
+- Icon URLs.
+- Duplicate Plugin ids.
 - Extract response schema.
 - Usage response schema and duplicate metric ids.
 

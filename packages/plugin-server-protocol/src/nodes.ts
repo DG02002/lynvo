@@ -1,7 +1,7 @@
 import type {
-  ExpirySource,
   GroupNode,
   MediaNode,
+  PageNode,
   PlayableNode,
   RangeRequestCapability,
   ResolvableNode,
@@ -16,9 +16,9 @@ export interface PlayableNodeInput {
   readonly size?: string
   readonly sourceName?: string
   readonly expiry?: number
-  readonly expirySource?: ExpirySource
   readonly status?: "up" | "down" | "unknown"
   readonly rangeRequest?: RangeRequestCapability
+  readonly autoPick?: number
 }
 
 export const createPlayableNode = (input: PlayableNodeInput): PlayableNode => ({
@@ -54,5 +54,12 @@ export interface GroupNodeInput {
 
 export const createGroupNode = (input: GroupNodeInput): GroupNode => ({
   kind: "group",
+  ...input,
+})
+
+export type PageNodeInput = Omit<PageNode, "kind">
+
+export const createPageNode = (input: PageNodeInput): PageNode => ({
+  kind: "page",
   ...input,
 })

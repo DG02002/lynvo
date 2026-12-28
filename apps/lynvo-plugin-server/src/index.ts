@@ -53,7 +53,7 @@ const keptArtwork: KeptResults = new Map()
 type ShareFirstPages = (nodes: ReadonlyArray<MediaNode>) => Promise<void>
 
 const extract = async (
-  { request, target, env }: PluginServerRuntimeExtractOptions<Env>,
+  { request, target }: Omit<PluginServerRuntimeExtractOptions<Env>, "env">,
   shareFirstPages?: ShareFirstPages
 ) => {
   enrichEvent({
@@ -65,7 +65,6 @@ const extract = async (
   const controller = new AbortController()
   const pending = reserveUsage()
   const extraction = extractWithLynvoPlugin(request, target, {
-    publicAssetOrigin: env.PUBLIC_ASSET_ORIGIN,
     signal: controller.signal,
     onFirstPages:
       shareFirstPages &&
@@ -98,7 +97,7 @@ const extract = async (
     succeeded = true
     enrichEvent({
       nodeCount: result.nodes.length,
-      pluginId: result.plugin.pluginId,
+      pluginId: result.pluginId,
     })
     return result
   } finally {
@@ -113,7 +112,6 @@ const runtime = createPluginServerRuntime<Env>({
       validateBearerCredential(request, env.PLUGIN_SERVER_AUTH_KEY),
   },
   usage: readUsage,
-  discover: ({ targetUrl }) => discoverLynvoPlugin(targetUrl),
   extract: (options) => extract(options),
   onExtractResult: ({ result }) => {
     if ("error" in result) {
@@ -129,17 +127,11 @@ app.use("*", pluginServerRequestLogging())
 app.get("/manifest", (c) => runtime.handleManifest(c.req.raw, c.env))
 app.post("/verify", (c) => runtime.handleVerify(c.req.raw, c.env))
 app.get("/usage", (c) => runtime.handleUsage(c.req.raw, c.env))
-app.post("/discover", (c) => runtime.handleDiscover(c.req.raw, c.env))
 app.post("/extract", (c) => runtime.handleExtract(c.req.raw, c.env))
 app.notFound(() =>
-  Response.json(
-    {
-      ok: false,
-      error: { code: "BAD_REQUEST", message: "Route not found." },
-      extensions: {},
-    },
-    { status: PROTOCOL_ERROR_STATUS.BAD_REQUEST }
-  )
+  Response.json(createProtocolError("BAD_REQUEST", "Route not found."), {
+    status: PROTOCOL_ERROR_STATUS.BAD_REQUEST,
+  })
 )
 
 export { ArtworkCache } from "./artwork-cache"
@@ -174,7 +166,7 @@ export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
       async () => {
         try {
           return await extract(
-            { request, target: getExtractTarget(request), env: this.env },
+            { request, target: getExtractTarget(request) },
             shareFirstPages
           )
         } catch (error) {

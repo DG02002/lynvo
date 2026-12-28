@@ -89,13 +89,20 @@ const getFreshCachedMirrors = (
   return mirrors ? keepFreshMirrors(mirrors) : []
 }
 
+const UNUSED_PREFETCH_LIMIT = 3
+const FAILED_PREFETCH_MEMORY_MS = 10_000
+
 const pendingMirrors = new Map<string, Promise<Array<ExtractedLink>>>()
+const unusedPrefetches = new Set<string>()
+
+const getMirrorKey = (itemUrl: string, lazyItemUrl: string): string =>
+  `${itemUrl}\n${lazyItemUrl}`
 
 const resolveMirrors = (
   itemUrl: string,
   lazyItemUrl: string
 ): Promise<Array<ExtractedLink>> => {
-  const key = `${itemUrl}\n${lazyItemUrl}`
+  const key = getMirrorKey(itemUrl, lazyItemUrl)
   const pending = pendingMirrors.get(key)
   if (pending) {
     return pending
@@ -104,16 +111,15 @@ const resolveMirrors = (
     itemUrl,
     lazyItemUrl,
     links: getLinks(),
-  })
-    .then((mirrors) => {
-      libraryActions.change(itemUrl, {
-        kind: "cacheMirrors",
-        lazyItemUrl,
-        mirrors,
-      })
-      return mirrors
+  }).then((mirrors) => {
+    libraryActions.change(itemUrl, {
+      kind: "cacheMirrors",
+      lazyItemUrl,
+      mirrors,
     })
-    .finally(() => pendingMirrors.delete(key))
+    pendingMirrors.delete(key)
+    return mirrors
+  })
   pendingMirrors.set(key, resolution)
   return resolution
 }
@@ -123,6 +129,11 @@ export const expandMirror = async (
   lazyItemUrl: string,
   options: { bypassCache?: boolean; throwOnError?: boolean } = {}
 ): Promise<Array<ExtractedLink> | null> => {
+  unusedPrefetches.clear()
+  const key = getMirrorKey(itemUrl, lazyItemUrl)
+  if (options.bypassCache) {
+    pendingMirrors.delete(key)
+  }
   const cachedMirrors = options.bypassCache
     ? []
     : getFreshCachedMirrors(itemUrl, lazyItemUrl)
@@ -143,13 +154,24 @@ export const expandMirror = async (
       description: error instanceof Error ? error.message : undefined,
     })
     return null
+  } finally {
+    pendingMirrors.delete(key)
   }
 }
 
 export const prefetchMirror = (itemUrl: string, lazyItemUrl: string): void => {
-  if (getFreshCachedMirrors(itemUrl, lazyItemUrl).length === 0) {
-    void resolveMirrors(itemUrl, lazyItemUrl).catch(() => undefined)
+  const key = getMirrorKey(itemUrl, lazyItemUrl)
+  if (
+    unusedPrefetches.has(key) ||
+    unusedPrefetches.size >= UNUSED_PREFETCH_LIMIT ||
+    getFreshCachedMirrors(itemUrl, lazyItemUrl).length > 0
+  ) {
+    return
   }
+  unusedPrefetches.add(key)
+  void resolveMirrors(itemUrl, lazyItemUrl).catch(() => {
+    setTimeout(() => pendingMirrors.delete(key), FAILED_PREFETCH_MEMORY_MS)
+  })
 }
 
 export const expandFolder = async (

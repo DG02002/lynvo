@@ -2,17 +2,25 @@ import { readFile } from "node:fs/promises"
 
 import { describe, expect, it } from "vitest"
 
-import { struct, list, fields, Decoder } from "../src/decoder.js"
 import {
   ERROR_CODES,
+  extractErrorSchema,
+  extractRequestSchema,
+  extractSuccessSchema,
+  mediaNodeSchema,
+  pluginServerManifestSchema,
   PROTOCOL_ERROR_STATUS,
-  parseExtractSuccessContract,
+  usageResponseSchema,
 } from "../src/index"
 
-const documentedSuccessResponseSchema = struct({
-  nodes: list(new Decoder((value) => value)),
-  extensions: fields,
-})
+const documentedShapes = [
+  { field: "protocolVersion", schema: pluginServerManifestSchema },
+  { field: "nodes", schema: extractSuccessSchema },
+  { field: "error", schema: extractErrorSchema },
+  { field: "input", schema: extractRequestSchema },
+  { field: "metrics", schema: usageResponseSchema },
+  { field: "kind", schema: mediaNodeSchema },
+]
 
 type DocumentationAssertion =
   | "nodeIdentity"
@@ -55,7 +63,21 @@ const documentationExpectations = new Map<
   ],
   [
     new URL(
-      "../../../apps/lynvo/app/features/site/docs/plugin-server/agent-prompt.mdx",
+      "../../../apps/lynvo/app/features/site/docs/plugin-server/authentication.mdx",
+      import.meta.url
+    ),
+    [],
+  ],
+  [
+    new URL(
+      "../../../apps/lynvo/app/features/site/docs/plugin-server/manifest.mdx",
+      import.meta.url
+    ),
+    [],
+  ],
+  [
+    new URL(
+      "../../../apps/lynvo/app/features/site/docs/plugin-server/usage-limits.mdx",
       import.meta.url
     ),
     [],
@@ -84,19 +106,18 @@ const documentationUrlFor = (assertion: DocumentationAssertion): URL => {
 }
 
 describe("published Plugin Server documentation", () => {
-  it("keeps success responses aligned with the runtime schema", async () => {
+  it("accepts every documented JSON example", async () => {
     await Promise.all(
       documentationUrls.map(async (documentationUrl) => {
         const source = await readFile(documentationUrl, "utf8")
-        expect(source).not.toMatch(/"source"\s*:/)
-        expect(source).not.toMatch(/"source(?:Name|IconUrl)"\s*:/)
-        const jsonBlocks = [...source.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
-        for (const jsonBlock of jsonBlocks) {
-          const parsedJson = JSON.parse(jsonBlock[1])
-          const result = documentedSuccessResponseSchema.decode(parsedJson)
-          if (result.ok) {
-            expect(parseExtractSuccessContract(parsedJson).ok).toBe(true)
-          }
+        for (const [, json] of source.matchAll(
+          /```json[^\n]*\n([\s\S]*?)```/g
+        )) {
+          const example: object = JSON.parse(json)
+          const shape = documentedShapes.find(({ field }) => field in example)
+          expect(shape?.schema.decode(example) ?? { ok: true }).toMatchObject({
+            ok: true,
+          })
         }
       })
     )

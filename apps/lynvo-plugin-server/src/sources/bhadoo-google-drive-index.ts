@@ -17,10 +17,7 @@ import {
   BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT,
   BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-} from "../plugin-adapter"
+import { getSourceRequestContext } from "../plugin-adapter"
 import type {
   PluginAdapterOptions,
   SourceRequestContext,
@@ -38,7 +35,7 @@ import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
 import { createSourceFolderNodes } from "./media-node"
 import type { SourceFolderNodeInput } from "./media-node"
-import { describeCompleteness, paginateUpstream } from "./pagination"
+import { paginateUpstream } from "./pagination"
 import type { PaginatedNodes, UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
@@ -107,8 +104,6 @@ interface BhadooPaginationOptions extends SourceRequestContext {
 interface BhadooFileResponseOptions {
   readonly filename: string
   readonly folderUrl: URL
-  readonly plugin: PluginAdapterOptions["plugin"]
-  readonly publicAssetOrigin?: string
 }
 
 const record = (value: unknown): value is JsonObject =>
@@ -707,8 +702,6 @@ const requestBhadooFallbackItem = async ({
 const createBhadooFileResponse = ({
   filename,
   folderUrl,
-  plugin,
-  publicAssetOrigin,
 }: BhadooFileResponseOptions): ExtractSuccessResponse => {
   const playableUrl = new URL(folderUrl)
   const actionValues = playableUrl.searchParams.getAll("a")
@@ -717,9 +710,8 @@ const createBhadooFileResponse = ({
     .filter((value) => value !== "view")
     .forEach((value) => playableUrl.searchParams.append("a", value))
   return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, filename),
+    pageTitle: filename,
     nodes: [{ kind: "playable", label: filename, url: playableUrl.toString() }],
-    extensions: {},
   }
 }
 
@@ -776,7 +768,6 @@ export const extractBhadooGoogleDriveIndex = async ({
   request,
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -792,7 +783,6 @@ export const extractBhadooGoogleDriveIndex = async ({
       request,
       targetUrl: folderUrl.toString(),
       plugin,
-      publicAssetOrigin,
       sourceRequestContext,
     })
   }
@@ -811,24 +801,14 @@ export const extractBhadooGoogleDriveIndex = async ({
       : undefined
   if (fallbackItem) {
     return {
-      plugin: createPluginResponseMetadata(
-        plugin,
-        publicAssetOrigin,
-        fallbackItem.name
-      ),
+      pageTitle: fallbackItem.name,
       nodes: createBhadooNodes([fallbackItem], folderUrl),
-      extensions: {},
     }
   }
   const filename = getBhadooPathFilename(folderUrl)
   const pageTitle = folderTarget.fallbackId ? undefined : filename
   if (!folderUrl.pathname.endsWith("/") && isVideoFile(filename)) {
-    return createBhadooFileResponse({
-      filename,
-      folderUrl,
-      plugin,
-      publicAssetOrigin,
-    })
+    return createBhadooFileResponse({ filename, folderUrl })
   }
 
   const folder = await fetchBhadooNodes({
@@ -842,9 +822,5 @@ export const extractBhadooGoogleDriveIndex = async ({
     isSignedIn: request.basicAuth !== undefined,
   })
 
-  return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, pageTitle),
-    nodes: folder.nodes,
-    extensions: describeCompleteness(folder),
-  }
+  return { ...folder, pageTitle }
 }

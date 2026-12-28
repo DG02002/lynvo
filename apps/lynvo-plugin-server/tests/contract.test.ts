@@ -69,37 +69,6 @@ describe("Lynvo Plugin Server protocol routes", () => {
     expect(validateUsageContract(usage)).toEqual({ ok: true, issues: [] })
   })
 
-  it("discovers index URLs without Lynvo knowing their URL pattern", async () => {
-    const response = await fetchRoute("/discover", {
-      method: "POST",
-      headers: authenticatedHeaders,
-      body: JSON.stringify({
-        url: "https://unknown.example/0:/Collections/",
-      }),
-    })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      matched: true,
-      pluginId: "bhadoo-google-drive-index",
-      confidence: "pattern",
-    })
-  })
-
-  it("does not claim unrelated URLs during discovery", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response("<html></html>")
-    )
-    const response = await fetchRoute("/discover", {
-      method: "POST",
-      headers: authenticatedHeaders,
-      body: JSON.stringify({ url: "https://unknown.example/movies/" }),
-    })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ matched: false })
-  })
-
   it("extracts a direct drive-index media node", async () => {
     const response = await fetchRoute("/extract", {
       method: "POST",
@@ -120,7 +89,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
       issues: [],
     })
     expect(result).toMatchObject({
-      plugin: { pluginId: "bhadoo-google-drive-index" },
+      pluginId: "bhadoo-google-drive-index",
       nodes: [{ kind: "playable", label: "example.mkv" }],
     })
   })

@@ -7,8 +7,7 @@ It provides:
 - protocol schemas and TypeScript interfaces
 - `createPluginServerRuntime` for Plugin Server route behavior
 - URL matcher helpers
-- optional standardized source discovery
-- Lynvo source metadata helpers
+- node builders for playable items, unresolved items, groups, and web pages
 - protocol error/request builders
 - shared outbound IP-literal and local-host safety checks
   (`isBlockedIpUrl`, `isLocalUrl`)
@@ -48,7 +47,6 @@ Documentation:
 - [Protocol specification](docs/spec.md)
 - [Plugin Server author guide](docs/author-guide.md)
 - [Compatibility checklist](docs/compatibility-checklist.md)
-- [Metadata flow](docs/metadata-flow.md)
 
 Inspect the starter template in
 [`create-lynvo-plugin-server`](https://github.com/DG02002/lynvo/tree/main/packages/create-lynvo-plugin-server/template)

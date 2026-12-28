@@ -48,9 +48,6 @@ it("serves identical HTTP and RPC manifests with conditional revalidation", asyn
   expect(cached.status).toBe(304)
   expect(await cached.text()).toBe("")
   await expect(
-    exports.default.discover("https://index.example/0:/folder/")
-  ).resolves.toMatchObject({ matched: true })
-  await expect(
     exports.default.extract(
       {
         input: { kind: "source", sourceUrl: "https://media.example/a.mp4" },

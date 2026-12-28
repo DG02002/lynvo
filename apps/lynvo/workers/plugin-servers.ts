@@ -1,7 +1,4 @@
-import {
-  getLynvoManifestExtension,
-  parsePluginServerManifestContract,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import { parsePluginServerManifestContract } from "@dg02002/lynvo-plugin-server-protocol"
 import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
 import { isLynvoPluginServerId } from "~shared/constants"
 import { readPluginServerAddress } from "~shared/plugin-server-address"
@@ -518,15 +515,11 @@ export class PluginRegistry {
       return {
         pluginServerId: row.id,
         name: manifest?.displayName ?? row.base_url,
-        plugins: manifest
-          ? (getLynvoManifestExtension(manifest).plugins ?? []).map(
-              (plugin) => ({
-                id: plugin.id,
-                name: plugin.displayName,
-                iconUrl: plugin.iconUrl,
-              })
-            )
-          : undefined,
+        plugins: manifest?.plugins.map((plugin) => ({
+          id: plugin.id,
+          name: plugin.displayName,
+          iconUrl: plugin.iconUrl,
+        })),
         metrics: [...metrics],
       }
     } catch (error) {

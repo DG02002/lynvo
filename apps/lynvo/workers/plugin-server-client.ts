@@ -1,9 +1,7 @@
 import {
   createNodeExtractRequest,
   createSourceExtractRequest,
-  discoverResponseSchema,
   extractErrorSchema,
-  PROTOCOL_VERSION,
   parseExtractSuccessContract,
   parsePluginServerManifestContract,
   parseUsageResponseContract,
@@ -12,7 +10,6 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   ExtractSuccessResponse,
-  DiscoverResponse,
   ExtractRequest,
   JsonValue,
   PluginServerManifest,
@@ -133,7 +130,6 @@ export class PluginServerClient {
     options: PluginServerClientOptions
   ): Promise<Response> => {
     const headers = new Headers(init.headers)
-    headers.set("x-lynvo-protocol-version", PROTOCOL_VERSION)
     if (options.apiKey) {
       headers.set("Authorization", `Bearer ${options.apiKey}`)
     }
@@ -212,37 +208,6 @@ export class PluginServerClient {
       })
     }
     return parsed.value
-  }
-
-  discover = async (
-    targetUrl: string,
-    options: PluginServerClientOptions & { basicAuth?: HttpBasicAuth }
-  ): Promise<DiscoverResponse> => {
-    const response = await this.request(
-      "/discover",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          options.basicAuth
-            ? { url: targetUrl, basicAuth: options.basicAuth }
-            : { url: targetUrl }
-        ),
-      },
-      options
-    )
-    const value = await parseJson(response)
-    if (!response.ok) {
-      throwResponseFailure(value, response.status)
-    }
-    const parsed = discoverResponseSchema.decode(value)
-    if (!parsed.ok) {
-      throw new PluginServerClientError({
-        code: "PROTOCOL_MISMATCH",
-        message: "Plugin Server discovery response does not match protocol v2.",
-      })
-    }
-    return parsed.success
   }
 
   extract = async (

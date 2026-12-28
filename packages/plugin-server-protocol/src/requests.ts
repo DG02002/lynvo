@@ -31,12 +31,10 @@ export const createProtocolError = (
     ? {
         ok: false,
         error: { code, message },
-        extensions: {},
       }
     : {
         ok: false,
         error: { code, message, retryAfterSeconds },
-        extensions: {},
       }
 
 const createExtractRequest = (

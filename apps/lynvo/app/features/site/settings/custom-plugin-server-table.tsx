@@ -27,7 +27,10 @@ import { useDoneFeedback } from "~/lib/use-done-feedback"
 import { cn } from "~/lib/utils"
 
 import { PluginInfoPopover } from "./plugin-info-popover"
-import { getPluginServerManifestView } from "./plugin-server-manifest"
+import {
+  getPluginProjectUrl,
+  getPluginServerManifestView,
+} from "./plugin-server-manifest"
 import type { CustomPluginServer } from "./plugin-settings-interaction"
 import {
   SettingsHeadingText,
@@ -184,40 +187,34 @@ const CustomPluginServerRow = ({
           </SettingsRow>
         )}
       >
-        {manifest.plugins.map((source) => {
-          const projectUrl = source.homepage ?? source.hosts.at(0)
-          return (
-            <SettingsRow key={source.id} className="gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <PluginIcon iconUrl={source.iconUrl} className="size-10" />
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm text-foreground">
-                    {source.displayName}
-                  </span>
-                  <PluginInfoPopover
-                    pluginName={source.displayName}
-                    description={source.description}
-                    version={source.version}
-                    usageMultiplier={source.usageMultiplier}
-                    proxyCreditUsage={source.proxyCreditUsage}
-                    projectUrl={
-                      projectUrl &&
-                      (source.homepage ? projectUrl : `https://${projectUrl}`)
-                    }
-                  />
-                </div>
+        {manifest.plugins.map((source) => (
+          <SettingsRow key={source.id} className="gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <PluginIcon iconUrl={source.iconUrl} className="size-10" />
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm text-foreground">
+                  {source.displayName}
+                </span>
+                <PluginInfoPopover
+                  pluginName={source.displayName}
+                  description={source.description}
+                  version={source.version}
+                  usageMultiplier={source.usageMultiplier}
+                  proxyCreditUsage={source.proxyCreditUsage}
+                  projectUrl={getPluginProjectUrl(source)}
+                />
               </div>
-              <div className="flex shrink-0 items-center gap-2 pr-1">
-                {(source.status === "down" ||
-                  source.status === "maintenance") && (
-                  <Badge variant={sourceStatusVariant(source.status)}>
-                    {source.status === "down" ? "Unavailable" : "Maintenance"}
-                  </Badge>
-                )}
-              </div>
-            </SettingsRow>
-          )
-        })}
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pr-1">
+              {(source.status === "down" ||
+                source.status === "maintenance") && (
+                <Badge variant={sourceStatusVariant(source.status)}>
+                  {source.status === "down" ? "Unavailable" : "Maintenance"}
+                </Badge>
+              )}
+            </div>
+          </SettingsRow>
+        ))}
       </SettingsDisclosure>
       <ConfirmationAlertDialog
         open={isDeleteDialogOpen}

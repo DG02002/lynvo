@@ -65,10 +65,10 @@ Replace the example matcher in `src/index.ts` and the implementation in
 Use the shared runtime for `/manifest`, `/verify`, `/usage`, and `/extract`
 instead of copying protocol validation into local route handlers.
 
-Keep `matchStrategy: "static"` when the Plugin has known hosts or matchers. A
-Plugin that can only identify support through a bounded capability probe may
-use `matchStrategy: "probe"`, an empty `hosts` array, and no `matchers`. Probe
-Plugins run as routing fallbacks and must not use wildcard matchers.
+Give each Plugin `matchers` for the URLs it handles. Use
+`matchStrategy: "probe"` without `matchers` only when a URL cannot tell whether
+the Plugin supports it. Lynvo then uses the Plugin for the domains that a person
+assigns to it.
 
 ## Protocol references
 

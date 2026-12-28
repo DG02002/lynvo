@@ -23,15 +23,9 @@ The Source implementation returns a protocol response rather than a framework re
 import type { ExtractSuccessResponse } from "@dg02002/lynvo-plugin-server-protocol"
 
 export const extractExampleSource = (
-  targetUrl: string,
-  pluginServerId: string
+  targetUrl: string
 ): ExtractSuccessResponse => ({
-  plugin: {
-    pluginServerId,
-    displayName: "My Plugin Server",
-    pluginId: "example-source",
-    pluginName: "Example Source",
-  },
+  pluginId: "example-source",
   nodes: [
     {
       kind: "playable",
@@ -39,7 +33,6 @@ export const extractExampleSource = (
       url: targetUrl,
     },
   ],
-  extensions: {},
 })
 ```
 
@@ -47,25 +40,24 @@ export const extractExampleSource = (
 
 ## Plugin metadata fields
 
-Each entry under `extensions.lynvo.plugins` supports:
+Each entry in the manifest's `plugins` supports:
 
-| Field                   | Purpose                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `id`                    | Stable Plugin identifier; unique within the catalog                           |
-| `displayName`           | Name shown by Lynvo                                                           |
-| `description`           | Short Plugin capability summary                                               |
-| `homepage`              | HTTPS Plugin project page                                                     |
-| `hasIcon` and `iconUrl` | Plugin-specific WebP, PNG, or SVG icon                                        |
-| `status`                | `active`, `maintenance`, `degraded`, or `down`; required                      |
-| `version`               | Your adapter version; required                                                |
-| `matchStrategy`         | `static` (default) or `probe`                                                 |
-| `usageMultiplier`       | Positive integer: units of the server's metered limit one extraction consumes |
-| `proxyCreditUsage`      | Human-readable description of the Plugin's proxy-credit request pattern       |
-| `routesToPluginId`      | Downstream Plugin in the same manifest                                        |
-| `hosts` and `matchers`  | Source URLs handled by the Plugin; `hosts` defaults to `[]`                   |
-| `credential`            | Domain password or HTTP Basic Auth capability declaration                     |
+| Field              | Purpose                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `id`               | Stable Plugin identifier; unique within the catalog                           |
+| `displayName`      | Name shown by Lynvo                                                           |
+| `description`      | Short Plugin capability summary                                               |
+| `homepage`         | HTTPS Plugin project page                                                     |
+| `iconUrl`          | HTTPS WebP, PNG, or SVG icon; Lynvo shows its own icon without it             |
+| `status`           | `active`, `maintenance`, `degraded`, or `down`; required                      |
+| `version`          | Your adapter version; required                                                |
+| `matchStrategy`    | `static` (default) or `probe`                                                 |
+| `usageMultiplier`  | Positive integer: units of the server's metered limit one extraction consumes |
+| `proxyCreditUsage` | Human-readable description of the Plugin's proxy-credit request pattern       |
+| `matchers`         | Source URLs handled by the Plugin; required unless it is a `probe` Plugin     |
+| `credential`       | Domain password or HTTP Basic Auth capability declaration                     |
 
-A statically matched Plugin must declare `hosts` or `matchers`. A `probe` Plugin declares neither and runs only after configured domains and static matches have been considered.
+A `probe` Plugin cannot tell from a URL whether it can open the link, so it declares no `matchers`. Lynvo uses it only for a domain that a person assigned to it in [Settings](/settings/plugins).
 
 The Plugin owns Source credentials, upstream requests, response parsing, Media Node creation, and Source-specific errors. The shared runtime owns bearer authentication, protocol validation, usage enforcement, and response serialization.
 

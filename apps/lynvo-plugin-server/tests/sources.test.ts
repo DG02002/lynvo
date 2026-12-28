@@ -217,11 +217,9 @@ describe("Direct Media source adapter", () => {
       },
       targetUrl: "https://media.example/example-video.mp4",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result).toMatchObject({
-      plugin: { pluginId: "direct-media", pluginName: "Direct Media" },
       nodes: [
         {
           kind: "playable",
@@ -344,7 +342,6 @@ describe("Direct Media source adapter", () => {
       rangeRequest: "unsupported",
       size: "1.05 MB",
       expiry: 1_798_761_600_000,
-      expirySource: "signed-url",
     })
   })
 
@@ -374,7 +371,6 @@ describe("Direct Media source adapter", () => {
 
     expect(result.nodes[0]).toMatchObject({
       expiry: now + 3_600_000,
-      expirySource: "signed-url",
     })
   })
 
@@ -401,7 +397,6 @@ describe("Direct Media source adapter", () => {
     })
 
     expect(result.nodes[0]).not.toHaveProperty("expiry")
-    expect(result.nodes[0]).not.toHaveProperty("expirySource")
   })
 
   it("rejects non-media files served as generic binary content", async () => {
@@ -491,7 +486,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/download.aspx?file=signed",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -601,7 +595,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl,
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -630,7 +623,7 @@ describe("Bhadoo source adapter", () => {
         url: "https://index.example/download.aspx?file=signed",
       },
     ])
-    expect(result.plugin.pageTitle).toBeUndefined()
+    expect(result.pageTitle).toBeUndefined()
   })
 
   it("extracts fallback file views through the fallback API", async () => {
@@ -652,7 +645,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl,
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -685,7 +677,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/0:/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
     const [calledRequest] = fetchSpy.mock.calls
     expect(calledUrl(calledRequest)).toBe("https://drive.example/0:/")
@@ -755,7 +746,7 @@ describe("Bhadoo source adapter", () => {
       expect(headers.get("Cookie")).toBe("session=fixture-session")
       expect(headers.has("Authorization")).toBe(false)
     }
-    expect(result.plugin.pageTitle).toBeUndefined()
+    expect(result.pageTitle).toBeUndefined()
     expect(result.nodes).toMatchObject([
       { kind: "playable", label: "episode.mkv" },
     ])
@@ -1214,7 +1205,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://wrapped.example/0:/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
@@ -1277,7 +1267,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/0:/fake-video.mkv/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toMatchObject([
@@ -1305,7 +1294,6 @@ describe("Bhadoo source adapter", () => {
         },
         targetUrl: "https://drive.example/0:/",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
     ).rejects.toThrow("could not be read completely")
   })
@@ -1379,10 +1367,9 @@ describe("OneDrive source adapter", () => {
       request: { input: { kind: "source", sourceUrl: targetUrl } },
       targetUrl,
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
     expect(result.nodes).toHaveLength(3)
-    expect(result.extensions).toEqual({ lynvo: { isIncomplete: true } })
+    expect(result.isIncomplete).toBe(true)
     expect(calledUrl(fetch.mock.calls[0])).toContain("/api?path=")
   })
 
@@ -1400,7 +1387,6 @@ describe("OneDrive source adapter", () => {
       },
       targetUrl: "https://index.example/Collections",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
     expect(result.nodes).toMatchObject([{ kind: "playable" }])
     expect(fetchSpy.mock.calls[0][1]?.headers).toHaveProperty(
@@ -1442,7 +1428,6 @@ describe("OneDrive source adapter", () => {
       },
       targetUrl: "https://index.example/Collections",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toMatchObject([{ label: "continued.mp4" }])
@@ -1473,7 +1458,6 @@ describe("OneDrive source adapter", () => {
           },
           targetUrl: "https://index.example/Collections",
           plugin,
-          publicAssetOrigin: "https://lynvo.example",
         })
       } catch (error_) {
         error = error_
@@ -1508,7 +1492,6 @@ describe("OneDrive source adapter", () => {
         },
         targetUrl: "https://index.example/Collections",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
     ).rejects.toThrow("response exceeded its byte limit")
   })
@@ -1532,7 +1515,6 @@ describe("OneDrive source adapter", () => {
         },
         targetUrl: "https://index.example/Collections",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
     ).rejects.toThrow()
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -1650,10 +1632,9 @@ describe("Google Drive public files source adapter", () => {
       },
       targetUrl: "https://drive.google.com/drive/folders/parent-id",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
-    expect(result.plugin.pageTitle).toBe("Public tests")
+    expect(result.pageTitle).toBe("Public tests")
     expect(result.nodes).toHaveLength(2)
   })
 
@@ -1684,7 +1665,6 @@ describe("Google Drive public files source adapter", () => {
       targetUrl:
         "https://drive.google.com/file/d/1AbCdEfGh123/view?usp=sharing",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toEqual([
@@ -1720,7 +1700,6 @@ describe("Google Drive public files source adapter", () => {
       },
       targetUrl: "https://drive.google.com/file/d/1AbCdEfGh123/view",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes[0]).toMatchObject({
@@ -1771,7 +1750,6 @@ describe("Google Drive public files source adapter", () => {
       targetUrl:
         "https://drive.google.com/file/d/resource-key-file-id/view?resourcekey=0-example-key",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     const expectedUrl =

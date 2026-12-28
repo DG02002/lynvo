@@ -1,9 +1,4 @@
 import type { MediaNode } from "@dg02002/lynvo-plugin-server-protocol"
-import {
-  literal,
-  numeric,
-  struct,
-} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { ExtractedLink } from "~/features/links/types"
 
@@ -12,7 +7,7 @@ const getNodeIdentityValue = (node: MediaNode) => {
     return node.id
   }
 
-  if (node.kind === "playable") {
+  if (node.kind === "playable" || node.kind === "page") {
     return node.url
   }
 
@@ -40,7 +35,6 @@ interface ResolvableNodeFields extends CommonNodeFields {
 
 interface PlayableNodeFields extends CommonNodeFields {
   expiry?: ExtractedLink["expiry"]
-  expirySource?: ExtractedLink["expirySource"]
   status?: ExtractedLink["status"]
   rangeRequest?: ExtractedLink["rangeRequest"]
 }
@@ -82,9 +76,6 @@ const getPlayableNodeFields = (
   if (node.expiry) {
     fields.expiry = node.expiry
   }
-  if (node.expirySource) {
-    fields.expirySource = node.expirySource
-  }
   if (node.status && node.status !== "unknown") {
     fields.status = node.status
   }
@@ -109,17 +100,11 @@ const mapGroupNode = (
   ),
 })
 
-const copyOnlyExtension = struct({
-  lynvo: struct({ copyOnly: literal(true) }),
-})
-
 const mapResolvableNode = (
   node: Extract<MediaNode, { kind: "resolvable" }>,
   treePath: string
 ): ExtractedLink => ({
   ...getResolvableNodeFields(node),
-  ...(copyOnlyExtension.decode(node.extensions).ok &&
-    node.nodeUrl && { copyOnly: true }),
   nodeKey: getNodeIdentity(node, treePath),
   label: node.label,
   type: "folder",
@@ -127,14 +112,19 @@ const mapResolvableNode = (
   mediaNodeKind: "resolvable",
 })
 
-const autoPickExtension = struct({ lynvo: struct({ autoPick: numeric }) })
-
-const getAutoPick = (
-  node: Extract<MediaNode, { kind: "playable" }>
-): number | undefined => {
-  const extension = autoPickExtension.decode(node.extensions)
-  return extension.ok ? extension.success.lynvo.autoPick : undefined
-}
+const mapPageNode = (
+  node: Extract<MediaNode, { kind: "page" }>,
+  treePath: string
+): ExtractedLink => ({
+  ...getCommonNodeFields(node),
+  nodeKey: getNodeIdentity(node, treePath),
+  label: node.label,
+  nodeUrl: node.url,
+  type: "folder",
+  selectable: true,
+  copyOnly: true,
+  mediaNodeKind: "resolvable",
+})
 
 const mapPlayableNode = (
   node: Extract<MediaNode, { kind: "playable" }>,
@@ -145,18 +135,21 @@ const mapPlayableNode = (
   label: node.label,
   url: node.url,
   type: "file",
-  autoPick: getAutoPick(node),
+  autoPick: node.autoPick,
   mediaNodeKind: "playable",
 })
 
 const mapNode = (node: MediaNode, treePath: string): ExtractedLink => {
-  if (node.kind === "group") {
-    return mapGroupNode(node, treePath)
+  switch (node.kind) {
+    case "group":
+      return mapGroupNode(node, treePath)
+    case "resolvable":
+      return mapResolvableNode(node, treePath)
+    case "page":
+      return mapPageNode(node, treePath)
+    default:
+      return mapPlayableNode(node, treePath)
   }
-  if (node.kind === "resolvable") {
-    return mapResolvableNode(node, treePath)
-  }
-  return mapPlayableNode(node, treePath)
 }
 
 export const mapNodesToExtractedLinks = (

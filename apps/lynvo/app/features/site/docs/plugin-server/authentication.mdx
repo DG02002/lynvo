@@ -7,7 +7,7 @@ contentType: Tutorial
 
 <DocSection id="authentication">
 
-Bearer authentication protects the Plugin Server endpoints that Lynvo calls. One Plugin Server API key authenticates every request Lynvo sends to `/verify`, `/usage`, `/extract`, and `/discover`.
+Bearer authentication protects the Plugin Server endpoints that Lynvo calls. One Plugin Server API key authenticates every request Lynvo sends to `/verify`, `/usage`, and `/extract`.
 
 The generated starter validates the `Authorization: Bearer` header through `validateBearerCredential` from the protocol package, which compares the presented key against the configured key in constant time. To generate a random 32-byte key, run:
 
@@ -55,8 +55,7 @@ Never place the key in a manifest, URL, response body, browser bundle, or log. A
   "error": {
     "code": "AUTH_INVALID",
     "message": "API key was rejected."
-  },
-  "extensions": {}
+  }
 }
 ```
 

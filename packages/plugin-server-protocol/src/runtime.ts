@@ -4,11 +4,7 @@ import {
   parsePluginServerManifestContract,
   parseUsageResponseContract,
 } from "./contracts.js"
-import {
-  isProtocolError,
-  PROTOCOL_ERROR_STATUS,
-  toProtocolErrorResponse,
-} from "./errors.js"
+import { isProtocolError, toProtocolErrorResponse } from "./errors.js"
 import {
   canPluginServerAttemptTarget,
   getExtractTarget,
@@ -16,7 +12,6 @@ import {
 } from "./matching.js"
 import { describeExtractTarget } from "./models.js"
 import type {
-  DiscoverResponse,
   ExtractProtocolError,
   ExtractRequest,
   ExtractSuccessResponse,
@@ -31,11 +26,7 @@ import type {
 } from "./models.js"
 import { readBoundedResponseJson, ValidatedFetchError } from "./network.js"
 import { createProtocolError } from "./requests.js"
-import {
-  discoverRequestSchema,
-  discoverResponseSchema,
-  extractRequestSchema,
-} from "./schemas.js"
+import { extractRequestSchema } from "./schemas.js"
 
 interface ExtractExecutionOptions<Env> {
   readonly request: Request
@@ -50,7 +41,6 @@ const isManifestFactory = <Env>(
   typeof manifest === "function"
 
 type PluginServerResponseBody =
-  | DiscoverResponse
   | ExtractProtocolError
   | ExtractSuccessResponse
   | PluginServerManifest
@@ -221,58 +211,6 @@ export const createPluginServerRuntime = <Env>(
         return jsonResponse(
           createProtocolError("TEMPORARY_FAILURE", "Failed to retrieve usage."),
           500
-        )
-      }
-    },
-    handleDiscover: async (request, env) => {
-      const authFailure = await authenticate(request, env)
-      if (authFailure) {
-        return authFailure
-      }
-      if (!options.discover) {
-        return jsonResponse(
-          createProtocolError(
-            "UNSUPPORTED_URL",
-            "This Plugin Server does not support source discovery."
-          ),
-          PROTOCOL_ERROR_STATUS.UNSUPPORTED_URL
-        )
-      }
-
-      const input = await readRequest(request)
-      if ("failure" in input) {
-        return input.failure
-      }
-      const { body } = input
-      const parsed = discoverRequestSchema.decode(body)
-      if (!parsed.ok) {
-        return jsonResponse(
-          createProtocolError("BAD_REQUEST", "Invalid discovery request."),
-          400
-        )
-      }
-
-      try {
-        const result = await options.discover({
-          request: parsed.success,
-          targetUrl: parsed.success.url,
-          env,
-        })
-        const parsedResult = discoverResponseSchema.decode(result)
-        return parsedResult.ok
-          ? jsonResponse(parsedResult.success)
-          : jsonResponse(
-              createProtocolError(
-                "PROTOCOL_MISMATCH",
-                "Plugin Server returned an invalid discovery response."
-              ),
-              500
-            )
-      } catch (error) {
-        options.onError?.(error, { request, env })
-        return jsonResponse(
-          createProtocolError("TEMPORARY_FAILURE", "Source discovery failed."),
-          PROTOCOL_ERROR_STATUS.TEMPORARY_FAILURE
         )
       }
     },

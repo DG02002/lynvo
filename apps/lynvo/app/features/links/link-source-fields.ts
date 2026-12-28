@@ -17,11 +17,6 @@ export const getMetadataPluginServerId = (
   return metadata.pluginServerId
 }
 
-export type LinkSourceFields = Omit<
-  MetaData,
-  "routeSourceName" | "routeSourceIconUrl"
->
-
 const getSourceString = (
   source: LinkMetadata["source"] | undefined,
   key: string
@@ -64,9 +59,7 @@ const getSourceCredentialKind = (
     : undefined
 }
 
-export const getLinkSourceFields = (
-  metadata: LinkMetadata
-): LinkSourceFields => ({
+export const getLinkSourceFields = (metadata: LinkMetadata): MetaData => ({
   filename: getSourceString(metadata.source, "filename"),
   contentType: getSourceString(metadata.source, "contentType"),
   contentLength: getSourceNumber(metadata.source, "contentLength"),

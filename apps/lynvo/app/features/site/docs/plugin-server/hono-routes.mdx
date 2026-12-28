@@ -35,7 +35,7 @@ const runtime = createPluginServerRuntime<Env>({
         "This example only accepts URL targets."
       )
     }
-    return extractExampleSource(target.url, manifest.pluginServerId)
+    return extractExampleSource(target.url)
   },
 })
 
@@ -56,7 +56,7 @@ app.post("/extract", (context) =>
 
 </CodeBlock>
 
-Replace the manifest, the authentication function, usage accounting, and the Source implementation. Keep the four route handlers unchanged unless you need a protocol-level extension; when the manifest sets `features.discovery`, wire `runtime.handleDiscover` the same way.
+Replace the manifest, the authentication function, usage accounting, and the Source implementation. Keep the four route handlers unchanged.
 
 ## What the runtime maps for you
 

@@ -360,6 +360,52 @@ it("saves only the chosen video quality but lists every server", async () => {
   expect((await account.read(url)).card?.fileCount).toBe(wanted.length)
 })
 
+it("keeps the server order and offers web pages for copying only", async () => {
+  const account = await openCustomAccount(() =>
+    extracted([
+      playable("film.mkv", { autoPick: 1 }),
+      { kind: "page", label: "Telegram", url: "https://t.example/film" },
+    ])
+  )
+  const response = await account.send("/api/extract", {
+    url: "https://films.example/film",
+  })
+  expect(await response.json()).toMatchObject({
+    links: [
+      { url: "https://cdn.example/film.mkv", autoPick: 1 },
+      { nodeUrl: "https://t.example/film", copyOnly: true },
+    ],
+  })
+})
+
+it("reads a saved manifest again when it no longer fits the protocol", async () => {
+  const account = await openCustomAccount(() =>
+    extracted([playable("film.mkv")])
+  )
+  await runInDurableObject(account.stub, (_instance, state) => {
+    state.storage.sql.exec("UPDATE plugin_servers SET manifest = '{}'")
+  })
+  const id = await account.save("https://films.example/film")
+  await account.reaches(id, "complete")
+  expect(account.calls).toHaveLength(1)
+})
+
+it("sends a domain the user assigned to the Plugin they chose", async () => {
+  const account = await openCustomAccount(() =>
+    extracted([playable("film.mkv")])
+  )
+  const servers = await account.send("/api/plugin-servers")
+  const [{ id: pluginServerId }] = await servers.json<Array<{ id: string }>>()
+  await account.send("/api/plugin-domains", {
+    pluginServerId,
+    pluginId: "films",
+    domain: "my-films.example",
+  })
+  const id = await account.save("https://my-films.example/film")
+  await account.reaches(id, "complete")
+  expect(account.calls).toMatchObject([{ body: { pluginId: "films" } }])
+})
+
 it("resolves the only mirror ahead of the first tap", async () => {
   const account = await openCustomAccount((call) =>
     call.body.input?.kind === "source"

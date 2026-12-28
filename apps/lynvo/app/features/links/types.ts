@@ -43,8 +43,6 @@ export interface MetaData {
   sourceStatus?: "active" | "maintenance" | "degraded" | "down"
   sourceVersion?: string
   sourceCredentialKind?: "domain-password" | "http-basic"
-  routeSourceName?: string
-  routeSourceIconUrl?: string
   audio?: string
   pageTitle?: string
   title?: string

@@ -24,11 +24,6 @@ export interface PaginatedNodes<Node> {
   readonly isIncomplete: boolean
 }
 
-export const describeCompleteness = ({
-  isIncomplete,
-}: Pick<PaginatedNodes<unknown>, "isIncomplete">) =>
-  isIncomplete ? { lynvo: { isIncomplete } } : {}
-
 export const paginateUpstream = async <Page, Node>(
   fetchPage: (token: string) => Promise<UpstreamPage<Page>>,
   toNodes: (page: Page) => ReadonlyArray<Node>,

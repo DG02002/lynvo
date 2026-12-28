@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import {
   extractErrorSchema,
   extractSuccessSchema,
-  parseExtractSuccessContract,
   parseUsageResponseContract,
   pluginServerManifestSchema,
   validateUsageContract,
@@ -32,20 +31,15 @@ describe("Plugin Server protocol fixtures", () => {
   it("allows an explicitly selected probe Plugin to inspect an unmatched URL", async () => {
     const manifest = {
       ...validPluginServerManifestFixture,
-      extensions: {
-        lynvo: {
-          plugins: [
-            {
-              id: "generic-media-probe",
-              displayName: "Generic Media Probe",
-              status: "active" as const,
-              version: "1.0.0",
-              matchStrategy: "probe" as const,
-              hosts: [],
-            },
-          ],
+      plugins: [
+        {
+          id: "generic-media-probe",
+          displayName: "Generic Media Probe",
+          status: "active" as const,
+          version: "1.0.0",
+          matchStrategy: "probe" as const,
         },
-      },
+      ],
     }
     const runtime = createPluginServerRuntime({
       manifest,
@@ -53,10 +47,7 @@ describe("Plugin Server protocol fixtures", () => {
       usage: () => validUsageResponseFixture,
       extract: () => ({
         ...validExtractSuccessFixture,
-        plugin: {
-          ...validExtractSuccessFixture.plugin,
-          pluginId: "generic-media-probe",
-        },
+        pluginId: "generic-media-probe",
       }),
     })
 
@@ -76,17 +67,14 @@ describe("Plugin Server protocol fixtures", () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({
-      plugin: { pluginId: "generic-media-probe" },
+      pluginId: "generic-media-probe",
     })
   })
 
   it("passes opaque resource IDs to extraction without URL matching", async () => {
     const targets: Array<ExtractTarget> = []
     const runtime = createPluginServerRuntime({
-      manifest: {
-        ...validPluginServerManifestFixture,
-        extensions: {},
-      },
+      manifest: validPluginServerManifestFixture,
       auth: { validate: () => true },
       usage: () => validUsageResponseFixture,
       extract: ({ target }) => {
@@ -161,16 +149,6 @@ describe("Plugin Server protocol fixtures", () => {
     })
   })
 
-  it("rejects the obsolete source response envelope", () => {
-    expect(
-      extractSuccessSchema.decode({
-        source: validExtractSuccessFixture.plugin,
-        nodes: [],
-        extensions: {},
-      }).ok
-    ).toBe(false)
-  })
-
   it("accepts playable health and expiry metadata", () => {
     const response = {
       ...validExtractSuccessFixture,
@@ -182,7 +160,6 @@ describe("Plugin Server protocol fixtures", () => {
           status: "up",
           rangeRequest: "supported",
           expiry: 1_798_761_600_000,
-          expirySource: "signed-url",
         },
       ],
     }
@@ -236,31 +213,6 @@ describe("Plugin Server protocol fixtures", () => {
         {
           path: "metrics.1.id",
           message: "Duplicate metric id: example-operations-daily",
-        },
-      ],
-    })
-  })
-
-  it("accepts only extraction responses with valid icon metadata", () => {
-    const invalidExtractSuccessResponse = {
-      ...validExtractSuccessFixture,
-      plugin: {
-        ...validExtractSuccessFixture.plugin,
-        pluginIconUrl: "https://media.example.com/plugin.jpg",
-      },
-    }
-
-    expect(
-      parseExtractSuccessContract(validExtractSuccessFixture).value?.plugin
-    ).toMatchObject({ pluginServerId: "dev.lynvo.example-plugin-server" })
-    expect(
-      parseExtractSuccessContract(invalidExtractSuccessResponse)
-    ).toMatchObject({
-      ok: false,
-      issues: [
-        {
-          path: "plugin.pluginIconUrl",
-          message: "Use a direct HTTPS WebP, PNG, or SVG URL for Plugin icons.",
         },
       ],
     })

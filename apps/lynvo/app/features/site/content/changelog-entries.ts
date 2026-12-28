@@ -357,7 +357,19 @@ export const changelogEntries: Array<ChangelogEntry> = [
           },
           {
             area: "API",
-            text: "Set extensions.lynvo.autoPick on playable nodes to say in which order Lynvo tries servers for the same file.",
+            text: "Set autoPick on playable nodes to say in which order Lynvo tries servers for the same file, and return a page node for a web page that people can only copy.",
+          },
+          {
+            area: "API",
+            text: "List Plugins under plugins in the manifest, and declare the URLs of each Plugin only in its matchers. The extensions objects are gone.",
+          },
+          {
+            area: "API",
+            text: "Return pluginId, pageTitle, and audio at the top level of an Extraction response. Lynvo takes names and icons from the manifest.",
+          },
+          {
+            area: "API",
+            text: "Remove POST /discover and the manifest fields auth, usage, features.password, and features.lazyNodes.",
           },
           {
             area: "API",
@@ -375,6 +387,14 @@ export const changelogEntries: Array<ChangelogEntry> = [
           {
             area: "Plugin Server",
             text: "Direct Media links no longer count toward the daily or monthly allowance.",
+          },
+          {
+            area: "Plugin Server",
+            text: "Moving through a list loads at most three servers ahead of time, so browsing no longer uses up a Plugin Server’s daily limit.",
+          },
+          {
+            area: "Plugin Server",
+            text: "A domain assigned to a Plugin in Settings > Plugins now sends its links to that Plugin on a Custom Plugin Server.",
           },
           {
             area: "Plugin Server",

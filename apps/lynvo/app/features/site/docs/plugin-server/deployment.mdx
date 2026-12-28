@@ -35,7 +35,7 @@ The deploy command optimizes Plugin icons, builds the Worker, and creates or upd
 
 ## Verify the deployment
 
-A green deploy is not a working server — confirm it from the outside. Call the four required endpoints at the deployed HTTPS origin: `/manifest`, `/verify`, `/usage`, and `/extract`. If the manifest enables discovery, call `POST /discover` too. The production secret must work, and the manifest must contain only production URLs, with nothing pointing back at `localhost` or a tunnel hostname.
+A green deploy is not a working server — confirm it from the outside. Call the four required endpoints at the deployed HTTPS origin: `/manifest`, `/verify`, `/usage`, and `/extract`. The production secret must work, and the manifest must contain only production URLs, with nothing pointing back at `localhost` or a tunnel hostname.
 
 Two rules outlive deployment. Keep the origin stable: users connect it once, and Lynvo keeps sending Extraction requests to that origin. And keep the operational hygiene you tested locally — bounded upstream requests, rejected unsupported hosts, structured logs without credentials.
 

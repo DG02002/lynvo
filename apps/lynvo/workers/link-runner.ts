@@ -346,13 +346,9 @@ export class LinkRunner {
     const { extractor, library, isUsageFrozen } = this.input
     const mirror = findOnlyMirror(result.links)
     const target = mirror && getMediaNodeTargetOrUndefined(mirror)
-    const spentCredits = result.usageDelta?.some(
-      ({ id, used }) => id.includes("proxy") && used > 0
-    )
     if (
       !target ||
       !URL.canParse(target) ||
-      spentCredits ||
       !extractor.canResolveForFree(result.meta)
     ) {
       return

@@ -8,10 +8,7 @@ import type {
   ExtractSuccessResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-} from "../plugin-adapter"
+import { getSourceRequestContext } from "../plugin-adapter"
 import type {
   PluginAdapterOptions,
   SourceRequestContext,
@@ -30,7 +27,7 @@ import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
 import { createSourceFolderNodes } from "./media-node"
 import type { SourceFolderNodeInput } from "./media-node"
-import { describeCompleteness, paginateUpstream } from "./pagination"
+import { paginateUpstream } from "./pagination"
 import type { PaginatedNodes, UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
@@ -342,7 +339,6 @@ export const extractOneDriveIndex = async ({
   request,
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -365,9 +361,5 @@ export const extractOneDriveIndex = async ({
     sourceRequestContext,
   })
   const pageTitle = getLastPathSegment(parsedUrl.pathname, "OneDrive Index")
-  return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, pageTitle),
-    nodes: folder.nodes,
-    extensions: describeCompleteness(folder),
-  }
+  return { ...folder, pageTitle }
 }

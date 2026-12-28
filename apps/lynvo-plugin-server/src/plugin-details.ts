@@ -24,7 +24,6 @@ export interface PluginDetails {
   readonly matchStrategy?: "static" | "probe"
   readonly matchers?: Array<PluginServerMatcher>
   readonly credential?: PluginCredential
-  readonly discovery?: { confidence: "pattern" | "verified" }
 }
 
 const bhadooMatchers: Array<PluginServerMatcher> = [
@@ -56,7 +55,6 @@ export const PLUGIN_DETAILS = [
     version: BHADOO_SOURCE_IMPLEMENTATION_VERSION,
     matchers: bhadooMatchers,
     credential: { kind: "http-basic", scope: "domain", required: false },
-    discovery: { confidence: "pattern" },
   },
   {
     id: GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID,

@@ -15,10 +15,7 @@ import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
   GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-} from "../plugin-adapter"
+import { getSourceRequestContext } from "../plugin-adapter"
 import type {
   PluginAdapterOptions,
   SourceRequestContext,
@@ -271,7 +268,6 @@ export const createGoogleDrivePublicFolderNodes = (
 export const extractGoogleDrivePublicFolder = async ({
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -323,18 +319,16 @@ export const extractGoogleDrivePublicFolder = async ({
       ""
     ) || "Google Drive folder"
   return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, title),
+    pageTitle: title,
     nodes: createGoogleDrivePublicFolderNodes(
       parseGoogleDrivePublicFolderItems(html)
     ),
-    extensions: {},
   }
 }
 
 export const extractGoogleDrivePublicFile = async ({
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -357,13 +351,8 @@ export const extractGoogleDrivePublicFile = async ({
     rangeRequest: metadata.rangeRequest,
   })
   return {
-    plugin: createPluginResponseMetadata(
-      plugin,
-      publicAssetOrigin,
-      metadata.filename
-    ),
+    pageTitle: metadata.filename,
     nodes: [node],
-    extensions: {},
   }
 }
 

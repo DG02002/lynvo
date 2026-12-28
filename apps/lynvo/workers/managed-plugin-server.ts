@@ -1,6 +1,5 @@
 import type {
   createProtocolError,
-  DiscoverResponse,
   ExtractRequest,
   ExtractSuccessResponse,
   MediaNode,
@@ -13,7 +12,7 @@ import type {
 
 interface ManagedPluginServer {
   readonly manifest: () => Promise<PluginServerManifest>
-  readonly discover: (url: string) => Promise<DiscoverResponse>
+  readonly discover: (url: string) => Promise<string | undefined>
   readonly extract: (
     request: ExtractRequest,
     requestId: string,

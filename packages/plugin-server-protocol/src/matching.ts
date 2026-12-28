@@ -2,12 +2,10 @@ import { requireNodeIdentity } from "./models.js"
 import type {
   ExtractRequest,
   ExtractTarget,
-  LynvoManifestExtension,
   PluginMetadata,
   PluginServerManifest,
   PluginServerMatcher,
 } from "./models.js"
-import { lynvoPluginCatalogSchema } from "./schemas.js"
 
 const matchesGlob = (
   pattern: string,
@@ -94,64 +92,32 @@ export const getExtractTarget = (request: ExtractRequest): ExtractTarget => {
   return { kind: "resourceId", resourceId: identity.resourceId }
 }
 
-const readLynvoExtension = ({ extensions }: PluginServerManifest) =>
-  "lynvo" in extensions ? extensions.lynvo : undefined
-export const getLynvoManifestExtension = (
-  manifest: PluginServerManifest
-): LynvoManifestExtension => {
-  const extension = readLynvoExtension(manifest)
-  const result = lynvoPluginCatalogSchema.decode(extension)
-  return result.ok ? result.success : { plugins: [] }
-}
-
 export const getMatchedPlugin = (
-  manifest: PluginServerManifest,
+  { plugins }: PluginServerManifest,
   targetUrl: string
-): PluginMetadata | undefined => {
-  const extension = getLynvoManifestExtension(manifest)
-  return extension.plugins?.find((source) => {
-    if (source.matchers && matchPluginServerUrl(targetUrl, source.matchers)) {
-      return true
-    }
-
-    let host: string
-    try {
-      host = new URL(targetUrl).hostname.toLowerCase()
-    } catch {
-      return false
-    }
-
-    return source.hosts.some((sourceHost) => sourceHost.toLowerCase() === host)
-  })
-}
+): PluginMetadata | undefined =>
+  plugins.find(
+    ({ status, matchers }) =>
+      status !== "down" && matchPluginServerUrl(targetUrl, matchers ?? [])
+  )
 
 export const canPluginServerAttemptUrl = (
   manifest: PluginServerManifest,
   targetUrl: string,
   pluginId?: string
-): boolean => {
-  if (matchPluginServerUrl(targetUrl, manifest.matchers)) {
-    return true
-  }
-  const plugins = getLynvoManifestExtension(manifest).plugins ?? []
-  return pluginId
-    ? plugins.some((plugin) => plugin.id === pluginId)
-    : plugins.some((plugin) => plugin.matchStrategy === "probe")
-}
+): boolean =>
+  getMatchedPlugin(manifest, targetUrl) !== undefined ||
+  manifest.plugins.some(({ id, matchStrategy }) =>
+    pluginId ? id === pluginId : matchStrategy === "probe"
+  )
 
 export const canPluginServerAttemptTarget = (
   manifest: PluginServerManifest,
   target: ExtractTarget,
   pluginId?: string
 ): boolean => {
-  if (target.kind === "resourceId") {
-    if (pluginId) {
-      return (getLynvoManifestExtension(manifest).plugins ?? []).some(
-        (plugin) => plugin.id === pluginId
-      )
-    }
-    return true
+  if (target.kind === "url") {
+    return canPluginServerAttemptUrl(manifest, target.url, pluginId)
   }
-
-  return canPluginServerAttemptUrl(manifest, target.url, pluginId)
+  return !pluginId || manifest.plugins.some(({ id }) => id === pluginId)
 }

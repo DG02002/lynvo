@@ -28,11 +28,5 @@ export const resolveMetadataIconUrls = (
   if (metadata.sourceIconUrl) {
     resolved.sourceIconUrl = resolveIconUrl(metadata.sourceIconUrl, requestUrl)
   }
-  if (metadata.routeSourceIconUrl) {
-    resolved.routeSourceIconUrl = resolveIconUrl(
-      metadata.routeSourceIconUrl,
-      requestUrl
-    )
-  }
   return resolved
 }

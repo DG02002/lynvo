@@ -17,8 +17,24 @@ and deploy it again.
 
 - Remove `isCompatibleProtocolVersion`. Set `protocolVersion` in the manifest
   from `PROTOCOL_VERSION`.
-- Remove the flat `"lynvo.copyOnly"` spelling. Use
-  `extensions: { lynvo: { copyOnly: true } }`.
+- Every `extensions` object is gone. What Lynvo read from it is now a normal
+  field that the schemas check:
+  - `extensions.lynvo.plugins` is `plugins` in the manifest, and it is required.
+  - `extensions.lynvo.proxyProvider` is `proxyProvider` in the manifest.
+  - `extensions.lynvo.isIncomplete` is `isIncomplete` in the response.
+  - `extensions.lynvo.autoPick` is `autoPick` on a playable node. It sets the
+    order in which Lynvo tries servers for the same file.
+  - `extensions.lynvo.copyOnly` is the new node kind `page`, with a `url`. Build
+    it with `createPageNode`.
+- The response has `pluginId`, `pageTitle`, and `audio` at the top level. Names
+  and icons come from the manifest, so the `plugin` object is gone.
+- Each Plugin declares its URLs once, in `matchers`. Remove the `matchers` of the
+  manifest and the `hosts` of a Plugin. Lynvo skips a Plugin that is `down`.
+- Remove fields that had no effect: `auth`, `usage`, `features.password`,
+  `features.lazyNodes`, `hasIcon`, `routesToPluginId`, `expirySource`,
+  `usageDelta`, and the `x-lynvo-protocol-version` header.
+- Remove `POST /discover`, `features.discovery`, and `handleDiscover`.
+- Remove `getLynvoManifestExtension`. Read `manifest.plugins`.
 - Replace Effect schema calls with `schema.decode(value)` for a result or
   `schema.parse(value)` for a throwing decoder. Await `validateBearerCredential`.
 - Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
@@ -31,8 +47,6 @@ and deploy it again.
 - Report `SOURCE_NOT_FOUND`, `SOURCE_QUOTA_EXCEEDED`, `SOURCE_DENIED`, or
   `SOURCE_UNAVAILABLE` when the Source is the reason for a failure. Use
   `readSourceError` or `createSourceError` to pick the code.
-- The specification documents `extensions.lynvo.autoPick`, the order in which
-  Lynvo tries playable nodes that are servers for the same file.
 - Redirects share one deadline. Private endpoints return `no-store` and
   reject request bodies larger than 64 KiB before decoding.
 

@@ -1,8 +1,4 @@
-import {
-  getLynvoManifestExtension,
-  getMatchedPlugin,
-  matchPluginServerUrl,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import { getMatchedPlugin } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   ExtractSuccessResponse,
   HttpBasicAuth,
@@ -30,7 +26,7 @@ import {
 } from "~/lib/plugins/http-basic-credential"
 
 import {
-  getPluginServerMetadata,
+  describeSource,
   mapExtractionResult,
   mapFirstPages,
 } from "./extraction-results"
@@ -157,36 +153,13 @@ export const isTransientFailure = (error: ExtractionError): boolean =>
 
 interface Route {
   readonly serverId: string
-  readonly manifest?: PluginServerManifest
+  readonly manifest: PluginServerManifest
   readonly plugin?: PluginMetadata
   readonly run: (
     options: PluginServerRequestOptions
   ) => Promise<ExtractSuccessResponse>
-  readonly discover: () => Promise<string | undefined>
-  readonly supportsBasicAuth: boolean
   readonly proxyEnabled: boolean
 }
-
-interface ManagedRun {
-  readonly input: ExtractionInput
-  readonly manifest: PluginServerManifest
-  readonly plugin: PluginMetadata
-}
-
-const describeFirstPages = (
-  manifest: PluginServerManifest,
-  plugin: PluginMetadata,
-  nodes: ReadonlyArray<MediaNode>
-): ExtractSuccessResponse => ({
-  plugin: {
-    pluginServerId: manifest.pluginServerId,
-    displayName: manifest.displayName,
-    pluginId: plugin.id,
-    pluginName: plugin.displayName,
-  },
-  nodes,
-  extensions: { lynvo: { isIncomplete: true } },
-})
 
 const managedManifests = new Map<string, Promise<PluginServerManifest>>()
 
@@ -214,54 +187,39 @@ const readManagedManifest = (env: Env): Promise<PluginServerManifest> => {
 }
 
 const findPlugin = (
-  manifest: PluginServerManifest,
+  { plugins }: PluginServerManifest,
   pluginId: string
-): PluginMetadata | undefined =>
-  getLynvoManifestExtension(manifest).plugins?.find(
-    (plugin) => plugin.id === pluginId
-  )
-
-const findStaticPlugin = (
-  manifest: PluginServerManifest,
-  url: string
-): PluginMetadata | undefined =>
-  getLynvoManifestExtension(manifest).plugins?.find(
-    (plugin) =>
-      plugin.matchStrategy !== "probe" &&
-      matchPluginServerUrl(url, plugin.matchers ?? [])
-  )
-
-const findProbePlugin = (
-  manifest: PluginServerManifest
-): PluginMetadata | undefined =>
-  getLynvoManifestExtension(manifest).plugins?.find(
-    (plugin) => plugin.matchStrategy === "probe"
-  )
-
-const discoverQuietly = async (route: Route): Promise<string | undefined> => {
-  try {
-    return await route.discover()
-  } catch {
-    return undefined
-  }
-}
+): PluginMetadata | undefined => plugins.find(({ id }) => id === pluginId)
 
 const discoveries = new Map<string, string | undefined>()
 
 const discoverOnce = async (
-  key: string,
-  run: () => Promise<string | undefined>
+  env: Env,
+  url: string
 ): Promise<string | undefined> => {
-  if (discoveries.has(key)) {
-    return discoveries.get(key)
+  if (discoveries.has(url)) {
+    return discoveries.get(url)
   }
-  const pluginId = await run()
+  const pluginId = await getManagedPluginServer(env).discover(url)
   if (discoveries.size >= DISCOVERY_CACHE_LIMIT) {
     discoveries.clear()
   }
-  discoveries.set(key, pluginId)
+  discoveries.set(url, pluginId)
   return pluginId
 }
+
+const describeFailure = (
+  error: ExtractionError,
+  route: Route
+): ExtractionError =>
+  route.plugin?.credential && isCredentialRequiredErrorCode(error.message)
+    ? new ExtractionError({
+        code: error.message,
+        detail: error.detail,
+        status: error.status,
+        credentialSource: describeSource(route, route.plugin),
+      })
+    : error
 
 export class Extractor {
   private readonly env: Env
@@ -304,15 +262,15 @@ export class Extractor {
         ...(await this.credentialsFor(route, input)),
         proxy: await this.proxyFor(route),
       })
-      const source =
-        route.plugin ??
-        (route.manifest && response.plugin.pluginId
-          ? findPlugin(route.manifest, response.plugin.pluginId)
-          : undefined)
-      const result = mapExtractionResult(response, route.serverId, source)
+      const answered =
+        response.pluginId && findPlugin(route.manifest, response.pluginId)
+      const result = mapExtractionResult(
+        response,
+        describeSource(route, answered || route.plugin)
+      )
       return { ...result, links: this.keepWanted(result.links, input) }
     } catch (error) {
-      throw await this.describeFailure(toExtractionError(error), route, input)
+      throw describeFailure(toExtractionError(error), route)
     } finally {
       enrichEvent({ upstreamMs: Date.now() - startedAt })
     }
@@ -356,82 +314,70 @@ export class Extractor {
     }
   }
 
+  private readyServers = async (): Promise<Array<PluginServerRow>> => {
+    const servers = this.registry.usableServers()
+    const unreadable = servers.filter(({ manifest }) => !readManifest(manifest))
+    if (unreadable.length === 0) {
+      return servers
+    }
+    await Promise.allSettled(
+      unreadable.map(({ id }) => this.registry.refresh(id))
+    )
+    return this.registry.usableServers()
+  }
+
   private customRoute = async (
     input: ExtractionInput
   ): Promise<Route | undefined> => {
     if (isLynvoPluginServerId(input.pluginServerId)) {
       return undefined
     }
-    const servers = this.registry.usableServers()
+    const servers = await this.readyServers()
     if (input.pluginServerId) {
       const server = servers.find(({ id }) => id === input.pluginServerId)
-      if (!server) {
+      const manifest = server && readManifest(server.manifest)
+      if (!manifest) {
         throw reject("The saved Plugin Server is unavailable.")
       }
-      return this.serverRoute(server, input)
+      return this.serverRoute(server, manifest, input)
     }
-    const candidates = servers.flatMap((server) => {
+    const { hostname } = new URL(input.url)
+    for (const server of servers) {
       const manifest = readManifest(server.manifest)
-      return manifest && matchPluginServerUrl(input.url, manifest.matchers)
-        ? [this.serverRoute(server, input)]
-        : []
-    })
-    const [first] = candidates
-    if (candidates.length < 2 || first?.plugin || input.kind === "node") {
-      return first
+      if (
+        manifest &&
+        (getMatchedPlugin(manifest, input.url) ||
+          this.registry.findDomain(server.id, hostname))
+      ) {
+        return this.serverRoute(server, manifest, input)
+      }
     }
-    const pluginIds = await Promise.all(
-      candidates.map(async (route) =>
-        route.plugin ? route.plugin.id : await discoverQuietly(route)
-      )
-    )
-    const winner = pluginIds.findIndex((pluginId) => pluginId !== undefined)
-    const route = candidates[Math.max(0, winner)]
-    const pluginId = pluginIds[winner]
-    return route.manifest && pluginId
-      ? { ...route, plugin: findPlugin(route.manifest, pluginId) }
-      : route
+    return undefined
   }
 
   private serverRoute = (
     server: PluginServerRow,
+    manifest: PluginServerManifest,
     input: ExtractionInput
   ): Route => {
-    const manifest = readManifest(server.manifest)
     const client = new PluginServerClient(server.base_url)
     const configured = this.registry.findDomain(
       server.id,
       new URL(input.url).hostname
     )
     const requestedId = input.pluginId ?? configured?.plugin_id
-    const requested =
-      manifest && requestedId ? findPlugin(manifest, requestedId) : undefined
+    const requested = requestedId
+      ? findPlugin(manifest, requestedId)
+      : undefined
     if (input.pluginId && !requested) {
       throw reject("The saved Plugin is unavailable.")
     }
     return {
       serverId: server.id,
       manifest,
-      plugin: requested ?? (manifest && getMatchedPlugin(manifest, input.url)),
-      supportsBasicAuth: manifest?.features.basicAuth === true,
+      plugin: requested ?? getMatchedPlugin(manifest, input.url),
       proxyEnabled:
-        server.proxy_enabled === 1 &&
-        manifest !== undefined &&
-        getLynvoManifestExtension(manifest).proxyProvider === PROXY_PROVIDER,
-      discover: async () =>
-        manifest?.features.discovery
-          ? await discoverOnce(
-              `${server.id}\n${server.last_manifest_refresh_at}\n${input.url}`,
-              async () => {
-                const answer = await client.discover(input.url, {
-                  apiKey: await this.registry.apiKey(server),
-                  basicAuth: input.basicAuth,
-                  signal: input.signal,
-                })
-                return answer.matched ? answer.pluginId : undefined
-              }
-            )
-          : undefined,
+        server.proxy_enabled === 1 && manifest.proxyProvider === PROXY_PROVIDER,
       run: async (options) => {
         try {
           const response = await client.extract(input, {
@@ -459,10 +405,6 @@ export class Extractor {
     const manifest = await readManagedManifest(this.env).catch(() => {
       throw reject("TEMPORARY_FAILURE")
     })
-    const discover = async (): Promise<string | undefined> => {
-      const answer = await getManagedPluginServer(this.env).discover(input.url)
-      return answer.matched ? answer.pluginId : undefined
-    }
     const configured = this.registry.findDomain(
       LYNVO_PLUGIN_SERVER_ID,
       new URL(input.url).hostname
@@ -470,7 +412,7 @@ export class Extractor {
     const requestedId = input.pluginId ?? configured?.plugin_id
     const plugin = requestedId
       ? findPlugin(manifest, requestedId)
-      : await this.matchManagedPlugin(manifest, input, discover)
+      : await this.matchManagedPlugin(manifest, input)
     if (!plugin) {
       throw reject(
         input.pluginId
@@ -482,37 +424,32 @@ export class Extractor {
       serverId: LYNVO_PLUGIN_SERVER_ID,
       manifest,
       plugin,
-      supportsBasicAuth: true,
       proxyEnabled: false,
-      discover,
-      run: async (options) =>
-        await this.runManaged({ input, manifest, plugin }, options),
+      run: async (options) => await this.runManaged(input, plugin.id, options),
     }
   }
 
   private matchManagedPlugin = async (
     manifest: PluginServerManifest,
-    input: ExtractionInput,
-    discover: () => Promise<string | undefined>
+    input: ExtractionInput
   ): Promise<PluginMetadata | undefined> => {
-    const matched = findStaticPlugin(manifest, input.url)
+    const matched = getMatchedPlugin(manifest, input.url)
     if (matched) {
       return matched
     }
     const discovered =
       input.kind === "source"
-        ? await discoverOnce(`managed\n${input.url}`, discover).catch(
-            () => undefined
-          )
+        ? await discoverOnce(this.env, input.url).catch(() => undefined)
         : undefined
     return (
       (discovered && findPlugin(manifest, discovered)) ||
-      findProbePlugin(manifest)
+      manifest.plugins.find(({ matchStrategy }) => matchStrategy === "probe")
     )
   }
 
   private runManaged = async (
-    { input, manifest, plugin }: ManagedRun,
+    input: ExtractionInput,
+    pluginId: string,
     options: PluginServerRequestOptions
   ): Promise<ExtractSuccessResponse> => {
     const isMetered =
@@ -543,7 +480,7 @@ export class Extractor {
         if (firstPages.length === 0 || input.signal.aborted) {
           throw error
         }
-        return describeFirstPages(manifest, plugin, firstPages)
+        return { pluginId, nodes: firstPages, isIncomplete: true }
       })
       enrichEvent({
         firstUpstreamByteMs: (firstByteAt ?? Date.now()) - startedAt,
@@ -572,7 +509,7 @@ export class Extractor {
   ): Promise<{ password?: string; basicAuth?: HttpBasicAuth }> => {
     const credential = route.plugin?.credential
     if (!route.plugin || !credential) {
-      return route.supportsBasicAuth && input.basicAuth
+      return route.manifest.features?.basicAuth && input.basicAuth
         ? { basicAuth: input.basicAuth }
         : {}
     }
@@ -608,38 +545,5 @@ export class Extractor {
       ? await this.proxyKeys.readToken()
       : undefined
     return token ? { provider: PROXY_PROVIDER, token } : undefined
-  }
-
-  private describeFailure = async (
-    error: ExtractionError,
-    route: Route,
-    input: ExtractionInput
-  ): Promise<ExtractionError> => {
-    const { manifest } = route
-    if (!manifest || !isCredentialRequiredErrorCode(error.message)) {
-      return error
-    }
-    const pluginId = route.plugin?.id ?? (await discoverQuietly(route))
-    const source = getPluginServerMetadata({
-      manifest,
-      pluginServerId: route.serverId,
-      targetUrl: input.url,
-      pluginId,
-    })
-    return source.pluginId && source.sourceCredentialKind
-      ? new ExtractionError({
-          code: error.message,
-          detail: error.detail,
-          status: error.status,
-          credentialSource: {
-            pluginServerId: source.pluginServerId,
-            pluginId: source.pluginId,
-            pluginName: source.pluginName,
-            sourceName: source.sourceName,
-            sourceIconUrl: source.sourceIconUrl,
-            sourceCredentialKind: source.sourceCredentialKind,
-          },
-        })
-      : error
   }
 }

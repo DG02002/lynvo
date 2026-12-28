@@ -36,16 +36,9 @@ const createSeedRuntime = ({
     protocolVersion: PROTOCOL_VERSION,
     pluginServerId: id,
     displayName,
-    auth: { type: "bearer" },
-    usage: { endpoint: "/usage" },
-    matchers: plugins.map(({ hosts }) => ({ hosts })),
-    features: { password: true, basicAuth: true, lazyNodes: false },
-    extensions: {
-      lynvo: {
-        plugins,
-        ...(hasProxyPlugins && { proxyProvider: "scrape-do" }),
-      },
-    },
+    features: { basicAuth: true },
+    ...(hasProxyPlugins && { proxyProvider: "scrape-do" }),
+    plugins,
   }
   return createPluginServerRuntime({
     manifest,
@@ -66,16 +59,9 @@ const createSeedRuntime = ({
         throw new ProtocolError("UNSUPPORTED_URL", "Only URLs are supported.")
       }
       const { url } = target
-      const plugin = getMatchedPlugin(manifest, url)
       return {
-        plugin: {
-          pluginServerId: id,
-          displayName,
-          pluginId: plugin?.id,
-          pluginName: plugin?.displayName,
-        },
+        pluginId: getMatchedPlugin(manifest, url)?.id,
         nodes: [{ kind: "playable", label: "Sample video.mkv", url }],
-        extensions: {},
       }
     },
   })

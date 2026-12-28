@@ -25,7 +25,6 @@ interface PlayableNodeInput {
   readonly label: string
   readonly url: string
   readonly expiry?: number
-  readonly expirySource?: "signed-url"
   readonly size?: string
 }
 
@@ -40,7 +39,6 @@ export const playableNode = ({
   label,
   url,
   expiry,
-  expirySource,
   size,
 }: PlayableNodeInput): LinkNode => ({
   nodeKey: key,
@@ -49,7 +47,6 @@ export const playableNode = ({
   mediaNodeKind: "playable",
   url,
   expiry,
-  expirySource,
   size,
 })
 
@@ -111,7 +108,6 @@ export const docsMediaFixture = ({
         label: filename,
         url: playableUrl(slug),
         expiry,
-        expirySource: expiry === undefined ? undefined : "signed-url",
         size,
       }),
     ],
@@ -162,7 +158,6 @@ const createEpisodeNodes = (
       label: `${show.name} (${show.year}) - S${season}E${episode}${titleSegment} - 1080p Blu-ray HEVC.mkv`,
       url: playableUrl(`${show.slug}-${seasonEpisode}`),
       expiry,
-      expirySource: expiry === undefined ? undefined : "signed-url",
       size,
     })
   })

@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers"
+import { exports } from "cloudflare:workers"
 import { afterEach, expect, it, vi } from "vitest"
 
 import {
@@ -41,7 +41,6 @@ const extract = (origin: string, onFirstPages?: (nodes: object) => void) => {
     request: { input: { kind: "source", sourceUrl: targetUrl } },
     targetUrl,
     plugin,
-    publicAssetOrigin: env.PUBLIC_ASSET_ORIGIN,
     sourceRequestContext: { startedAtMs: Date.now(), onFirstPages },
   })
 }

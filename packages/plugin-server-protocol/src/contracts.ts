@@ -1,10 +1,8 @@
-import { getLynvoManifestExtension } from "./matching.js"
+import type { Decoder } from "./decoder.js"
 import type {
   ContractIssue,
   ContractParseResult,
   ContractValidationResult,
-  ExtractSuccessResponse,
-  PluginServerManifest,
   UsageResponse,
 } from "./models.js"
 import {
@@ -19,177 +17,42 @@ const issue = (path: string, message: string): ContractIssue => ({
   message,
 })
 
-const isSupportedIconUrl = (value: string): boolean => {
-  const url = URL.parse(value)
-  return url !== null && /\.(?:webp|png|svg)$/iu.test(url.pathname)
-}
-
 const mapSchemaIssues = (failure: ContractIssue, fallback: string) => [
   issue(failure.path || fallback, failure.message),
 ]
-const validateParsedPluginServerManifestContract = (
-  didDeclareUsage: boolean,
-  manifest: PluginServerManifest
-): ContractValidationResult => {
-  const issues: Array<ContractIssue> = []
-  const pluginIds = new Set<string>()
-  const extension = getLynvoManifestExtension(manifest)
 
-  if (!didDeclareUsage) {
-    issues.push(
-      issue("usage", "Declare the mandatory authenticated /usage endpoint.")
-    )
+const parseWith =
+  <Value>(schema: Decoder<Value>, fallback: string) =>
+  (value: unknown): ContractParseResult<Value> => {
+    const result = schema.decode(value)
+    return result.ok
+      ? { ok: true, issues: [], value: result.success }
+      : { ok: false, issues: mapSchemaIssues(result.issue, fallback) }
   }
 
-  if (!manifest.pluginServerId.includes(".")) {
-    issues.push(
-      issue(
-        "pluginServerId",
-        "Use a stable namespaced id such as com.example.plugin-server to avoid collisions."
-      )
-    )
-  }
+const toValidation = ({
+  ok,
+  issues,
+}: ContractParseResult<unknown>): ContractValidationResult => ({ ok, issues })
 
-  if (!extension) {
-    return { ok: issues.length === 0, issues }
-  }
-
-  extension.plugins?.forEach((source, index) => {
-    const basePath = `extensions.lynvo.plugins.${index}`
-    if (pluginIds.has(source.id)) {
-      issues.push(issue(`${basePath}.id`, `Duplicate source id: ${source.id}`))
-    }
-    pluginIds.add(source.id)
-
-    if (source.iconUrl && !isSupportedIconUrl(source.iconUrl)) {
-      issues.push(
-        issue(
-          `${basePath}.iconUrl`,
-          "Use a direct HTTPS WebP, PNG, or SVG URL."
-        )
-      )
-    }
-    if (source.hasIcon === true && !source.iconUrl) {
-      issues.push(
-        issue(`${basePath}.iconUrl`, "Provide iconUrl when hasIcon is true.")
-      )
-    }
-    if (source.hasIcon === false && source.iconUrl) {
-      issues.push(
-        issue(
-          `${basePath}.hasIcon`,
-          "Set hasIcon to true when iconUrl is present."
-        )
-      )
-    }
-    if (!source.status) {
-      issues.push(
-        issue(
-          `${basePath}.status`,
-          "Declare active, maintenance, degraded, or down."
-        )
-      )
-    }
-    if (!source.version) {
-      issues.push(issue(`${basePath}.version`, "Declare a Plugin version."))
-    }
-    const hasStaticMatchers =
-      source.hosts.length > 0 || Boolean(source.matchers?.length)
-    if (source.matchStrategy === "probe" && hasStaticMatchers) {
-      issues.push(
-        issue(
-          `${basePath}.matchers`,
-          "Probe-matched Plugins cannot declare hosts or matchers."
-        )
-      )
-    }
-    if (source.matchStrategy !== "probe" && !hasStaticMatchers) {
-      issues.push(
-        issue(
-          `${basePath}.matchers`,
-          "Declare hosts or matchers for this source."
-        )
-      )
-    }
-  })
-
-  return {
-    ok: issues.length === 0,
-    issues,
-  }
-}
-
-export const parsePluginServerManifestContract = (
-  value: unknown
-): ContractParseResult<PluginServerManifest> => {
-  const didDeclareUsage =
-    typeof value === "object" && value !== null && Object.hasOwn(value, "usage")
-  const result = pluginServerManifestSchema.decode(value)
-  if (!result.ok) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.issue, "manifest"),
-    }
-  }
-  const manifestData = result.success
-  const validation = validateParsedPluginServerManifestContract(
-    didDeclareUsage,
-    manifestData
-  )
-  return validation.ok ? { ...validation, value: manifestData } : validation
-}
+export const parsePluginServerManifestContract = parseWith(
+  pluginServerManifestSchema,
+  "manifest"
+)
 
 export const validatePluginServerManifestContract = (
   value: unknown
-): ContractValidationResult => {
-  const parsed = parsePluginServerManifestContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
-}
+): ContractValidationResult =>
+  toValidation(parsePluginServerManifestContract(value))
 
-const validateParsedExtractSuccessContract = (
-  result: ExtractSuccessResponse
-): ContractValidationResult => {
-  const issues: Array<ContractIssue> = []
-
-  if (
-    result.plugin.pluginIconUrl &&
-    !isSupportedIconUrl(result.plugin.pluginIconUrl)
-  ) {
-    issues.push(
-      issue(
-        "plugin.pluginIconUrl",
-        "Use a direct HTTPS WebP, PNG, or SVG URL for Plugin icons."
-      )
-    )
-  }
-
-  return {
-    ok: issues.length === 0,
-    issues,
-  }
-}
-
-export const parseExtractSuccessContract = (
-  value: unknown
-): ContractParseResult<ExtractSuccessResponse> => {
-  const result = extractSuccessSchema.decode(value)
-  if (!result.ok) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.issue, "extract"),
-    }
-  }
-  const extractData = result.success
-  const validation = validateParsedExtractSuccessContract(extractData)
-  return validation.ok ? { ...validation, value: extractData } : validation
-}
+export const parseExtractSuccessContract = parseWith(
+  extractSuccessSchema,
+  "extract"
+)
 
 export const validateExtractSuccessContract = (
   value: unknown
-): ContractValidationResult => {
-  const parsed = parseExtractSuccessContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
-}
+): ContractValidationResult => toValidation(parseExtractSuccessContract(value))
 
 const validateParsedUsageContract = (
   usage: UsageResponse
@@ -213,39 +76,27 @@ const validateParsedUsageContract = (
   return { ok: issues.length === 0, issues }
 }
 
+const parseUsageResponse = parseWith(usageResponseSchema, "usage")
+
 export const parseUsageResponseContract = (
   value: unknown
 ): ContractParseResult<UsageResponse> => {
-  const result = usageResponseSchema.decode(value)
-  if (!result.ok) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.issue, "usage"),
-    }
+  const parsed = parseUsageResponse(value)
+  if (!parsed.value) {
+    return parsed
   }
-  const usageData = result.success
-  const validation = validateParsedUsageContract(usageData)
-  return validation.ok ? { ...validation, value: usageData } : validation
+  const validation = validateParsedUsageContract(parsed.value)
+  return validation.ok ? parsed : validation
 }
 
 export const validateUsageContract = (
   value: unknown
-): ContractValidationResult => {
-  const parsed = parseUsageResponseContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
-}
+): ContractValidationResult => toValidation(parseUsageResponseContract(value))
 
 export const validateVerifyErrorContract = (
   value: unknown
-): ContractValidationResult => {
-  const result = verifyErrorSchema.decode(value)
-  return result.ok
-    ? { ok: true, issues: [] }
-    : {
-        ok: false,
-        issues: mapSchemaIssues(result.issue, "verifyError"),
-      }
-}
+): ContractValidationResult =>
+  toValidation(parseWith(verifyErrorSchema, "verifyError")(value))
 
 export const OPERATION_ID_HEADER = "x-operation-id"
 

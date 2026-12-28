@@ -29,11 +29,7 @@ export const mirror = (name: string) => ({
 })
 
 export const extracted = (nodes: Array<object>, extra: object = {}) => ({
-  plugin: {
-    pluginServerId: "com.example.plugins",
-    displayName: "Example plugins",
-    pluginId: "films",
-  },
+  pluginId: "films",
   nodes,
   ...extra,
 })
@@ -42,23 +38,15 @@ const manifest = {
   protocolVersion: PROTOCOL_VERSION,
   pluginServerId: "com.example.plugins",
   displayName: "Example plugins",
-  auth: { type: "bearer" },
-  usage: { endpoint: "/usage" },
-  matchers: [{ hosts: ["films.example"] }, { hosts: ["mirrors.example"] }],
-  features: { lazyNodes: true },
-  extensions: {
-    lynvo: {
-      plugins: [
-        {
-          id: "films",
-          displayName: "Films",
-          hosts: ["films.example", "mirrors.example"],
-          status: "active",
-          version: "1.0.0",
-        },
-      ],
+  plugins: [
+    {
+      id: "films",
+      displayName: "Films",
+      matchers: [{ hosts: ["films.example"] }, { hosts: ["mirrors.example"] }],
+      status: "active",
+      version: "1.0.0",
     },
-  },
+  ],
 }
 
 export const pluginServer = (

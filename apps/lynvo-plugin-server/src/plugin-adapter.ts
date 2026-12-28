@@ -4,7 +4,6 @@ import type {
   ExtractRequest,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
-import { PLUGIN_SERVER_ID, PLUGIN_SERVER_NAME } from "./constants"
 import type { PluginDetails } from "./plugin-details"
 
 export interface PluginRetryPolicy {
@@ -23,7 +22,6 @@ export interface PluginAdapterOptions {
   request: ExtractRequest
   targetUrl: string
   plugin: LynvoPluginDefinition
-  publicAssetOrigin?: string
   sourceRequestContext?: SourceRequestContext | undefined
 }
 
@@ -42,22 +40,3 @@ export const getSourceRequestContext = (
     retry: plugin.retry,
     startedAtMs: Date.now(),
   }
-
-export const createPluginResponseMetadata = (
-  plugin: LynvoPluginDefinition,
-  publicAssetOrigin?: string,
-  pageTitle?: string
-): ExtractSuccessResponse["plugin"] => {
-  const base = {
-    pluginServerId: PLUGIN_SERVER_ID,
-    displayName: PLUGIN_SERVER_NAME,
-    pluginId: plugin.id,
-    pluginName: plugin.displayName,
-  }
-  const withIcon =
-    publicAssetOrigin && plugin.iconPath
-      ? { ...base, pluginIconUrl: `${publicAssetOrigin}${plugin.iconPath}` }
-      : base
-  const withTitle = pageTitle ? { ...withIcon, pageTitle } : withIcon
-  return withTitle
-}

@@ -10,10 +10,7 @@ import {
   MILLISECONDS_EPOCH_THRESHOLD,
   MILLISECONDS_PER_SECOND,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-} from "../plugin-adapter"
+import { getSourceRequestContext } from "../plugin-adapter"
 import type { PluginAdapterOptions } from "../plugin-adapter"
 import { cancelUpstreamResponseBody } from "../upstream-response"
 import { decodeUrlComponent } from "../url-policy"
@@ -57,7 +54,7 @@ const getSignedUrlExpiry = (targetUrl: string, now: number) => {
   const se = params.get("se")
   if (se) {
     const expiry = Date.parse(se)
-    return expiry > now ? { expiry, expirySource: "signed-url" as const } : {}
+    return expiry > now ? { expiry } : {}
   }
   for (const provider of ["X-Amz", "X-Goog"]) {
     const seconds = Number(params.get(provider + "-Expires"))
@@ -74,7 +71,7 @@ const getSignedUrlExpiry = (targetUrl: string, now: number) => {
         )
       : now
     const expiry = start + seconds * MILLISECONDS_PER_SECOND
-    return expiry > now ? { expiry, expirySource: "signed-url" as const } : {}
+    return expiry > now ? { expiry } : {}
   }
   const value =
     params.get("Expires") ?? params.get("expires") ?? params.get("exp")
@@ -100,10 +97,7 @@ const epochExpiry = (value: string | null, now: number) => {
   if (expiry <= now) {
     return {}
   }
-  return {
-    expiry,
-    expirySource: "signed-url" as const,
-  }
+  return { expiry }
 }
 
 export const extractDirectMedia = async (options: PluginAdapterOptions) => {
@@ -155,14 +149,7 @@ export const extractDirectMedia = async (options: PluginAdapterOptions) => {
       size: getResponseFileSize(response),
       ...getSignedUrlExpiry(options.targetUrl, Date.now()),
     }
-    return {
-      plugin: createPluginResponseMetadata(
-        options.plugin,
-        options.publicAssetOrigin
-      ),
-      nodes: [node],
-      extensions: {},
-    }
+    return { nodes: [node] }
   } finally {
     await cancelUpstreamResponseBody(response)
   }

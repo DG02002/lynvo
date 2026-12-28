@@ -7,37 +7,30 @@ contentType: Reference
 
 <DocSection id="manifest">
 
-The manifest at `GET /manifest` declares a Plugin Server's identity, protocol features, URL matchers, and Plugin catalog. Lynvo fetches it when you connect the server, validates it on every refresh, and uses its matchers to select the server before sending an Extraction request.
+The manifest at `GET /manifest` declares a Plugin Server's identity and the Plugins it hosts. Lynvo fetches it when you connect the server, validates it on every refresh, and uses the Plugins' matchers to select the server before sending an Extraction request.
 
-The generated starter declares the manifest in `src/index.ts`. To start from the fixture and replace the example values, use:
+The generated starter declares the manifest in `src/index.ts`:
 
 <CodeBlock label="src/index.ts">
 
 ```ts
-import {
-  validPluginServerManifestFixture,
-  type PluginServerManifest,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import { PROTOCOL_VERSION } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
 
-export const manifest = {
-  ...validPluginServerManifestFixture,
-  pluginServerId: "com.example.my_plugin_server",
+export const manifest: PluginServerManifest = {
+  protocolVersion: PROTOCOL_VERSION,
+  pluginServerId: "com.example.my-plugin-server",
   displayName: "My Plugin Server",
-  matchers: [{ hosts: ["media.example.com"] }],
-  extensions: {
-    lynvo: {
-      plugins: [
-        {
-          id: "example-source",
-          displayName: "Example Source",
-          status: "active",
-          version: "0.1.0",
-          hosts: ["media.example.com"],
-        },
-      ],
+  plugins: [
+    {
+      id: "example-source",
+      displayName: "Example Source",
+      status: "active",
+      version: "0.1.0",
+      matchers: [{ hosts: ["media.example.com"] }],
     },
-  },
-} satisfies PluginServerManifest
+  ],
+}
 ```
 
 </CodeBlock>
@@ -46,39 +39,27 @@ Replace the `com.example` namespace with an identifier you control, and keep `pl
 
 ## Manifest fields
 
-| Field             | Required | Rule                                                                            |
-| ----------------- | -------- | ------------------------------------------------------------------------------- |
-| `protocolVersion` | Yes      | Must equal `"2.0"`                                                              |
-| `pluginServerId`  | Yes      | Stable identifier with at least one dot, such as `com.example.my_plugin_server` |
-| `displayName`     | Yes      | Human-readable Plugin Server name                                               |
-| `homepage`        | No       | HTTPS project URL                                                               |
-| `auth.type`       | Yes      | Must equal `"bearer"`                                                           |
-| `usage.endpoint`  | Yes      | Must equal `"/usage"`                                                           |
-| `matchers`        | Yes      | Non-empty array of matchers                                                     |
-| `features`        | Yes      | Declares protocol capabilities; see below                                       |
-| `extensions`      | No       | Namespaced non-core metadata, including the Plugin catalog                      |
+| Field                | Required | Rule                                                                             |
+| -------------------- | -------- | -------------------------------------------------------------------------------- |
+| `protocolVersion`    | Yes      | Must equal `"2.0"`                                                               |
+| `pluginServerId`     | Yes      | Stable identifier with at least one dot, such as `com.example.my-plugin-server`  |
+| `displayName`        | Yes      | Human-readable Plugin Server name                                                |
+| `plugins`            | Yes      | At least one Plugin                                                              |
+| `homepage`           | No       | HTTPS project URL                                                                |
+| `features.basicAuth` | No       | `true` when Lynvo may forward HTTP Basic Auth credentials to the server          |
+| `proxyProvider`      | No       | `"scrape-do"` when the server can use a person's own Scrape.do token per request |
 
-Schema decoding supplies `usage: { endpoint: "/usage" }` when the `usage` field is omitted. `validatePluginServerManifestContract` still requires the manifest to declare `usage` explicitly because Lynvo requires the authenticated `/usage` endpoint.
+## Plugin rules
 
-Each matcher accepts `hosts` (required, non-empty), optional `hostPatterns`, optional `pathPatterns` defaulting to `["/**"]`, and optional `schemes` defaulting to `["https"]`.
+The contract check in the protocol package enforces these rules on `plugins`:
 
-The `features` object declares what the server may emit and accept. Every flag defaults to `false`:
+- Every Plugin has its own `id`
+- `status` is `active`, `maintenance`, `degraded`, or `down`; Lynvo sends no links to a Plugin that is `down`
+- `version` is present
+- A Plugin declares `matchers`, unless its `matchStrategy` is `probe`
 
-- `password` — the server may return `PASSWORD_REQUIRED` and accept password retries
-- `lazyNodes` — the server may return unresolved items
-- `basicAuth` — Lynvo may forward HTTP Basic Auth credentials to the server
-- `discovery` — the server implements `POST /discover`
+Each matcher accepts `hosts` (required), optional `hostPatterns`, optional `pathPatterns` defaulting to `["/**"]`, and optional `schemes` defaulting to `["https"]`.
 
-## Plugin catalog rules
-
-The contract check in the protocol package enforces these rules on `extensions.lynvo.plugins`:
-
-- Plugin `id` values are unique within the catalog
-- `status` is required and one of `active`, `maintenance`, `degraded`, or `down`
-- `version` is required
-- A statically matched Plugin declares `hosts` or `matchers`
-- A `matchStrategy: "probe"` Plugin declares neither; probe matching must not be represented by a wildcard matcher
-
-Keep `matchers` and the Plugin catalog aligned with the Source code. See [Add a Plugin](/developer/plugins) for the full Plugin metadata fields.
+Keep the list aligned with the Source code. See [Add a Plugin](/developer/plugins) for every Plugin field.
 
 </DocSection>

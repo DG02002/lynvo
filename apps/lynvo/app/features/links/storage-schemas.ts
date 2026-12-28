@@ -31,8 +31,6 @@ export const metadataSchema: Decoder<MetaData> = struct({
   ),
   sourceVersion: optional(text),
   sourceCredentialKind: optional(choices(["domain-password", "http-basic"])),
-  routeSourceName: optional(text),
-  routeSourceIconUrl: optional(text),
   audio: optional(text),
   pageTitle: optional(text),
   title: optional(text),

@@ -1,7 +1,4 @@
-import {
-  getLynvoManifestExtension,
-  parsePluginServerManifestContract,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import { parsePluginServerManifestContract } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
   PluginMetadata,
   PluginServerManifest,
@@ -14,6 +11,16 @@ export interface PluginServerManifestView {
   hosts: string
   proxyProvider?: SupportedProxyProvider
   plugins: Array<PluginMetadata>
+}
+
+const getPluginHosts = ({ matchers }: PluginMetadata): Array<string> =>
+  matchers?.flatMap(({ hosts }) => hosts) ?? []
+
+export const getPluginProjectUrl = (
+  plugin: PluginMetadata
+): string | undefined => {
+  const [host] = getPluginHosts(plugin)
+  return plugin.homepage ?? (host && `https://${host}`)
 }
 
 const parsePluginServerManifestForDisplay = (
@@ -54,16 +61,13 @@ export const getPluginServerManifestView = (
   requestOrigin?: string
 ): PluginServerManifestView => {
   const manifest = parsePluginServerManifestForDisplay(manifestValue)
-  const extension = manifest ? getLynvoManifestExtension(manifest) : undefined
-  const hosts =
-    manifest?.matchers?.flatMap((matcher) => matcher.hosts ?? []).join(", ") ||
-    "None"
+  const plugins = manifest?.plugins ?? []
 
   return {
-    name: manifest?.displayName || manifest?.pluginServerId || "Unknown",
-    hosts,
-    proxyProvider: extension?.proxyProvider,
-    plugins: (extension?.plugins ?? []).map((source) =>
+    name: manifest?.displayName ?? "Unknown",
+    hosts: plugins.flatMap(getPluginHosts).join(", ") || "None",
+    proxyProvider: manifest?.proxyProvider,
+    plugins: plugins.map((source) =>
       Object.assign({}, source, {
         iconUrl: resolvePluginIconUrl(
           source.iconUrl?.replace(/\.png(?=$|[?#])/, ".webp"),

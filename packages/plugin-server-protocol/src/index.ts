@@ -13,7 +13,6 @@ export {
   canPluginServerAttemptUrl,
   canPluginServerAttemptTarget,
   getExtractTarget,
-  getLynvoManifestExtension,
   getMatchedPlugin,
   matchPluginServerUrl,
 } from "./matching.js"

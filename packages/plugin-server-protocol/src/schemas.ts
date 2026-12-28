@@ -1,6 +1,5 @@
 import {
   choices,
-  fields,
   flag,
   lazy,
   list,
@@ -24,15 +23,19 @@ import {
   PROTOCOL_VERSION,
 } from "./models.js"
 import type {
+  ExtractSuccessResponse,
   GroupNode,
   MediaNode,
   NodeIdentity,
+  PageNode,
   PlayableNode,
+  PluginMetadata,
+  PluginServerManifest,
   ResolvableNode,
 } from "./models.js"
 
 export const pluginServerMatcherSchema = struct({
-  hosts: requiredList(text),
+  hosts: requiredList(nonempty),
   hostPatterns: optional(list(text)),
   pathPatterns: optional(list(text)),
   schemes: list(text).fallback(() => ["https"]),
@@ -59,27 +62,6 @@ const protocolVersionSchema = text.refine(
   (version) => version === PROTOCOL_VERSION,
   `protocolVersion must be "${PROTOCOL_VERSION}"`
 )
-export const pluginServerManifestSchema = struct({
-  protocolVersion: protocolVersionSchema,
-  pluginServerId: nonempty,
-  displayName: nonempty,
-  homepage: optional(httpsUrlSchema),
-  auth: struct({
-    type: literal("bearer"),
-  }),
-  usage: struct({
-    endpoint: literal("/usage"),
-  }).fallback(() => ({ endpoint: "/usage" as const })),
-  matchers: requiredList(pluginServerMatcherSchema),
-  features: struct({
-    password: flag.fallback(() => false),
-    lazyNodes: flag.fallback(() => false),
-    basicAuth: flag.fallback(() => false),
-    discovery: flag.fallback(() => false),
-  }),
-  extensions: fields.fallback(() => ({})),
-})
-
 const isoTimestampSchema = text.refine(
   (value) => !Number.isNaN(Date.parse(value)),
   "Must be an ISO 8601 timestamp"
@@ -111,40 +93,25 @@ export const verifyErrorSchema = struct({
   }),
 })
 
-export const discoverRequestSchema = struct({
-  url: urlStringSchema,
-  basicAuth: optional(
-    struct({
-      username: text,
-      password: text,
-    })
-  ),
-})
+const SUPPORTED_ICON_FILE = /\.(?:webp|png|svg)$/iu
 
-export const discoverResponseSchema = union([
-  struct({ matched: literal(false) }),
-  struct({
-    matched: literal(true),
-    pluginId: nonempty,
-    confidence: choices(["pattern", "verified"]),
-  }),
-])
-
-export const pluginMetadataSchema = struct({
+export const pluginMetadataSchema: Decoder<PluginMetadata> = struct({
   id: nonempty,
   displayName: nonempty,
   description: optional(nonempty),
   homepage: optional(httpsUrlSchema),
-  hasIcon: optional(flag),
-  iconUrl: optional(iconUrlSchema),
-  status: optional(choices(["active", "maintenance", "degraded", "down"])),
-  version: optional(text),
-  routesToPluginId: optional(nonempty),
+  iconUrl: optional(
+    iconUrlSchema.refine(
+      (value) => SUPPORTED_ICON_FILE.test(new URL(value).pathname),
+      "Use a direct HTTPS WebP, PNG, or SVG URL."
+    )
+  ),
+  status: choices(["active", "maintenance", "degraded", "down"]),
+  version: nonempty,
   matchStrategy: optional(choices(["static", "probe"])),
   usageMultiplier: optional(multiplier),
   proxyCreditUsage: optional(nonempty),
-  hosts: list(text).fallback(() => []),
-  matchers: optional(list(pluginServerMatcherSchema)),
+  matchers: optional(requiredList(pluginServerMatcherSchema)),
   credential: optional(
     struct({
       kind: choices(["domain-password", "http-basic"]),
@@ -152,12 +119,33 @@ export const pluginMetadataSchema = struct({
       required: flag,
     })
   ),
-})
+}).refine(
+  ({ matchStrategy, matchers }) =>
+    (matchStrategy === "probe") === (matchers === undefined),
+  "Declare matchers, unless matchStrategy is probe."
+)
 
-export const lynvoPluginCatalogSchema = struct({
-  plugins: list(pluginMetadataSchema).fallback(() => []),
-  proxyProvider: optional(literal("scrape-do")),
-})
+export const pluginServerManifestSchema: Decoder<PluginServerManifest> = struct(
+  {
+    protocolVersion: protocolVersionSchema,
+    pluginServerId: nonempty.refine(
+      (value) => value.includes("."),
+      "Use a stable namespaced id such as com.example.plugin-server to avoid collisions."
+    ),
+    displayName: nonempty,
+    homepage: optional(httpsUrlSchema),
+    features: optional(
+      struct({
+        basicAuth: optional(flag),
+      })
+    ),
+    proxyProvider: optional(literal("scrape-do")),
+    plugins: requiredList(pluginMetadataSchema).refine(
+      (plugins) => new Set(plugins.map(({ id }) => id)).size === plugins.length,
+      "Give every Plugin its own id."
+    ),
+  }
+)
 
 const baseNodeFields = {
   id: optional(text),
@@ -165,7 +153,6 @@ const baseNodeFields = {
   badge: optional(text),
   size: optional(text),
   sourceName: optional(text),
-  extensions: optional(fields),
 }
 
 const withNodeIdentity = <Value extends NodeIdentity>(
@@ -193,17 +180,22 @@ export const playableNodeSchema: Decoder<PlayableNode> = struct({
   kind: literal("playable"),
   url: text,
   expiry: optional(numeric),
-  expirySource: optional(
-    choices(["signed-url", "expires-header", "cache-control"])
-  ),
   status: optional(choices(["up", "down", "unknown"])),
   rangeRequest: optional(choices(["supported", "unsupported", "unknown"])),
+  autoPick: optional(numeric),
+})
+
+export const pageNodeSchema: Decoder<PageNode> = struct({
+  ...baseNodeFields,
+  kind: literal("page"),
+  url: urlStringSchema,
 })
 
 export const mediaNodeSchema: Decoder<MediaNode> = union([
   groupNodeSchema,
   resolvableNodeSchema,
   playableNodeSchema,
+  pageNodeSchema,
 ])
 
 export const extractPendingSchema = struct({
@@ -211,28 +203,13 @@ export const extractPendingSchema = struct({
   resumeNodeId: optional(nonempty),
 })
 
-export const extractUsageDeltaSchema = list(
-  struct({
-    id: nonempty,
-    used: nonnegative,
-    unit: optional(text),
-  })
-)
-
-export const extractSuccessSchema = struct({
-  plugin: struct({
-    pluginServerId: text,
-    displayName: text,
-    pluginId: optional(text),
-    pluginName: optional(text),
-    pluginIconUrl: optional(iconUrlSchema),
-    pageTitle: optional(text),
-    audio: optional(text),
-  }),
+export const extractSuccessSchema: Decoder<ExtractSuccessResponse> = struct({
+  pluginId: optional(nonempty),
+  pageTitle: optional(text),
+  audio: optional(text),
   nodes: list(mediaNodeSchema),
-  extensions: fields.fallback(() => ({})),
+  isIncomplete: optional(flag),
   pending: optional(extractPendingSchema),
-  usageDelta: optional(extractUsageDeltaSchema),
 })
 
 export const extractErrorSchema = struct({
@@ -242,7 +219,6 @@ export const extractErrorSchema = struct({
     message: text,
     retryAfterSeconds: optional(numeric),
   }),
-  extensions: fields.fallback(() => ({})),
 })
 
 export const sourceInputSchema = struct({

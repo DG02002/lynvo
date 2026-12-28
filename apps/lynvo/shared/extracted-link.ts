@@ -1,7 +1,4 @@
-import type {
-  ExpirySource,
-  RangeRequestCapability,
-} from "@dg02002/lynvo-plugin-server-protocol"
+import type { RangeRequestCapability } from "@dg02002/lynvo-plugin-server-protocol"
 import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import {
   choices,
@@ -28,7 +25,6 @@ export interface ExtractedLink {
   childrenResolved?: boolean
   rangeRequest?: RangeRequestCapability
   expiry?: number
-  expirySource?: ExpirySource
   status?: "up" | "down"
   opened?: boolean
   size?: string
@@ -65,9 +61,6 @@ export const extractedLinkSchema: Decoder<ExtractedLink> = struct({
   childrenResolved: optional(flag),
   rangeRequest: optional(choices(["supported", "unsupported", "unknown"])),
   expiry: optional(numeric),
-  expirySource: optional(
-    choices(["signed-url", "expires-header", "cache-control"])
-  ),
   status: optional(choices(["up", "down"])),
   opened: optional(flag),
   size: optional(text),

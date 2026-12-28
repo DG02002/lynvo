@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   ProtocolError,
-  PROTOCOL_ERROR_STATUS,
   createGroupNode,
+  createPageNode,
   createPlayableNode,
   createResolvableNode,
   extractSuccessSchema,
@@ -19,24 +19,12 @@ import {
   describeExtractTarget,
 } from "../src/index"
 
-const createRuntime = (
-  options: {
-    discover?: (options: { targetUrl: string }) => never
-  } = {}
-) =>
+const createRuntime = () =>
   createPluginServerRuntime({
     manifest: validPluginServerManifestFixture,
     auth: { validate: () => true },
     usage: () => validUsageResponseFixture,
-    extract: () => ({
-      plugin: {
-        pluginServerId: "example-media",
-        displayName: "Example Media",
-      },
-      nodes: [],
-      extensions: {},
-    }),
-    ...options,
+    extract: () => ({ nodes: [] }),
   })
 
 describe("protocol errors", () => {
@@ -74,7 +62,7 @@ describe("node factories", () => {
       url: "https://media.example/file.mp4",
       label: "File",
       expiry: Date.now() + 60_000,
-      expirySource: "signed-url",
+      autoPick: 1,
     })
     expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
@@ -148,14 +136,7 @@ describe("runtime lifecycle hooks", () => {
       manifest: validPluginServerManifestFixture,
       auth: { validate: () => true },
       usage: () => ({ metrics: validUsageResponseFixture.metrics }),
-      extract: () => ({
-        plugin: {
-          pluginServerId: "example-media",
-          displayName: "Example Media",
-        },
-        nodes: [],
-        extensions: {},
-      }),
+      extract: () => ({ nodes: [] }),
       onExtractAccepted: (context) => {
         accepted.push(describeExtractTarget(context.target))
       },
@@ -178,72 +159,16 @@ describe("runtime lifecycle hooks", () => {
   })
 })
 
-describe("HTTP status mapping", () => {
-  it("uses the documented status for unsupported discovery", async () => {
-    const response = await createRuntime().handleDiscover(
-      new Request("https://server.example/discover"),
-      {}
-    )
-
-    expect(response.status).toBe(PROTOCOL_ERROR_STATUS.UNSUPPORTED_URL)
-    expect(await response.json()).toMatchObject({
-      error: { code: "UNSUPPORTED_URL" },
+describe("page nodes", () => {
+  it("lists a web page that Lynvo offers for copying", () => {
+    const page = createPageNode({
+      label: "Get file in Telegram",
+      url: "https://t.example/file",
     })
-  })
-
-  it("uses the documented status for temporary discovery failures", async () => {
-    const response = await createRuntime({
-      discover: () => {
-        throw new Error("upstream unavailable")
-      },
-    }).handleDiscover(
-      new Request("https://server.example/discover", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: "https://example.com/source" }),
-      }),
-      {}
-    )
-
-    expect(response.status).toBe(PROTOCOL_ERROR_STATUS.TEMPORARY_FAILURE)
-    expect(await response.json()).toMatchObject({
-      error: { code: "TEMPORARY_FAILURE" },
-    })
-  })
-})
-
-describe("usage deltas and node extensions", () => {
-  it("accepts usage deltas and node extensions on extract success", () => {
-    const response = {
-      plugin: {
-        pluginServerId: "dev.lynvo.example-plugin-server",
-        displayName: "Example Plugin Server",
-      },
-      nodes: [
-        {
-          kind: "playable",
-          label: "Video",
-          url: "https://media.example.com/v.mp4",
-          extensions: { vendor: { subtitle: "en" } },
-        },
-      ],
-      extensions: {},
-      usageDelta: [{ id: "proxy-credits", used: 2, unit: "credits" }],
-    }
-    expect(extractSuccessSchema.decode(response).ok).toBe(true)
-  })
-
-  it("rejects negative usage deltas", () => {
-    const response = {
-      plugin: {
-        pluginServerId: "dev.lynvo.example-plugin-server",
-        displayName: "Example Plugin Server",
-      },
-      nodes: [],
-      extensions: {},
-      usageDelta: [{ id: "proxy-credits", used: -1 }],
-    }
-    expect(extractSuccessSchema.decode(response).ok).toBe(false)
+    expect(
+      extractSuccessSchema.parse({ nodes: [page], isIncomplete: true })
+    ).toEqual({ nodes: [page], isIncomplete: true })
+    expect(mediaNodeSchema.decode({ ...page, url: "file" }).ok).toBe(false)
   })
 })
 
