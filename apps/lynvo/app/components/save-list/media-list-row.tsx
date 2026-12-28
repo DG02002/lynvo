@@ -136,10 +136,6 @@ interface MediaListRowTitleText {
   readonly isStruckThrough?: boolean
 }
 
-interface MediaListRowNewBadge {
-  readonly mobilePlacement: "centered" | "metadata"
-}
-
 interface MediaListRowProps {
   readonly navKey?: string
   readonly label?: string
@@ -147,7 +143,7 @@ interface MediaListRowProps {
   readonly title: MediaListRowTitleText
   readonly titleExtractionStatus?: ExtractionStatusTitleSpec
   readonly meta?: ReactNode
-  readonly newBadge?: MediaListRowNewBadge
+  readonly isNew?: boolean
   readonly overlay?: ReactNode
   readonly onActivate: () => void
   readonly preloadHandlers?: Pick<
@@ -170,7 +166,7 @@ export const MediaListRow = ({
   title,
   titleExtractionStatus,
   meta,
-  newBadge,
+  isNew = false,
   overlay,
   onActivate,
   preloadHandlers,
@@ -219,7 +215,7 @@ export const MediaListRow = ({
             : buildItemAriaLabel({
                 label,
                 isOpened,
-                isNew: newBadge !== undefined,
+                isNew,
               })
         }
         role={isSelecting ? "checkbox" : undefined}
@@ -244,7 +240,7 @@ export const MediaListRow = ({
         className={cn(
           "pointer-events-none relative flex min-h-24 flex-1",
           shouldStackIconOnMobile
-            ? "flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
+            ? "min-w-0 flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
             : "min-w-0 items-center gap-3 px-4 py-6",
           contentClassName,
           disabled && "opacity-60"
@@ -275,21 +271,13 @@ export const MediaListRow = ({
                 isInsideActivationOverlay
               />
             </ExtractionStatusTitle>
-            {(meta || newBadge?.mobilePlacement === "metadata") && (
+            {(meta || isNew) && (
               <span className={MEDIA_LIST_ROW_META_CLASS}>
                 {meta}
-                {newBadge?.mobilePlacement === "metadata" && (
-                  <NewBadge className="md:hidden" />
-                )}
+                {isNew && <NewBadge className="md:hidden" />}
               </span>
             )}
           </span>
-          {shouldStackIconOnMobile &&
-            newBadge?.mobilePlacement === "centered" && (
-              <span className="flex shrink-0 items-center justify-center self-center md:hidden">
-                <NewBadge />
-              </span>
-            )}
           {shouldStackIconOnMobile && rowEnd && (
             <span
               className={cn(
@@ -302,7 +290,7 @@ export const MediaListRow = ({
             </span>
           )}
         </span>
-        {newBadge && <NewBadge className="hidden md:inline-flex" />}
+        {isNew && <NewBadge className="hidden md:inline-flex" />}
       </div>
       {rowEnd && (
         <div

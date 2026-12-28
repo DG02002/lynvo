@@ -438,7 +438,7 @@ const LibraryDemoFinderRow = ({
           size={link.size}
         />
       }
-      newBadge={!link.opened ? { mobilePlacement: "metadata" } : undefined}
+      isNew={!link.opened}
       overlay={
         <MenuTriggerButton look="media-row" type="button" tabIndex={-1}>
           <HugeiconsIcon icon={MoreHorizontalIcon} />

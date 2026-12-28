@@ -50,12 +50,10 @@ import {
   SaveListItemFallbackIcon,
   SaveListRowIcon,
 } from "./media-list-row"
-import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
 import { RowSelectionContext, useListSelection } from "./row-selection"
 import { findRepeatedNames, getRowSourceName } from "./save-list-browser-model"
-import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   GALLERY_GROUP_CONTENT_CLASS,
   GALLERY_GROUP_EPISODE_STILL_SLOT_CLASS,
@@ -138,10 +136,6 @@ const GalleryGroupItemRow = ({
       : displayTitle
   const shouldShowNewBadge =
     !isDirectLinkExpired && !isExtractionVisual && interactionState.isNew
-  const shouldCenterMobileNewBadge = getShouldCenterMobileNewBadge(
-    shouldShowRowArtwork && isEpisodeRow,
-    titleDisplay
-  )
 
   const handleActivate = () => {
     if (isExtractionVisual) {
@@ -198,15 +192,7 @@ const GalleryGroupItemRow = ({
           )}
         </>
       }
-      newBadge={
-        shouldShowNewBadge
-          ? {
-              mobilePlacement: shouldCenterMobileNewBadge
-                ? "centered"
-                : "metadata",
-            }
-          : undefined
-      }
+      isNew={shouldShowNewBadge}
       overlay={
         <LinkItemMenu
           item={item}
@@ -266,7 +252,6 @@ export const GalleryGroupBrowser = ({
 }: GalleryGroupBrowserProps) => {
   const { actions, extractingItems } = useSaveListSession()
   const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
-  const [titleDisplay, toggleTitleDisplay] = useFolderTitleDisplay("episode")
   const itemLabels = useMemo(
     () => group.items.map((item) => getGalleryItemLabel(item)),
     [group.items]
@@ -278,7 +263,8 @@ export const GalleryGroupBrowser = ({
   const canShowEpisodeNames =
     group.artworkRequest?.mediaKind === "tv" &&
     itemArtworkSources.some((source) => source?.kind === "episode")
-  const groupTitleDisplay = canShowEpisodeNames ? titleDisplay : "filename"
+  const { titleDisplay, episodeNames } =
+    useFolderTitleDisplay(canShowEpisodeNames)
   const sortedItemEntries = useMemo(() => {
     const itemEntries = group.items.map((item, itemIndex) => ({
       item,
@@ -352,18 +338,9 @@ export const GalleryGroupBrowser = ({
           <ImmersiveBrowserHeader
             onNavigateBack={onExit}
             title={<BrowserTitle title={groupTitle} />}
-            center={
-              canShowEpisodeNames ? (
-                <div className="flex items-center justify-center px-1 md:px-0">
-                  <FolderTitleDisplayToggleButton
-                    titleDisplay={titleDisplay}
-                    onToggle={toggleTitleDisplay}
-                  />
-                </div>
-              ) : null
-            }
             menu={
               <GalleryGroupMenu
+                episodeNames={episodeNames}
                 group={group}
                 actions={actions}
                 onExit={onExit}
@@ -391,7 +368,7 @@ export const GalleryGroupBrowser = ({
               renderItem={(entry) => {
                 const { item, itemLabel, artworkSource } = entry
                 const displayTitle =
-                  groupTitleDisplay === "episode"
+                  titleDisplay === "episode"
                     ? (getMediaDisplayTitle(itemLabel) ?? itemLabel)
                     : itemLabel
                 const isExtracting = extractingItems.has(item.url)
@@ -423,7 +400,7 @@ export const GalleryGroupBrowser = ({
                         artworkSource?.kind === "episode"
                           ? {
                               show: getListedShow(item),
-                              titleDisplay: groupTitleDisplay,
+                              titleDisplay,
                               stackOnMobile: true,
                             }
                           : undefined
@@ -443,7 +420,7 @@ export const GalleryGroupBrowser = ({
                     itemLabel={itemLabel}
                     isNameRepeated={repeatedNames.has(getEntryName(entry))}
                     displayTitle={displayTitle}
-                    titleDisplay={groupTitleDisplay}
+                    titleDisplay={titleDisplay}
                     show={getListedShow(item)}
                     shouldShowRowArtwork={
                       group.artworkRequest?.mediaKind === "tv" &&

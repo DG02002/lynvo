@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useMemo, useRef } from "react"
 
 import { PlayerOption } from "~/components/player-option"
+import { EpisodeNamesMenuItem } from "~/components/save-list/episode-names-menu-item"
 import { SelectMenuItem } from "~/components/save-list/select-menu-item"
 import {
   DropdownMenu,
@@ -60,6 +61,7 @@ const LinkItemDropdown = ({
   onMenuOpenChangeComplete,
   menuAlign = "end",
   showChangeArtwork = true,
+  episodeNames,
 }: LinkItemDropdownProps) => {
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const showRefreshAction = !isDirectMediaItem(item)
@@ -98,8 +100,12 @@ const LinkItemDropdown = ({
           />
         }
       />
-      <DropdownMenuContent align={menuAlign} className="w-48">
+      <DropdownMenuContent
+        align={menuAlign}
+        className={episodeNames ? "w-60" : "w-48"}
+      >
         <>
+          {episodeNames && <EpisodeNamesMenuItem {...episodeNames} />}
           <DropdownMenuGroup>
             <CopyMenuItem
               label="Copy Source link"

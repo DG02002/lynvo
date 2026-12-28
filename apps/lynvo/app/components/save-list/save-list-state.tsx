@@ -198,12 +198,7 @@ export const SaveListImmersiveLoadingState = ({
             <Skeleton aria-hidden="true" className="hidden h-5 w-48 md:block" />
           </div>
         }
-        center={
-          <div className="flex items-center justify-center">
-            <Skeleton aria-hidden="true" radius="sm" className="size-5" />
-          </div>
-        }
-        menuCellClassName="flex items-center justify-center border-l"
+        menuCellClassName="col-start-4 flex items-center justify-center border-l"
         menu={<Skeleton aria-hidden="true" radius="lg" className="size-9" />}
       />
       <div className={preset.contentGridClass}>

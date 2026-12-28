@@ -282,6 +282,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
           },
           {
             area: "Library",
+            text: "Show episode names moved into the menu of an open show.",
+          },
+          {
+            area: "Library",
             text: "Folder addresses are much shorter. Bookmarks to a folder inside a Saved link open the Saved link instead.",
           },
           {

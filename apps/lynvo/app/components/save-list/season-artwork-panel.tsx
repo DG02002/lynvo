@@ -79,6 +79,9 @@ export const SeasonArtworkPanel = ({
             className="pointer-events-none absolute inset-0 shadow-depth-gloss"
           />
         </SeasonArtworkFrame>
+        <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere md:hidden">
+          {displayTitle}
+        </h1>
         {genres?.length || displayContentRating ? (
           <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
             {displayContentRating ? (

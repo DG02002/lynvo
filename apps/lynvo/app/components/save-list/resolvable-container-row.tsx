@@ -42,7 +42,6 @@ import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
-import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { useRowSelection } from "./row-selection"
 import { getResolvableSourceName } from "./save-list-browser-model"
 import {
@@ -411,10 +410,6 @@ export const ResolvableContainerRow = ({
       ? episodePresentation.episodeDisplayTitle
       : (displayTitle ?? link.label)
   const shouldStackIconOnMobile = episodeStill?.stackOnMobile === true
-  const shouldCenterMobileNewBadge = getShouldCenterMobileNewBadge(
-    shouldStackIconOnMobile,
-    episodeStill?.titleDisplay
-  )
   const linkTarget = getMediaNodeTarget(link)
   const {
     mirrors,
@@ -528,15 +523,7 @@ export const ResolvableContainerRow = ({
             size={displaySize}
           />
         }
-        newBadge={
-          !link.opened
-            ? {
-                mobilePlacement: shouldCenterMobileNewBadge
-                  ? "centered"
-                  : "metadata",
-              }
-            : undefined
-        }
+        isNew={!link.opened}
         overlay={
           <ResolvableLinkMenu
             itemLabel={link.label}

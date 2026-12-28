@@ -8,6 +8,8 @@ import type { MenuTriggerLook } from "~/components/menu-trigger-button"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { GalleryGroup } from "~/features/links/media-artwork"
 
+import type { EpisodeNamesOption } from "./episode-names-menu-item"
+
 export interface GalleryGroupMenuProps {
   readonly group: GalleryGroup
   readonly actions: LinkItemActions
@@ -17,6 +19,7 @@ export interface GalleryGroupMenuProps {
   readonly onMenuOpenChange?: (open: boolean) => void
   readonly onMenuOpenChangeComplete?: (open: boolean) => void
   readonly menuAlign?: "start" | "end"
+  readonly episodeNames?: EpisodeNamesOption
 }
 
 export const createGalleryGroupArtworkSetter = (

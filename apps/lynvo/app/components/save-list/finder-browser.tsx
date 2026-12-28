@@ -67,7 +67,6 @@ import {
   MediaListRow,
   SaveListRowIcon,
 } from "./media-list-row"
-import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
 import { RowSelectionContext, useListSelection } from "./row-selection"
 import {
@@ -75,7 +74,6 @@ import {
   getFolderVisualState,
   getResolvableSourceName,
 } from "./save-list-browser-model"
-import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   FINDER_FOLDER_CONTENT_GRID_CLASS,
   GALLERY_GROUP_CONTENT_CLASS,
@@ -280,10 +278,6 @@ const FinderBrowserLinkRow = ({
       ? episodeStill.episodeDisplayTitle
       : displayTitle
   const shouldStackIconOnMobile = shouldStackEpisodeStill && isEpisodeRow
-  const shouldCenterMobileNewBadge = getShouldCenterMobileNewBadge(
-    shouldStackIconOnMobile,
-    titleDisplay
-  )
   const rowFallbackIcon = (
     <HugeiconsIcon
       icon={isFolder ? getFolderIcon(link, false) : PlayIcon}
@@ -383,15 +377,7 @@ const FinderBrowserLinkRow = ({
           )}
         </>
       }
-      newBadge={
-        !link.opened && !isExpired
-          ? {
-              mobilePlacement: shouldCenterMobileNewBadge
-                ? "centered"
-                : "metadata",
-            }
-          : undefined
-      }
+      isNew={!link.opened && !isExpired}
       overlay={
         isResolving ? undefined : (
           <LinkActionsDotMenu
@@ -593,10 +579,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     () => sortMediaNodes(currentLinks),
     [currentLinks]
   )
-  const [titleDisplay, toggleTitleDisplay] = useFolderTitleDisplay(
-    shouldShowRowPosters ? "episode" : "filename"
-  )
-  const currentTitleDisplay = isEpisodeListing ? titleDisplay : "filename"
+  const { titleDisplay, episodeNames } = useFolderTitleDisplay(isEpisodeListing)
   const nextEpisodeKey = useMemo(
     () =>
       isEpisodeListing
@@ -660,18 +643,9 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           <ImmersiveBrowserHeader
             onNavigateBack={navigateToParentFolder}
             title={<BrowserTitle title={headerTitle} />}
-            center={
-              isEpisodeListing ? (
-                <div className="flex items-center justify-center px-1 md:px-0">
-                  <FolderTitleDisplayToggleButton
-                    titleDisplay={titleDisplay}
-                    onToggle={toggleTitleDisplay}
-                  />
-                </div>
-              ) : null
-            }
             menu={
               <LinkItemMenu
+                episodeNames={episodeNames}
                 item={item}
                 actions={actions}
                 showRemove
@@ -774,14 +748,14 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                           ? {
                               parentFolderName,
                               show: listedShow,
-                              titleDisplay: currentTitleDisplay,
+                              titleDisplay,
                               stackOnMobile: Boolean(sharedSeasonIdentity),
                             }
                           : undefined
                       }
                       displayTitle={getFinderRowDisplayTitle(
                         link,
-                        currentTitleDisplay,
+                        titleDisplay,
                         parentFolderName
                       )}
                       onRemove={() =>
@@ -805,13 +779,13 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     shouldStackEpisodeStill={
                       isEpisodeListing && sharedSeasonIdentity !== undefined
                     }
-                    titleDisplay={currentTitleDisplay}
+                    titleDisplay={titleDisplay}
                     displayTitle={
                       getMediaNodeInteractionState(link).isFolder
                         ? getFolderName(link.label)
                         : getFinderRowDisplayTitle(
                             link,
-                            currentTitleDisplay,
+                            titleDisplay,
                             parentFolderName
                           )
                     }
