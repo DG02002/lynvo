@@ -1,6 +1,5 @@
 import { PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 import { collectConfidentDescendantIdentities } from "~shared/folder-media-identity"
@@ -11,25 +10,24 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { Button } from "~/components/ui/button"
-import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
-  getLinkViewItemMetadata,
-  isLinkIncomplete,
-} from "~/features/links/link-metadata-accessors"
+  getEpisodeListing,
+  getItemTitle,
+  getStoredArtworkRequest,
+} from "~/features/links/episode-listing"
+import type { LinkItemActions } from "~/features/links/link-item-actions"
+import { isLinkIncomplete } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
   getArtworkTitle,
-  getEpisodeListingLabels,
   getItemPageShow,
-  getListingContextName,
   getMediaDisplayTitle,
   getShowArtworkRequest,
   getShowFolderArtworkRequest,
   getShowFolderName,
-  getSharedSeasonIdentity,
   hasEpisodeMarker,
-  isEpisodeOnlyListing,
   isShowSeasonListing,
+  toListedShow,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import type { ListedShow } from "~/features/links/media-artwork"
@@ -62,6 +60,7 @@ import {
   useFinderEpisodeStill,
   useFinderMovieArtwork,
 } from "./finder-media-artwork"
+import { preloadFolderArtwork } from "./folder-preload"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import {
   MediaListRowMeta,
@@ -74,7 +73,6 @@ import { RowSelectionContext, useListSelection } from "./row-selection"
 import {
   getFolderIcon,
   getFolderVisualState,
-  getItemTitle,
   getResolvableSourceName,
 } from "./save-list-browser-model"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
@@ -118,20 +116,6 @@ const getFinderRowDisplayTitle = (
   titleDisplay === "episode"
     ? (getMediaDisplayTitle(link.label, parentFolderName) ?? link.label)
     : link.label
-
-const getStoredArtworkRequest = (
-  item: LinkViewItem
-): MediaArtworkRequest | undefined => {
-  const { artwork } = getLinkViewItemMetadata(item)
-  return (
-    artwork && {
-      mediaKind: artwork.mediaKind ?? "tv",
-      title: artwork.title,
-      providerId: artwork.providerId,
-      year: artwork.year,
-    }
-  )
-}
 
 interface SaveListBrowserItemIconProps {
   readonly label: string
@@ -253,6 +237,7 @@ interface FinderBrowserLinkRowProps {
   readonly titleDisplay: FolderTitleDisplay
   readonly displayTitle: string
   readonly onActivate: () => void
+  readonly onPreload: () => void
   readonly onRefreshFolder: (linkKey: string, folderUrl: string) => void
 }
 
@@ -269,6 +254,7 @@ const FinderBrowserLinkRow = ({
   titleDisplay,
   displayTitle,
   onActivate,
+  onPreload,
   onRefreshFolder,
 }: FinderBrowserLinkRowProps) => {
   const currentTimeMs = useMinuteTimeBucket()
@@ -431,6 +417,7 @@ const FinderBrowserLinkRow = ({
       onActivate={
         link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
       }
+      preloadHandlers={{ onPointerEnter: onPreload, onFocus: onPreload }}
       isOpened={link.opened === true}
       shouldStackIconOnMobile={shouldStackIconOnMobile}
       buttonClassName={isExpired ? "text-muted-foreground" : undefined}
@@ -460,30 +447,23 @@ const useFinderListing = ({
   folderPath,
   shouldShowRowPosters,
 }: FinderListingOptions) => {
-  const parentFolderName = getListingContextName(
-    getItemTitle(item),
-    folderPath.map((folderLevel) => folderLevel.label),
-    currentLinks.map((link) => link.label)
-  )
-  const episodeListingLabels = getEpisodeListingLabels(
-    currentLinks,
-    parentFolderName
-  )
-  const isEpisodeListing =
-    shouldShowRowPosters &&
-    episodeListingLabels.length > 0 &&
-    isEpisodeOnlyListing(episodeListingLabels, parentFolderName)
-  const sharedSeasonIdentity = useMemo(
+  const listing = useMemo(
     () =>
-      isEpisodeListing
-        ? getSharedSeasonIdentity(
-            episodeListingLabels,
-            parentFolderName,
-            getItemTitle(item)
-          )
-        : undefined,
-    [episodeListingLabels, parentFolderName, isEpisodeListing, item]
+      getEpisodeListing(
+        item,
+        currentLinks,
+        folderPath.map(({ label }) => label)
+      ),
+    [currentLinks, folderPath, item]
   )
+  const { parentFolderName } = listing
+  const isEpisodeListing = shouldShowRowPosters && listing.isEpisodeListing
+  const sharedSeasonIdentity = isEpisodeListing
+    ? listing.sharedSeasonIdentity
+    : undefined
+  const seasonArtworkRequest = isEpisodeListing
+    ? listing.seasonArtworkRequest
+    : undefined
   const pageShow = useMemo(
     () =>
       shouldShowRowPosters && !isEpisodeListing
@@ -543,19 +523,6 @@ const useFinderListing = ({
     showFolderArtworkRequest ??
     collectionArtworkRequest ??
     movieArtwork?.artworkRequest
-  const seasonArtworkRequest = useMemo<MediaArtworkRequest | undefined>(() => {
-    if (!sharedSeasonIdentity) {
-      return undefined
-    }
-    return (
-      getStoredArtworkRequest(item) ?? {
-        mediaKind: "tv",
-        title: sharedSeasonIdentity.requestTitle,
-        year: sharedSeasonIdentity.year,
-        seasonNumber: sharedSeasonIdentity.seasonNumber,
-      }
-    )
-  }, [item, sharedSeasonIdentity])
   const show = sharedSeasonIdentity ?? pageShow
   const { artwork } = useMediaArtworkLookup(
     show && (seasonArtworkRequest ?? showFolderArtworkRequest),
@@ -580,6 +547,7 @@ const useFinderListing = ({
     isEpisodeListing,
     sharedSeasonIdentity,
     seasonArtworkRequest,
+    listedShow: toListedShow(seasonArtworkRequest, artwork, item.artwork),
     folderArtworkRequest,
     movieTitle: movieArtwork?.displayTitle,
   }
@@ -606,6 +574,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     isEpisodeListing,
     sharedSeasonIdentity,
     seasonArtworkRequest,
+    listedShow,
     folderArtworkRequest,
     movieTitle,
     showTitle,
@@ -804,7 +773,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                         hasEpisodeMarker(link.label, parentFolderName)
                           ? {
                               parentFolderName,
-                              show: seasonArtworkRequest,
+                              show: listedShow,
                               titleDisplay: currentTitleDisplay,
                               stackOnMobile: Boolean(sharedSeasonIdentity),
                             }
@@ -831,7 +800,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     actions={actions}
                     extractingItems={extractingItems}
                     parentFolderName={parentFolderName}
-                    show={seasonArtworkRequest}
+                    show={listedShow}
                     isEpisodeListing={isEpisodeListing}
                     shouldStackEpisodeStill={
                       isEpisodeListing && sharedSeasonIdentity !== undefined
@@ -847,6 +816,14 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                           )
                     }
                     onActivate={() => void openLink(link)}
+                    onPreload={() => {
+                      if (shouldShowRowPosters && link.children?.length) {
+                        preloadFolderArtwork(item, link.children, [
+                          ...folderPath.map(({ label }) => label),
+                          link.label,
+                        ])
+                      }
+                    }}
                     onRefreshFolder={(key, url) => void refreshFolder(key, url)}
                   />
                 )

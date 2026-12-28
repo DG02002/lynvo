@@ -2,12 +2,13 @@ import type {
   MediaArtworkRequest,
   MediaArtworkResult,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
-import type { SavedArtwork } from "~shared/api-contracts"
+import type { SavedArtwork, SavedEpisodes } from "~shared/api-contracts"
 
 import {
   getMediaArtworkRequest,
   getShowArtworkRequest,
 } from "~/features/links/artwork-requests"
+import { getMissingEpisodes } from "~/features/links/episode-listing"
 import { createLinkCard } from "~/features/links/link-card"
 import type { LinkViewItem } from "~/features/links/types"
 
@@ -47,6 +48,30 @@ export const createLinkArtworkRequest = (
     return getMediaArtworkRequest(onlyLink.label, title)
   }
   return getMediaArtworkRequest(title, undefined, { isContainer: true })
+}
+
+export const findSavedEpisodes = async (
+  env: Pick<Env, "LYNVO_PLUGIN_SERVER">,
+  item: LinkViewItem
+): Promise<SavedEpisodes | undefined> => {
+  const missing = [...getMissingEpisodes(item)]
+  if (missing.length === 0) {
+    return undefined
+  }
+  const results = await findArtwork(
+    env,
+    missing.map(([, request]) => ({ ...request, includeTvMaze: true }))
+  )
+  const found: Record<string, SavedEpisodes[string]> = {}
+  for (const [index, [key]] of missing.entries()) {
+    const result = results[index]
+    if (result && !result.failed) {
+      found[key] = { title: result.episodeTitle, stillPath: result.stillPath }
+    }
+  }
+  return Object.keys(found).length > 0
+    ? { ...item.artwork?.episodes, ...found }
+    : undefined
 }
 
 export const toSavedArtwork = (

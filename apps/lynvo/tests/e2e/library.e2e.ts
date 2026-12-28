@@ -4,6 +4,16 @@ import { E2E_ORIGIN } from "./environment.ts"
 import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
 
 const SHARED_URL = "https://files.example.com/shared-film.mkv"
+const SHOW_FOLDER = {
+  title: "Night Harbor S01",
+  files: [1, 2, 3].map((episode) => ({
+    label: `Night.Harbor.S01E0${episode}.1080p.mkv`,
+    url: `https://files.example.com/night-harbor-${episode}.mkv`,
+    type: "file",
+    mediaNodeKind: "playable",
+  })),
+}
+const PIXEL = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>`
 
 test("signed-in app pages load without problems", async ({
   page,
@@ -103,6 +113,79 @@ test("a saved library shows no loading state on a refresh or when it opens", asy
   await page.reload()
   await expect(episodes).toHaveCount(2)
   await expect(root).not.toHaveAttribute("data-seen-loading-state")
+})
+
+test("pointing at a show folder loads its episode images before it opens", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-episodes")
+  await saveLink(page, "https://files.example.com/night-harbor", SHOW_FOLDER)
+  const asked: Array<{ episodeNumber?: number; knownShowId?: number }> = []
+  await page.route("**/api/data/media-artwork", async (route) => {
+    const { requests } = route.request().postDataJSON() as {
+      requests: typeof asked
+    }
+    asked.push(...requests)
+    await route.fulfill({
+      json: {
+        results: requests.map(({ episodeNumber }) => ({
+          posterPath: "/poster.jpg",
+          stillPath: episodeNumber && `/still-${episodeNumber}.jpg`,
+          episodeTitle: episodeNumber && `Tide ${episodeNumber}`,
+          identity: { providerId: 7, title: "Night Harbor" },
+        })),
+      },
+    })
+  })
+  await page.route("https://image.tmdb.org/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: PIXEL })
+  )
+  await page.goto("/save")
+  const card = page.getByRole("button", { name: /View Night Harbor/ })
+  await expect(page.locator('img[src*="/poster.jpg"]').first()).toBeVisible()
+  expect(asked.some(({ episodeNumber }) => episodeNumber)).toBe(false)
+  await card.hover({ position: { x: 20, y: 20 } })
+  await expect.poll(() => asked.length).toBe(4)
+  expect(
+    asked
+      .slice(1)
+      .map(({ episodeNumber, knownShowId }) => [episodeNumber, knownShowId])
+  ).toEqual([
+    [1, 7],
+    [2, 7],
+    [3, 7],
+  ])
+  await card.click({ position: { x: 20, y: 20 } })
+  await expect(page.locator('img[src*="/still-"]')).toHaveCount(3)
+  await expect(page.getByText("2. Tide 2").first()).toBeVisible()
+  expect(asked).toHaveLength(4)
+})
+
+test("changing pages quickly raises no errors", async ({
+  page,
+  problems,
+  signIn,
+}) => {
+  await signIn("e2e-quick")
+  await page.goto("/settings/general")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  await expect(
+    page.getByRole("button", { name: /@example\.com/ })
+  ).toBeVisible()
+  await tabs.evaluate(async (navigation) => {
+    const links = [...navigation.querySelectorAll("a")]
+    for (const [index, link] of [...links, ...links, ...links].entries()) {
+      link.click()
+      await new Promise((resolve) => {
+        setTimeout(resolve, index)
+      })
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300)
+    })
+  })
+  expect(problems).toEqual([])
 })
 
 test("arrow keys move between cards in the TV browser", async ({

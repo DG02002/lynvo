@@ -43,6 +43,8 @@ export const MediaArtworkRequestSchema = struct({
   episodeTitle: optional(nonempty),
   requireExactTitleMatch: optional(flag),
   providerId: optional(numeric),
+  knownShowId: optional(numeric),
+  includeTvMaze: optional(flag),
   collectionMembers: optional(
     list(MediaArtworkCollectionMemberSchema).refine(
       (members) =>
@@ -75,6 +77,7 @@ export const MediaArtworkResultSchema = struct({
   candidates: optional(list(MediaArtworkCandidateSchema)),
   genres: optional(list(text)),
   contentRating: optional(text),
+  canTryTvMaze: optional(flag),
   failed: optional(flag),
 })
 

@@ -22,12 +22,13 @@ interface Fixtures {
 const sessionsSchema = record(text)
 const librarySchema = struct({ links: list(struct({ url: text })) })
 
-const EMPTY_META = JSON.stringify({
-  schemaVersion: 3,
-  source: {},
-  extraction: { extractedLinks: [] },
-  playback: { openedUrls: [] },
-})
+const createMeta = (files: ReadonlyArray<object>): string =>
+  JSON.stringify({
+    schemaVersion: 3,
+    source: {},
+    extraction: { extractedLinks: files },
+    playback: { openedUrls: [] },
+  })
 
 const cookie = { domain: "localhost", path: "/", secure: true } as const
 
@@ -74,14 +75,23 @@ export const readLibraryUrls = async (
   return links.map(({ url }) => url)
 }
 
-export const saveLink = async (page: Page, url: string): Promise<void> => {
+interface SavedFolder {
+  readonly title: string
+  readonly files: ReadonlyArray<object>
+}
+
+export const saveLink = async (
+  page: Page,
+  url: string,
+  folder?: SavedFolder
+): Promise<void> => {
   const response = await page.request.post("/api/data/links/create-or-update", {
     headers: { Origin: E2E_ORIGIN, "Sec-Fetch-Site": "same-origin" },
     data: {
       operationId: crypto.randomUUID(),
       url,
-      title: new URL(url).pathname.slice(1),
-      meta: EMPTY_META,
+      title: folder?.title ?? new URL(url).pathname.slice(1),
+      meta: createMeta(folder?.files ?? []),
     },
   })
   if (!response.ok()) {

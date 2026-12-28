@@ -4,6 +4,7 @@ import {
   assert,
   asyncProperty,
   constantFrom,
+  integer,
   nat,
   property,
   record,
@@ -98,6 +99,37 @@ it("spends at most 20 reads on a title, whatever the provider answers", async ()
         expect(paths.length).toBeLessThanOrEqual(READS_PER_TITLE)
       }
     )
+  )
+})
+
+it("reads a known show and its season once, however many episodes are asked for", async () => {
+  await assert(
+    asyncProperty(integer({ min: 1, max: 60 }), async (episodeCount) => {
+      const episodes = Array.from({ length: episodeCount }, (_, index) => ({
+        name: `Chapter ${index + 1}`,
+        episode_number: index + 1,
+        still_path: `/${index + 1}.jpg`,
+      }))
+      const { cache, paths } = fakeCache((path): JsonValue =>
+        path.includes("/season/") ? { episodes } : { id: 7, name: "Long Show" }
+      )
+      const read = createArtworkReader(cache)
+      const results = await Promise.all(
+        episodes.map(({ episode_number: episodeNumber }) =>
+          findArtwork(read, {
+            mediaKind: "tv",
+            title: "Long Show",
+            seasonNumber: 1,
+            episodeNumber,
+            knownShowId: 7,
+          })
+        )
+      )
+      expect(results.map(({ stillPath }) => stillPath)).toEqual(
+        episodes.map(({ still_path: stillPath }) => stillPath)
+      )
+      expect(paths.toSorted()).toEqual(["/tmdb/tv/7", "/tmdb/tv/7/season/1"])
+    })
   )
 })
 

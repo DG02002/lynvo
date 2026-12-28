@@ -1,5 +1,4 @@
 import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
-import type { SavedArtwork } from "~shared/api-contracts"
 import {
   describeSourceFailure,
   SOURCE_TIMEOUT_CODE,
@@ -116,7 +115,7 @@ export interface LinkRunnerInput {
   readonly extractor: Extractor
   readonly broadcast: (message: ServerMessage) => void
   readonly isUsageFrozen: () => boolean
-  readonly findArtwork: (linkId: string) => Promise<SavedArtwork | undefined>
+  readonly saveArtwork: (linkId: string) => Promise<void>
 }
 
 type ExtractionProgress = Extract<
@@ -265,7 +264,7 @@ export class LinkRunner {
       })
       await Promise.allSettled([
         this.resolveOnlyMirror(run, result),
-        this.saveArtwork(claim.id),
+        this.input.saveArtwork(claim.id),
       ])
     }
   }
@@ -364,13 +363,6 @@ export class LinkRunner {
     })
     if (!resolved.pending && countPlayable(resolved.links) > 0) {
       library.cacheResolvedMirrors(run.claim.id, target, resolved.links)
-    }
-  }
-
-  private saveArtwork = async (linkId: string): Promise<void> => {
-    const artwork = await this.input.findArtwork(linkId)
-    if (artwork) {
-      this.input.library.setResolvedArtwork(linkId, artwork)
     }
   }
 

@@ -103,6 +103,9 @@ const withoutUndefined = (meta: MetaData | undefined): MetaData =>
     Object.entries(meta ?? {}).filter(([, value]) => value !== undefined)
   )
 
+export const readSavedArtwork = (row: LinkRow): SavedArtwork | undefined =>
+  row.artwork_json ? (JSON.parse(row.artwork_json) as SavedArtwork) : undefined
+
 const toRecord = (row: LinkRow): SavedLinkApiRecord => ({
   id: row.id,
   url: row.url,
@@ -112,12 +115,12 @@ const toRecord = (row: LinkRow): SavedLinkApiRecord => ({
   updatedAt: row.updated_at,
   extractionState: row.extraction_state,
   extractionError: row.extraction_error,
-  artwork: row.artwork_json
-    ? (JSON.parse(row.artwork_json) as SavedArtwork)
-    : undefined,
+  artwork: readSavedArtwork(row),
   card: JSON.parse(row.card_json) as LinkCard,
   filesVersion: row.files_version ?? undefined,
 })
+
+const ARTWORK_FILL_LIMIT = 40
 
 const toClaim = (row: LinkRow): LinkClaim => ({
   id: row.id,
@@ -518,6 +521,15 @@ export class Library {
     this.links.delete(id)
     return true
   }
+
+  idsWithoutArtwork = (): Array<string> =>
+    this.store.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM links WHERE artwork_json IS NULL AND extraction_state = 'complete' ORDER BY created_at DESC LIMIT ?",
+        ARTWORK_FILL_LIMIT
+      )
+      .toArray()
+      .map((row) => row.id)
 
   private expiredIds = (limit: number): Array<string> =>
     this.store.sql

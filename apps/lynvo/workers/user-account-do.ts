@@ -62,6 +62,7 @@ import { AccountStore } from "./account-store"
 import {
   createLinkArtworkRequest,
   findArtwork,
+  findSavedEpisodes,
   toSavedArtwork,
 } from "./artwork"
 import { Extractor, toExtractionError } from "./extraction"
@@ -71,7 +72,7 @@ import {
   linkFailure,
   LINK_MISSING_MESSAGE,
 } from "./failure"
-import { Library } from "./library"
+import { Library, readSavedArtwork } from "./library"
 import type { SaveLinkInput } from "./library"
 import { readLibraryUsage } from "./library-storage"
 import { EXTRACTION_DEADLINE_MS, getRunId, LinkRunner } from "./link-runner"
@@ -178,6 +179,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   private readonly routes: Hono
   private isUsageFrozen: boolean
   private isHydrated = false
+  private readonly artworkRuns = new Set<string>()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -212,7 +214,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       extractor: this.extractor,
       broadcast: this.broadcast,
       isUsageFrozen: () => this.isUsageFrozen,
-      findArtwork: this.findLinkArtwork,
+      saveArtwork: this.saveLinkArtwork,
     })
   }
 
@@ -457,16 +459,20 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   }
 
   private addLinkRoutes = (app: Hono): void => {
-    app.get("/api/data/links", (context) =>
-      context.json({ links: this.library.list() }, 200, {
+    app.get("/api/data/links", (context) => {
+      this.ctx.waitUntil(
+        this.fillMissingArtwork(this.library.idsWithoutArtwork())
+      )
+      return context.json({ links: this.library.list() }, 200, {
         "X-Lynvo-Data-Version": String(this.store.readVersion()),
       })
-    )
+    })
     app.get("/api/data/links/files", (context) => {
       const ids = (context.req.query("ids") ?? "").split(
         ",",
         LINK_FILES_REQUEST_LIMIT
       )
+      this.ctx.waitUntil(this.fillMissingArtwork(ids))
       return context.body(this.library.filesResponse(ids), 200, {
         "Content-Type": "application/json",
       })
@@ -491,6 +497,9 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         queued: input.extractionState === "queued",
         fixture: input.seedFixture,
       })
+      if (!outcome.replayed && input.extractionState !== "queued") {
+        this.ctx.waitUntil(this.fillMissingArtwork([outcome.result.id]))
+      }
       return context.json({
         id: outcome.result.id,
         replayed: outcome.replayed,
@@ -880,28 +889,68 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     }
   }
 
-  private findLinkArtwork = async (linkId: string) => {
+  private readLinkItem = (linkId: string) => {
     const row = this.library.read(linkId)
-    if (!row) {
-      return undefined
-    }
-    const request = createLinkArtworkRequest({
-      url: row.url,
-      title: row.title ?? getFilenameFromUrl(row.url),
-      timestamp: row.created_at,
-      metadata: this.library.metadata(row),
-    })
-    if (!request) {
-      return undefined
-    }
-    const [result] = await findArtwork(this.env, [request])
-    return result && toSavedArtwork(request, result)
+    return (
+      row && {
+        url: row.url,
+        title: row.title ?? getFilenameFromUrl(row.url),
+        timestamp: row.created_at,
+        metadata: this.library.metadata(row),
+        artwork: readSavedArtwork(row),
+      }
+    )
   }
 
   private saveLinkArtwork = async (linkId: string): Promise<void> => {
-    const artwork = await this.findLinkArtwork(linkId)
-    if (artwork) {
-      this.library.setResolvedArtwork(linkId, artwork)
+    const item = this.readLinkItem(linkId)
+    const request = item && createLinkArtworkRequest(item)
+    if (!request) {
+      return
+    }
+    const [result] = await findArtwork(this.env, [
+      { ...request, includeTvMaze: true },
+    ])
+    const artwork = result && toSavedArtwork(request, result)
+    if (!artwork) {
+      return
+    }
+    const isSameShow = item.artwork?.providerId === artwork.providerId
+    this.library.setResolvedArtwork(linkId, {
+      ...artwork,
+      episodes: isSameShow ? item.artwork?.episodes : undefined,
+    })
+    await this.saveEpisodeArtwork(linkId)
+  }
+
+  private saveEpisodeArtwork = async (linkId: string): Promise<void> => {
+    const item = this.readLinkItem(linkId)
+    const episodes = item && (await findSavedEpisodes(this.env, item))
+    const current = this.readLinkItem(linkId)?.artwork
+    if (
+      episodes &&
+      current &&
+      current.providerId === item.artwork?.providerId
+    ) {
+      this.library.setResolvedArtwork(linkId, { ...current, episodes })
+    }
+  }
+
+  private fillMissingArtwork = async (
+    linkIds: ReadonlyArray<string>
+  ): Promise<void> => {
+    const waiting = linkIds.filter((id) => !this.artworkRuns.has(id))
+    for (const id of waiting) {
+      this.artworkRuns.add(id)
+    }
+    await Promise.allSettled(
+      waiting.map(async (id) => {
+        const artwork = this.readLinkItem(id)?.artwork
+        await (artwork ? this.saveEpisodeArtwork(id) : this.saveLinkArtwork(id))
+      })
+    )
+    for (const id of waiting) {
+      this.artworkRuns.delete(id)
     }
   }
 

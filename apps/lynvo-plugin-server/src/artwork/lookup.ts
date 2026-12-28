@@ -147,6 +147,7 @@ const searchSelectingByTitle = async (
 ): Promise<TmdbAdapterResult<ReadonlyArray<TmdbSearchResult>>> => {
   const { title, year, requireExactTitleMatch } = searchRequest
   const selectionOptions = { requireExactTitleMatch }
+  const pendingUnfilteredSearch = search(title)
   const filteredSearch =
     year === undefined ? undefined : await search(title, year)
   if (filteredSearch && filteredSearch.kind !== "success") {
@@ -165,7 +166,7 @@ const searchSelectingByTitle = async (
       return filteredSearch
     }
   }
-  const unfilteredSearch = await search(title)
+  const unfilteredSearch = await pendingUnfilteredSearch
   if (unfilteredSearch.kind !== "success" || !filteredSearch) {
     return unfilteredSearch
   }
@@ -336,6 +337,7 @@ const toCanonicalTvCoordinates = async ({
   readonly seasonNumber: number
   readonly episodeNumber?: number
 }): Promise<CanonicalTvCoordinatesLookup> => {
+  void adapter.getTvSeasonDetails(providerId, seasonNumber)
   const releaseCoordinates = { seasonNumber, episodeNumber }
   const episodeOrder = await adapter.getTvdbEpisodeOrder(providerId)
   if (
@@ -690,6 +692,49 @@ const lookupEpisodeArtworkForShow = async ({
   }
 }
 
+const findKnownShow = async (
+  adapter: TmdbAdapter,
+  { providerId, knownShowId, seasonNumber }: MediaArtworkRequest
+): Promise<TmdbSearchResult | undefined> => {
+  const showId = providerId ?? knownShowId
+  if (showId === undefined) {
+    return undefined
+  }
+  if (seasonNumber !== undefined) {
+    void adapter.getTvSeasonDetails(showId, seasonNumber)
+  }
+  const details = await adapter.getTvDetails(showId)
+  return details.kind === "success" ? details.value : undefined
+}
+
+const findEpisodeShow = async (
+  adapter: TmdbAdapter,
+  request: MediaArtworkRequest
+): Promise<
+  TmdbAdapterResult<{
+    readonly show: TmdbSearchResult | undefined
+    readonly searchResults: ReadonlyArray<TmdbSearchResult>
+  }>
+> => {
+  const knownShow = await findKnownShow(adapter, request)
+  if (knownShow) {
+    return { kind: "success", value: { show: knownShow, searchResults: [] } }
+  }
+  const search = await searchTvSelectingByTitle(adapter, {
+    title: request.title,
+    year: request.year,
+  })
+  return search.kind === "success"
+    ? {
+        kind: "success",
+        value: {
+          show: selectBestSearchResult(request.title, search.value),
+          searchResults: search.value,
+        },
+      }
+    : search
+}
+
 const lookupEpisodeArtwork = async (
   adapter: TmdbAdapter,
   request: MediaArtworkRequest
@@ -698,15 +743,11 @@ const lookupEpisodeArtwork = async (
   if (episodeNumber === undefined) {
     return emptyOutcome
   }
-  const search = await searchTvSelectingByTitle(adapter, {
-    title: request.title,
-    year: request.year,
-  })
-  if (search.kind !== "success") {
+  const found = await findEpisodeShow(adapter, request)
+  if (found.kind !== "success") {
     return failedOutcome
   }
-  const searchResults = search.value ?? []
-  const show = selectBestSearchResult(request.title, searchResults)
+  const { show, searchResults } = found.value
   if (!show) {
     return lookupEpisodeArtworkWithoutSelectedShow({
       adapter,
@@ -1109,17 +1150,14 @@ export const lookupArtwork = (
   if (request.collectionMembers !== undefined) {
     return lookupCollectionArtwork(adapter, request)
   }
-  if (request.providerId !== undefined) {
-    return lookupArtworkById(adapter, request)
-  }
   if (
-    request.seasonNumber !== undefined &&
-    request.episodeNumber !== undefined
+    request.episodeNumber !== undefined &&
+    (request.mediaKind === "tv" || request.seasonNumber !== undefined)
   ) {
     return lookupEpisodeArtwork(adapter, request)
   }
-  if (request.mediaKind === "tv" && request.episodeNumber !== undefined) {
-    return lookupEpisodeArtwork(adapter, request)
+  if (request.providerId !== undefined) {
+    return lookupArtworkById(adapter, request)
   }
   if (request.seasonNumber !== undefined) {
     return lookupSeasonArtwork(adapter, request)

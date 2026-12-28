@@ -157,6 +157,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
           },
           {
             area: "Library",
+            text: "Episode images are saved with each show, so they are ready when you open a folder.",
+          },
+          {
+            area: "Library",
             text: "Long lists draw only what is near the screen, so a folder with 1,000 files opens quickly.",
           },
           {

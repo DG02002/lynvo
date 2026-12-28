@@ -17,6 +17,15 @@ import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-co
 import { extractedLinkSchema } from "./extracted-link"
 import type { GalleryIdentity } from "./folder-media-identity"
 
+const savedEpisodeSchema = struct({
+  title: optional(text),
+  stillPath: optional(text),
+})
+
+export type SavedEpisodes = Readonly<
+  Record<string, typeof savedEpisodeSchema.Type>
+>
+
 const savedArtworkSchema = struct({
   title: optional(text),
   year: optional(numeric),
@@ -27,6 +36,7 @@ const savedArtworkSchema = struct({
   backdropPath: optional(text),
   genres: optional(list(text)),
   contentRating: optional(text),
+  episodes: optional(record(savedEpisodeSchema)),
   artworkSource: choices(["tmdb", "tvmaze", "none"]),
 })
 

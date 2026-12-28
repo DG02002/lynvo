@@ -3,22 +3,22 @@ import type { SavedArtwork } from "~shared/api-contracts"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
   getGalleryItemLabel,
-  getMediaArtworkRequest,
-  preloadMediaArtwork,
+  getKnownMediaArtwork,
+  toListedShow,
 } from "~/features/links/media-artwork"
-import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
+import type { GalleryGroup } from "~/features/links/media-artwork"
 import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import { prefersLessData } from "~/lib/prefers-less-data"
 
-import { getFolderPreloadHandlers } from "./folder-preload"
-import { getItemArtworkSource } from "./gallery-item-artwork"
 import {
-  GALLERY_GROUP_ARTWORK_SIZES,
-  MEDIA_LIST_EPISODE_STILL_SIZES,
-} from "./save-list-layout-constants"
-
-const PRELOADED_ROW_COUNT = 8
+  getFolderPreloadHandlers,
+  preloadArtworkImage,
+  preloadEpisodeStill,
+  PRELOADED_ROW_COUNT,
+} from "./folder-preload"
+import { getItemArtworkSource } from "./gallery-item-artwork"
+import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
 
 interface GroupPreloadOptions {
   readonly actions: LinkItemActions
@@ -31,26 +31,25 @@ export const getGroupSavedArtwork = ({
 }: GalleryGroup): SavedArtwork | undefined =>
   items.find((item) => item.artwork?.posterPath)?.artwork
 
-const preloadRowArtwork = async (
-  label: string,
-  show: ListedShow
-): Promise<void> => {
-  const source = getItemArtworkSource(label)
-  if (!source) {
+const preloadGroupRows = (group: GalleryGroup): void => {
+  const { artworkRequest } = group
+  if (artworkRequest?.mediaKind !== "tv") {
     return
   }
-  const isEpisode = source.kind === "episode"
-  const artwork = await preloadMediaArtwork(
-    isEpisode
-      ? getMediaArtworkRequest(label, undefined, { show })
-      : source.request
+  const artwork = getKnownMediaArtwork(
+    artworkRequest,
+    getGroupSavedArtwork(group)
   )
-  const path = isEpisode ? artwork?.stillPath : artwork?.posterPath
-  if (path) {
-    preloadTmdbImage(path, {
-      sizes: MEDIA_LIST_EPISODE_STILL_SIZES,
-      imageType: isEpisode ? "still" : "poster",
-    })
+  for (const member of group.items.slice(0, PRELOADED_ROW_COUNT)) {
+    const label = getGalleryItemLabel(member)
+    const source = getItemArtworkSource(label)
+    if (source?.kind === "season") {
+      void preloadArtworkImage(source.request, "poster")
+    } else if (source) {
+      preloadEpisodeStill(label, {
+        show: toListedShow(artworkRequest, artwork, member.artwork),
+      })
+    }
   }
 }
 
@@ -60,8 +59,8 @@ export const getGroupPreloadHandlers = (
 ) => {
   const [item] = group.items
   const folderHandlers =
-    group.items.length === 1
-      ? getFolderPreloadHandlers(item, actions)
+    item && group.items.length === 1
+      ? getFolderPreloadHandlers(item, actions, true)
       : undefined
   const preload = () => {
     folderHandlers?.onFocus()
@@ -74,14 +73,7 @@ export const getGroupPreloadHandlers = (
         imageType,
       })
     }
-    if (group.artworkRequest?.mediaKind === "tv") {
-      for (const member of group.items.slice(0, PRELOADED_ROW_COUNT)) {
-        void preloadRowArtwork(
-          getGalleryItemLabel(member),
-          group.artworkRequest
-        )
-      }
-    }
+    preloadGroupRows(group)
   }
   return { onPointerEnter: preload, onFocus: preload }
 }

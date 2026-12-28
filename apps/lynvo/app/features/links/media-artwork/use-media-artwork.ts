@@ -3,7 +3,6 @@ import type {
   MediaArtworkResult,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
-import type { SavedArtwork } from "~shared/api-contracts"
 
 import {
   getMediaArtworkKey,
@@ -13,7 +12,8 @@ import {
   subscribeToMediaArtwork,
 } from "./media-artwork-client"
 import type { MediaArtworkSnapshot } from "./media-artwork-client"
-import { isArtworkCertain } from "./media-artwork-identity"
+import { isArtworkCertain, pickSavedArtwork } from "./media-artwork-identity"
+import type { EpisodeArtwork } from "./media-artwork-identity"
 
 export interface MediaArtworkLookup {
   readonly artwork: MediaArtworkResult | undefined
@@ -23,41 +23,21 @@ export interface MediaArtworkLookup {
 }
 const getServerMediaArtworkSnapshot = (): undefined => undefined
 
-const pickSavedArtwork = (
+export const getKnownMediaArtwork = (
   request: MediaArtworkRequest | undefined,
-  saved: SavedArtwork | undefined
+  saved?: EpisodeArtwork
 ): MediaArtworkResult | undefined => {
-  if (
-    !request ||
-    !saved?.posterPath ||
-    request.collectionMembers !== undefined ||
-    (request.providerId !== undefined &&
-      request.providerId !== saved.providerId)
-  ) {
-    return undefined
-  }
-  const {
-    title,
-    year,
-    providerId,
-    posterPath,
-    stillPath,
-    genres,
-    contentRating,
-  } = saved
-  return {
-    ...(title &&
-      providerId !== undefined && { identity: { title, year, providerId } }),
-    posterPath,
-    genres,
-    contentRating,
-    ...(request.episodeNumber !== undefined && { stillPath }),
-  }
+  const snapshot =
+    request && getMediaArtworkSnapshotForKey(getMediaArtworkKey(request))
+  return (
+    (snapshot === MEDIA_ARTWORK_LOOKUP_FAILED ? undefined : snapshot) ??
+    pickSavedArtwork(request, saved)
+  )
 }
 
 export const useMediaArtworkLookup = (
   request: MediaArtworkRequest | undefined,
-  saved?: SavedArtwork
+  saved?: EpisodeArtwork
 ): MediaArtworkLookup => {
   const requestKey = useMemo(
     () => (request ? getMediaArtworkKey(request) : undefined),
@@ -95,17 +75,22 @@ export const useMediaArtworkLookup = (
 
   const isFailed = snapshot === MEDIA_ARTWORK_LOOKUP_FAILED
   const artwork = (isFailed ? undefined : snapshot) ?? savedArtwork
+  const isWaitingForStill = artwork?.canTryTvMaze === true
   return {
     artwork,
-    imagePath: artwork?.stillPath ?? artwork?.posterPath,
+    imagePath: isWaitingForStill
+      ? undefined
+      : (artwork?.stillPath ?? artwork?.posterPath),
     imageType: artwork?.stillPath ? "still" : "poster",
-    isPending: request !== undefined && !artwork && snapshot === undefined,
+    isPending:
+      isWaitingForStill ||
+      (request !== undefined && !artwork && snapshot === undefined),
   }
 }
 
 export const useCanChangeArtwork = (
   request: MediaArtworkRequest | undefined,
-  saved?: SavedArtwork
+  saved?: EpisodeArtwork
 ): boolean => {
   const { artwork, isPending } = useMediaArtworkLookup(request, saved)
   return !isPending && !isArtworkCertain(request, artwork)

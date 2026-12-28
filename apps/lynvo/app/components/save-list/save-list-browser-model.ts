@@ -5,6 +5,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { getTvDisplayTitle } from "~shared/folder-media-identity"
 
+import { getItemTitle } from "~/features/links/episode-listing"
 import { isDirectMediaItem } from "~/features/links/link-metadata-accessors"
 import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
@@ -68,9 +69,6 @@ export const getRowSourceName = (
   return view.sourceName || view.pluginName || item.url
 }
 
-export const getItemTitle = (item: LinkListItem | LinkViewItem) =>
-  toLinkViewModel(item).title || new URL(item.url).hostname
-
 export const getItemShowTitle = (item: LinkListItem): string => {
   const identity = item.card?.identity
   return identity?.mediaKind === "tv"
@@ -109,4 +107,23 @@ export const resolveFolderPath = (
     links = folder.children ?? []
   }
   return resolvedPath
+}
+
+export const getSingleFolderDescendPath = (
+  links: Array<ExtractedLink>
+): Array<FolderLevel> => {
+  const descendedPath: Array<FolderLevel> = []
+  let currentLinks = links
+  while (currentLinks.length === 1) {
+    const [onlyLink] = currentLinks
+    if (onlyLink === undefined) {
+      break
+    }
+    if (!getMediaNodeInteractionState(onlyLink).canExpand) {
+      break
+    }
+    descendedPath.push({ id: getMediaNodeKey(onlyLink), label: onlyLink.label })
+    currentLinks = onlyLink.children ?? []
+  }
+  return descendedPath
 }

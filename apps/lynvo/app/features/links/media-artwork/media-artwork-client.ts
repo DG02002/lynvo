@@ -219,13 +219,17 @@ export const preloadMediaArtwork = (
   }
   const key = getMediaArtworkKey(request)
   const known = getMediaArtworkForKey(key)
-  if (known !== undefined) {
+  if (known !== undefined && !known?.canTryTvMaze) {
     return Promise.resolve(known)
   }
   return new Promise((resolve) => {
     const unsubscribe = subscribeToMediaArtwork(key, () => {
+      const artwork = getMediaArtworkForKey(key)
+      if (artwork?.canTryTvMaze) {
+        return
+      }
       unsubscribe()
-      resolve(getMediaArtworkForKey(key))
+      resolve(artwork)
     })
     requestMediaArtwork(key, request)
   })
@@ -253,20 +257,42 @@ export const fetchMediaArtwork = async (
   }
 }
 
+const keepWithoutTvMaze = (key: string): boolean => {
+  const known = getMediaArtworkForKey(key)
+  if (!known?.canTryTvMaze) {
+    return false
+  }
+  mediaArtworkResults.set(key, { ...known, canTryTvMaze: undefined })
+  return true
+}
+
+const storeMediaArtwork = (
+  key: string,
+  request: MediaArtworkRequest,
+  result: MediaArtworkResult | null
+): void => {
+  mediaArtworkResults.set(key, result)
+  if (result?.canTryTvMaze) {
+    pendingMediaArtworkRequests.set(key, { ...request, includeTvMaze: true })
+    scheduleMediaArtworkFlush()
+    return
+  }
+  writeCachedMediaArtwork(key, result)
+}
+
 const loadMediaArtworkBatch = async (
   entries: ReadonlyArray<[string, MediaArtworkRequest]>
 ): Promise<void> => {
   const { results } = await fetchMediaArtwork(
     entries.map(([, request]) => request)
   ).catch(() => ({ results: undefined }))
-  entries.forEach(([key], index) => {
+  entries.forEach(([key, request], index) => {
     const result = results?.[index] ?? null
     loadingMediaArtworkKeys.delete(key)
-    if (!results || result?.failed) {
+    if (results && !result?.failed) {
+      storeMediaArtwork(key, request, result)
+    } else if (!keepWithoutTvMaze(key)) {
       mediaArtworkResults.set(key, MEDIA_ARTWORK_LOOKUP_FAILED)
-    } else {
-      mediaArtworkResults.set(key, result)
-      writeCachedMediaArtwork(key, result)
     }
     notifyMediaArtworkListeners(key)
   })

@@ -121,6 +121,58 @@ it("saves through the managed server and fills in links and artwork", async () =
   expect((await account.usage()).map(({ used }) => used)).toEqual([1, 1])
 })
 
+it("keeps the episode images of a saved show with its link", async () => {
+  const account = await openAccount()
+  const url = "https://media.example/night-harbor"
+  const readEpisodes = async () => (await account.read(url)).artwork?.episodes
+  const episode = (season: number, number: number) => ({
+    label: `Night.Harbor.S0${season}E0${number}.1080p.mkv`,
+    url: `https://cdn.example/${season}-${number}.mkv`,
+    type: "file",
+    mediaNodeKind: "playable",
+  })
+  const response = await account.send("/api/data/links/create-or-update", {
+    ...saveBody(url),
+    title: "Night Harbor",
+    meta: JSON.stringify({
+      schemaVersion: 3,
+      source: {},
+      extraction: {
+        extractedLinks: [
+          {
+            label: "Season 1",
+            id: "season-1",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [episode(1, 1), episode(1, 2)],
+          },
+          {
+            label: "Season 2",
+            id: "season-2",
+            type: "folder",
+            mediaNodeKind: "group",
+            children: [episode(2, 1)],
+          },
+        ],
+      },
+      playback: { openedUrls: [] },
+    }),
+  })
+  const { id } = await response.json<{ id: string }>()
+  const saved = {
+    "1:1": { title: "Tide 1", stillPath: "/still-1.jpg" },
+    "1:2": { title: "Tide 2", stillPath: "/still-2.jpg" },
+    "2:1": { title: "Tide 1", stillPath: "/still-1.jpg" },
+  }
+  await vi.waitFor(async () => expect(await readEpisodes()).toEqual(saved))
+
+  await runInDurableObject(account.stub, (_, { storage }) => {
+    storage.sql.exec("UPDATE links SET artwork_json = NULL")
+  })
+  await account.send(`/api/data/links/files?ids=${id}`)
+  await vi.waitFor(async () => expect(await readEpisodes()).toEqual(saved))
+})
+
 it("opens direct links without using the allowance, even when it is spent", async () => {
   const account = await openAccount()
   await account.send("/api/data/usage")

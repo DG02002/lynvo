@@ -6,6 +6,9 @@ import { parseSearchValues, stringifySearchValues } from "~/lib/search-params"
 
 import { routeTree } from "./routeTree.gen"
 
+const canFadePage = (): boolean =>
+  document.visibilityState === "visible" && !document.activeViewTransition
+
 const isInstantNavigation = (
   from: ParsedLocation,
   to: ParsedLocation
@@ -29,9 +32,9 @@ export const createAppRouter = ({
     defaultPreloadDelay: 0,
     defaultViewTransition: hasViewTransitions && {
       types: ({ fromLocation, toLocation }) =>
-        fromLocation && isInstantNavigation(fromLocation, toLocation)
-          ? false
-          : [],
+        canFadePage() &&
+        !(fromLocation && isInstantNavigation(fromLocation, toLocation)) &&
+        [],
     },
     parseSearch: parseSearchValues,
     stringifySearch: stringifySearchValues,

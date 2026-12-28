@@ -7,6 +7,7 @@ import {
   getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
+  getSavedEpisodeArtwork,
   getSingleMovieIdentity,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
@@ -152,9 +153,10 @@ const FinderArtworkImage = ({
 }
 export const useFinderArtwork = (
   artworkRequest: MediaArtworkRequest | undefined,
-  preferredImageType: "poster" | "still"
+  preferredImageType: "poster" | "still",
+  saved?: ReturnType<typeof getSavedEpisodeArtwork>
 ): FinderArtworkLookupState => {
-  const { artwork, isPending } = useMediaArtworkLookup(artworkRequest)
+  const { artwork, isPending } = useMediaArtworkLookup(artworkRequest, saved)
   const imagePath =
     preferredImageType === "poster" ? artwork?.posterPath : artwork?.stillPath
 
@@ -177,18 +179,21 @@ export const useFinderEpisodeStill = (
   parentFolderName?: string,
   { isEnabled = true, show }: FinderEpisodeStillOptions = {}
 ): FinderEpisodeStillLookupState => {
-  const showTitle = show?.title
-  const showYear = show?.year
+  const { title, year, providerId, knownShowId } = show ?? {}
   const artworkRequest = useMemo(
     () =>
       isEnabled
         ? getMediaArtworkRequest(label, parentFolderName, {
-            show: { title: showTitle, year: showYear },
+            show: { title, year, providerId, knownShowId },
           })
         : undefined,
-    [isEnabled, label, parentFolderName, showTitle, showYear]
+    [isEnabled, knownShowId, label, parentFolderName, providerId, title, year]
   )
-  const artwork = useFinderArtwork(artworkRequest, "still")
+  const artwork = useFinderArtwork(
+    artworkRequest,
+    "still",
+    getSavedEpisodeArtwork(show, artworkRequest)
+  )
 
   return {
     imagePath: artwork.imagePath,
@@ -200,13 +205,14 @@ export const useFinderEpisodeStill = (
       artwork.isResolved &&
       artwork.episodeTitle !== undefined &&
       artwork.imagePath === undefined,
-    episodeDisplayTitle: artwork.isLookupPending
-      ? label
-      : getMediaEpisodeDisplayTitle(
-          label,
-          artwork.episodeTitle,
-          parentFolderName
-        ),
+    episodeDisplayTitle:
+      artwork.isLookupPending && artwork.episodeTitle === undefined
+        ? label
+        : getMediaEpisodeDisplayTitle(
+            label,
+            artwork.episodeTitle,
+            parentFolderName
+          ),
   }
 }
 

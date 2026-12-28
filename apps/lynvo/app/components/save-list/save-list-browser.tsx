@@ -189,7 +189,7 @@ export const SaveListBrowser = ({
                     <button
                       type="button"
                       data-nav-key={item.url}
-                      {...getFolderPreloadHandlers(item, actions)}
+                      {...getFolderPreloadHandlers(item, actions, false)}
                       disabled={isExtractionIncomplete}
                       aria-label={getSaveListItemAriaLabel({
                         itemTitle: getItemShowTitle(item),

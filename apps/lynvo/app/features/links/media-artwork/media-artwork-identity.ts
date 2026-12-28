@@ -4,6 +4,7 @@ import type {
   MediaArtworkResult,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { normalizeMediaTitle } from "@lynvo/lynvo-plugin-server/media-title"
+import type { SavedArtwork } from "~shared/api-contracts"
 import { getTvDisplayTitle } from "~shared/folder-media-identity"
 import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
@@ -20,6 +21,13 @@ import type { ShowLabel } from "./media-artwork-types"
 export interface ListedShow {
   readonly title?: string
   readonly year?: number
+  readonly providerId?: number
+  readonly knownShowId?: number
+  readonly savedArtwork?: SavedArtwork
+}
+
+export interface EpisodeArtwork extends SavedArtwork {
+  readonly episodeTitle?: string
 }
 
 interface MediaArtworkRequestOptions {
@@ -64,24 +72,16 @@ export const getMediaArtworkRequest = (
     (candidate.kind === "episode" || candidate.kind === "episode-range") &&
     candidate.episodeNumber !== undefined
   ) {
-    const title = options.show?.title ?? candidate.title
-    const year = options.show?.year ?? candidate.year
-    if (candidate.seasonNumber === undefined) {
-      return {
-        mediaKind: "tv",
-        title,
-        year,
-        episodeNumber: candidate.episodeNumber,
-        episodeTitle: candidate.episodeTitle,
-      }
-    }
+    const { show } = options
     return {
       mediaKind: "tv",
-      title,
-      year,
+      title: show?.title ?? candidate.title,
+      year: show?.year ?? candidate.year,
       seasonNumber: candidate.seasonNumber,
       episodeNumber: candidate.episodeNumber,
       episodeTitle: candidate.episodeTitle,
+      providerId: show?.providerId,
+      knownShowId: show?.knownShowId,
     }
   }
 
@@ -172,6 +172,79 @@ export const isArtworkCertain = (
     (isYearPlausible(request, found.year) &&
       normalizeMediaTitle(found.title) === normalizeMediaTitle(request.title))
   )
+}
+
+export const pickSavedArtwork = (
+  request: MediaArtworkRequest | undefined,
+  saved: EpisodeArtwork | undefined
+): MediaArtworkResult | undefined => {
+  if (
+    !request ||
+    !saved?.posterPath ||
+    request.collectionMembers !== undefined ||
+    (request.providerId !== undefined &&
+      request.providerId !== saved.providerId)
+  ) {
+    return undefined
+  }
+  const {
+    title,
+    year,
+    providerId,
+    posterPath,
+    stillPath,
+    episodeTitle,
+    genres,
+    contentRating,
+  } = saved
+  return {
+    ...(title &&
+      providerId !== undefined && { identity: { title, year, providerId } }),
+    posterPath,
+    genres,
+    contentRating,
+    ...(request.episodeNumber !== undefined && { stillPath, episodeTitle }),
+  }
+}
+
+export const toListedShow = (
+  request: MediaArtworkRequest | undefined,
+  artwork: MediaArtworkResult | undefined,
+  saved?: SavedArtwork
+): ListedShow | undefined => {
+  if (request?.mediaKind !== "tv") {
+    return undefined
+  }
+  const { title, year, providerId } = request
+  const knownShowId = isArtworkCertain(request, artwork)
+    ? artwork?.identity?.providerId
+    : undefined
+  const showId = providerId ?? knownShowId
+  return {
+    title,
+    year,
+    providerId,
+    knownShowId,
+    savedArtwork:
+      showId !== undefined && saved?.providerId === showId ? saved : undefined,
+  }
+}
+
+export const getEpisodeKey = ({
+  seasonNumber,
+  episodeNumber,
+}: MediaArtworkRequest): string =>
+  `${seasonNumber ?? ""}:${episodeNumber ?? ""}`
+
+export const getSavedEpisodeArtwork = (
+  show: ListedShow | undefined,
+  request: MediaArtworkRequest | undefined
+): EpisodeArtwork | undefined => {
+  const saved = show?.savedArtwork
+  const episode = request && saved?.episodes?.[getEpisodeKey(request)]
+  return saved && episode?.stillPath
+    ? { ...saved, stillPath: episode.stillPath, episodeTitle: episode.title }
+    : undefined
 }
 
 export const getShowArtworkRequest = ({

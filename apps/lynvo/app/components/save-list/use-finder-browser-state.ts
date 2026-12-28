@@ -33,6 +33,7 @@ import {
 } from "./folder-path-url"
 import {
   getLinksAtFolderPath,
+  getSingleFolderDescendPath,
   resolveFolderPath,
 } from "./save-list-browser-model"
 import type { FolderLevel } from "./save-list-browser-model"
@@ -62,24 +63,6 @@ const isFolderPathResolutionPending = (
   itemRootLinks.length === 0 &&
   (item.extractionStatus?.state === "queued" ||
     item.extractionStatus?.state === "running")
-const getSingleFolderDescendPath = (
-  links: Array<ExtractedLink>
-): Array<FolderLevel> => {
-  const descendedPath: Array<FolderLevel> = []
-  let currentLinks = links
-  while (currentLinks.length === 1) {
-    const [onlyLink] = currentLinks
-    if (onlyLink === undefined) {
-      break
-    }
-    if (!getMediaNodeInteractionState(onlyLink).canExpand) {
-      break
-    }
-    descendedPath.push({ id: getMediaNodeKey(onlyLink), label: onlyLink.label })
-    currentLinks = onlyLink.children ?? []
-  }
-  return descendedPath
-}
 const isAutoDescendedWrapperLevel = (
   path: ReadonlyArray<FolderLevel>,
   autoDescendPath: ReadonlyArray<FolderLevel>

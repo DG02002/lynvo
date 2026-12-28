@@ -11,6 +11,7 @@ import {
   getMediaArtworkRequest,
   getArtworkTitle,
   getMediaDisplayTitle,
+  toListedShow,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
@@ -218,7 +219,7 @@ const GalleryGroupItemRow = ({
         />
       }
       onActivate={handleActivate}
-      preloadHandlers={getFolderPreloadHandlers(item, actions)}
+      preloadHandlers={getFolderPreloadHandlers(item, actions, true)}
       isOpened={directLink?.opened === true}
       shouldStackIconOnMobile={shouldShowRowArtwork}
     />
@@ -237,6 +238,18 @@ const getEntryName = ({
   artworkSource?.kind === "episode" && artworkRequest
     ? `${artworkRequest.seasonNumber ?? ""}:${artworkRequest.episodeNumber ?? ""}`
     : itemLabel
+
+const useGroupShow = (group: GalleryGroup) => {
+  const { artwork } = useMediaArtworkLookup(
+    group.artworkRequest,
+    getGroupSavedArtwork(group)
+  )
+  return {
+    groupTitle: getArtworkTitle(group.displayTitle, artwork, group.show),
+    getListedShow: (item: LinkListItem) =>
+      toListedShow(group.artworkRequest, artwork, item.artwork),
+  }
+}
 
 interface GalleryGroupBrowserProps {
   readonly group: GalleryGroup
@@ -301,11 +314,7 @@ export const GalleryGroupBrowser = ({
         : undefined,
     [canShowEpisodeNames, currentTimeMs, sortedItemEntries]
   )
-  const { artwork } = useMediaArtworkLookup(
-    group.artworkRequest,
-    getGroupSavedArtwork(group)
-  )
-  const groupTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
+  const { groupTitle, getListedShow } = useGroupShow(group)
   const browserRef = useRef<HTMLElement>(null)
   const viewKey = `group\n${group.key}`
   useSpatialNavigation({
@@ -413,7 +422,7 @@ export const GalleryGroupBrowser = ({
                         group.artworkRequest?.mediaKind === "tv" &&
                         artworkSource?.kind === "episode"
                           ? {
-                              show: group.artworkRequest,
+                              show: getListedShow(item),
                               titleDisplay: groupTitleDisplay,
                               stackOnMobile: true,
                             }
@@ -435,7 +444,7 @@ export const GalleryGroupBrowser = ({
                     isNameRepeated={repeatedNames.has(getEntryName(entry))}
                     displayTitle={displayTitle}
                     titleDisplay={groupTitleDisplay}
-                    show={group.artworkRequest}
+                    show={getListedShow(item)}
                     shouldShowRowArtwork={
                       group.artworkRequest?.mediaKind === "tv" &&
                       artworkSource !== undefined

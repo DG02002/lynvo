@@ -732,14 +732,22 @@ export const createTmdbAdapter = (read: ArtworkReader): TmdbAdapter => {
     ) {
       return alternativeEpisodeDetails(request)
     }
-    const canonical = await details(
-      `/tv/${providerId}/season/${seasonNumber}/episode/${episodeNumber}`,
-      "episode",
-      providerId
+    const season = await getTvSeasonPayload(
+      `/tv/${providerId}/season/${seasonNumber}`
     )
-    return canonical.kind === "failure" && canonical.failureKind === "permanent"
-      ? alternativeEpisodeDetails(request)
-      : canonical
+    if (season.kind === "failure" && season.failureKind !== "permanent") {
+      return season
+    }
+    const episode =
+      season.kind === "success"
+        ? season.value.episodes?.find(
+            ({ episode_number }) => episode_number === episodeNumber
+          )
+        : undefined
+    const metadata = episode && toMediaMetadata(episode, "episode", providerId)
+    return metadata
+      ? { kind: "success", value: metadata }
+      : alternativeEpisodeDetails(request)
   }
 
   const getTvdbEpisodeOrder = async (

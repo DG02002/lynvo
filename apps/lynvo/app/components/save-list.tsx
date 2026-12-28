@@ -2,7 +2,6 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 import { useEffect, useMemo } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
-import { getItemTitle } from "~/components/save-list/save-list-browser-model"
 import {
   SaveListFolderFailedState,
   SaveListImmersiveLoadingState,
@@ -20,6 +19,7 @@ import {
   useSaveListFullscreen,
 } from "~/components/save-list/use-save-list-fullscreen"
 import { LinkInputSection } from "~/components/send-link/link-input-section"
+import { getItemTitle } from "~/features/links/episode-listing"
 import {
   highlightLink,
   useLinkActions,

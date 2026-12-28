@@ -47,9 +47,16 @@ const tmdbShowSchema = struct({
   ),
 })
 
-const tmdbEpisodeSchema = struct({
-  name: optional(nullable(text)),
-  air_date: optional(nullable(text)),
+const tmdbSeasonSchema = struct({
+  episodes: optional(
+    list(
+      struct({
+        name: optional(nullable(text)),
+        episode_number: optional(numeric),
+        air_date: optional(nullable(text)),
+      })
+    )
+  ),
 })
 
 type TvMazeEpisode = typeof episodeSchema.Type
@@ -186,21 +193,27 @@ export const findTvMazeStill = async (
     readonly episodeNumber: number
   }
 ): Promise<string | undefined> => {
-  const [show, episode] = await Promise.all([
+  const [show, season] = await Promise.all([
     read(`/tmdb/tv/${wanted.showId}`, tmdbShowSchema),
     read(
-      `/tmdb/tv/${wanted.showId}/season/${wanted.seasonNumber}/episode/${wanted.episodeNumber}`,
-      tmdbEpisodeSchema
+      `/tmdb/tv/${wanted.showId}/season/${wanted.seasonNumber}`,
+      tmdbSeasonSchema
     ),
   ])
-  if (show.kind !== "success" || episode.kind !== "success") {
+  if (show.kind !== "success" || season.kind !== "success") {
+    return undefined
+  }
+  const episode = season.value.episodes?.find(
+    ({ episode_number }) => episode_number === wanted.episodeNumber
+  )
+  if (!episode) {
     return undefined
   }
   const identity: EpisodeIdentity = {
     seasonNumber: wanted.seasonNumber,
     episodeNumber: wanted.episodeNumber,
-    title: episode.value.name ?? undefined,
-    airDate: episode.value.air_date ?? undefined,
+    title: episode.name ?? undefined,
+    airDate: episode.air_date ?? undefined,
   }
   const primary = await findPrimaryShow(read, {
     tvdb: show.value.external_ids?.tvdb_id,

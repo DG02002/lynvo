@@ -39,12 +39,16 @@ const addMissingStill = async (
   const showId = result.identity?.providerId
   const episodeNumber = result.episodeNumber ?? request.episodeNumber
   if (
-    result.identity?.mediaKind !== "tv" ||
+    request.mediaKind === "movie" ||
     !showId ||
     episodeNumber === undefined ||
+    result.episodeTitle === undefined ||
     result.stillPath
   ) {
     return result
+  }
+  if (!request.includeTvMaze) {
+    return { ...result, canTryTvMaze: true }
   }
   const stillPath = await findTvMazeStill(read, {
     showId,

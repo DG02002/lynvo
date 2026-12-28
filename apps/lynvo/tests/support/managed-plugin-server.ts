@@ -2,6 +2,7 @@ import type {
   ExtractRequest,
   MediaNode,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { WorkerEntrypoint } from "cloudflare:workers"
 
 const plugin = {
@@ -38,15 +39,29 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
     }
   }
 
-  findArtwork(requests: ReadonlyArray<{ title: string; year?: number }>) {
-    return requests.map(({ title, year }) =>
-      title === "Heat" && year === 1995
+  findArtwork(requests: ReadonlyArray<MediaArtworkRequest>) {
+    return requests.map(({ title, year, episodeNumber, knownShowId }) => {
+      if (title === "Heat" && year === 1995) {
+        return {
+          posterPath: "/heat.jpg",
+          identity: { providerId: 949, title, year, mediaKind: "movie" },
+        }
+      }
+      if (title !== "Night Harbor") {
+        return { failed: true }
+      }
+      const show = {
+        posterPath: "/harbor.jpg",
+        identity: { providerId: 7, title },
+      }
+      return episodeNumber && knownShowId === 7
         ? {
-            posterPath: "/heat.jpg",
-            identity: { providerId: 949, title, year, mediaKind: "movie" },
+            ...show,
+            episodeTitle: `Tide ${episodeNumber}`,
+            stillPath: `/still-${episodeNumber}.jpg`,
           }
-        : { failed: true }
-    )
+        : show
+    })
   }
 
   discover() {
