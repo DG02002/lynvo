@@ -9,7 +9,8 @@ export const Route = createFileRoute("/_auth/auth/sign-in-with-another-device")(
     beforeLoad: requireGuest,
     head: () =>
       pageHead({
-        title: "Sign in on this device | Lynvo",
+        title: "Sign in on this device",
+        site: "Lynvo",
         description: "Scan a QR code to sign in to Lynvo from another device.",
       }),
     component: SignInWithAnotherDevicePage,

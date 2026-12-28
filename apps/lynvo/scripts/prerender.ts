@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 
 import type { Manifest, ManifestChunk } from "vite"
 
-import type { PrerenderEntry } from "../app/entry.prerender.tsx"
+import type { PrerenderEntry, RenderedPage } from "../app/entry.prerender.tsx"
 
 const APP_DIRECTORY = path.resolve(import.meta.dirname, "..")
 const OUTPUT_DIRECTORY = path.join(
@@ -126,6 +126,25 @@ const readTemplate = async () => {
   return { template: html.replace("/init.js", initScript), initScript }
 }
 
+const describeForSearch = (
+  app: PrerenderEntry,
+  { path: pagePath, title, description }: RenderedPage
+): string => {
+  const markdown = app.markdownAlternates[pagePath]
+  const structuredData = app.createStructuredData({
+    path: pagePath,
+    title,
+    description,
+  })
+  const markdownTag = markdown
+    ? `\n    <link rel="alternate" type="text/markdown" href="${markdown}" />`
+    : ""
+  const structuredDataTag = structuredData
+    ? `\n    <script type="application/ld+json">${structuredData}</script>`
+    : ""
+  return `${markdownTag}${structuredDataTag}`
+}
+
 const main = async (): Promise<void> => {
   const [app, manifest, routeFiles, { template, initScript }] =
     await Promise.all([
@@ -170,9 +189,9 @@ const main = async (): Promise<void> => {
   const renderDocument = async (
     pagePath: string,
     kind: "page" | "shell"
-  ): Promise<{ html: string; assets: PageAssets; isFound: boolean }> => {
-    const { markup, routeIds, modules, isFound } =
-      await app.renderPage(pagePath)
+  ): Promise<{ html: string; assets: PageAssets; page: RenderedPage }> => {
+    const page = await app.renderPage(pagePath)
+    const { markup, routeIds, modules } = page
     if (/<script\b/i.test(markup)) {
       throw new Error(`${pagePath} rendered an inline script.`)
     }
@@ -199,22 +218,35 @@ const main = async (): Promise<void> => {
       .map((href) => `<link rel="stylesheet" crossorigin href="${href}" />\n  `)
       .join("")
     const html = template
-      .replace("<!--page-head-->", () => head)
+      .replace(
+        "<!--page-head-->",
+        () => `${head}${kind === "page" ? describeForSearch(app, page) : ""}`
+      )
       .replace("<!--page-preload-->", () => preload)
       .replace("<!--page-body-->", () => body)
       .replace("</head>", () => `${pageStyles}</head>`)
       .replace('<div id="root"', `<div id="root" data-prerendered="${kind}"`)
-    return { html, assets, isFound }
+    return { html, assets, page }
   }
 
-  await Promise.all(
+  const shareCards = await Promise.all(
     app.publicPaths.map(async (pagePath) => {
-      const { html, isFound } = await renderDocument(pagePath, "page")
-      if (!isFound) {
+      const { html, page } = await renderDocument(pagePath, "page")
+      if (!page.isFound) {
         throw new Error(`${pagePath} did not render.`)
       }
       await writeOutput(toOutputFile(pagePath), html)
+      return {
+        path: pagePath,
+        title: page.title,
+        description: page.description,
+        visual: app.describeShareVisual(pagePath),
+      }
     })
+  )
+  await writeFile(
+    path.join(APP_DIRECTORY, ".cache/prerender/share-cards.json"),
+    JSON.stringify(shareCards)
   )
   const notFound = await renderDocument(app.notFoundPath, "page")
   await writeOutput("404.html", notFound.html)

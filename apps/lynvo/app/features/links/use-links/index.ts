@@ -40,7 +40,7 @@ export { useLinkFiles } from "./use-link-files"
 export {
   libraryStore,
   loadLinkFiles,
-  preloadLinkFiles,
+  preloadFolderItem,
   refreshLibrary,
   restoreLibrary,
   startLibrary,

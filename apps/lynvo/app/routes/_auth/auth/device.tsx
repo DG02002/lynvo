@@ -18,6 +18,6 @@ export const Route = createFileRoute("/_auth/auth/device")({
       })
     }
   },
-  head: () => pageHead({ title: "Approve sign-in | Lynvo" }),
+  head: () => pageHead({ title: "Approve sign-in", site: "Lynvo" }),
   component: DeviceApproval,
 })

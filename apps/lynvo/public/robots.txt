@@ -1,8 +1,4 @@
 User-agent: *
-Allow: /
 Disallow: /api/
-Disallow: /auth/
-Disallow: /save
-Disallow: /settings
 
 Sitemap: https://lynvo.dg02002.workers.dev/sitemap.xml

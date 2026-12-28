@@ -1,9 +1,6 @@
 import { Link } from "~/components/app-link"
 import { buttonVariants } from "~/components/ui/button"
-import {
-  allChangelogGroups,
-  getChangelogPostPath,
-} from "~/features/site/content/changelog-releases"
+import { allChangelogPosts } from "~/features/site/content/changelog-releases"
 import {
   FREE_PLAN,
   formatPlanCount,
@@ -24,7 +21,7 @@ const CHANGELOG_ROW_CLASS =
   "home-changelog-row overflow-x-auto pl-6 scroll-pl-6 lg:pl-8 lg:scroll-pl-8 xl:pl-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 
 export const HomeChangelogSection = () => {
-  const latestPosts = allChangelogGroups.slice(0, HOME_CHANGELOG_POST_COUNT)
+  const latestPosts = allChangelogPosts.slice(0, HOME_CHANGELOG_POST_COUNT)
 
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
@@ -47,7 +44,7 @@ export const HomeChangelogSection = () => {
           <ol className="relative flex w-max min-w-full gap-8 pr-6 lg:pr-8 xl:pr-10 before:absolute before:inset-x-0 before:top-1 before:h-px before:bg-border before:content-['']">
             {latestPosts.map((post, postIndex) => (
               <li
-                key={getChangelogPostPath(post)}
+                key={post.path}
                 className="relative w-[72vw] shrink-0 snap-start pt-7 md:w-[28vw] md:max-w-96"
               >
                 <span
@@ -58,7 +55,7 @@ export const HomeChangelogSection = () => {
                   )}
                 />
                 <Link
-                  to={getChangelogPostPath(post)}
+                  to={post.path}
                   className="group flex flex-col gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <time
@@ -71,7 +68,7 @@ export const HomeChangelogSection = () => {
                     {post.title}
                   </span>
                   <span className="line-clamp-1 text-sm text-muted-foreground">
-                    {post.description[0]}
+                    {post.description}
                   </span>
                 </Link>
               </li>

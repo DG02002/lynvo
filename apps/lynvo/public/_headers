@@ -35,9 +35,11 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /docs/markdown/*
+  Link: <https://lynvo.dg02002.workers.dev/docs/:splat>; rel="canonical"
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /developer/markdown/*
+  Link: <https://lynvo.dg02002.workers.dev/developer/:splat>; rel="canonical"
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

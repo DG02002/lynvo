@@ -17,6 +17,9 @@
     (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
   root.classList.toggle("dark", dark)
   root.style.colorScheme = dark ? "dark" : "light"
+  document.querySelector('meta[name="theme-color"]').content = dark
+    ? "#000000"
+    : "#ffffff"
   if (pathname === "/") {
     const hero = "/images/homepage/home-hero-app"
     const variant = dark ? "-dark" : ""

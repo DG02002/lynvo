@@ -42,15 +42,16 @@ export const docsRouteHead = (
 ) => {
   if (page) {
     return pageHead({
-      title: `${page.title} | Lynvo`,
+      title: page.title,
+      site: getDocumentationSection(section).homeTitle,
       description: page.description,
       path: getDocumentationPageUrl(section, page.slug),
       type: "article",
     })
   }
-  const { label, homeDescription, root } = getDocumentationSection(section)
+  const { homeTitle, homeDescription, root } = getDocumentationSection(section)
   return pageHead({
-    title: `${label} | Lynvo`,
+    title: homeTitle,
     description: homeDescription,
     path: root,
   })

@@ -25,6 +25,6 @@ const LogoutPage = () => {
 }
 
 export const Route = createFileRoute("/_auth/auth/logout")({
-  head: () => pageHead({ title: "Sign out | Lynvo" }),
+  head: () => pageHead({ title: "Sign out", site: "Lynvo" }),
   component: LogoutPage,
 })

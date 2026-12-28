@@ -29,6 +29,9 @@ export const applyTheme = (): void => {
   const root = document.documentElement
   root.classList.toggle("dark", theme === "dark")
   root.style.colorScheme = theme
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", theme === "dark" ? "#000000" : "#ffffff")
 }
 
 export const setThemePreference = (preference: ThemePreference): void => {

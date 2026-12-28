@@ -1,3 +1,6 @@
+import sharp from "sharp"
+
+import { PRODUCTION_ORIGIN } from "../../app/lib/page-head.ts"
 import { expect, test } from "./fixtures.ts"
 
 const SHELLS = [
@@ -51,7 +54,7 @@ for (const path of PUBLIC_PAGES) {
     expect(response?.status()).toBe(200)
     await expect(page.locator("h1").first()).toBeVisible()
     const image = page.locator('meta[property="og:image"]')
-    await expect(image).toHaveAttribute("content", /lynvo-1200x630\.png$/)
+    await expect(image).toHaveAttribute("content", /\/images\/og\/.+\.jpg$/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
     await expect(page.locator('meta[name="description"]')).toHaveCount(1)
     expect(problems).toEqual([])
@@ -159,25 +162,118 @@ test("docs pages switch without an animation", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-animated", "true")
 })
 
-test("docs, share image, manifest and old addresses are served", async ({
-  request,
-}) => {
-  const [markdown, image, manifest, moved, sitemap] = await Promise.all([
+test("docs, manifest and old addresses are served", async ({ request }) => {
+  const [markdown, manifest, moved] = await Promise.all([
     request.get("/docs/markdown/start-guide"),
-    request.get("/images/og/lynvo-1200x630.png"),
     request.get("/site.webmanifest"),
     request.get("/docs/plugin-server/extract", { maxRedirects: 0 }),
-    request.get("/sitemap.xml"),
   ])
   expect(markdown.headers()["content-type"]).toBe(
     "text/markdown; charset=utf-8"
   )
-  expect(image.headers()["content-type"]).toBe("image/png")
-  expect(await manifest.json()).toMatchObject({
+  expect(markdown.headers()["link"]).toBe(
+    `<${PRODUCTION_ORIGIN}/docs/start-guide>; rel="canonical"`
+  )
+  const app = await manifest.json()
+  expect(app).toMatchObject({
     start_url: "/save",
     share_target: { action: "/api/share", method: "POST" },
   })
   expect(moved.status()).toBe(301)
   expect(moved.headers()["location"]).toBe("/developer/extract")
-  expect(await sitemap.text()).toContain("/developer/extract")
+})
+
+interface AppIcon {
+  readonly src: string
+  readonly sizes: string
+}
+
+interface AppManifest {
+  readonly icons: ReadonlyArray<AppIcon>
+  readonly shortcuts: ReadonlyArray<{ readonly icons: ReadonlyArray<AppIcon> }>
+}
+
+test("every app icon has the size it promises", async ({ request }) => {
+  const manifest: AppManifest = await (
+    await request.get("/site.webmanifest")
+  ).json()
+  const icons = [
+    ...manifest.icons,
+    ...manifest.shortcuts.flatMap((shortcut) => shortcut.icons),
+    { src: "/icons/brand/logo-180x180.png", sizes: "180x180" },
+  ]
+  for (const { src, sizes } of icons) {
+    const { width, height } = await sharp(
+      await (await request.get(src)).body()
+    ).metadata()
+    expect(`${src} ${width}x${height}`).toBe(`${src} ${sizes}`)
+  }
+  const appleIcon = await request.get("/icons/brand/logo-180x180.png")
+  expect((await sharp(await appleIcon.body()).stats()).isOpaque).toBe(true)
+})
+
+const readTag = (html: string, name: string): string =>
+  new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`).exec(
+    html
+  )?.[1] ?? ""
+
+test("every public page describes itself to search and link previews", async ({
+  request,
+}) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text()
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    ([, url = ""]) => url
+  )
+  expect(urls.length).toBeGreaterThan(40)
+  const pages = await Promise.all(
+    urls.map(async (url) => {
+      const path = url.replace(PRODUCTION_ORIGIN, "") || "/"
+      const html = await (await request.get(path)).text()
+      const imageUrl = readTag(html, "og:image")
+      const image = await request.get(imageUrl.replace(PRODUCTION_ORIGIN, ""))
+      const { width, height, format } = await sharp(
+        await image.body()
+      ).metadata()
+      const structured = /<script type="application\/ld\+json">(.*?)<\/script>/
+        .exec(html)
+        ?.at(1)
+      return {
+        url,
+        title: /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "",
+        description: readTag(html, "description"),
+        canonical: /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1],
+        shared: readTag(html, "og:url"),
+        headings: html.match(/<h1\b/g)?.length,
+        imageUrl,
+        picture: `${format} ${width}x${height}`,
+        structured: structured ? JSON.parse(structured) : undefined,
+      }
+    })
+  )
+  for (const page of pages) {
+    expect(page).toMatchObject({
+      canonical: page.url,
+      shared: page.url,
+      headings: 1,
+      picture: "jpeg 1200x630",
+    })
+    expect(page.description.length, page.url).toBeGreaterThanOrEqual(50)
+    expect(page.description.length, page.url).toBeLessThanOrEqual(200)
+    if (/\/(?:docs|developer|changelog)\/./.test(page.url)) {
+      expect(page.structured["@graph"]).toHaveLength(2)
+    }
+  }
+  for (const key of ["title", "description", "imageUrl"] as const) {
+    expect(new Set(pages.map((page) => page[key])).size, key).toBe(pages.length)
+  }
+})
+
+test("an old changelog link opens the post it was shared for", async ({
+  page,
+}) => {
+  await page.goto("/changelog/2026-12-28?type=plugin-server")
+  await expect(page).toHaveURL(/\/changelog\/2026-12-28-plugin-server$/)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Clear reasons for failed links"
+  )
 })

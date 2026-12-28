@@ -6,7 +6,8 @@ import { pageHead } from "~/lib/page-head"
 export const Route = createFileRoute("/_app/settings")({
   head: () =>
     pageHead({
-      title: "Settings | Lynvo",
+      title: "Settings",
+      site: "Lynvo",
       description: "Manage your Lynvo account, sources, and playback settings.",
     }),
   component: SettingsLayout,

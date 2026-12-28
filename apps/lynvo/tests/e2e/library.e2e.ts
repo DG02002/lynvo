@@ -141,11 +141,17 @@ test("pointing at a show folder loads its episode images before it opens", async
   await page.route("https://image.tmdb.org/**", (route) =>
     route.fulfill({ contentType: "image/svg+xml", body: PIXEL })
   )
+  const pointed = Promise.withResolvers<undefined>()
+  await page.route("**/api/data/links/files?*", async (route) => {
+    await pointed.promise
+    await route.continue()
+  })
   await page.goto("/save")
   const card = page.getByRole("button", { name: /View Night Harbor/ })
   await expect(page.locator('img[src*="/poster.jpg"]').first()).toBeVisible()
   expect(asked.some(({ episodeNumber }) => episodeNumber)).toBe(false)
   await card.hover({ position: { x: 20, y: 20 } })
+  pointed.resolve(undefined)
   await expect.poll(() => asked.length).toBe(4)
   expect(
     asked

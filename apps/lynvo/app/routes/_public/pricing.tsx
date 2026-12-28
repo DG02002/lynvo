@@ -6,9 +6,10 @@ import { pageHead } from "~/lib/page-head"
 export const Route = createFileRoute("/_public/pricing")({
   head: () =>
     pageHead({
-      title: "Pricing | Lynvo",
+      title: "Pricing",
+      site: "Lynvo",
       description:
-        "See the current Lynvo plan, included features, storage, saved-link, and Plugin Server limits.",
+        "Lynvo is free. See what the Free plan includes: storage, how long saved links are kept, and Plugin Server limits.",
       path: "/pricing",
     }),
   component: PricingPage,

@@ -12,6 +12,8 @@ const rawContentModules = import.meta.glob<string>("./**/*.mdx", {
   import: "default",
   query: "?docs-raw",
 })
+const SCREENSHOT_NAME = /<DocsScreenshot\s+name="([^"]+)"/g
+
 const getDocumentationPageKey = (
   section: DocumentationSectionKey,
   slug: string
@@ -29,6 +31,23 @@ const getRawContent = (path: string) => {
 
   return content.success
 }
+
+export const findDocumentationScreenshot = (
+  section: DocumentationSectionKey,
+  slug: string
+): string | undefined =>
+  getRawContent(getDocumentationContentPath(section, slug))
+    .matchAll(SCREENSHOT_NAME)
+    .next().value?.[1]
+
+export const hasDocumentationCode = (
+  section: DocumentationSectionKey,
+  slug: string,
+  minimumLines: number
+): boolean =>
+  getRawContent(getDocumentationContentPath(section, slug))
+    .matchAll(/^```\w[^\n]*\n([\s\S]*?)^```$/gm)
+    .some(([, code = ""]) => code.trim().split("\n").length >= minimumLines)
 
 interface DocumentationPageSource {
   sourcePath: string
@@ -61,9 +80,7 @@ const getDocumentationPageSource = (
     headingIds.add(heading.id)
   }
 
-  for (const [, name] of content.matchAll(
-    /<DocsScreenshot\s+name="([^"]+)"/g
-  )) {
+  for (const [, name] of content.matchAll(SCREENSHOT_NAME)) {
     if (!getDocumentationImageExtension(name)) {
       throw new Error(
         `Documentation screenshot asset is missing: ${name} in ${sourcePath}`

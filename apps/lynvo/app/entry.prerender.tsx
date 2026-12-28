@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router"
 import { prerender } from "react-dom/static"
 
-import { allChangelogGroups } from "./features/site/content/changelog-releases"
+import { allChangelogPosts } from "./features/site/content/changelog-releases"
 import { docsCatalog } from "./features/site/docs/docs-catalog"
 import { getDocumentationContentPath } from "./features/site/docs/docs-sections"
 import {
@@ -9,6 +9,8 @@ import {
   listDocumentationPages,
 } from "./features/site/docs/docs-source"
 import { PRODUCTION_ORIGIN } from "./lib/page-head"
+import { describeShareVisual } from "./prerender/share-cards"
+import { createStructuredData } from "./prerender/structured-data"
 import { createAppRouter } from "./router"
 
 const MARKETING_PATHS = [
@@ -43,18 +45,29 @@ const documentationPages = listDocumentationPages()
 const publicPaths: ReadonlyArray<string> = [
   ...new Set([
     ...MARKETING_PATHS,
-    ...allChangelogGroups.map((group) => `/changelog/${group.slug}`),
+    ...allChangelogPosts.map((post) => post.path),
     ...documentationPages.map((page) => page.url),
   ]),
 ]
 
 const markdownFiles = listDocumentationMarkdown()
 
+const lastChanges: Readonly<Record<string, string | undefined>> = {
+  "/changelog": allChangelogPosts[0]?.dateTime,
+  ...Object.fromEntries(
+    allChangelogPosts.map((post) => [post.path, post.dateTime])
+  ),
+}
+
+const toSitemapEntry = (path: string): string => {
+  const lastChange = lastChanges[path]
+  const modified = lastChange ? `<lastmod>${lastChange}</lastmod>` : ""
+  return `  <url><loc>${PRODUCTION_ORIGIN}${path}</loc>${modified}</url>`
+}
+
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${publicPaths
-  .map((path) => `  <url><loc>${PRODUCTION_ORIGIN}${path}</loc></url>`)
-  .join("\n")}
+${publicPaths.map(toSitemapEntry).join("\n")}
 </urlset>
 `
 
@@ -87,6 +100,9 @@ const findDocumentModules = (path: string): ReadonlyArray<string> => {
 }
 
 export interface RenderedPage {
+  readonly path: string
+  readonly title: string
+  readonly description: string
   readonly markup: string
   readonly routeIds: ReadonlyArray<string>
   readonly modules: ReadonlyArray<string>
@@ -104,7 +120,15 @@ const renderPage = async (path: string): Promise<RenderedPage> => {
       throw error
     },
   })
+  const tags = router.state.matches.flatMap((match) => match.meta ?? [])
+  const readTag = (property: string): string =>
+    tags.findLast(
+      (tag) => tag && "property" in tag && tag.property === property
+    )?.content ?? ""
   return {
+    path,
+    title: readTag("og:title"),
+    description: readTag("og:description"),
     markup: await new Response(prelude).text(),
     routeIds: router.state.matches.map((match) => match.routeId),
     modules: findDocumentModules(path),
@@ -114,7 +138,14 @@ const renderPage = async (path: string): Promise<RenderedPage> => {
   }
 }
 
+const markdownAlternates: Readonly<Record<string, string>> = Object.fromEntries(
+  documentationPages.map(({ url, markdownUrl }) => [url, markdownUrl])
+)
+
 export const entry = {
+  createStructuredData,
+  describeShareVisual,
+  markdownAlternates,
   llmsText,
   markdownFiles,
   notFoundPath: NOT_FOUND_PATH,

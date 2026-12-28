@@ -104,12 +104,12 @@ export const getFolderPreloadHandlers = (
   { preloadFolder }: LinkItemActions,
   hasPosters: boolean
 ) => {
-  const preload = () => {
-    if (item.isMissingFiles) {
-      preloadFolder?.(item)
-    } else if (hasPosters) {
-      preloadLandingArtwork(item)
+  const preloadItem = async () => {
+    const readyItem = item.isMissingFiles ? await preloadFolder?.(item) : item
+    if (readyItem && hasPosters) {
+      preloadLandingArtwork(readyItem)
     }
   }
+  const preload = () => void preloadItem()
   return { onPointerEnter: preload, onFocus: preload }
 }

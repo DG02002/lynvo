@@ -6,7 +6,8 @@ import { pageHead } from "~/lib/page-head"
 export const Route = createFileRoute("/_public/policies/privacy-policy")({
   head: () =>
     pageHead({
-      title: "Privacy policy | Lynvo",
+      title: "Privacy policy",
+      site: "Lynvo",
       description:
         "How Lynvo collects, uses, shares, and deletes account data, saved links, sessions, and Plugin information.",
       path: "/policies/privacy-policy",

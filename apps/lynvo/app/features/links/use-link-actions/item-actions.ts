@@ -1,5 +1,5 @@
 import type { LinkItemActions } from "~/features/links/link-item-actions"
-import { preloadLinkFiles } from "~/features/links/use-links"
+import { preloadFolderItem } from "~/features/links/use-links"
 
 import { playLink } from "./playback-actions"
 import { runCommand } from "./run-command"
@@ -31,7 +31,8 @@ export const linkItemActions: LinkItemActions = {
     runCommand((run) => run.expandMirror(itemUrl, lazyItemUrl, options)),
   prefetchMirror: (itemUrl, lazyItemUrl) =>
     void runCommand((run) => run.prefetchMirror(itemUrl, lazyItemUrl)),
-  preloadFolder: ({ id }) => id && preloadLinkFiles([id]),
+  preloadFolder: async ({ id }) =>
+    id ? await preloadFolderItem(id) : undefined,
   setArtwork: (itemUrl, { providerId, title, year, mediaKind }) =>
     void runCommand((run) =>
       run.library.change(itemUrl, {

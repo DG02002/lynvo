@@ -276,12 +276,39 @@ pnpm --filter @lynvo/app images:avif
 The script encodes each picture at several widths. For every copy it picks the
 lowest quality at which the worst 1% of the picture still matches the original,
 so text and posters stay sharp and flat screens stay small. Only changed
-pictures are encoded again. CI runs the same command with `--check`.
+pictures are encoded again. A new docs screenshot needs its visible part listed in `scripts/share-card.ts`;
+the command stops and names the picture when it is missing.
+
+CI runs the same command with `--check`.
 
 Never save a source smaller than the screen that shows it. A picture that is
 stretched looks blurry at any quality.
 
-`pnpm --filter @lynvo/app images:og` creates the picture used in link previews.
+### Link previews
+
+Every public page has its own preview picture in `public/images/og/`. It is
+drawn from the built page: the home hero, a changelog post's hero, a docs
+page's title beside its own screenshot or code, or the title alone when the
+page has nothing worth showing. After changing one of those,
+build and draw the changed pictures again:
+
+```sh
+pnpm --filter @lynvo/app build
+```
+
+```sh
+pnpm --filter @lynvo/app images:share
+```
+
+CI runs the same command with `--check`, because a shared link would otherwise
+show an old title.
+
+### Icons
+
+`public/favicon.svg` is the only source. After changing it, run
+`pnpm --filter @lynvo/app images:icons` to draw the favicon and app icons. The
+iPhone icon must stay opaque: iOS fills transparent parts with black, which
+hides the mark.
 
 ## Update fonts
 

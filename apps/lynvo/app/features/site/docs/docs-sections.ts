@@ -27,7 +27,7 @@ export const documentationSections: ReadonlyArray<DocumentationSection> = [
     root: "/developer",
     label: "Developers",
     shortLabel: "Developer",
-    homeTitle: "Developer Docs",
+    homeTitle: "Lynvo Developer Docs",
     homeDescription:
       "Build and connect a Lynvo-compatible Custom Plugin Server for the Sources you support.",
   },

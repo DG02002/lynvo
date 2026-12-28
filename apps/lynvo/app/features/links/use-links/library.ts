@@ -3,6 +3,7 @@ import { LINK_FILES_REQUEST_LIMIT } from "~shared/api-contracts"
 import type { LinkFiles, SavedLinkApiRecord } from "~shared/api-contracts"
 import type { ServerMessage } from "~shared/realtime-messages"
 
+import type { LinkViewItem } from "~/features/links/types"
 import {
   LIBRARY_HINT_KEY,
   removeStorageItem,
@@ -179,8 +180,17 @@ export const loadLinkFiles = async (
   await Promise.all(wanted.map((id) => pendingFiles.get(id)))
 }
 
-export const preloadLinkFiles = (ids: ReadonlyArray<string>): void =>
+const preloadLinkFiles = (ids: ReadonlyArray<string>): void =>
   void loadLinkFiles(ids).catch(() => undefined)
+
+export const preloadFolderItem = async (
+  folderId: string
+): Promise<LinkViewItem | undefined> => {
+  await loadLinkFiles([folderId]).catch(() => undefined)
+  return libraryStore
+    .getState()
+    .items.find(({ id, isMissingFiles }) => id === folderId && !isMissingFiles)
+}
 
 const preloadNewestFolders = (): void => {
   if (!prefersLessData()) {

@@ -111,6 +111,8 @@ jobs:
           plugin_server_version="$(jq -r .version apps/lynvo-plugin-server/package.json)+${COMMIT_HASH::12}"
           SERVICE_VERSION="$plugin_server_version" pnpm --filter @lynvo/lynvo-plugin-server build
           SERVICE_VERSION="$app_version" pnpm --filter @lynvo/app build
+      - name: Verify link previews match the pages
+        run: pnpm --filter @lynvo/app images:share --check
       - name: Audit the build
         run: pnpm audit:build
       - name: Check that the build can be deployed

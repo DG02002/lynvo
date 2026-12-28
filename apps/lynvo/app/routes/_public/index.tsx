@@ -6,9 +6,9 @@ import { pageHead } from "~/lib/page-head"
 export const Route = createFileRoute("/_public/")({
   head: () =>
     pageHead({
-      title: "Lynvo | Save links. Open them in Android players.",
+      title: "Lynvo: save video links and play them on Android TV",
       description:
-        "Use Lynvo in any browser to save links to your Library and open them in Just (Video) Player, VLC for Android, mpv, or MX Player on Android TV, Android phones, and Android tablets.",
+        "Save video links in any browser, then open them in VLC, Just Player, mpv, or MX Player on Android TV, phones, and tablets. Free to use.",
       path: "/",
     }),
   component: HomePage,

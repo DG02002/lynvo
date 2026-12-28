@@ -6,9 +6,10 @@ import { pageHead } from "~/lib/page-head"
 export const Route = createFileRoute("/_public/help-center")({
   head: () =>
     pageHead({
-      title: "Help center | Lynvo",
+      title: "Help center",
+      site: "Lynvo",
       description:
-        "Contact Lynvo privately on Telegram or report bugs and request features through GitHub Issues.",
+        "Get help with Lynvo: message support privately on Telegram, or report bugs and request features on GitHub.",
       path: "/help-center",
     }),
   component: HelpCenterPage,

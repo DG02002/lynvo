@@ -28,6 +28,6 @@ export interface LinkItemActions {
     options?: { bypassCache?: boolean; throwOnError?: boolean }
   ) => Promise<Array<ExtractedLink> | null>
   prefetchMirror?: (itemUrl: string, lazyItemUrl: string) => void
-  preloadFolder?: (item: LinkViewItem) => void
+  preloadFolder?: (item: LinkViewItem) => Promise<LinkViewItem | undefined>
   setArtwork?: (itemUrl: string, identity: MediaArtworkIdentity) => void
 }

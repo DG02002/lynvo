@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_auth/auth/log-in")({
   head: () =>
     pageHead({
       title: authCopy.signin.metaTitle,
+      site: "Lynvo",
       description: authCopy.signin.metaDescription,
     }),
   component: LogInPage,

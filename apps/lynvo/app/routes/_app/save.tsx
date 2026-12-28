@@ -37,7 +37,8 @@ export const Route = createFileRoute("/_app/save")({
   },
   head: () =>
     pageHead({
-      title: "Save | Lynvo",
+      title: "Save",
+      site: "Lynvo",
       description: "Save links to open them in your preferred Android player.",
     }),
   component: SaveList,

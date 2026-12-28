@@ -38,15 +38,13 @@ import type {
   ChangelogUpdateItem,
 } from "../content/changelog-entries"
 import {
-  allChangelogGroups,
+  allChangelogPosts,
   changelogTypes,
-  getChangelogDateGroup,
-  getChangelogPostPath,
-  getChangelogType,
-  getChangelogTypeGroups,
+  findChangelogPost,
+  getChangelogTypePosts,
   mergeChangelogUpdateGroups,
 } from "../content/changelog-releases"
-import type { ChangelogDateGroup } from "../content/changelog-releases"
+import type { ChangelogPost } from "../content/changelog-releases"
 import { DocsZoomableFigure } from "../docs/screenshot-zoom"
 
 const isChangelogRichParagraph = (
@@ -151,12 +149,12 @@ const ChangelogImageView = ({
 }
 
 const ChangelogHero = ({
-  group: { chart, image },
+  post: { chart, image },
   spaced = false,
   linkTo,
   prioritizeFirstImage = false,
 }: {
-  group: ChangelogDateGroup
+  post: ChangelogPost
   spaced?: boolean
   linkTo?: string
   prioritizeFirstImage?: boolean
@@ -221,14 +219,14 @@ const ChangelogCopy = ({
   )
 }
 
-const ChangelogDateGroupBody = ({
-  group,
+const ChangelogPostBody = ({
+  post,
   entryHeadingLevel = "h2",
   summaryBeforeImage = false,
   prioritizeFirstImage = false,
   heroLinkTo,
 }: {
-  group: ChangelogDateGroup
+  post: ChangelogPost
   entryHeadingLevel?: "h2" | "h3"
   summaryBeforeImage?: boolean
   prioritizeFirstImage?: boolean
@@ -240,21 +238,21 @@ const ChangelogDateGroupBody = ({
   return (
     <>
       {summaryBeforeImage ? (
-        <ChangelogCopy description={group.description} />
+        <ChangelogCopy description={[post.description]} />
       ) : null}
 
       <ChangelogHero
-        group={group}
+        post={post}
         spaced={summaryBeforeImage}
         linkTo={heroLinkTo}
         prioritizeFirstImage={prioritizeFirstImage}
       />
 
       {summaryBeforeImage ? null : (
-        <ChangelogCopy description={group.description} />
+        <ChangelogCopy description={[post.description]} />
       )}
 
-      {group.entries.map((entry) => (
+      {post.entries.map((entry) => (
         <section
           key={entry.slug}
           id={entry.slug}
@@ -262,7 +260,7 @@ const ChangelogDateGroupBody = ({
           className="scroll-mt-24"
         >
           <EntryHeading>{entry.title}</EntryHeading>
-          {entry.slug === group.coverEntrySlug || !entry.image ? null : (
+          {entry.slug === post.coverEntrySlug || !entry.image ? null : (
             <ChangelogImageView image={entry.image} />
           )}
           <ChangelogCopy description={entry.description} />
@@ -283,58 +281,58 @@ const ChangelogDateGroupBody = ({
 }
 
 const ChangelogList = ({
-  dateGroups,
+  posts,
   showSummariesOnly = false,
 }: {
-  dateGroups: ReadonlyArray<ChangelogDateGroup>
+  posts: ReadonlyArray<ChangelogPost>
   showSummariesOnly?: boolean
 }) => {
   const [visibleCount, setVisibleCount] = useState(INITIAL_ENTRY_COUNT)
-  const visibleGroups = dateGroups.slice(0, visibleCount)
-  const hasMoreGroups = visibleCount < dateGroups.length
+  const visiblePosts = posts.slice(0, visibleCount)
+  const hasMorePosts = visibleCount < posts.length
 
   return (
     <div className="changelog-timeline">
-      {visibleGroups.map((group, groupIndex) => (
+      {visiblePosts.map((post, postIndex) => (
         <section
-          key={getChangelogPostPath(group)}
-          aria-label={`Changelog updates from ${group.date}`}
+          key={post.path}
+          aria-label={`Changelog updates from ${post.date}`}
           className="changelog-timeline__group"
         >
           <aside
             className="changelog-timeline__date"
-            data-current={groupIndex === 0}
+            data-current={postIndex === 0}
           >
-            <time dateTime={group.dateTime} className="block text-sm">
-              {group.date}
+            <time dateTime={post.dateTime} className="block text-sm">
+              {post.date}
             </time>
           </aside>
 
           <div className="changelog-timeline__posts">
             <article className="changelog-timeline__post">
               <h2 className="changelog-timeline__title mt-0">
-                <Link to={getChangelogPostPath(group)}>{group.title}</Link>
+                <Link to={post.path}>{post.title}</Link>
               </h2>
               <div className="typeset typeset-docs changelog-timeline__content">
                 {showSummariesOnly ? (
                   <>
                     <ChangelogHero
-                      group={group}
-                      linkTo={getChangelogPostPath(group)}
-                      prioritizeFirstImage={groupIndex === 0}
+                      post={post}
+                      linkTo={post.path}
+                      prioritizeFirstImage={postIndex === 0}
                     />
-                    <ChangelogCopy description={group.description} />
+                    <ChangelogCopy description={[post.description]} />
                   </>
                 ) : (
                   <>
-                    <ChangelogDateGroupBody
-                      group={group}
+                    <ChangelogPostBody
+                      post={post}
                       entryHeadingLevel="h3"
-                      heroLinkTo={getChangelogPostPath(group)}
-                      prioritizeFirstImage={groupIndex === 0}
+                      heroLinkTo={post.path}
+                      prioritizeFirstImage={postIndex === 0}
                     />
                     <ChangelogUpdateGroups
-                      groups={mergeChangelogUpdateGroups(group.entries)}
+                      groups={mergeChangelogUpdateGroups(post.entries)}
                     />
                   </>
                 )}
@@ -344,7 +342,7 @@ const ChangelogList = ({
         </section>
       ))}
 
-      {hasMoreGroups ? (
+      {hasMorePosts ? (
         <Button
           type="button"
           size="lg"
@@ -360,18 +358,18 @@ const ChangelogList = ({
   )
 }
 
-const getChangelogPostUrl = (group: ChangelogDateGroup): string =>
-  new URL(getChangelogPostPath(group), window.location.origin).toString()
+const getChangelogPostUrl = (post: ChangelogPost): string =>
+  new URL(post.path, window.location.origin).toString()
 
 const shareOrCopy = async (
-  group: ChangelogDateGroup,
+  post: ChangelogPost,
   copy: () => Promise<void>
 ): Promise<void> => {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: group.title,
-        url: getChangelogPostUrl(group),
+        title: post.title,
+        url: getChangelogPostUrl(post),
       })
       return
     } catch (error) {
@@ -383,13 +381,9 @@ const shareOrCopy = async (
   await copy()
 }
 
-const ChangelogShareButton = ({
-  group,
-}: {
-  readonly group: ChangelogDateGroup
-}) => {
+const ChangelogShareButton = ({ post }: { readonly post: ChangelogPost }) => {
   const { isCopied, copyLink } = useCopyFeedback(() =>
-    copyText(getChangelogPostUrl(group))
+    copyText(getChangelogPostUrl(post))
   )
   return (
     <Button
@@ -400,7 +394,7 @@ const ChangelogShareButton = ({
       aria-label={
         isCopied ? "Changelog link copied" : "Share this changelog post"
       }
-      onClick={() => void shareOrCopy(group, copyLink)}
+      onClick={() => void shareOrCopy(post, copyLink)}
     >
       <AnimatedStateIcon stateKey={isCopied ? "copied" : "share"}>
         <HugeiconsIcon
@@ -472,32 +466,32 @@ const ChangelogUpdateGroups = ({
   </section>
 )
 
-const ChangelogPost = ({ group }: { group: ChangelogDateGroup }) => (
+const ChangelogPostView = ({ post }: { post: ChangelogPost }) => (
   <div className={cn(PAGE_GUTTER_CLASS, "w-full py-10 md:py-16")}>
     <div className="changelog-post-layout">
       <aside
         className="changelog-post__date text-sm leading-5"
         data-current="true"
       >
-        <time dateTime={group.dateTime}>{group.date}</time>
+        <time dateTime={post.dateTime}>{post.date}</time>
       </aside>
 
       <article className="changelog-post">
         <header className="changelog-post__header flex flex-wrap items-start gap-4">
           <h1 className="changelog-post__title mt-0 min-w-0 flex-1">
-            {group.title}
+            {post.title}
           </h1>
-          <ChangelogShareButton group={group} />
+          <ChangelogShareButton post={post} />
         </header>
 
         <div className="typeset typeset-docs changelog-post__content">
-          <ChangelogDateGroupBody
-            group={group}
+          <ChangelogPostBody
+            post={post}
             prioritizeFirstImage
             summaryBeforeImage
           />
           <ChangelogUpdateGroups
-            groups={mergeChangelogUpdateGroups(group.entries)}
+            groups={mergeChangelogUpdateGroups(post.entries)}
           />
         </div>
       </article>
@@ -527,10 +521,10 @@ export const ChangelogPage = ({
   type: string | undefined
 }) => {
   const navigate = useAppNavigate()
-  const group = getChangelogDateGroup(slug, getChangelogType(requestedType))
 
   if (slug) {
-    return group ? <ChangelogPost group={group} /> : <ChangelogPostNotFound />
+    const post = findChangelogPost(slug)
+    return post ? <ChangelogPostView post={post} /> : <ChangelogPostNotFound />
   }
 
   const selectedTab = getSelectedTab(requestedType)
@@ -588,11 +582,11 @@ export const ChangelogPage = ({
 
         <section aria-label="Changelog updates">
           <TabsContent value="all">
-            <ChangelogList dateGroups={allChangelogGroups} showSummariesOnly />
+            <ChangelogList posts={allChangelogPosts} showSummariesOnly />
           </TabsContent>
           {changelogTypes.map((type) => (
             <TabsContent key={type} value={type}>
-              <ChangelogList dateGroups={getChangelogTypeGroups(type)} />
+              <ChangelogList posts={getChangelogTypePosts(type)} />
             </TabsContent>
           ))}
         </section>

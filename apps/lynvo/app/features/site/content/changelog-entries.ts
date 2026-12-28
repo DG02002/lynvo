@@ -11,7 +11,6 @@ import inAppGuidesImage from "../changelog/images/2026-10-22-in-app-guides.webp"
 import pluginDomainSetupImage from "../changelog/images/2026-10-22-plugin-domain-setup.webp"
 import pluginServerGuideImage from "../changelog/images/2026-10-22-plugin-server-guide.webp"
 import videoQualityImage from "../changelog/images/2026-12-28-video-quality.webp"
-import googleDriveIndexCover from "../changelog/images/framed/2026-08-08-google-drive-index.webp"
 import androidPlayerSelectionCover from "../changelog/images/framed/2026-08-08-player-selection.webp"
 import libraryViewsCover from "../changelog/images/framed/2026-08-31-library-view-setting.webp"
 import customPluginUsageCover from "../changelog/images/framed/2026-08-31-plugin-usage-details.webp"
@@ -158,6 +157,14 @@ export const changelogEntries: Array<ChangelogEntry> = [
           {
             area: "Library",
             text: "Episode images are saved with each show, so they are ready when you open a folder.",
+          },
+          {
+            area: "Docs",
+            text: "Shared links to Lynvo pages show a preview picture made for that page.",
+          },
+          {
+            area: "Changelog",
+            text: "Product and Plugin Server posts have their own addresses.",
           },
           {
             area: "Library",
@@ -980,7 +987,7 @@ export const changelogEntries: Array<ChangelogEntry> = [
       height: 1654,
     },
     coverImage: {
-      src: googleDriveIndexCover,
+      src: googleDriveIndexImage,
       alt: "Bhadoo’s Google Drive Index chooser listing folders and playable links to save.",
       width: 2940,
       height: 1654,
