@@ -233,7 +233,7 @@ export const startLibrary = async (): Promise<void> => {
   subscribeToServerMessages(receive)
   subscribeToTabMessages((message) => {
     if (message.type === "delta") {
-      libraryStore.applyDelta(message.delta)
+      applyDelta(message.delta)
     }
   })
   await restoreLibrary()

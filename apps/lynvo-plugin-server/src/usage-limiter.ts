@@ -19,6 +19,7 @@ export interface UsageReservationResult {
   reserved: boolean
   periodKey: string
   reservationId: string | null
+  inFlight?: boolean
   retryAfterSeconds?: number
 }
 
@@ -113,11 +114,20 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
     const key = operationId && `${periodKey}:${operationId}`
     if (key) {
       const [prior] = this.ctx.storage.sql
-        .exec<{ reservation_id: string }>(
-          "SELECT reservation_id FROM usage_operations WHERE operation_key = ?",
+        .exec<{ reservation_id: string; completed: number }>(
+          "SELECT reservation_id,completed FROM usage_operations WHERE operation_key = ?",
           key
         )
         .toArray()
+      if (prior?.completed === 0) {
+        return {
+          reserved: false,
+          periodKey,
+          reservationId: null,
+          inFlight: true,
+          retryAfterSeconds: 1,
+        }
+      }
       if (prior) {
         return {
           reserved: true,
@@ -204,10 +214,7 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    await this.expireReservations(Date.now())
-  }
-
-  async expireReservations(timestampMs: number): Promise<void> {
+    const timestampMs = Date.now()
     this.ctx.storage.sql.exec(
       "UPDATE usage_reservations SET status = 'expired', expires_at = ? WHERE status = 'pending' AND expires_at <= ?",
       timestampMs + USAGE_RESERVATION_SETTLEMENT_GRACE_MS,

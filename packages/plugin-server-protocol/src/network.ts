@@ -29,7 +29,6 @@ export interface ValidatedRedirectFetchOptions {
   readonly fetch?: typeof globalThis.fetch
   readonly validateUrl: (value: string | URL) => URL
   readonly maxRedirects: number
-  readonly scheduleDeadline?: (expire: () => void, ms: number) => () => void
   readonly timeoutMs: number
   readonly maximumResponseBytes: number
   readonly responseBodyMode?: ValidatedFetchResponseBodyMode
@@ -86,14 +85,7 @@ const createTimeoutError = (): Error => {
   return error
 }
 
-const scheduleTimeout = (expire: () => void, ms: number): (() => void) => {
-  const timer = setTimeout(expire, ms)
-  return () => clearTimeout(timer)
-}
-const createFetchDeadline = ({
-  timeoutMs,
-  scheduleDeadline = scheduleTimeout,
-}: ValidatedRedirectFetchOptions): FetchDeadline => {
+const createFetchDeadline = (timeoutMs: number): FetchDeadline => {
   const controller = new AbortController()
   const timeoutError = createTimeoutError()
   let timedOut = false
@@ -103,7 +95,7 @@ const createFetchDeadline = ({
     rejectTimeout = reject
   })
   void timeoutPromise.catch(() => undefined)
-  const cancelDeadline = scheduleDeadline(() => {
+  const timer = setTimeout(() => {
     timedOut = true
     controller.abort(timeoutError)
     rejectTimeout(timeoutError)
@@ -129,7 +121,7 @@ const createFetchDeadline = ({
       }
     },
     dispose: () => {
-      cancelDeadline()
+      clearTimeout(timer)
       activeReader = undefined
     },
   }
@@ -550,7 +542,7 @@ export const fetchValidatedRedirects = (
     options,
     configuration.validateUrl
   )
-  const deadline = createFetchDeadline(configuration)
+  const deadline = createFetchDeadline(configuration.timeoutMs)
   return fetchValidatedRedirect({
     deadline,
     requestFetch,

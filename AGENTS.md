@@ -129,8 +129,8 @@ which entries applied. Fixing one path is not fixing the feature.
 - Test meaningful logic and observable behavior through the public interface.
 - Backend behavior changes need focused tests for the behavior they change.
 - Wait on the real completion signal — a response, a delivered realtime
-  message, a version change — never on sleeps or polling. A test that needs
-  a timeout to pass is wrong.
+  message, a version change — never on sleeps or polling. Use fake timers only to
+  test time-based behavior.
 - Docs-only changes need a changed-link check and tests for affected in-app
   documentation.
 - Before handoff, use the repository gates in the local development guide.

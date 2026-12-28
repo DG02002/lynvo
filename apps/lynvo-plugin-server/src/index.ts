@@ -1,4 +1,5 @@
 import {
+  OPERATION_ID_HEADER,
   createPluginServerRuntime,
   createProtocolError,
   getExtractTarget,
@@ -28,7 +29,10 @@ import {
   discoverLynvoPlugin,
   extractWithLynvoPlugin,
 } from "./plugin-catalog"
-import { pluginServerRequestLogging } from "./request-logging"
+import {
+  pluginServerRequestLogging,
+  safeCorrelationId,
+} from "./request-logging"
 import type { PluginServerRequestLoggingEnvironment } from "./request-logging"
 import {
   LynvoPluginServerUsageLimiter,
@@ -63,38 +67,25 @@ const extract = async (
     targetHost:
       target.kind === "url" ? URL.parse(target.url)?.hostname : undefined,
   })
-  const controller = new AbortController()
-  const pending = reserveUsage(operationId)
-  const extraction = extractWithLynvoPlugin(request, target, {
-    signal: controller.signal,
-    onFirstPages:
-      shareFirstPages &&
-      ((nodes) => {
-        shareFirstPages(nodes).catch(() => undefined)
-      }),
-  }).then(
-    (result) => ({ result }),
-    (error: unknown) => ({ error })
-  )
-  const reservation = await pending.catch((error: unknown) => {
-    controller.abort()
-    throw error
-  })
+  const reservation = await reserveUsage(operationId)
   if (!reservation.reserved || !reservation.reservationId) {
-    controller.abort()
     throw new ProtocolError(
       "RATE_LIMITED",
-      "The Plugin Server has no remaining capacity for this period.",
+      reservation.inFlight
+        ? "This operation is already in progress."
+        : "The Plugin Server has no remaining capacity for this period.",
       { retryAfterSeconds: reservation.retryAfterSeconds }
     )
   }
   let succeeded = false
   try {
-    const outcome = await extraction
-    if ("error" in outcome) {
-      throw outcome.error
-    }
-    const { result } = outcome
+    const result = await extractWithLynvoPlugin(request, target, {
+      onFirstPages:
+        shareFirstPages &&
+        ((nodes) => {
+          void shareFirstPages(nodes).catch(() => undefined)
+        }),
+    })
     succeeded = true
     enrichEvent({
       nodeCount: result.nodes.length,
@@ -106,14 +97,18 @@ const extract = async (
   }
 }
 
-const runtime = createPluginServerRuntime<Env>({
-  manifest: ({ env }) => manifestFor(env),
+const runtime = createPluginServerRuntime<{
+  bindings: Env
+  operationId?: string
+}>({
+  manifest: ({ env }) => manifestFor(env.bindings),
   auth: {
     validate: ({ request, env }) =>
-      validateBearerCredential(request, env.PLUGIN_SERVER_AUTH_KEY),
+      validateBearerCredential(request, env.bindings.PLUGIN_SERVER_AUTH_KEY),
   },
   usage: readUsage,
-  extract: (options) => extract(options),
+  extract: ({ request, target, env }) =>
+    extract({ request, target }, undefined, env.operationId),
   onExtractResult: ({ result }) => {
     if ("error" in result) {
       enrichEvent({ errorCode: result.error.code })
@@ -126,16 +121,19 @@ const app = new Hono<PluginServerRequestLoggingEnvironment>()
 app.use("*", pluginServerRequestLogging())
 
 app.get("/manifest", (context) =>
-  runtime.handleManifest(context.req.raw, context.env)
+  runtime.handleManifest(context.req.raw, { bindings: context.env })
 )
 app.post("/verify", (context) =>
-  runtime.handleVerify(context.req.raw, context.env)
+  runtime.handleVerify(context.req.raw, { bindings: context.env })
 )
 app.get("/usage", (context) =>
-  runtime.handleUsage(context.req.raw, context.env)
+  runtime.handleUsage(context.req.raw, { bindings: context.env })
 )
 app.post("/extract", (context) =>
-  runtime.handleExtract(context.req.raw, context.env)
+  runtime.handleExtract(context.req.raw, {
+    bindings: context.env,
+    operationId: safeCorrelationId(context.req.header(OPERATION_ID_HEADER)),
+  })
 )
 app.notFound(() =>
   Response.json(createProtocolError("BAD_REQUEST", "Route not found."), {

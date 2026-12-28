@@ -45,7 +45,7 @@ export function SecuritySettings({
     setBusy("revokeAll")
     try {
       await client.settings.revokeAllSessions()
-      void endSession("/")
+      await endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t sign out of all sessions",
@@ -73,7 +73,7 @@ export function SecuritySettings({
         title: "Account deleted",
         description: "Your account has been permanently removed.",
       })
-      void endSession("/")
+      await endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t delete the account",

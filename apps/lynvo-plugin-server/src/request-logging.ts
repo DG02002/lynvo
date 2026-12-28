@@ -9,7 +9,7 @@ export interface PluginServerRequestLoggingEnvironment {
   readonly Bindings: Env
 }
 
-const safeCorrelationId = (value: string | undefined) =>
+export const safeCorrelationId = (value: string | undefined) =>
   value && /^[a-zA-Z0-9._:-]{1,128}$/.test(value) ? value : undefined
 
 export const pluginServerRequestLogging =

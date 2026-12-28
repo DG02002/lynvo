@@ -68,52 +68,48 @@ describe("validated outbound fetch", () => {
   )
 
   it("keeps the timeout active while reading a buffered response body", async () => {
-    let expire!: () => void
-    let pullStarted!: () => void
-    const pullStartedPromise = new Promise<void>((resolve) => {
-      pullStarted = resolve
-    })
-    let releasePull!: () => void
-    const body = new ReadableStream<Uint8Array>(
-      {
-        pull(controller) {
-          pullStarted()
-          return new Promise<void>((resolve) => {
-            releasePull = () => {
-              resolve()
-              controller.error(new Error("test body released"))
-            }
-          })
+    try {
+      vi.useFakeTimers()
+      let pullStarted!: () => void
+      const pullStartedPromise = new Promise<void>((resolve) => {
+        pullStarted = resolve
+      })
+      let releasePull!: () => void
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            pullStarted()
+            return new Promise<void>((resolve) => {
+              releasePull = () => {
+                resolve()
+                controller.error(new Error("test body released"))
+              }
+            })
+          },
         },
-      },
-      { highWaterMark: 0 }
-    )
-    const fetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(new Response(body))
-    const result = fetchValidatedRedirects(
-      "https://media.example/slow",
-      {},
-      {
-        ...fetchConfiguration,
-        fetch,
-        timeoutMs: 5,
-        scheduleDeadline: (callback) => {
-          expire = callback
-          return () => undefined
-        },
-      }
-    )
-    const outcome = expect(result).rejects.toMatchObject({
-      name: "TimeoutError",
-    })
+        { highWaterMark: 0 }
+      )
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValueOnce(new Response(body))
+      const result = fetchValidatedRedirects(
+        "https://media.example/slow",
+        {},
+        { ...fetchConfiguration, fetch, timeoutMs: 5 }
+      )
+      const outcome = expect(result).rejects.toMatchObject({
+        name: "TimeoutError",
+      })
 
-    await pullStartedPromise
-    expire()
-    const requestSignal = fetch.mock.calls[0]?.[1]?.signal
-    expect(requestSignal?.aborted).toBe(true)
-    releasePull()
-    await outcome
+      await pullStartedPromise
+      await vi.advanceTimersByTimeAsync(5)
+      const requestSignal = fetch.mock.calls[0]?.[1]?.signal
+      expect(requestSignal?.aborted).toBe(true)
+      releasePull()
+      await outcome
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("stops reading when the cumulative response exceeds its byte limit", async () => {

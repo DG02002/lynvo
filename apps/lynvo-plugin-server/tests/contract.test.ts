@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { GLOBAL_DAILY_OPERATION_LIMIT } from "../src/constants"
 import {
+  getUsageLimiterStub,
   clearUsageCounters,
   currentUsagePeriodKeys,
   setUsageCounters,
@@ -69,6 +70,32 @@ describe("Lynvo Plugin Server protocol routes", () => {
     expect(validateUsageContract(usage)).toEqual({ ok: true, issues: [] })
   })
 
+  it("rejects a concurrent HTTP retry without releasing the active operation", async () => {
+    const stub = getUsageLimiterStub()
+    const operationId = crypto.randomUUID()
+    const first = await stub.reserve(Date.now(), operationId)
+    if (!first.reservationId) {
+      throw new Error("Missing reservation")
+    }
+    try {
+      const response = await fetchRoute("/extract", {
+        method: "POST",
+        headers: { ...authenticatedHeaders, "x-operation-id": operationId },
+        body: JSON.stringify({
+          pluginId: "bhadoo-google-drive-index",
+          input: {
+            kind: "source",
+            sourceUrl:
+              "https://drive.example/0:/Collections/example.mkv?a=view",
+          },
+        }),
+      })
+      expect(response.status).toBe(429)
+      expect(response.headers.get("retry-after")).toBe("1")
+    } finally {
+      await stub.settle(first.reservationId, false)
+    }
+  })
   it("extracts a direct drive-index media node", async () => {
     const response = await fetchRoute("/extract", {
       method: "POST",
@@ -132,15 +159,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
 
   it("returns retry guidance when extraction capacity is exhausted", async () => {
     const periodKeys = currentUsagePeriodKeys()
-    const outbound = vi.spyOn(globalThis, "fetch").mockImplementation(
-      (_input, init) =>
-        new Promise((_resolve, reject) => {
-          const signal = init?.signal
-          signal?.addEventListener("abort", () => reject(signal.reason), {
-            once: true,
-          })
-        })
-    )
+    const outbound = vi.spyOn(globalThis, "fetch")
     try {
       await setUsageCounters(periodKeys, GLOBAL_DAILY_OPERATION_LIMIT)
       const response = await fetchRoute("/extract", {
@@ -165,7 +184,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
           retryAfterSeconds: expect.any(Number),
         },
       })
-      expect(outbound.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+      expect(outbound).not.toHaveBeenCalled()
     } finally {
       outbound.mockRestore()
       await clearUsageCounters(periodKeys)

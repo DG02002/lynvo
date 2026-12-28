@@ -53,8 +53,7 @@ const readSaved = <Value>(key: string): SavedData<Value> | undefined => {
 
 export const createResource = <Value>(
   load: () => Promise<Value>,
-  name?: string,
-  wait: (ms: number) => Promise<void> = sleep
+  name?: string
 ): Resource<Value> => {
   const storageKey = name && `lynvo-data:${name}`
   const saved = storageKey ? readSaved<Value>(storageKey)?.data : undefined
@@ -103,7 +102,7 @@ export const createResource = <Value>(
     } catch (error) {
       const [delayMs, ...laterDelaysMs] = retryDelaysMs
       if (thisLoad === latestLoad && delayMs !== undefined) {
-        await wait(delayMs)
+        await sleep(delayMs)
       }
       if (thisLoad !== latestLoad) {
         await pending

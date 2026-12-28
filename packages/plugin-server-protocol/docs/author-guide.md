@@ -565,10 +565,18 @@ const runtime = createPluginServerRuntime<Env>({
 
 const app = new Hono<{ Bindings: Env }>()
 
-app.get("/manifest", (c) => runtime.handleManifest(c.req.raw, c.env))
-app.post("/verify", (c) => runtime.handleVerify(c.req.raw, c.env))
-app.get("/usage", (c) => runtime.handleUsage(c.req.raw, c.env))
-app.post("/extract", (c) => runtime.handleExtract(c.req.raw, c.env))
+app.get("/manifest", (context) =>
+  runtime.handleManifest(context.req.raw, context.env)
+)
+app.post("/verify", (context) =>
+  runtime.handleVerify(context.req.raw, context.env)
+)
+app.get("/usage", (context) =>
+  runtime.handleUsage(context.req.raw, context.env)
+)
+app.post("/extract", (context) =>
+  runtime.handleExtract(context.req.raw, context.env)
+)
 
 export default app
 ```

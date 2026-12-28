@@ -320,6 +320,22 @@ it("saves a share only when the phone itself sent it", async () => {
   expect(saved.status).toBe(303)
   expect(saved.headers.get("Location")).toMatch(/^\/save\?saved=.+/)
   expect(await count()).toBe(1)
+  await sendToWorker("/api/auth/session", { method: "DELETE", cookie })
+  const revoked = await share("none", cookie)
+  expect(revoked.status).toBe(303)
+  expect(revoked.headers.get("Location")).toBe(
+    `/auth/log-in#share=${encodeURIComponent(url)}`
+  )
+  expect(revoked.headers.get("Set-Cookie")).toContain("Max-Age=0")
+})
+
+it("clears a session when its hydrated account disappears from D1", async () => {
+  const { userId, cookie } = await signIn()
+  await exports.UserRealtimeRoom.getByName(userId).ensureHydrated(userId)
+  await env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(userId).run()
+  const status = await sendToWorker("/api/auth/session/status", { cookie })
+  expect(await status.json()).toEqual({ status: "unauthenticated" })
+  expect(status.headers.get("Set-Cookie")).toContain("Max-Age=0")
 })
 
 it("limits request size and sign-in attempts", async () => {

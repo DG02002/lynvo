@@ -26,39 +26,38 @@ it("blocks private IPv4 addresses in plain, mapped, NAT64 and octal forms", () =
 
 it("shares one deadline across redirects even if a transport ignores abort", async () => {
   const redirected = Promise.withResolvers<void>()
-  let expire!: () => void
-  const cancel = vi.fn()
-  const signals = new Set<AbortSignal | null | undefined>()
-  const response = fetchValidatedRedirects(
-    "https://public.example/start",
-    {},
-    {
-      validateUrl: (value) => new URL(value),
-      maxRedirects: 4,
-      maximumResponseBytes: 1024,
-      timeoutMs: 100,
-      scheduleDeadline: (callback) => {
-        expire = callback
-        return cancel
-      },
-      fetch: async (_url, init) => {
-        signals.add(init?.signal)
-        if (new Request(_url).url.endsWith("/next")) {
-          redirected.resolve()
-          return await Promise.withResolvers<Response>().promise
-        }
-        return Response.redirect("https://public.example/next", 302)
-      },
-    }
-  )
-  const rejection = expect(response).rejects.toMatchObject({
-    name: "TimeoutError",
-  })
-  await redirected.promise
-  expire()
-  await rejection
-  expect(signals.size).toBe(1)
-  expect(cancel).toHaveBeenCalledOnce()
+  vi.useFakeTimers()
+  try {
+    const signals = new Set<AbortSignal | null | undefined>()
+    const response = fetchValidatedRedirects(
+      "https://public.example/start",
+      {},
+      {
+        validateUrl: (value) => new URL(value),
+        maxRedirects: 4,
+        maximumResponseBytes: 1024,
+        timeoutMs: 100,
+        fetch: async (_url, init) => {
+          signals.add(init?.signal)
+          if (new Request(_url).url.endsWith("/next")) {
+            redirected.resolve()
+            return await Promise.withResolvers<Response>().promise
+          }
+          return Response.redirect("https://public.example/next", 302)
+        },
+      }
+    )
+    const rejection = expect(response).rejects.toMatchObject({
+      name: "TimeoutError",
+    })
+    await redirected.promise
+    await vi.advanceTimersByTimeAsync(100)
+    await rejection
+    expect(signals.size).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it("strips sensitive request headers on cross-origin redirects by default", async () => {

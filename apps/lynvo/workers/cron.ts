@@ -7,6 +7,8 @@ import { MANIFEST_REFRESH_MS, MANIFEST_RETRY_MS } from "./plugin-servers"
 import { finishErasure } from "./sessions"
 import type { AccountRooms } from "./sessions"
 
+type CronRooms = Pick<AccountRooms, "getByName">
+
 const HOURLY_CRON = "9 * * * *"
 const MIGRATIONS_PER_RUN = 25
 const REFRESHES_PER_RUN = 50
@@ -25,7 +27,7 @@ const countFailures = (results: ReadonlyArray<PromiseSettledResult<unknown>>) =>
 
 const refreshServers = async (
   database: D1Database,
-  rooms: AccountRooms,
+  rooms: CronRooms,
   now: number
 ) => {
   const { results } = await database
@@ -63,22 +65,20 @@ const refreshServers = async (
   return { refreshed: results.length, refreshFailures: countFailures(settled) }
 }
 
-const moveAccounts = async (database: D1Database, rooms: AccountRooms) => {
+const moveAccounts = async (database: D1Database, rooms: CronRooms) => {
   const { results } = await database
     .prepare("SELECT id FROM users WHERE do_migrated_at IS NULL LIMIT ?1")
     .bind(MIGRATIONS_PER_RUN)
     .all<{ id: string }>()
   const settled = await Promise.allSettled(
-    results.map(({ id }) =>
-      rooms.getByName(id, { locationHint: "apac" }).ensureHydrated(id)
-    )
+    results.map(({ id }) => rooms.getByName(id).ensureHydrated(id))
   )
   return { moved: results.length, moveFailures: countFailures(settled) }
 }
 
 const retryErasures = async (
   database: D1Database,
-  rooms: AccountRooms,
+  rooms: CronRooms,
   now: number
 ) => {
   const { results } = await database
@@ -106,9 +106,13 @@ const pruneAuthData = async (database: D1Database, now: number) => {
 
 const runHourly = async (
   database: D1Database,
-  rooms: AccountRooms,
+  namespace: AccountRooms,
   now: number
 ): Promise<void> => {
+  const rooms: CronRooms = {
+    getByName: (userId) =>
+      namespace.getByName(userId, { locationHint: "apac" }),
+  }
   const jobs = await Promise.allSettled([
     refreshServers(database, rooms, now),
     moveAccounts(database, rooms),

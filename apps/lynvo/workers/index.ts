@@ -44,6 +44,7 @@ import { decideShare, readSharedUrl } from "./share"
 export { DevicePairingRoom } from "./device-pairing-do"
 export { UserRealtimeRoom } from "./user-account-do"
 
+const SHARE_BODY_LIMIT_BYTES = 16 * 1024
 const BODY_LIMIT_BYTES = 1024 * 1024
 const LINKS_PATH = "/api/data/links/"
 const RETRY_AFTER_SECONDS = 60
@@ -94,7 +95,7 @@ const limitBody: MiddlewareHandler<AppEnvironment> = async (context, next) => {
   const { body, headers } = context.req.raw
   let limitBytes = BODY_LIMIT_BYTES
   if (context.req.path === "/api/share") {
-    limitBytes = 16 * 1024
+    limitBytes = SHARE_BODY_LIMIT_BYTES
   } else if (context.req.path.startsWith(LINKS_PATH)) {
     limitBytes += LIBRARY_LIMIT_BYTES
   }
@@ -443,7 +444,6 @@ app.get("/api/auth/session/status", async (context) => {
     setCookies(context, clearedSessionCookies(context.req.raw))
     return context.json({ status: "unauthenticated" })
   }
-  setCookies(context, [signedInHintCookie(context.req.raw)])
   const account = await context.env.DB.prepare(
     "SELECT email, display_name AS displayName, avatar_url AS avatarUrl FROM users WHERE id = ?1"
   )
@@ -453,6 +453,11 @@ app.get("/api/auth/session/status", async (context) => {
       displayName: string | null
       avatarUrl: string | null
     }>()
+  if (!account) {
+    setCookies(context, clearedSessionCookies(context.req.raw))
+    return context.json({ status: "unauthenticated" })
+  }
+  setCookies(context, [signedInHintCookie(context.req.raw)])
   return context.json({
     status: "authenticated",
     userId: session.userId,
@@ -537,6 +542,9 @@ app.post("/api/share", async (context) => {
   const savedId = await rooms()
     .getByName(session.userId)
     .saveShared(session.userId, session.sessionId, outcome.url)
+  if (!savedId) {
+    setCookies(context, clearedSessionCookies(context.req.raw))
+  }
   return context.redirect(
     savedId
       ? `/save?saved=${encodeURIComponent(savedId)}`
