@@ -3,6 +3,7 @@ import {
   Folder03Icon,
   FolderSymlinkIcon,
 } from "@hugeicons/core-free-icons"
+import { getTvDisplayTitle } from "~shared/folder-media-identity"
 
 import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
@@ -51,6 +52,16 @@ export const getResolvableSourceName = (
 
 export const getItemTitle = (item: LinkListItem | LinkViewItem) =>
   toLinkViewModel(item).title || new URL(item.url).hostname
+
+export const getItemShowTitle = (item: LinkListItem): string => {
+  const identity = item.card?.identity
+  return identity?.mediaKind === "tv"
+    ? getTvDisplayTitle(
+        item.artwork?.title ?? identity.requestTitle,
+        identity.seasonNumber
+      )
+    : getItemTitle(item)
+}
 
 export const getLinksAtFolderPath = (
   rootLinks: Array<ExtractedLink>,

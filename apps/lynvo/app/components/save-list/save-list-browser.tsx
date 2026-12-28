@@ -46,7 +46,7 @@ import {
   SAVE_LIST_SECTION_STACK_CLASS,
   SaveDateGroupSection,
 } from "./save-date-group-heading"
-import { getItemTitle } from "./save-list-browser-model"
+import { getItemShowTitle } from "./save-list-browser-model"
 import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import { groupSaveListItems } from "./save-list-groups"
 import { LIBRARY_VIEW_KEY } from "./save-list-layout-constants"
@@ -189,7 +189,7 @@ export const SaveListBrowser = ({
                       {...getFolderPreloadHandlers(item, actions)}
                       disabled={isExtractionIncomplete}
                       aria-label={getSaveListItemAriaLabel({
-                        itemTitle: getItemTitle(item),
+                        itemTitle: getItemShowTitle(item),
                         directLink,
                         isExtractionIncomplete,
                         extractionStatusLabel: getExtractionStatusLabel(
@@ -245,7 +245,7 @@ export const SaveListBrowser = ({
                           titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
                         >
                           <ExpandableFilename
-                            value={directLink?.label || getItemTitle(item)}
+                            value={directLink?.label || getItemShowTitle(item)}
                             className={MEDIA_LIST_ROW_TITLE_CLASS}
                             isInsideActivationOverlay
                           />

@@ -61,6 +61,7 @@ export const toSavedArtwork = (
     return { artworkSource: "none" }
   }
   return {
+    title: result.identity?.title,
     providerId: result.identity?.providerId,
     mediaKind: request.mediaKind,
     posterPath,

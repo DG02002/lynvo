@@ -10,6 +10,7 @@ export {
   getSingleMovieIdentity,
 } from "../link-card"
 export {
+  getArtworkTitle,
   getCollectionArtworkRequest,
   getEpisodeListingLabels,
   getListingContextName,
@@ -18,6 +19,7 @@ export {
   getMediaEpisodeDisplayTitle,
   getShowArtworkRequest,
   getShowFolderArtworkRequest,
+  getShowFolderName,
   hasEpisodeMarker,
   isEpisodeOnlyListing,
   isShowSeasonListing,

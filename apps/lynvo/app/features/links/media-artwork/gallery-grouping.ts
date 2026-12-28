@@ -130,9 +130,48 @@ const getGroupArtworkRequest = (
   }
 }
 
-const toImmutableGroup = (group: MutableGalleryGroup): GalleryGroup => ({
+const getNamesakes = (
+  groups: ReadonlyArray<MutableGalleryGroup>
+): ReadonlySet<string> => {
+  const years = new Map<string, number>()
+  const namesakes = new Set<string>()
+  for (const { mediaKind, normalizedTitle, anchorYear } of groups) {
+    if (mediaKind !== "tv" || !normalizedTitle || anchorYear === undefined) {
+      continue
+    }
+    const knownYear = years.get(normalizedTitle)
+    if (knownYear !== undefined && knownYear !== anchorYear) {
+      namesakes.add(normalizedTitle)
+    }
+    years.set(normalizedTitle, anchorYear)
+  }
+  return namesakes
+}
+
+const getShowGroupTitle = (
+  { mediaKind, requestTitle, normalizedTitle, ...group }: MutableGalleryGroup,
+  namesakes: ReadonlySet<string>
+): Pick<GalleryGroup, "displayTitle" | "show"> => {
+  if (mediaKind !== "tv" || !requestTitle) {
+    return { displayTitle: group.displayTitle }
+  }
+  const show = {
+    seasonNumber: group.anchorSeason,
+    ...(normalizedTitle &&
+      namesakes.has(normalizedTitle) && { year: group.anchorYear }),
+  }
+  return {
+    displayTitle: getTvDisplayTitle(requestTitle, show.seasonNumber, show.year),
+    show,
+  }
+}
+
+const toImmutableGroup = (
+  group: MutableGalleryGroup,
+  namesakes: ReadonlySet<string>
+): GalleryGroup => ({
   key: group.key,
-  displayTitle: group.displayTitle,
+  ...getShowGroupTitle(group, namesakes),
   artworkRequest: getGroupArtworkRequest(group),
   lastAddedAt: group.lastAddedAt,
   items: group.items,
@@ -186,19 +225,13 @@ export const getGalleryGroups = (
         (targetGroup.requestTitle ?? "")
     ) {
       targetGroup.requestTitle = identity.requestTitle
-      targetGroup.displayTitle = getTvDisplayTitle(
-        identity.requestTitle,
-        targetGroup.anchorYear,
-        targetGroup.anchorSeason
-      )
     }
     targetGroup.items.push(item)
     targetGroup.lastAddedAt = Math.max(targetGroup.lastAddedAt, item.timestamp)
     titleBuckets.set(bucketKey, bucket)
   }
 
-  return sortGroups([
-    ...[...titleBuckets.values()].flat().map(toImmutableGroup),
-    ...unmatchedGroups.map(toImmutableGroup),
-  ])
+  const groups = [...[...titleBuckets.values()].flat(), ...unmatchedGroups]
+  const namesakes = getNamesakes(groups)
+  return sortGroups(groups.map((group) => toImmutableGroup(group, namesakes)))
 }

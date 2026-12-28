@@ -10,7 +10,9 @@ import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
   getGalleryItemLabel,
   getMediaArtworkRequest,
+  getArtworkTitle,
   getMediaDisplayTitle,
+  useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
@@ -282,6 +284,11 @@ export const GalleryGroupBrowser = ({
         : undefined,
     [canShowEpisodeNames, currentTimeMs, sortedItemEntries]
   )
+  const { artwork } = useMediaArtworkLookup(
+    group.artworkRequest,
+    getGroupSavedArtwork(group)
+  )
+  const groupTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
   const browserRef = useRef<HTMLElement>(null)
   const viewKey = `group\n${group.key}`
   useSpatialNavigation({
@@ -298,7 +305,7 @@ export const GalleryGroupBrowser = ({
     >
       <ImmersiveBrowserHeader
         onNavigateBack={onExit}
-        title={<BrowserTitle title={group.displayTitle} />}
+        title={<BrowserTitle title={groupTitle} />}
         center={
           canShowEpisodeNames ? (
             <div className="flex items-center justify-center px-1 md:px-0">
@@ -321,7 +328,7 @@ export const GalleryGroupBrowser = ({
       <div className={GALLERY_GROUP_CONTENT_CLASS}>
         <SeasonArtworkAside as="div">
           <SeasonArtworkPanel
-            displayTitle={group.displayTitle}
+            displayTitle={groupTitle}
             artworkRequest={group.artworkRequest}
             savedArtwork={getGroupSavedArtwork(group)}
           />

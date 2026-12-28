@@ -48,11 +48,7 @@ const getSeasonEpisodeIdentity = (
     normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
     year: candidate.year,
     seasonNumber: candidate.seasonNumber,
-    displayTitle: getTvDisplayTitle(
-      candidate.title,
-      candidate.year,
-      candidate.seasonNumber
-    ),
+    displayTitle: getTvDisplayTitle(candidate.title, candidate.seasonNumber),
   }
 }
 
@@ -105,11 +101,7 @@ const getShowFolderIdentity = (
     mediaKind: "tv",
     normalizedTitle: normalizeEpisodeShowTitle(identity.normalizedTitle),
     requestTitle: identity.requestTitle,
-    displayTitle: getTvDisplayTitle(
-      identity.requestTitle,
-      identity.year,
-      undefined
-    ),
+    displayTitle: identity.requestTitle,
     requireExactTitleMatch: true,
     year: identity.year,
   }
@@ -133,11 +125,7 @@ const getEpisodeFileShowIdentity = (
     : {
         ...identity,
         seasonNumber,
-        displayTitle: getTvDisplayTitle(
-          identity.requestTitle,
-          identity.year,
-          seasonNumber
-        ),
+        displayTitle: getTvDisplayTitle(identity.requestTitle, seasonNumber),
       }
 }
 
@@ -181,9 +169,7 @@ const getGalleryItemIdentity = (
     const identities = [...descendantIdentities.values()]
     const pageShow = getItemPageShow(item, identities)
     if (pageShow) {
-      return pageShow.requireExactTitleMatch
-        ? { ...pageShow, displayTitle: itemLabel }
-        : pageShow
+      return pageShow
     }
     const seasons = new Set(
       identities.flatMap(({ seasonNumber }) =>
@@ -241,7 +227,7 @@ export const getSingleMovieIdentity = (
   return isNamedByFiles || identity.year !== undefined ? identity : undefined
 }
 
-export const LINK_CARD_REVISION = 4
+export const LINK_CARD_REVISION = 5
 
 export const createLinkCard = (item: LinkViewItem): LinkCard => {
   const label = getGalleryItemLabel(item)

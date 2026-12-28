@@ -6,12 +6,14 @@ import { getSharedSeasonIdentity } from "~/features/links/link-card"
 import { getCollectionSearchQueries } from "~/features/links/media-artwork/collection-search-queries"
 import { getGalleryGroups } from "~/features/links/media-artwork/gallery-grouping"
 import {
+  getArtworkTitle,
   getCollectionArtworkRequest,
   getListingContextName,
   getMediaArtworkRequest,
   getMediaDisplayTitle,
   getMediaEpisodeDisplayTitle,
   getShowFolderArtworkRequest,
+  getShowFolderName,
   hasEpisodeMarker,
   isEpisodeFileListing,
   isEpisodeOnlyListing,
@@ -22,6 +24,8 @@ import type { LinkListItem } from "~/features/links/types"
 import { readFixtures, toPlainJson } from "./support/fixtures"
 
 const functions = {
+  getShowFolderName,
+  getArtworkTitle,
   getListingContextName,
   getCollectionArtworkRequest,
   getMediaArtworkRequest,

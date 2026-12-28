@@ -13,7 +13,10 @@ import { Button } from "~/components/ui/button"
 import { linkCopy } from "~/features/links/link-copy"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
-import { useMediaArtworkLookup } from "~/features/links/media-artwork"
+import {
+  getArtworkTitle,
+  useMediaArtworkLookup,
+} from "~/features/links/media-artwork"
 import type { GalleryGroup } from "~/features/links/media-artwork"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { TmdbImage } from "~/features/links/tmdb-image"
@@ -49,7 +52,6 @@ import { getGroupPreloadHandlers, getGroupSavedArtwork } from "./group-preload"
 import { getGallerySaveItemAriaLabel } from "./item-aria-label"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { SaveDateGroupSection } from "./save-date-group-heading"
-import { getItemTitle } from "./save-list-browser-model"
 import {
   GALLERY_CARD_RADIUS_CLASS,
   GALLERY_GRID_CLASS,
@@ -292,7 +294,7 @@ const GallerySaveItem = ({
     imagePath,
     imageType,
   })
-  const cardTitle = artwork?.collection?.title ?? group.displayTitle
+  const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
   const issueItem = failedItem ?? item
@@ -343,8 +345,7 @@ const GallerySaveItem = ({
     isExtractionVisual,
     didExtractionFail: isExtractionFailed,
     isSingleItem,
-    itemTitle:
-      artwork?.collection?.title ?? (item ? getItemTitle(item) : undefined),
+    itemTitle: item ? cardTitle : undefined,
     hasDirectLink: directLink !== undefined,
   })
 

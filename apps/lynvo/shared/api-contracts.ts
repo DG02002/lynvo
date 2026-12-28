@@ -18,6 +18,7 @@ import { extractedLinkSchema } from "./extracted-link"
 import type { GalleryIdentity } from "./folder-media-identity"
 
 const savedArtworkSchema = struct({
+  title: optional(text),
   providerId: optional(numeric),
   mediaKind: optional(choices(["movie", "tv"])),
   posterPath: optional(text),

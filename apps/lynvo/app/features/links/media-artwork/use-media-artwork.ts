@@ -35,8 +35,11 @@ const pickSavedArtwork = (
   ) {
     return undefined
   }
-  const { posterPath, stillPath, genres, contentRating } = saved
+  const { title, providerId, posterPath, stillPath, genres, contentRating } =
+    saved
   return {
+    ...(title &&
+      providerId !== undefined && { identity: { title, providerId } }),
     posterPath,
     genres,
     contentRating,
@@ -54,7 +57,9 @@ export const useMediaArtworkLookup = (
   )
 
   const savedArtwork = pickSavedArtwork(request, saved)
-  const hasSavedArtwork = savedArtwork !== undefined
+  const hasSavedArtwork =
+    savedArtwork !== undefined &&
+    (request?.mediaKind !== "tv" || savedArtwork.identity !== undefined)
 
   useEffect(() => {
     if (request && requestKey && !hasSavedArtwork) {

@@ -16,16 +16,19 @@ import {
 } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
+  getArtworkTitle,
   getEpisodeListingLabels,
   getItemPageShow,
   getListingContextName,
   getMediaDisplayTitle,
   getShowArtworkRequest,
   getShowFolderArtworkRequest,
+  getShowFolderName,
   getSharedSeasonIdentity,
   hasEpisodeMarker,
   isEpisodeOnlyListing,
   isShowSeasonListing,
+  useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import type { ListedShow } from "~/features/links/media-artwork"
 import {
@@ -100,15 +103,6 @@ interface FinderEmptyStateProps {
   contentRef: RefObject<HTMLDivElement | null>
 }
 
-interface ShowFolderArtworkRequestOptions {
-  readonly currentFolderLabel: string
-  readonly parentFolderName?: string
-  readonly currentLinks: ReadonlyArray<ExtractedLink>
-  readonly isEpisodeListing: boolean
-  readonly item: LinkViewItem
-  readonly shouldShowRowPosters: boolean
-}
-
 const getFinderRowDisplayTitle = (
   link: ExtractedLink,
   titleDisplay: "episode" | "filename",
@@ -129,38 +123,6 @@ const getStoredArtworkRequest = (
       providerId: artwork.providerId,
       year: artwork.year,
     }
-  )
-}
-
-const getShowFolderArtworkRequestForListing = ({
-  currentFolderLabel,
-  currentLinks,
-  isEpisodeListing,
-  item,
-  parentFolderName,
-  shouldShowRowPosters,
-}: ShowFolderArtworkRequestOptions): MediaArtworkRequest | undefined => {
-  if (!shouldShowRowPosters || isEpisodeListing || currentLinks.length === 0) {
-    return undefined
-  }
-
-  const pageShow = getItemPageShow(item, [
-    ...collectConfidentDescendantIdentities(
-      currentLinks,
-      parentFolderName
-    ).values(),
-  ])
-  if (pageShow) {
-    return getStoredArtworkRequest(item) ?? getShowArtworkRequest(pageShow)
-  }
-
-  if (!isShowSeasonListing(currentFolderLabel, currentLinks)) {
-    return undefined
-  }
-
-  return (
-    getStoredArtworkRequest(item) ??
-    getShowFolderArtworkRequest(currentFolderLabel)
   )
 }
 
@@ -533,18 +495,17 @@ const useFinderListing = ({
         : undefined,
     [episodeListingLabels, parentFolderName, isEpisodeListing, item]
   )
-  const showFolderArtworkRequest = useMemo(
+  const pageShow = useMemo(
     () =>
-      getShowFolderArtworkRequestForListing({
-        currentFolderLabel,
-        currentLinks,
-        isEpisodeListing,
-        item,
-        parentFolderName,
-        shouldShowRowPosters,
-      }),
+      shouldShowRowPosters && !isEpisodeListing
+        ? getItemPageShow(item, [
+            ...collectConfidentDescendantIdentities(
+              currentLinks,
+              parentFolderName
+            ).values(),
+          ])
+        : undefined,
     [
-      currentFolderLabel,
       currentLinks,
       isEpisodeListing,
       item,
@@ -552,6 +513,28 @@ const useFinderListing = ({
       shouldShowRowPosters,
     ]
   )
+  const showFolderArtworkRequest = useMemo(() => {
+    const isSeasonFolder =
+      shouldShowRowPosters &&
+      !isEpisodeListing &&
+      isShowSeasonListing(currentFolderLabel, currentLinks)
+    if (!pageShow && !isSeasonFolder) {
+      return undefined
+    }
+    return (
+      getStoredArtworkRequest(item) ??
+      (pageShow
+        ? getShowArtworkRequest(pageShow)
+        : getShowFolderArtworkRequest(currentFolderLabel))
+    )
+  }, [
+    currentFolderLabel,
+    currentLinks,
+    isEpisodeListing,
+    item,
+    pageShow,
+    shouldShowRowPosters,
+  ])
   const collectionArtworkRequest = useFinderCollectionArtworkRequest({
     currentFolderLabel,
     currentLinks,
@@ -584,7 +567,26 @@ const useFinderListing = ({
       }
     )
   }, [item, sharedSeasonIdentity])
+  const show = sharedSeasonIdentity ?? pageShow
+  const { artwork } = useMediaArtworkLookup(
+    show && (seasonArtworkRequest ?? showFolderArtworkRequest),
+    item.artwork
+  )
+  const showTitles = show
+    ? [show.requestTitle, artwork?.identity?.title ?? show.requestTitle]
+    : []
   return {
+    getFolderName: (label: string) =>
+      getShowFolderName(
+        label,
+        showTitles,
+        folderPath.map((folder) => folder.label)
+      ),
+    showTitle:
+      show &&
+      getArtworkTitle(show.displayTitle, artwork, {
+        seasonNumber: show.seasonNumber,
+      }),
     parentFolderName,
     isEpisodeListing,
     sharedSeasonIdentity,
@@ -617,6 +619,8 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     seasonArtworkRequest,
     folderArtworkRequest,
     movieTitle,
+    showTitle,
+    getFolderName,
   } = useFinderListing({
     item,
     currentLinks,
@@ -671,8 +675,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     )
   }
 
-  const headerTitle =
-    sharedSeasonIdentity?.displayTitle ?? movieTitle ?? getItemTitle(item)
+  const headerTitle = showTitle ?? movieTitle ?? getItemTitle(item)
 
   return (
     <section
@@ -717,11 +720,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         {shouldShowArtworkPanel ? (
           <SeasonArtworkAside>
             <SeasonArtworkPanel
-              displayTitle={
-                sharedSeasonIdentity?.displayTitle ??
-                movieTitle ??
-                currentFolderLabel
-              }
+              displayTitle={showTitle ?? movieTitle ?? currentFolderLabel}
               artworkRequest={
                 sharedSeasonIdentity
                   ? seasonArtworkRequest
@@ -834,11 +833,15 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     isEpisodeListing && sharedSeasonIdentity !== undefined
                   }
                   titleDisplay={currentTitleDisplay}
-                  displayTitle={getFinderRowDisplayTitle(
-                    link,
-                    currentTitleDisplay,
-                    parentFolderName
-                  )}
+                  displayTitle={
+                    getMediaNodeInteractionState(link).isFolder
+                      ? getFolderName(link.label)
+                      : getFinderRowDisplayTitle(
+                          link,
+                          currentTitleDisplay,
+                          parentFolderName
+                        )
+                  }
                   onActivate={() => void openLink(link)}
                   onRefreshFolder={(key, url) => void refreshFolder(key, url)}
                 />

@@ -29,8 +29,8 @@ export const normalizeEpisodeShowTitle = (title: string): string =>
 
 export const getTvDisplayTitle = (
   title: string,
-  year: number | undefined,
-  seasonNumber: number | undefined
+  seasonNumber: number | undefined,
+  year?: number
 ) => {
   const yearLabel = year === undefined ? "" : ` (${year})`
   const seasonLabel =
@@ -74,11 +74,7 @@ export const getGalleryIdentity = (
       mediaKind: "tv",
       normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
       requestTitle: candidate.title,
-      displayTitle: getTvDisplayTitle(
-        candidate.title,
-        candidate.year,
-        candidate.seasonNumber
-      ),
+      displayTitle: getTvDisplayTitle(candidate.title, candidate.seasonNumber),
       year: candidate.year,
       seasonNumber: candidate.seasonNumber,
     }
@@ -159,7 +155,7 @@ export const getPageShowIdentity = (
       matches[0]?.normalizedTitle ??
       normalizeEpisodeShowTitle(page.normalizedTitle),
     requestTitle: page.requestTitle,
-    displayTitle: getTvDisplayTitle(page.requestTitle, year, seasonNumber),
+    displayTitle: getTvDisplayTitle(page.requestTitle, seasonNumber),
     ...((seasons.size > 1 || matches.length === 0) && {
       requireExactTitleMatch: true,
     }),

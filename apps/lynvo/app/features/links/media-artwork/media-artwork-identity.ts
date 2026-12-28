@@ -1,7 +1,9 @@
 import type {
   MediaArtworkCollectionMember,
   MediaArtworkRequest,
+  MediaArtworkResult,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { getTvDisplayTitle } from "~shared/folder-media-identity"
 import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
   getMediaFilenameMatchingText,
@@ -12,6 +14,7 @@ import {
 import { getMediaNodeInteractionState } from "../media-node-interaction"
 import type { ExtractedLink } from "../types"
 import { getCollectionSearchQueries } from "./collection-search-queries"
+import type { ShowLabel } from "./media-artwork-types"
 
 export interface ListedShow {
   readonly title?: string
@@ -82,6 +85,59 @@ export const getMediaArtworkRequest = (
   }
 
   return undefined
+}
+
+export const getArtworkTitle = (
+  title: string,
+  artwork: MediaArtworkResult | undefined,
+  show?: ShowLabel
+): string => {
+  if (artwork?.collection) {
+    return artwork.collection.title
+  }
+  return show && artwork?.identity
+    ? getTvDisplayTitle(artwork.identity.title, show.seasonNumber, show.year)
+    : title
+}
+
+const NAME_PUNCTUATION = String.raw`[\s\-–:()\[\]._|]*`
+const SEASON_NAME_PATTERN = /\b(?:season\s*|s)0*(\d{1,3})\b/i
+
+const createShowNamePattern = (title: string): RegExp | undefined => {
+  const words = title.match(/[\p{L}\p{N}]+/gu)
+  if (!words) {
+    return undefined
+  }
+  const start = words.length > 1 ? "" : String.raw`(?<![\p{L}\p{N}])`
+  const name = words.join(String.raw`[^\p{L}\p{N}]*`)
+  const end = String.raw`(?![\p{L}\p{N}])`
+  const year = String.raw`(?:(?:19|20)\d{2}\b)?`
+  return new RegExp(
+    `${NAME_PUNCTUATION}${start}${name}${end}${NAME_PUNCTUATION}${year}${NAME_PUNCTUATION}`,
+    "giu"
+  )
+}
+
+export const getShowFolderName = (
+  label: string,
+  showTitles: ReadonlyArray<string>,
+  parentLabels: ReadonlyArray<string>
+): string => {
+  const parentSeason = SEASON_NAME_PATTERN.exec(parentLabels.join(" "))?.[1]
+  const withoutShow = showTitles.reduce((name, title) => {
+    const pattern = createShowNamePattern(title)
+    return pattern ? name.replaceAll(pattern, " ") : name
+  }, label)
+  const withoutSeason = parentSeason
+    ? withoutShow.replaceAll(
+        new RegExp(String.raw`\b(?:season\s*|s)0*${parentSeason}\b`, "gi"),
+        " "
+      )
+    : withoutShow
+  const words = withoutSeason.split(/\s+/).filter(Boolean)
+  return (
+    words.filter((word, index) => word !== words[index - 1]).join(" ") || label
+  )
 }
 
 export const getShowArtworkRequest = ({
