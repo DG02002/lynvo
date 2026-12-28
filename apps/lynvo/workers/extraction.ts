@@ -148,6 +148,10 @@ const isPluginServerFailure = (error: ExtractionError): boolean =>
     error.message !== "SOURCE_UNAVAILABLE" &&
     error.message !== "PERMANENT_FAILURE")
 
+const isCancelled = (signal: AbortSignal | undefined): boolean =>
+  signal?.aborted === true &&
+  !(Error.isError(signal.reason) && signal.reason.name === "TimeoutError")
+
 export const isTransientFailure = (error: ExtractionError): boolean =>
   error.message === "SOURCE_UNAVAILABLE" || isPluginServerFailure(error)
 
@@ -437,7 +441,12 @@ export class Extractor {
           this.registry.recordSuccess(server.id)
           return response
         } catch (error) {
-          if (isPluginServerFailure(toExtractionError(error))) {
+          if (isClientError(error) && error.isAnswer) {
+            this.registry.recordSuccess(server.id)
+          } else if (
+            !isCancelled(options.signal) &&
+            isPluginServerFailure(toExtractionError(error))
+          ) {
             this.registry.recordTransportFailure(server.id)
           }
           throw error

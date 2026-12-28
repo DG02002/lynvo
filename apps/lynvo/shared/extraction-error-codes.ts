@@ -16,6 +16,10 @@ const SOURCE_FAILURE_MESSAGES = new Map([
     "The source site isn’t working right now. Try again later.",
   ],
   ["PERMANENT_FAILURE", "The source site can’t provide this link."],
+  [
+    "RATE_LIMITED",
+    "The Plugin Server has reached its request limit. Try again later.",
+  ],
   [SOURCE_TIMEOUT_CODE, "This source took too long to answer. Try again."],
 ])
 

@@ -48,12 +48,14 @@ export interface PluginServerFailureDetails {
   message: string
   status?: number
   retryAfterSeconds?: number
+  isAnswer?: boolean
 }
 
 export class PluginServerClientError extends Error {
   readonly code: string
   readonly status?: number
   readonly retryAfterSeconds?: number
+  readonly isAnswer: boolean
 
   constructor(details: PluginServerFailureDetails) {
     super(details.message)
@@ -61,6 +63,7 @@ export class PluginServerClientError extends Error {
     this.code = details.code
     this.status = details.status
     this.retryAfterSeconds = details.retryAfterSeconds
+    this.isAnswer = details.isAnswer === true
   }
 }
 
@@ -85,6 +88,7 @@ const throwResponseFailure = (value: unknown, status: number): never => {
       message: extractError.success.error.message,
       status,
       retryAfterSeconds: extractError.success.error.retryAfterSeconds,
+      isAnswer: true,
     })
   }
   const verifyError = verifyErrorSchema.decode(value)

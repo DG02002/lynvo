@@ -291,7 +291,12 @@ it.each([
     "The source site has used up its download limit for this file. Try again later or use another link.",
   ],
   ["PERMANENT_FAILURE", 500, "The source site can’t provide this link."],
-])("tells people the source caused %s", async (code, status, message) => {
+  [
+    "RATE_LIMITED",
+    429,
+    "The Plugin Server has reached its request limit. Try again later.",
+  ],
+])("tells people why a link failed with %s", async (code, status, message) => {
   const account = await openCustomAccount(() =>
     Response.json({ ok: false, error: { code, message: "No." } }, { status })
   )
@@ -495,4 +500,28 @@ it("keeps what happened on each open for the issue report", async () => {
       requestId: account.calls.at(-1)?.operationId,
     },
   ])
+})
+
+it("keeps using a server that answers with errors and pauses one that does not", async () => {
+  const openRepeatedly = async (
+    ...[extract]: Parameters<typeof openCustomAccount>
+  ) => {
+    const account = await openCustomAccount(extract)
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await account.send("/api/extract", {
+        url: `https://films.example/file-${attempt}`,
+      })
+    }
+    return account.calls.length
+  }
+  expect(
+    await openRepeatedly(() =>
+      toProtocolErrorResponse(
+        new ProtocolError("TEMPORARY_FAILURE", "No links were found.")
+      )
+    )
+  ).toBe(6)
+  expect(
+    await openRepeatedly(() => new Response("Bad gateway", { status: 502 }))
+  ).toBeLessThan(6)
 })

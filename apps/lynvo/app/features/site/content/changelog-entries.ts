@@ -291,6 +291,14 @@ export const changelogEntries: Array<ChangelogEntry> = [
             text: "Shows saved from a page find the right poster when the address or the file names are unclear.",
           },
           {
+            area: "Extraction",
+            text: "One link that can’t be opened no longer blocks other links from the same Plugin Server.",
+          },
+          {
+            area: "Extraction",
+            text: "When a Plugin Server reaches its request limit, the message says so instead of blaming the link.",
+          },
+          {
             area: "Settings",
             text: "A new Plugin Server or Plugin Domain appears without a page reload, and changing one player no longer resets the other.",
           },
