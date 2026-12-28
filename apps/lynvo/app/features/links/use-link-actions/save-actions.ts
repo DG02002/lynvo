@@ -80,6 +80,10 @@ const offerLinkChoice = async ({ id, url }: LinkViewItem): Promise<void> => {
   try {
     await loadLinkFiles(id ? [id] : [])
   } catch (error) {
+    showErrorToast({
+      title: "Couldn’t load this link’s files",
+      description: "Open the saved link to try again.",
+    })
     console.error(error)
     return
   }

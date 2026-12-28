@@ -523,7 +523,6 @@ export class PluginRegistry {
         metrics: [...metrics],
       }
     } catch (error) {
-      this.markDown(row.id)
       return {
         pluginServerId: row.id,
         name: row.base_url,

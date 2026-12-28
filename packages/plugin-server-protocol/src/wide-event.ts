@@ -38,11 +38,11 @@ export const enrichEvent = (fields: Record<string, EventValue>): void => {
 
 export const withWideEvent = <T>(
   seed: WideEventSeed,
-  sampleRate: number,
-  ...[run, shouldKeep]: [
-    run: () => Promise<T>,
-    shouldKeep?: (event: WideEvent) => boolean,
-  ]
+  {
+    sampleRate,
+    shouldKeep,
+  }: { sampleRate: number; shouldKeep?: (event: WideEvent) => boolean },
+  run: () => Promise<T>
 ): Promise<T> => {
   const start = Date.now()
   const event: WideEvent = {

@@ -14,15 +14,19 @@ describe("wide event logging", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     try {
       const gate = Promise.withResolvers<void>()
-      const first = withWideEvent(seed, 0, async () => {
+      const first = withWideEvent(seed, { sampleRate: 0 }, async () => {
         enrichEvent({ source: "one" })
         await gate.promise
         return new Response(null, { status: 503 })
       })
-      await withWideEvent({ ...seed, requestId: "b" }, 0, async () => {
-        enrichEvent({ source: "two", ok: false })
-        gate.resolve()
-      })
+      await withWideEvent(
+        { ...seed, requestId: "b" },
+        { sampleRate: 0 },
+        async () => {
+          enrichEvent({ source: "two", ok: false })
+          gate.resolve()
+        }
+      )
       await first
       expect(log).toHaveBeenCalledTimes(2)
       const events = log.mock.calls.map(
@@ -46,11 +50,13 @@ describe("wide event logging", () => {
   it("propagates exceptions and samples out ordinary successful requests", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     try {
-      await expect(withWideEvent(seed, 0, async () => 42)).resolves.toBe(42)
+      await expect(
+        withWideEvent(seed, { sampleRate: 0 }, async () => 42)
+      ).resolves.toBe(42)
       expect(log).not.toHaveBeenCalled()
       const failure = new Error("source unavailable")
       await expect(
-        withWideEvent(seed, 0, async () => {
+        withWideEvent(seed, { sampleRate: 0 }, async () => {
           throw failure
         })
       ).rejects.toBe(failure)

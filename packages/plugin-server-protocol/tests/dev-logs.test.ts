@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util"
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vitest"
 
 import { createDevLogger } from "../src/dev-logs.js"
 
@@ -20,22 +20,19 @@ const event = (fields: object = {}): string =>
 
 const openLogger = (format: string) => {
   vi.stubEnv("DEV_LOGS", format)
+  const written = Promise.withResolvers<void>()
   const lines: Array<string> = []
   const write = (message: string) => {
+    written.resolve()
     lines.push(stripVTControlCharacters(message))
   }
   const logger = createDevLogger({ info: write, warn: write, error: write })
   const withoutTime = () =>
     lines.map((line) => line.replace(/^\d+:\d+:\d+(?:\s[AP]M)? /, ""))
-  return { logger, withoutTime }
+  return { logger, withoutTime, written: written.promise }
 }
 
-beforeEach(() => {
-  vi.useFakeTimers()
-})
-
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllEnvs()
 })
 
@@ -52,10 +49,10 @@ it("shows requests as short lines and joins repeated ones", () => {
   ])
 })
 
-it("shows a single request shortly after it ends", () => {
-  const { logger, withoutTime } = openLogger("readable")
+it("shows a single request shortly after it ends", async () => {
+  const { logger, withoutTime, written } = openLogger("readable")
   logger.info(event())
-  vi.runAllTimers()
+  await written
   expect(withoutTime()).toEqual(["[lynvo] 200 GET    /api/data/links 15ms"])
 })
 

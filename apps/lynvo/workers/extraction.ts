@@ -189,7 +189,8 @@ const readManagedManifest = (env: Env): Promise<PluginServerManifest> => {
 const findPlugin = (
   { plugins }: PluginServerManifest,
   pluginId: string
-): PluginMetadata | undefined => plugins.find(({ id }) => id === pluginId)
+): PluginMetadata | undefined =>
+  plugins.find(({ id, status }) => status !== "down" && id === pluginId)
 
 const discoveries = new Map<string, string | undefined>()
 
@@ -257,6 +258,7 @@ export class Extractor {
       const response = await route.run({
         pluginId: route.plugin?.id,
         operationId: input.operationId,
+        requestId: input.operationId,
         resumeNodeId: input.resumeNodeId,
         signal: input.signal,
         ...(await this.credentialsFor(route, input)),
@@ -344,11 +346,14 @@ export class Extractor {
     const { hostname } = new URL(input.url)
     for (const server of servers) {
       const manifest = readManifest(server.manifest)
-      if (
-        manifest &&
-        (getMatchedPlugin(manifest, input.url) ||
-          this.registry.findDomain(server.id, hostname))
-      ) {
+      if (!manifest) {
+        continue
+      }
+      const configured = this.registry.findDomain(server.id, hostname)
+      const plugin = configured
+        ? findPlugin(manifest, configured.plugin_id)
+        : getMatchedPlugin(manifest, input.url)
+      if (plugin) {
         return this.serverRoute(server, manifest, input)
       }
     }
@@ -369,7 +374,7 @@ export class Extractor {
     const requested = requestedId
       ? findPlugin(manifest, requestedId)
       : undefined
-    if (input.pluginId && !requested) {
+    if (requestedId && !requested) {
       throw reject("The saved Plugin is unavailable.")
     }
     return {
@@ -443,7 +448,10 @@ export class Extractor {
         : undefined
     return (
       (discovered && findPlugin(manifest, discovered)) ||
-      manifest.plugins.find(({ matchStrategy }) => matchStrategy === "probe")
+      manifest.plugins.find(
+        ({ matchStrategy, status }) =>
+          status !== "down" && matchStrategy === "probe"
+      )
     )
   }
 

@@ -69,7 +69,7 @@ Package tags and publication are covered in the
 
 ## External compatibility consumer
 
-`plnk-plugin-server` is maintained outside this repository and exercises the
+`first10-plugin-server` is maintained outside this repository and exercises the
 public protocol package. After a protocol release, its dependency must be a
 published semver range, not `link:../lynvo/packages/plugin-server-protocol`.
 Run its typecheck and tests from its own directory after installing the

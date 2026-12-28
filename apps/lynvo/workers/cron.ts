@@ -137,7 +137,7 @@ export const runScheduled = async (
       route: controller.cron,
       versionId: env.CF_VERSION_METADATA.id,
     },
-    1,
+    { sampleRate: 1 },
     async () => {
       if (controller.cron === HOURLY_CRON) {
         await runHourly(env.DB, rooms, controller.scheduledTime)

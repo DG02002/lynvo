@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   GLOBAL_DAILY_OPERATION_LIMIT,
@@ -40,11 +40,21 @@ describe("usage limiter", () => {
       await state.storage.deleteAlarm()
       state.storage.sql.exec("DELETE FROM usage_counters")
       state.storage.sql.exec("DELETE FROM usage_reservations")
+      state.storage.sql.exec("DELETE FROM usage_operations")
     })
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
+  it("counts a retried operation once even after settlement", async () => {
+    const stub = getUsageLimiterStub()
+    const now = Date.UTC(2100, 6, 19)
+    const first = await stub.reserve(now, "one")
+    expect(await stub.reserve(now, "one")).toEqual(first)
+    if (!first.reservationId) {
+      throw new Error("Missing reservation")
+    }
+    await stub.settle(first.reservationId, true)
+    expect(await stub.reserve(now, "one")).toEqual(first)
+    expect((await stub.usage(now)).metrics[0].used).toBe(1)
   })
 
   it("reserves concurrent capacity without losing increments", async () => {
@@ -193,13 +203,12 @@ describe("usage limiter", () => {
   })
 
   it("reclaims an abandoned reservation through the alarm", async () => {
-    vi.useFakeTimers()
     const timestampMs = Date.UTC(2100, 6, 19)
-    vi.setSystemTime(timestampMs)
     await requestAt("/reserve", timestampMs, { method: "POST" })
-    vi.setSystemTime(timestampMs + USAGE_RESERVATION_LEASE_MS)
     await runInUsageLimiter(async (instance) => {
-      await instance.alarm()
+      await instance.expireReservations(
+        timestampMs + USAGE_RESERVATION_LEASE_MS
+      )
     })
 
     const usageResponse = await requestAt(
@@ -211,13 +220,12 @@ describe("usage limiter", () => {
     }>()
     expect(usage.metrics[0]?.used).toBe(1)
 
-    vi.setSystemTime(
-      timestampMs +
-        USAGE_RESERVATION_LEASE_MS +
-        USAGE_RESERVATION_SETTLEMENT_GRACE_MS
-    )
     await runInUsageLimiter(async (instance) => {
-      await instance.alarm()
+      await instance.expireReservations(
+        timestampMs +
+          USAGE_RESERVATION_LEASE_MS +
+          USAGE_RESERVATION_SETTLEMENT_GRACE_MS
+      )
     })
     const reclaimedResponse = await requestAt(
       "/usage",

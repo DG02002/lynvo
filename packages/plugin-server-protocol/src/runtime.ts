@@ -108,7 +108,19 @@ export const createPluginServerRuntime = <Env>(
     request: Request,
     env: Env
   ): Promise<Response | undefined> => {
-    const isAuthenticated = await options.auth.validate({ request, env })
+    let isAuthenticated
+    try {
+      isAuthenticated = await options.auth.validate({ request, env })
+    } catch (error) {
+      options.onError?.(error, { request, env })
+      return jsonResponse(
+        createProtocolError(
+          "TEMPORARY_FAILURE",
+          "Unable to verify credentials right now. Try again."
+        ),
+        500
+      )
+    }
     return isAuthenticated
       ? undefined
       : jsonResponse(

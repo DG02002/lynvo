@@ -25,7 +25,7 @@ const checkSession = async (): Promise<void> => {
   try {
     const session = await refreshSession()
     if (session.status === "guest") {
-      endSession()
+      void endSession()
     }
   } catch {
     return
@@ -75,7 +75,7 @@ export const startAppRuntime = async (): Promise<void> => {
       return isLoaded ? version : undefined
     },
     onRefused: () => void checkSession(),
-    onSessionEnded: () => endSession(),
+    onSessionEnded: () => void endSession(),
   })
   followSignOutInOtherTabs()
   whenIdle(() => void startAppUpdates())

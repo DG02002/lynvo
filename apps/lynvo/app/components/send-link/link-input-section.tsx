@@ -155,14 +155,14 @@ export function LinkInputSection({
           variant="url"
           data-url-field-input=""
           value={url}
-          onChange={(e) => {
-            saveInputStore.set(e.target.value)
+          onChange={(event) => {
+            saveInputStore.set(event.target.value)
             if (error) {
               setError(null)
             }
           }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               onSave()
             }
           }}

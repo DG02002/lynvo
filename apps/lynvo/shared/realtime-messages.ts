@@ -76,6 +76,7 @@ export const remotePlayRequestSchema = struct({
 })
 
 export const serverMessageSchema = union([
+  struct({ type: literal("sync.state"), sync: syncStateSchema }),
   struct({
     type: literal("session_hello"),
     userId: nonempty,
@@ -117,6 +118,7 @@ export const serverMessageSchema = union([
 ])
 
 export const clientMessageSchema = union([
+  struct({ type: literal("sync.resync"), sinceVersion: integer }),
   struct({
     type: literal("remote.control"),
     targetId: nullable(nonempty),

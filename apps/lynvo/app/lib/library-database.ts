@@ -1,6 +1,6 @@
 import type { LinkFiles, SavedLinkApiRecord } from "~shared/api-contracts"
 
-import { LIBRARY_DATABASE_NAME } from "./browser-storage"
+export const LIBRARY_DATABASE_NAME = "lynvo-library"
 
 const DATABASE_REVISION = 1
 const STATE_KEY = "library"
@@ -44,6 +44,13 @@ let openDatabase: Promise<IDBDatabase> | undefined
 
 const forgetDatabase = (): void => {
   openDatabase = undefined
+}
+
+export const closeLibraryDatabase = async (): Promise<void> => {
+  const database = openDatabase
+  forgetDatabase()
+  const connection = await database
+  connection?.close()
 }
 
 const connect = async (): Promise<IDBDatabase> => {

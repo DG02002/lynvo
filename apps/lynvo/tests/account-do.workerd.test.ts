@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers"
 import { expect, it } from "vitest"
 import type { PlayerPreferences } from "~shared/player-preferences"
 
+import { readAccountFromD1, storeAccountCopy } from "../workers/account-schema"
 import { runScheduled } from "../workers/cron"
 import {
   pluginDomainScope,
@@ -211,6 +212,17 @@ it("sends each change to every open tab and lets a returning tab catch up", asyn
       tab.find((message) => message.type === "sync.delta")
     )
   )
+  phone.send({ type: "sync.resync", sinceVersion: 2 })
+  expect(
+    await phone.find((message) => message.type === "sync.state")
+  ).toMatchObject({
+    sync: {
+      kind: "delta",
+      fromVersion: 2,
+      version: 3,
+      ops: [{ kind: "links" }],
+    },
+  })
   expect(first).toEqual(second)
   expect(first).toMatchObject({
     fromVersion: 2,
@@ -336,6 +348,28 @@ it("wakes exactly when the next link expires and deletes it", async () => {
       async (_instance, state) => await state.storage.getAlarm()
     )
   ).toBe(soon + DAY_MS)
+})
+
+it("records a previously copied account in D1 without copying it again", async () => {
+  const userId = await createUser()
+  const copy = await readAccountFromD1(env.DB, userId)
+  if (!copy) {
+    throw new Error("Missing account")
+  }
+  const { stub, send } = openRoom(userId)
+  await runInDurableObject(stub, (_instance, state) => {
+    storeAccountCopy(state.storage, copy, { userId, now: Date.now() })
+  })
+  await insertLink(userId, `late-${userId}`, Date.now() + DAY_MS)
+  await stub.ensureHydrated(userId)
+  expect(
+    await env.DB.prepare("SELECT do_migrated_at FROM users WHERE id = ?1")
+      .bind(userId)
+      .first("do_migrated_at")
+  ).toBeTypeOf("number")
+  expect(await (await send("/api/data/links")).json()).toMatchObject({
+    links: [],
+  })
 })
 
 it("moves accounts that never sign in during the hourly run", async () => {

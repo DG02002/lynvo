@@ -92,9 +92,12 @@ const tooLarge = () =>
 
 const limitBody: MiddlewareHandler<AppEnvironment> = async (context, next) => {
   const { body, headers } = context.req.raw
-  const limitBytes = context.req.path.startsWith(LINKS_PATH)
-    ? BODY_LIMIT_BYTES + LIBRARY_LIMIT_BYTES
-    : BODY_LIMIT_BYTES
+  let limitBytes = BODY_LIMIT_BYTES
+  if (context.req.path === "/api/share") {
+    limitBytes = 16 * 1024
+  } else if (context.req.path.startsWith(LINKS_PATH)) {
+    limitBytes += LIBRARY_LIMIT_BYTES
+  }
   if (Number(headers.get("Content-Length")) > limitBytes) {
     context.res = tooLarge()
     return
@@ -147,7 +150,7 @@ const logRequest: MiddlewareHandler<AppEnvironment> = async (context, next) => {
       versionId: env.CF_VERSION_METADATA.id,
       versionTag: env.CF_VERSION_METADATA.tag,
     },
-    Number(env.LOG_SAMPLE_RATE),
+    { sampleRate: Number(env.LOG_SAMPLE_RATE) },
     async () => {
       enrichEvent({
         method: req.method,

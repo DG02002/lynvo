@@ -125,16 +125,6 @@ export class ArtworkCache extends WorkerEntrypoint<{
     }
     const url = new URL(request.url)
     url.searchParams.sort()
-    const key = "https://artwork.internal" + url.pathname + url.search
-    const cache = await caches.open("artwork-v1")
-    const cached = await cache.match(key)
-    if (cached) {
-      return cached
-    }
-    const result = await fetchArtwork(url, this.env.TMDB_API_READ_ACCESS_TOKEN)
-    if (result.ok) {
-      this.ctx.waitUntil(cache.put(key, result.clone()))
-    }
-    return result
+    return await fetchArtwork(url, this.env.TMDB_API_READ_ACCESS_TOKEN)
   }
 }

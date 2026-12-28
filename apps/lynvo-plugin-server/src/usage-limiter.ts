@@ -59,6 +59,9 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS usage_operations(operation_key TEXT PRIMARY KEY,reservation_id TEXT UNIQUE NOT NULL,period_key TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0)"
+    )
+    this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS usage_counters (period_key TEXT PRIMARY KEY, used INTEGER NOT NULL)"
     )
     this.ctx.storage.sql.exec(
@@ -85,10 +88,16 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
     return (row?.used ?? 0) + (pendingRow?.pending ?? 0)
   }
 
-  async reserve(timestampMs = Date.now()): Promise<UsageReservationResult> {
-    const result = this.reservePeriod(
-      currentPeriodKey(timestampMs),
-      timestampMs
+  async reserve(
+    timestampMs = Date.now(),
+    operationId?: string
+  ): Promise<UsageReservationResult> {
+    const result = this.ctx.storage.transactionSync(() =>
+      this.reservePeriod(
+        currentPeriodKey(timestampMs),
+        timestampMs,
+        operationId
+      )
     )
     if (result.reserved) {
       await this.scheduleNextAlarm()
@@ -98,8 +107,25 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
 
   private reservePeriod(
     periodKey: string,
-    timestampMs: number
+    timestampMs: number,
+    operationId?: string
   ): UsageReservationResult {
+    const key = operationId && `${periodKey}:${operationId}`
+    if (key) {
+      const [prior] = this.ctx.storage.sql
+        .exec<{ reservation_id: string }>(
+          "SELECT reservation_id FROM usage_operations WHERE operation_key = ?",
+          key
+        )
+        .toArray()
+      if (prior) {
+        return {
+          reserved: true,
+          periodKey,
+          reservationId: prior.reservation_id,
+        }
+      }
+    }
     const used = this.getUsed(periodKey)
     if (used >= GLOBAL_DAILY_OPERATION_LIMIT) {
       return {
@@ -116,6 +142,14 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
       periodKey,
       timestampMs + USAGE_RESERVATION_LEASE_MS
     )
+    if (key) {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO usage_operations(operation_key,reservation_id,period_key) VALUES(?,?,?)",
+        key,
+        reservationId,
+        periodKey
+      )
+    }
     return { reserved: true, periodKey, reservationId }
   }
 
@@ -135,8 +169,17 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
       }
       if (succeeded) {
         this.ctx.storage.sql.exec(
+          "UPDATE usage_operations SET completed=1 WHERE reservation_id=?",
+          reservationId
+        )
+        this.ctx.storage.sql.exec(
           "INSERT INTO usage_counters (period_key, used) VALUES (?, 1) ON CONFLICT(period_key) DO UPDATE SET used = used + 1",
           reservation.period_key
+        )
+      } else {
+        this.ctx.storage.sql.exec(
+          "DELETE FROM usage_operations WHERE reservation_id=?",
+          reservationId
         )
       }
       this.ctx.storage.sql.exec(
@@ -161,18 +204,26 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    await this.expireReservations(Date.now())
+  }
+
+  async expireReservations(timestampMs: number): Promise<void> {
     this.ctx.storage.sql.exec(
       "UPDATE usage_reservations SET status = 'expired', expires_at = ? WHERE status = 'pending' AND expires_at <= ?",
-      Date.now() + USAGE_RESERVATION_SETTLEMENT_GRACE_MS,
-      Date.now()
+      timestampMs + USAGE_RESERVATION_SETTLEMENT_GRACE_MS,
+      timestampMs
     )
     this.ctx.storage.sql.exec(
       "DELETE FROM usage_reservations WHERE status IN ('failed','succeeded') OR (status = 'expired' AND expires_at <= ?)",
-      Date.now()
+      timestampMs
+    )
+    this.ctx.storage.sql.exec(
+      "DELETE FROM usage_operations WHERE period_key < ? OR (completed=0 AND reservation_id NOT IN (SELECT reservation_id FROM usage_reservations))",
+      currentPeriodKey(timestampMs)
     )
     this.ctx.storage.sql.exec(
       "DELETE FROM usage_counters WHERE period_key < ?",
-      currentPeriodKey(Date.now() - MILLISECONDS_PER_DAY)
+      currentPeriodKey(timestampMs - MILLISECONDS_PER_DAY)
     )
     await this.scheduleNextAlarm()
   }
@@ -199,7 +250,8 @@ export class LynvoPluginServerUsageLimiter extends DurableObject<Env> {
 const getUsageLimiterStub = () =>
   exports.LynvoPluginServerUsageLimiter.getByName(USAGE_LIMITER_NAME)
 
-export const reserveUsage = () => getUsageLimiterStub().reserve()
+export const reserveUsage = (operationId?: string) =>
+  getUsageLimiterStub().reserve(Date.now(), operationId)
 
 export const settleUsage = async (
   succeeded: boolean,

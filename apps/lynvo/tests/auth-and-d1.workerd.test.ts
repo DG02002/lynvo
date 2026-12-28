@@ -194,7 +194,9 @@ it("pairs a TV over a socket and gives it exactly one session", async () => {
     exchange(pollSecret),
     exchange(pollSecret),
   ])
-  expect(await first?.json()).toEqual(await second?.json())
+  expect(
+    [first.status, second.status].toSorted((left, right) => left - right)
+  ).toEqual([200, 403])
   const { results } = await env.DB.prepare(
     "SELECT device_name FROM sessions WHERE user_id = ?1 ORDER BY device_name"
   )
@@ -294,6 +296,17 @@ it("saves a share only when the phone itself sent it", async () => {
     const response = await sendToWorker("/api/data/links", { cookie })
     return (await response.json<{ links: Array<object> }>()).links.length
   }
+  const oversized = await exports.default.fetch(
+    new Request(`${ORIGIN}/api/share`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Sec-Fetch-Site": "none",
+      },
+      body: "text=" + "a".repeat(16 * 1024),
+    })
+  )
+  expect(oversized.status).toBe(413)
   const foreign = await share("cross-site", cookie)
   expect(foreign.headers.get("Location")).toBe(
     `/save#share=${encodeURIComponent(url)}`

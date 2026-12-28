@@ -11,7 +11,7 @@ const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS account_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS links (
   id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, meta_json TEXT NOT NULL,
-  opened_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER,
   card_json TEXT NOT NULL DEFAULT '{"fileCount":0}', files_version INTEGER,
   extraction_state TEXT NOT NULL DEFAULT 'complete' CHECK (extraction_state IN ('queued','running','complete','failed')),
   extraction_error TEXT, extraction_attempts INTEGER NOT NULL DEFAULT 0, pending_attempts INTEGER NOT NULL DEFAULT 0,
@@ -96,7 +96,6 @@ interface LinkRow {
   readonly url: string
   readonly title: string | null
   readonly meta_json: string
-  readonly opened_at: number | null
   readonly created_at: number
   readonly updated_at: number
   readonly expires_at: number | null
@@ -115,7 +114,7 @@ type SqlRow = Readonly<Record<string, SqlStorageValue>>
 const HYDRATION_QUERIES = {
   user: `SELECT data_version, storage_retention_days, range_supported_player_id, range_unsupported_player_id
     FROM users WHERE id = ?1`,
-  links: `SELECT links.id, links.url, links.title, links.meta_json, links.opened_at, links.created_at, links.updated_at,
+  links: `SELECT links.id, links.url, links.title, links.meta_json, links.created_at, links.updated_at,
       links.expires_at, links.extraction_state, links.extraction_error, links.extraction_attempts,
       links.extraction_available_at, links.extraction_lease_expires_at, credential.ciphertext AS cred_ciphertext,
       credential.nonce AS cred_nonce, credential.key_version AS cred_key_version

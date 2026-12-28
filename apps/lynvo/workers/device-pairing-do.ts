@@ -104,7 +104,11 @@ export class DevicePairingRoom extends DurableObject<Env> {
     readonly deviceName: string
   } | null {
     const pairing = this.read()
-    if (!pairing?.approval || pairing.secretDigest !== secretDigest) {
+    if (
+      !pairing?.approval ||
+      pairing.isExchanged ||
+      pairing.secretDigest !== secretDigest
+    ) {
       return null
     }
     this.write({ ...pairing, isExchanged: true })

@@ -46,16 +46,13 @@ const fromCodePoint = (codePoint: number): string => {
 
 export const decodeHtmlEntities = (input: string): string =>
   input.replaceAll(
-    /&(?:#x([0-9a-f]{1,8})|#(\d{1,8})|([a-z][a-z0-9]{1,30}));/gi,
-    (
-      match: string,
-      ...[hex, decimal, name]: [string | undefined, string | undefined, string]
-    ) => {
-      if (hex) {
-        return fromCodePoint(Number.parseInt(hex, 16))
-      }
-      if (decimal) {
-        return fromCodePoint(Number.parseInt(decimal, 10))
+    /&(#x[0-9a-f]{1,8}|#\d{1,8}|[a-z][a-z0-9]{1,30});/gi,
+    (match: string, name: string) => {
+      if (name.startsWith("#")) {
+        const hex = name[1]?.toLowerCase() === "x"
+        return fromCodePoint(
+          Number.parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10)
+        )
       }
       return NAMED.get(name) ?? match
     }

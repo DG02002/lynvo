@@ -31,7 +31,7 @@ The request envelope supports these fields:
 | `pluginId`  | string | No       | Selects a specific Plugin from the manifest catalog                                                                 |
 | `password`  | string | No       | Content password for the Source; attempt-scoped, never persisted by Lynvo                                           |
 | `basicAuth` | object | No       | `{ "username", "password" }` for source-side HTTP Basic Auth; sent only when the manifest sets `features.basicAuth` |
-| `proxy`     | object | No       | `{ "provider", "token" }` carrying the user's own proxy token for this request's upstream calls                     |
+| `proxy`     | object | No       | `{ "provider", "token" }` carrying the user's own Proxy key for this request's upstream calls                       |
 
 A `source` input carries one field, `sourceUrl`. A `node` input carries `nodeUrl`, `resourceId`, or both; a node input with neither fails with the schema message `Node requires nodeUrl or resourceId`. The protocol package exports `createSourceExtractRequest` and `createNodeExtractRequest` helpers that build these envelopes with the optional fields.
 

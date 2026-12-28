@@ -1,4 +1,7 @@
+import { sleep } from "@dg02002/lynvo-plugin-server-protocol"
 import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+
+import { closeLibraryDatabase, LIBRARY_DATABASE_NAME } from "./library-database"
 
 type StorageKind = "localStorage" | "sessionStorage"
 
@@ -69,19 +72,19 @@ const isAccountKey = (key: string): boolean =>
   !DEVICE_KEYS.has(key) &&
   !key.startsWith("lynvo:development:")
 
-export const LIBRARY_DATABASE_NAME = "lynvo-library"
 export const LIBRARY_HINT_KEY = "lynvo-library-saved"
 
-const deleteLibraryDatabase = (): void => {
-  try {
-    indexedDB.deleteDatabase(LIBRARY_DATABASE_NAME)
-  } catch {
-    return
-  }
+const deleteLibraryDatabase = async (): Promise<void> => {
+  await closeLibraryDatabase().catch(() => undefined)
+  const deletion = indexedDB.deleteDatabase(LIBRARY_DATABASE_NAME)
+  const { promise, resolve } = Promise.withResolvers<void>()
+  deletion.addEventListener("success", () => resolve())
+  deletion.addEventListener("error", () => resolve())
+  await promise
 }
 
-export const wipeAccountStorage = (): void => {
-  deleteLibraryDatabase()
+export const wipeAccountStorage = async (): Promise<void> => {
+  const deletion = deleteLibraryDatabase().catch(() => undefined)
   for (const kind of ["localStorage", "sessionStorage"] as const) {
     try {
       const storage = openStorage(kind)
@@ -97,4 +100,5 @@ export const wipeAccountStorage = (): void => {
       continue
     }
   }
+  await Promise.race([deletion, sleep(1000)])
 }

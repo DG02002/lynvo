@@ -4,6 +4,7 @@ import { whenToasterReady } from "~/lib/toaster"
 type ToastInput = Parameters<typeof toast.add>[0]
 
 interface ToastNotificationInput {
+  readonly actionProps?: ToastInput["actionProps"]
   readonly title: string
   readonly description?: string
 }

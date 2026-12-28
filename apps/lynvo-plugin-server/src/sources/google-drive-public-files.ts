@@ -179,23 +179,23 @@ const hex = (byte: number) => {
 const decodeGoogleDriveFolderPayload = (payload: string) => {
   const bytes = new TextEncoder().encode(payload)
   let written = 0
-  for (let i = 0; i < bytes.length; i += 1) {
-    if (bytes[i] === 92 && bytes[i + 1] === 39) {
-      i += 1
+  for (let index = 0; index < bytes.length; index += 1) {
+    if (bytes[index] === 92 && bytes[index + 1] === 39) {
+      index += 1
     } else if (
-      bytes[i] === 92 &&
-      (bytes[i + 1] | 32) === 120 &&
-      i + 3 < bytes.length
+      bytes[index] === 92 &&
+      (bytes[index + 1] | 32) === 120 &&
+      index + 3 < bytes.length
     ) {
-      const high = hex(bytes[i + 2])
-      const low = hex(bytes[i + 3])
+      const high = hex(bytes[index + 2])
+      const low = hex(bytes[index + 3])
       if (high >= 0 && low >= 0) {
         bytes[written++] = (high << 4) | low
-        i += 3
+        index += 3
         continue
       }
     }
-    bytes[written++] = bytes[i]
+    bytes[written++] = bytes[index]
   }
   return decoder.decode(bytes.subarray(0, written))
 }

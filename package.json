@@ -23,7 +23,7 @@
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "knip:production": "knip --production --include files,dependencies",
-    "lint:boundaries": "BOUNDARY_TSCONFIG=apps/lynvo/tsconfig.json depcruise --config .dependency-cruiser.cjs apps/lynvo/app apps/lynvo/shared apps/lynvo/workers apps/lynvo/tests && BOUNDARY_TSCONFIG=apps/lynvo-plugin-server/tsconfig.json depcruise --config .dependency-cruiser.cjs apps/lynvo-plugin-server/src apps/lynvo-plugin-server/tests && BOUNDARY_TSCONFIG=packages/plugin-server-protocol/tsconfig.json depcruise --config .dependency-cruiser.cjs packages/plugin-server-protocol/src packages/plugin-server-protocol/tests packages/create-lynvo-plugin-server/template/src",
+    "lint:boundaries": "BOUNDARY_TSCONFIG=apps/lynvo/tsconfig.json depcruise --cache --config .dependency-cruiser.cjs apps/lynvo/app apps/lynvo/shared apps/lynvo/workers apps/lynvo/tests && BOUNDARY_TSCONFIG=apps/lynvo-plugin-server/tsconfig.json depcruise --cache --config .dependency-cruiser.cjs apps/lynvo-plugin-server/src apps/lynvo-plugin-server/tests && BOUNDARY_TSCONFIG=packages/plugin-server-protocol/tsconfig.json depcruise --cache --config .dependency-cruiser.cjs packages/plugin-server-protocol/src packages/plugin-server-protocol/tests packages/create-lynvo-plugin-server/template/src",
     "typecheck": "pnpm -r --parallel --if-present run typecheck",
     "check:styles": "node scripts/check-styles.mjs"
   },

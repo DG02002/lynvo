@@ -46,6 +46,7 @@ it("never pairs a device with two accounts or two sessions", async () => {
             case "exchange": {
               const session = await stub.exchange("digest")
               if (session) {
+                expect(await stub.exchange("digest")).toBeNull()
                 sessions.add(`${session.userId}:${session.sessionId}`)
               }
               break

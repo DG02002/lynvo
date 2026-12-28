@@ -61,6 +61,7 @@ const readScrapeDoBalance = async (token: string): Promise<Balance> => {
   try {
     response = await fetch(`${INFO_URL}?token=${encodeURIComponent(token)}`, {
       headers: { Accept: "application/json" },
+      redirect: "manual",
       signal: AbortSignal.timeout(INFO_TIMEOUT_MS),
     })
     body = await readBoundedResponseText(response, {

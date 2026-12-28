@@ -122,8 +122,8 @@ Artwork is described in [Media artwork](media-artwork.md).
 
 ## Logs
 
-Each request writes one JSON record with everything known about it. All errors,
-slow requests and account changes are kept, and the rest are sampled with
+Each request writes one JSON record with everything known about it. Lynvo keeps all
+errors and slow requests and samples the rest with
 `LOG_SAMPLE_RATE`. The helper is
 `@dg02002/lynvo-plugin-server-protocol/wide-event`. It is not exported from the
 package root, so browser code cannot include it by mistake.

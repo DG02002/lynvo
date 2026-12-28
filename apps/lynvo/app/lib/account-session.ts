@@ -5,15 +5,17 @@ import { becomeGuest } from "./session-store"
 import { subscribeToTabMessages, tellOtherTabs } from "./tab-channel"
 import { showErrorToast } from "./toast-notifications"
 
-const leaveAccount = (destination: string): void => {
+const leaveAccount = async (destination: string): Promise<void> => {
   stopRealtime()
-  becomeGuest()
+  await becomeGuest()
   window.location.replace(destination)
 }
 
-export const endSession = (destination: string = authPaths.signIn): void => {
+export const endSession = async (
+  destination: string = authPaths.signIn
+): Promise<void> => {
   tellOtherTabs({ type: "signed-out" })
-  leaveAccount(destination)
+  await leaveAccount(destination)
 }
 
 const revokeSession = async (): Promise<void> => {
@@ -28,7 +30,7 @@ const revokeSession = async (): Promise<void> => {
 export const signOut = async (): Promise<void> => {
   try {
     await revokeSession()
-    endSession("/")
+    await endSession("/")
   } catch {
     showErrorToast({
       title: "Couldn’t sign out",
@@ -40,7 +42,7 @@ export const signOut = async (): Promise<void> => {
 export const followSignOutInOtherTabs = (): void => {
   subscribeToTabMessages((message) => {
     if (message.type === "signed-out") {
-      leaveAccount(authPaths.signIn)
+      void leaveAccount(authPaths.signIn)
     }
   })
 }

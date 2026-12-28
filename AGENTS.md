@@ -41,30 +41,6 @@ Catalogue products organize around their own catalogue. Lynvo starts with the
 link a user chooses, so the Saved link reflects that selection instead of an
 add-on's catalogue.
 
-## Priorities
-
-Performance, stability, and reliability come first. Treat retries, reconnects,
-partial streams, stale clients, and failed upstream calls as normal product
-states. If a tradeoff is required, choose correctness and robustness over
-short-term convenience. In the code itself, prioritize correctness and
-clarity; speed and efficiency are secondary unless the task says otherwise.
-
-Long-term maintainability is a core priority. If you add new functionality,
-first check if shared logic can be extracted into a separate module. Duplicate
-logic across multiple files is a code smell and should be avoided. Don't be
-afraid to change existing code. Don't take shortcuts by just adding local
-logic to solve a problem. Prefer implementing functionality in existing
-files unless it is a new logical component, and avoid creating many small
-files.
-
-## A note from Lynvo
-
-I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
-
-Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to honor the dev's intent in both a minimal and realistic fashion.
-
-The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here. If a rule in this file fights the task in front of you, say so loudly and get a human sign-off before breaking it.
-
 ## A small glossary
 
 Use the product terms in `CONTEXT.md` instead of inventing synonyms.
@@ -147,22 +123,6 @@ which entries applied. Fixing one path is not fixing the feature.
 - Local Explorer's agent API is under `/cdn-cgi/local/explorer/api`. The local
   development guide documents the verified two-Worker workflow.
 
-## Linting and formatting
-
-While iterating, apply the touched package's `fmt` script and its `lint:fix`
-script where provided. `apps/lynvo` has the only `lint:fix` script; every
-workspace package and the root workspace expose `fmt`/`fmt:check` for their
-checked files. Warnings fail every lint run through `denyWarnings` in the root
-`oxlint.config.ts`, so a warning is a failure everywhere, editors included via
-the committed `.vscode` settings. When feeding lint output back into an agent
-loop, run `oxlint --format=agent <paths>` for one compact line per finding.
-
-Knip runs in both modes inside `pnpm check`: the default run and the
-production run (`knip:production`), which ignores test coverage on purpose.
-After removing an export's last consumer, `pnpm exec knip --fix --fix-type
-exports` strips it; repeat lint and knip until both stay green, because each
-removal can expose the next.
-
 ## Verifying
 
 - Use the smallest proof that demonstrates the change.
@@ -211,36 +171,6 @@ removal can expose the next.
   concern. An unrelated "also" in the description is a smell to raise with
   the developer, not a mandate to spin up more PRs.
 - When babysitting: poll checks and comments newer than the last push, verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new. Stop when the bots are green on the latest commit.
-
-## Rules hygiene
-
-AGENTS.md is read by every agent session. Keep it high-signal.
-
-### After any agentic session
-
-If you discover a non-obvious pattern that would help future sessions,
-include a **Suggested AGENTS.md additions** section in the PR description
-with the proposed text. Do **not** edit AGENTS.md inline during normal
-feature or fix work. Reviewers decide what gets merged.
-
-### High bar for new rules
-
-Editing or clarifying existing rules is always welcome. New rules must meet
-all three criteria:
-
-1. **Non-obvious** — someone familiar with the codebase would still get it
-   wrong without the rule.
-2. **Repeatedly encountered** — it came up more than once (multiple hits in
-   one session counts).
-3. **Specific enough to act on** — a concrete instruction, not a vague
-   principle.
-
-If lint or formatting can enforce it, it belongs in the oxlint or oxfmt
-configuration, not here. Avoid architectural descriptions of the codebase
-(module layout, data flow, key types): they go stale fast, the agent can
-gather them by reading the code, and durable architecture belongs in
-`docs/internals/`. Rules should be **traps to avoid**, not **maps to
-follow**.
 
 ## Plans and work artifacts
 
@@ -303,8 +233,7 @@ Playable links to an external Android player.
   or hand-edit its files. Delete wholly-unused components instead of keeping
   them; knip flags them and the shadcn CLI can restore them.
 - `apps/lynvo/app/lib/api-contracts.ts` contains app-only route and settings
-  contracts. Keep browser/Worker contracts in `apps/lynvo/shared` so Worker
-  code does not import from the app tree.
+  contracts. The browser SPA must never import from `apps/lynvo/workers/`.
 - Run `pnpm lint:boundaries` after moving modules or changing imports.
 
 ## Taste
@@ -336,6 +265,7 @@ Playable links to an external Android player.
   to check the result instead of grinding.
 - When the developer asks for browser verification, drive the chrome-devtools
   MCP server (dedicated persistent profile) against `pnpm dev:no-auth`
+  instead of automating a personal browser session.
 
 ## Agent skills
 
@@ -350,4 +280,3 @@ Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Use a single-context layout with root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
-instead of automating a personal browser session.

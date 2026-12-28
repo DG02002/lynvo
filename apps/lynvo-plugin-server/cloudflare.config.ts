@@ -1,5 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config"
 
+import pkg from "./package.json" with { type: "json" }
+
 const entrypoint = await import("./src/index.ts", {
   with: { type: "cf-worker" },
 })
@@ -18,13 +20,15 @@ export default defineConfig(({ mode }) => {
       workersDev: false,
       observability: {
         enabled: true,
-        logs: { enabled: true },
+        logs: { headSamplingRate: 1, invocationLogs: false },
         traces: { enabled: true, headSamplingRate: 0.1 },
       },
       cache: { enabled: true },
       env: {
         ENVIRONMENT: bindings.text(local ? "development" : "production"),
-        SERVICE_VERSION: bindings.text(process.env.SERVICE_VERSION || "0.3.1"),
+        SERVICE_VERSION: bindings.text(
+          process.env.SERVICE_VERSION ?? pkg.version
+        ),
         COMMIT_HASH: bindings.text(process.env.COMMIT_HASH || "unknown"),
         PUBLIC_ASSET_ORIGIN: bindings.text(
           local

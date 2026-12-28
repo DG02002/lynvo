@@ -196,6 +196,26 @@ describe("private runtime responses", () => {
           },
         }) + " ".repeat(padding),
     })
+  it("reports authentication outages without rejecting the key", async () => {
+    const outage = new Error("unavailable")
+    const errors: Array<unknown> = []
+    const runtime = createPluginServerRuntime({
+      manifest: validPluginServerManifestFixture,
+      auth: { validate: () => Promise.reject(outage) },
+      usage: () => validUsageResponseFixture,
+      extract: () => ({ nodes: [] }),
+      onError: (error) => {
+        errors.push(error)
+      },
+    })
+    const response = await runtime.handleVerify(request(), {})
+    expect(response.status).toBe(500)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(await response.json()).toMatchObject({
+      error: { code: "TEMPORARY_FAILURE" },
+    })
+    expect(errors).toEqual([outage])
+  })
   it("rejects oversized valid JSON before extraction", async () => {
     const response = await createRuntime().handleExtract(request(65_536), {})
     expect(response.status).toBe(413)

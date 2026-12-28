@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  canPluginServerAttemptUrl,
+  canPluginServerAttemptTarget,
   createNodeExtractRequest,
   createSourceExtractRequest,
   getMatchedPlugin,
@@ -105,6 +107,25 @@ describe("Plugin Server Manifest", () => {
   })
 
   it("does not route links to a Plugin that is down", () => {
+    const down: PluginMetadata = {
+      ...examplePlugin,
+      status: "down",
+      matchStrategy: "probe",
+    }
+    const manifest = { ...validPluginServerManifestFixture, plugins: [down] }
+    expect(
+      canPluginServerAttemptUrl(manifest, "https://example.com/film")
+    ).toBe(false)
+    expect(
+      canPluginServerAttemptUrl(manifest, "https://example.com/film", down.id)
+    ).toBe(false)
+    expect(
+      canPluginServerAttemptTarget(
+        manifest,
+        { kind: "resourceId", resourceId: "file" },
+        down.id
+      )
+    ).toBe(false)
     const findPlugin = (status: PluginMetadata["status"]) =>
       getMatchedPlugin(
         {

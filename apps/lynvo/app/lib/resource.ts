@@ -38,17 +38,14 @@ interface SavedData<Value> {
   readonly data: Value
 }
 
-const readSaved = <Value>(
-  key: string,
-  _load: () => Promise<Value>
-): Value | undefined => {
+const readSaved = <Value>(key: string): SavedData<Value> | undefined => {
   const raw = readStorageItem(key, "sessionStorage")
   if (raw === null) {
     return undefined
   }
   try {
     const saved = JSON.parse(raw) as SavedData<Value>
-    return saved.owner === getOwner() ? saved.data : undefined
+    return saved.owner === getOwner() ? saved : undefined
   } catch {
     return undefined
   }
@@ -56,10 +53,11 @@ const readSaved = <Value>(
 
 export const createResource = <Value>(
   load: () => Promise<Value>,
-  name?: string
+  name?: string,
+  wait: (ms: number) => Promise<void> = sleep
 ): Resource<Value> => {
   const storageKey = name && `lynvo-data:${name}`
-  const saved = storageKey ? readSaved(storageKey, load) : undefined
+  const saved = storageKey ? readSaved<Value>(storageKey)?.data : undefined
   const store = createExternalStore<ResourceState<Value>>(
     saved === undefined ? UNLOADED : { ...UNLOADED, data: saved }
   )
@@ -105,7 +103,7 @@ export const createResource = <Value>(
     } catch (error) {
       const [delayMs, ...laterDelaysMs] = retryDelaysMs
       if (thisLoad === latestLoad && delayMs !== undefined) {
-        await sleep(delayMs)
+        await wait(delayMs)
       }
       if (thisLoad !== latestLoad) {
         await pending

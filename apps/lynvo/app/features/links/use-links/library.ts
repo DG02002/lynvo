@@ -14,9 +14,10 @@ import {
   writeLibraryChange,
 } from "~/lib/library-database"
 import { prefersLessData } from "~/lib/prefers-less-data"
-import { subscribeToServerMessages } from "~/lib/realtime/client"
+import { sendToServer, subscribeToServerMessages } from "~/lib/realtime/client"
 import { getSessionUser } from "~/lib/session-store"
 import { subscribeToTabMessages, tellOtherTabs } from "~/lib/tab-channel"
+import { showErrorToast } from "~/lib/toast-notifications"
 import { whenIdle } from "~/lib/when-idle"
 
 import { linksDataApi } from "./api"
@@ -115,6 +116,15 @@ const fetchLibrary = async (): Promise<void> => {
     const { links, dataVersion } = await linksDataApi.listSavedLinks()
     libraryStore.applySnapshot({ links, version: dataVersion })
   } catch (error) {
+    if (!libraryStore.getState().isLoaded) {
+      showErrorToast({
+        title: "Couldn’t load saved links",
+        actionProps: {
+          children: "Retry",
+          onClick: () => void refreshLibrary(),
+        },
+      })
+    }
     console.error("Unable to load saved links", error)
   } finally {
     pendingFetch = undefined
@@ -194,12 +204,18 @@ const refreshStaleFiles = (): void => {
 
 const applyDelta = (delta: SyncDelta): void => {
   if (libraryStore.applyDelta(delta) === "gap") {
-    void refreshLibrary()
+    const { version, isLoaded } = libraryStore.getState()
+    if (
+      !isLoaded ||
+      !sendToServer({ type: "sync.resync", sinceVersion: version })
+    ) {
+      void refreshLibrary()
+    }
   }
 }
 
 const receive = (message: ServerMessage): void => {
-  if (message.type === "session_hello") {
+  if (message.type === "session_hello" || message.type === "sync.state") {
     if (!libraryStore.applySync(message.sync)) {
       void refreshLibrary()
     }

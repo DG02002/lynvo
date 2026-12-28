@@ -164,9 +164,7 @@ it("opens the server list when the picked server turns out broken", async () => 
     )
   )
   await openRow(SERVERS, true)
-  await act(() =>
-    vi.waitFor(() => expect(page.textContent).toContain("telegram"))
-  )
+  expect(page.textContent).toContain("telegram")
 })
 
 it("plays the same server again without checking it twice", async () => {

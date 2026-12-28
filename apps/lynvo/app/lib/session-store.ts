@@ -72,22 +72,22 @@ const isSameUser = (left: SessionUser, right: SessionUser): boolean =>
   left.displayName === right.displayName &&
   left.avatarUrl === right.avatarUrl
 
-const becomeMember = (user: SessionUser): Session => {
+const becomeMember = async (user: SessionUser): Promise<Session> => {
   const current = getSessionUser()
   if (current && isSameUser(current, user)) {
     return store.getSnapshot()
   }
   if (current && current.userId !== user.userId) {
-    wipeAccountStorage()
+    await wipeAccountStorage()
   }
   writeStorageItem(SESSION_STORAGE_KEY, JSON.stringify(user))
   store.set({ status: "member", user })
   return store.getSnapshot()
 }
 
-export const becomeGuest = (): Session => {
-  wipeAccountStorage()
+export const becomeGuest = async (): Promise<Session> => {
   store.set(GUEST)
+  await wipeAccountStorage()
   return GUEST
 }
 
@@ -106,10 +106,10 @@ const fetchSession = async (): Promise<Session> => {
   }
   const status = sessionStatusSchema.parse(await response.json())
   if (status.status === "unauthenticated") {
-    return becomeGuest()
+    return await becomeGuest()
   }
   const { status: _status, ...user } = status
-  return becomeMember(user)
+  return await becomeMember(user)
 }
 
 export const refreshSession = (): Promise<Session> => {

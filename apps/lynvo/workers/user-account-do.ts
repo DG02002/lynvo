@@ -232,11 +232,14 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           return "account_gone"
         }
         storeAccountCopy(this.ctx.storage, copy, { userId, now: Date.now() })
+      }
+      if (readMeta(sql, "d1_migration_recorded") !== "1") {
         await this.env.DB.prepare(
           "UPDATE users SET do_migrated_at = ?2 WHERE id = ?1 AND do_migrated_at IS NULL"
         )
           .bind(userId, Date.now())
           .run()
+        writeMeta(sql, "d1_migration_recorded", "1")
       }
       createAccountTables(sql)
       prepareLinkStorage(this.ctx.storage)
@@ -385,6 +388,12 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       return
     }
     switch (message.type) {
+      case "sync.resync":
+        this.send(socket, {
+          type: "sync.state",
+          sync: this.store.syncSince(message.sinceVersion),
+        })
+        break
       case "remote.control":
         this.controlReceiver(socket, identity, message.targetId)
         break
@@ -448,29 +457,29 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   }
 
   private addLinkRoutes = (app: Hono): void => {
-    app.get("/api/data/links", (c) =>
-      c.json({ links: this.library.list() }, 200, {
+    app.get("/api/data/links", (context) =>
+      context.json({ links: this.library.list() }, 200, {
         "X-Lynvo-Data-Version": String(this.store.readVersion()),
       })
     )
-    app.get("/api/data/links/files", (c) => {
-      const ids = (c.req.query("ids") ?? "").split(
+    app.get("/api/data/links/files", (context) => {
+      const ids = (context.req.query("ids") ?? "").split(
         ",",
         LINK_FILES_REQUEST_LIMIT
       )
-      return c.body(this.library.filesResponse(ids), 200, {
+      return context.body(this.library.filesResponse(ids), 200, {
         "Content-Type": "application/json",
       })
     })
-    app.get("/api/data/links/:id/debug-log", (c) => {
-      const id = c.req.param("id")
+    app.get("/api/data/links/:id/debug-log", (context) => {
+      const id = context.req.param("id")
       if (this.library.read(id) === undefined) {
         throw linkFailure(404, LINK_MISSING_MESSAGE)
       }
-      return c.json({ entries: this.library.debugLog(id) })
+      return context.json({ entries: this.library.debugLog(id) })
     })
-    app.post("/api/data/links/create-or-update", async (c) => {
-      const input = await readBody(c.req.raw, saveLinkSchema)
+    app.post("/api/data/links/create-or-update", async (context) => {
+      const input = await readBody(context.req.raw, saveLinkSchema)
       if (input.seedFixture && !isDevelopment(this.env)) {
         throw failure("ForbiddenError", "Seed data is not available here.")
       }
@@ -482,15 +491,15 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         queued: input.extractionState === "queued",
         fixture: input.seedFixture,
       })
-      return c.json({
+      return context.json({
         id: outcome.result.id,
         replayed: outcome.replayed,
         dataVersion: outcome.dataVersion,
       })
     })
-    app.post("/api/data/links/apply-metadata-operation", async (c) => {
+    app.post("/api/data/links/apply-metadata-operation", async (context) => {
       const input = await readBody(
-        c.req.raw,
+        context.req.raw,
         struct({
           operationId: nonempty,
           id: nonempty,
@@ -509,7 +518,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       ) {
         this.ctx.waitUntil(this.saveLinkArtwork(input.id))
       }
-      return c.json({
+      return context.json({
         success: true,
         replayed: outcome.replayed,
         dataVersion: outcome.dataVersion,
@@ -524,32 +533,32 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         dataVersion: outcome.dataVersion,
       }
     }
-    app.post("/api/data/links/delete", async (c) => {
-      const input = await readBody(c.req.raw, linkIdSchema)
-      return c.json(removeLinks(input.operationId, [input.id]))
+    app.post("/api/data/links/delete", async (context) => {
+      const input = await readBody(context.req.raw, linkIdSchema)
+      return context.json(removeLinks(input.operationId, [input.id]))
     })
-    app.post("/api/data/links/delete-many", async (c) => {
+    app.post("/api/data/links/delete-many", async (context) => {
       const input = await readBody(
-        c.req.raw,
+        context.req.raw,
         DeleteSavedLinksByIdsPayloadSchema
       )
-      return c.json(
+      return context.json(
         removeLinks(input.operationId, input.ids.slice(0, MAX_LINKS_PER_DELETE))
       )
     })
-    app.post("/api/data/links/clear", async (c) => {
-      const { operationId } = await readBody(c.req.raw, operationSchema)
+    app.post("/api/data/links/clear", async (context) => {
+      const { operationId } = await readBody(context.req.raw, operationSchema)
       const outcome = this.library.clear(operationId)
-      return c.json({
+      return context.json({
         success: true,
         replayed: outcome.replayed,
         deletedLinks: outcome.result.deletedLinks,
         dataVersion: outcome.dataVersion,
       })
     })
-    app.post("/api/data/media-artwork", async (c) => {
+    app.post("/api/data/media-artwork", async (context) => {
       const { requests } = await readBody(
-        c.req.raw,
+        context.req.raw,
         struct({
           requests: list(MediaArtworkRequestSchema).refine(
             (items) => items.length > 0 && items.length <= MAX_ARTWORK_REQUESTS,
@@ -557,14 +566,14 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           ),
         })
       )
-      return c.json({ results: await findArtwork(this.env, requests) })
+      return context.json({ results: await findArtwork(this.env, requests) })
     })
   }
 
   private addStorageRoutes = (app: Hono): void => {
-    app.get("/api/data/storage-settings", (c) => {
+    app.get("/api/data/storage-settings", (context) => {
       const usage = readLibraryUsage(this.store.sql)
-      return c.json({
+      return context.json({
         enforcedBytes: usage.bytes,
         linkBytes: usage.bytes,
         savedLinkCount: usage.links,
@@ -578,16 +587,16 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         maxRetentionDays: MAX_RETENTION_DAYS,
       })
     })
-    app.get("/api/data/storage-settings/retention-preview", (c) =>
-      c.json({
+    app.get("/api/data/storage-settings/retention-preview", (context) =>
+      context.json({
         expiredLinkCount: this.library.countExpiredAt(
-          readRetentionDays(Number(c.req.query("days")))
+          readRetentionDays(Number(context.req.query("days")))
         ),
       })
     )
-    app.patch("/api/data/storage-settings", async (c) => {
+    app.patch("/api/data/storage-settings", async (context) => {
       const input = await readBody(
-        c.req.raw,
+        context.req.raw,
         struct({ days: numeric, deleteExpiredLinks: optional(flag) })
       )
       const outcome = this.library.setRetention(
@@ -595,16 +604,16 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         input.deleteExpiredLinks === true
       )
       await this.scheduleAlarm()
-      return c.json({
+      return context.json({
         success: true,
         deletedLinks: outcome.result.deletedLinks,
         dataVersion: outcome.dataVersion,
       })
     })
-    app.get("/api/data/usage", (c) => c.json(this.usage.snapshot()))
-    app.post("/api/data/usage/docs-seed", async (c) => {
+    app.get("/api/data/usage", (context) => context.json(this.usage.snapshot()))
+    app.post("/api/data/usage/docs-seed", async (context) => {
       const input = await readBody(
-        c.req.raw,
+        context.req.raw,
         struct({ operationId: nonempty, used: optional(numeric) })
       )
       if (
@@ -616,11 +625,16 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         throw failure("ForbiddenError", "Seed data is not available here.")
       }
       this.usage.setForSeed(input.used ?? 0)
-      return c.json({ success: true })
+      return context.json({ success: true })
     })
-    app.get("/api/settings/player", (c) => c.json(this.playerPreferences()))
-    app.patch("/api/settings/player", async (c) => {
-      const preferences = await readBody(c.req.raw, playerPreferencesSchema)
+    app.get("/api/settings/player", (context) =>
+      context.json(this.playerPreferences())
+    )
+    app.patch("/api/settings/player", async (context) => {
+      const preferences = await readBody(
+        context.req.raw,
+        playerPreferencesSchema
+      )
       const { dataVersion } = this.store.mutate(() => {
         const { sql } = this.store
         if (preferences.rangeSupportedPlayerId) {
@@ -656,103 +670,120 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           result: undefined,
         }
       })
-      return c.json({ success: true, dataVersion })
+      return context.json({ success: true, dataVersion })
     })
   }
 
   private addPluginRoutes = (app: Hono): void => {
-    app.get("/api/plugin-servers", (c) => c.json(this.registry.list()))
-    app.post("/api/plugin-servers", async (c) => {
-      const input = await readBody(c.req.raw, CreatePluginServerPayloadSchema)
+    app.get("/api/plugin-servers", (context) =>
+      context.json(this.registry.list())
+    )
+    app.post("/api/plugin-servers", async (context) => {
+      const input = await readBody(
+        context.req.raw,
+        CreatePluginServerPayloadSchema
+      )
       const { result, dataVersion } = await this.registry.register(
         input.baseUrl,
         input.apiKey
       )
-      return c.json({ success: true, id: result.id, dataVersion })
+      return context.json({ success: true, id: result.id, dataVersion })
     })
-    app.get("/api/plugin-servers/usage", async (c) =>
-      c.json(await this.registry.usage())
+    app.get("/api/plugin-servers/usage", async (context) =>
+      context.json(await this.registry.usage())
     )
-    app.delete("/api/plugin-servers/:id", async (c) => {
-      const { dataVersion } = await this.registry.remove(c.req.param("id"))
-      return c.json({ success: true, dataVersion })
+    app.delete("/api/plugin-servers/:id", async (context) => {
+      const { dataVersion } = await this.registry.remove(
+        context.req.param("id")
+      )
+      return context.json({ success: true, dataVersion })
     })
-    app.post("/api/plugin-servers/:id/refresh", async (c) => {
-      const { dataVersion } = await this.registry.refresh(c.req.param("id"))
-      return c.json({ success: true, dataVersion })
+    app.post("/api/plugin-servers/:id/refresh", async (context) => {
+      const { dataVersion } = await this.registry.refresh(
+        context.req.param("id")
+      )
+      return context.json({ success: true, dataVersion })
     })
-    app.post("/api/plugin-servers/:id/toggle", async (c) => {
+    app.post("/api/plugin-servers/:id/toggle", async (context) => {
       const { enabled } = await readBody(
-        c.req.raw,
+        context.req.raw,
         TogglePluginServerPayloadSchema
       )
       const { dataVersion } = this.registry.setFlag(
-        c.req.param("id"),
+        context.req.param("id"),
         "enabled",
         enabled
       )
-      return c.json({ success: true, dataVersion })
+      return context.json({ success: true, dataVersion })
     })
-    app.post("/api/plugin-servers/:id/proxy/toggle", async (c) => {
+    app.post("/api/plugin-servers/:id/proxy/toggle", async (context) => {
       const { enabled } = await readBody(
-        c.req.raw,
+        context.req.raw,
         TogglePluginServerPayloadSchema
       )
       const { dataVersion } = this.registry.setFlag(
-        c.req.param("id"),
+        context.req.param("id"),
         "proxy_enabled",
         enabled
       )
-      return c.json({ success: true, dataVersion })
+      return context.json({ success: true, dataVersion })
     })
-    app.get("/api/plugin-domains", (c) => c.json(this.registry.domains()))
-    app.post("/api/plugin-domains", async (c) => {
+    app.get("/api/plugin-domains", (context) =>
+      context.json(this.registry.domains())
+    )
+    app.post("/api/plugin-domains", async (context) => {
       const { dataVersion } = await this.registry.saveDomain(
-        await readBody(c.req.raw, CreatePluginDomainPayloadSchema)
+        await readBody(context.req.raw, CreatePluginDomainPayloadSchema)
       )
-      return c.json({ success: true, dataVersion })
+      return context.json({ success: true, dataVersion })
     })
-    app.delete("/api/plugin-domains/:id", (c) => {
-      const { dataVersion } = this.registry.removeDomain(c.req.param("id"))
-      return c.json({ success: true, dataVersion })
+    app.delete("/api/plugin-domains/:id", (context) => {
+      const { dataVersion } = this.registry.removeDomain(
+        context.req.param("id")
+      )
+      return context.json({ success: true, dataVersion })
     })
-    app.patch("/api/plugin-domains/:id/credential", async (c) => {
+    app.patch("/api/plugin-domains/:id/credential", async (context) => {
       const { dataVersion } = await this.registry.setDomainCredential(
-        c.req.param("id"),
-        await readBody(c.req.raw, SetCredentialPayloadSchema)
+        context.req.param("id"),
+        await readBody(context.req.raw, SetCredentialPayloadSchema)
       )
-      return c.json({ success: true, dataVersion })
+      return context.json({ success: true, dataVersion })
     })
   }
 
   private addProxyRoutes = (app: Hono): void => {
-    app.get("/api/proxy", (c) => c.json(this.proxyKeys.state()))
-    app.post("/api/proxy/key", async (c) => {
-      const { token } = await readBody(c.req.raw, SetProxyKeyPayloadSchema)
+    app.get("/api/proxy", (context) => context.json(this.proxyKeys.state()))
+    app.post("/api/proxy/key", async (context) => {
+      const { token } = await readBody(
+        context.req.raw,
+        SetProxyKeyPayloadSchema
+      )
       const { result, dataVersion } = await this.proxyKeys.save(token)
       await this.scheduleAlarm()
-      return c.json({ success: true, ...result, dataVersion })
+      return context.json({ success: true, ...result, dataVersion })
     })
-    app.post("/api/proxy/balance/refresh", async (c) => {
+    app.post("/api/proxy/balance/refresh", async (context) => {
       const { result, dataVersion } = await this.proxyKeys.refreshBalance()
-      return c.json({ success: true, ...result, dataVersion })
+      return context.json({ success: true, ...result, dataVersion })
     })
   }
 
   private addPlaybackRoutes = (app: Hono): void => {
-    app.get("/api/realtime", (c) => this.openSocket(c.req.raw))
-    app.post("/api/remote/play", async (c) => {
-      const input = await readBody(c.req.raw, remotePlayRequestSchema)
+    app.get("/api/realtime", (context) => this.openSocket(context.req.raw))
+    app.post("/api/remote/play", async (context) => {
+      const input = await readBody(context.req.raw, remotePlayRequestSchema)
       const status = this.sendRemotePlay(input)
       await this.scheduleAlarm()
-      return c.json({ success: true, commandId: input.commandId, status })
+      return context.json({ success: true, commandId: input.commandId, status })
     })
-    app.post("/api/extract", async (c) => {
-      const input = await readBody(c.req.raw, ExtractQuerySchema)
-      const requestId = c.req.header("X-Request-Id") ?? crypto.randomUUID()
+    app.post("/api/extract", async (context) => {
+      const input = await readBody(context.req.raw, ExtractQuerySchema)
+      const requestId =
+        context.req.header("X-Request-Id") ?? crypto.randomUUID()
       const startedAt = Date.now()
       const record = (attempt: AttemptResult): void => {
-        if (input.linkId && !c.req.raw.signal.aborted) {
+        if (input.linkId && !context.req.raw.signal.aborted) {
           const at = Date.now()
           this.library.recordAttempt(input.linkId, {
             ...attempt,
@@ -773,7 +804,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           pluginId: input.pluginId,
           freezeUsage: this.isUsageFrozen,
           signal: AbortSignal.any([
-            c.req.raw.signal,
+            context.req.raw.signal,
             AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
           ]),
         })
@@ -782,7 +813,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         } else if (input.kind !== "node") {
           record({ outcome: "complete", nodeCount: extracted.links.length })
         }
-        return c.json(extracted)
+        return context.json(extracted)
       } catch (error) {
         const known = toExtractionError(error)
         record({
@@ -791,7 +822,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           detail: known.detail,
           httpStatus: known.status,
         })
-        return c.json(
+        return context.json(
           {
             _tag: "ExtractionError",
             message: known.message,
@@ -836,7 +867,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
               service: "lynvo",
               route: "extract-link",
             },
-            Number(this.env.LOG_SAMPLE_RATE),
+            { sampleRate: Number(this.env.LOG_SAMPLE_RATE) },
             async () => {
               enrichEvent({ saveReceivedMs, attempt: claim.attempt })
               await this.runner.run(claim)

@@ -4,7 +4,6 @@ import { createResource, invalidateResources } from "~/lib/resource"
 
 afterEach(() => {
   sessionStorage.clear()
-  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -56,24 +55,22 @@ it("shows the data saved in this tab and loads again after a change", async () =
   expect(resource.getState().data).toEqual(["after"])
   const stop = resource.subscribe(() => undefined)
   invalidateResources(["test"])
-  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+  expect(load).toHaveBeenCalledTimes(2)
   stop()
 })
 
 it("shows an answer even when a newer load fails", async () => {
-  vi.useFakeTimers()
   vi.spyOn(console, "error").mockImplementation(() => undefined)
   const first = Promise.withResolvers<string>()
   const load = vi
     .fn<() => Promise<string>>()
     .mockReturnValueOnce(first.promise)
     .mockRejectedValue(new Error("off"))
-  const resource = createResource(load)
+  const resource = createResource(load, undefined, async () => undefined)
   const reloads = [resource.reload(), resource.reload()]
   first.resolve("added")
-  await vi.advanceTimersByTimeAsync(0)
+  await reloads[0]
   expect(resource.getState().data).toBe("added")
-  await vi.runAllTimersAsync()
   await Promise.all(reloads)
   expect(resource.getState().data).toBe("added")
 })
@@ -97,14 +94,12 @@ it("shows an answer without waiting for a newer slow load", async () => {
 })
 
 it("tries again when the load after a change fails", async () => {
-  vi.useFakeTimers()
   const load = vi
     .fn<() => Promise<string>>()
     .mockRejectedValueOnce(new Error("off"))
     .mockResolvedValue("added")
-  const resource = createResource(load)
+  const resource = createResource(load, undefined, async () => undefined)
   const reload = resource.reload()
-  await vi.runAllTimersAsync()
   await reload
   expect(resource.getState()).toEqual({
     data: "added",
@@ -114,11 +109,13 @@ it("tries again when the load after a change fails", async () => {
 })
 
 it("does not reject when the load after a change keeps failing", async () => {
-  vi.useFakeTimers()
   vi.spyOn(console, "error").mockImplementation(() => undefined)
-  const resource = createResource(() => Promise.reject(new Error("off")))
+  const resource = createResource(
+    () => Promise.reject(new Error("off")),
+    undefined,
+    async () => undefined
+  )
   const reload = resource.reload()
-  await vi.runAllTimersAsync()
   await expect(reload).resolves.toBeUndefined()
   expect(resource.getState().error).toBeInstanceOf(Error)
 })

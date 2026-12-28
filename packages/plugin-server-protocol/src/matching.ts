@@ -16,12 +16,12 @@ const matchesGlob = (
   const glob = pattern.toLowerCase()
   const reachable = new Uint8Array(value.length + 1)
   reachable[0] = 1
-  for (let i = 0; i < glob.length; i += 1) {
-    const token = glob[i]
+  for (let index = 0; index < glob.length; index += 1) {
+    const token = glob[index]
     if (token === "*") {
-      const recursive = glob[i + 1] === "*"
+      const recursive = glob[index + 1] === "*"
       if (recursive) {
-        i += 1
+        index += 1
       }
       for (let end = 1; end <= value.length; end += 1) {
         if (recursive || !segmentOnly || value[end - 1] !== "/") {
@@ -106,9 +106,11 @@ export const canPluginServerAttemptUrl = (
   targetUrl: string,
   pluginId?: string
 ): boolean =>
-  getMatchedPlugin(manifest, targetUrl) !== undefined ||
-  manifest.plugins.some(({ id, matchStrategy }) =>
-    pluginId ? id === pluginId : matchStrategy === "probe"
+  (!pluginId && getMatchedPlugin(manifest, targetUrl) !== undefined) ||
+  manifest.plugins.some(
+    ({ id, matchStrategy, status }) =>
+      status !== "down" &&
+      (pluginId ? id === pluginId : matchStrategy === "probe")
   )
 
 export const canPluginServerAttemptTarget = (
@@ -119,5 +121,7 @@ export const canPluginServerAttemptTarget = (
   if (target.kind === "url") {
     return canPluginServerAttemptUrl(manifest, target.url, pluginId)
   }
-  return !pluginId || manifest.plugins.some(({ id }) => id === pluginId)
+  return manifest.plugins.some(
+    ({ id, status }) => status !== "down" && (!pluginId || id === pluginId)
+  )
 }

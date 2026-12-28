@@ -80,6 +80,7 @@ const video = (status: number) => async () =>
 
 it("picks the first working server in the given order, not the fastest one", async () => {
   const cookie = await signIn()
+  const fastAnswered = Promise.withResolvers<void>()
   answerByServer({
     dead: async () => new Response("Not found", { status: 404 }),
     page: async () =>
@@ -87,12 +88,14 @@ it("picks the first working server in the given order, not the fastest one", asy
         headers: { "Content-Type": "text/html" },
       }),
     slow: async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 50)
-      })
+      await fastAnswered.promise
       return await video(206)()
     },
-    fast: video(206),
+    fast: async () => {
+      const response = await video(206)()
+      fastAnswered.resolve()
+      return response
+    },
   })
   expect(
     await pick(

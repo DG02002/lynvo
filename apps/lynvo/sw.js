@@ -10,11 +10,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       await cache.addAll(
-        PRECACHE.map((path) =>
-          path.startsWith("/assets/")
-            ? path
-            : new Request(path, { cache: "reload" })
-        )
+        PRECACHE.map((path) => new Request(path, { cache: "reload" }))
       )
     })()
   )

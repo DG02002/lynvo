@@ -174,20 +174,27 @@ const launchIntent = (intentUrl: string): boolean => {
   return true
 }
 
+type ScheduleLaunchCheck = (check: () => void, delayMs: number) => () => void
+const scheduleLaunchCheck: ScheduleLaunchCheck = (check, delayMs) => {
+  const timer = window.setTimeout(check, delayMs)
+  return () => window.clearTimeout(timer)
+}
 const watchLaunch = ({
+  schedule,
   onLeft,
   onStayed,
 }: {
+  readonly schedule: ScheduleLaunchCheck
   readonly onLeft?: () => void
   readonly onStayed: () => void
 }): void => {
   const controller = new AbortController()
   const cancel = () => {
-    window.clearTimeout(timer)
+    cancelCheck()
     controller.abort()
     onLeft?.()
   }
-  const timer = window.setTimeout(() => {
+  const cancelCheck = schedule(() => {
     controller.abort()
     if (document.visibilityState === "visible" && document.hasFocus()) {
       onStayed()
@@ -237,7 +244,10 @@ const rememberInstalledPackage = (packageName: string): void => {
 const launchFirstInstalled = (
   media: PlayableMedia,
   packageNames: ReadonlyArray<string>,
-  onNoneInstalled: () => void
+  {
+    onNoneInstalled,
+    schedule,
+  }: { onNoneInstalled: () => void; schedule: ScheduleLaunchCheck }
 ): boolean => {
   const isOneOfMany = packageNames.length > 1
   const launch = (index: number): boolean => {
@@ -246,6 +256,7 @@ const launchFirstInstalled = (
       return false
     }
     watchLaunch({
+      schedule,
       onLeft: isOneOfMany
         ? () => rememberInstalledPackage(packageName)
         : undefined,
@@ -267,7 +278,8 @@ const launchFirstInstalled = (
 
 export const openInSpecificPlayer = (
   media: PlayableMedia,
-  player: PlayerDefinition
+  player: PlayerDefinition,
+  schedule: ScheduleLaunchCheck = scheduleLaunchCheck
 ): { readonly accepted: boolean } => {
   const reportFailure = (isAndroid: boolean) =>
     showPlayerLaunchError({
@@ -275,9 +287,10 @@ export const openInSpecificPlayer = (
       playerIconUrl: player.iconUrl,
       media: isAndroid ? media : undefined,
     })
-  const accepted = launchFirstInstalled(media, orderPackages(player), () =>
-    reportFailure(true)
-  )
+  const accepted = launchFirstInstalled(media, orderPackages(player), {
+    schedule,
+    onNoneInstalled: () => reportFailure(true),
+  })
   if (!accepted) {
     reportFailure(false)
   }

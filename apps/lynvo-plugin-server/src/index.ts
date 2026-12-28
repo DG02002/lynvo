@@ -54,7 +54,8 @@ type ShareFirstPages = (nodes: ReadonlyArray<MediaNode>) => Promise<void>
 
 const extract = async (
   { request, target }: Omit<PluginServerRuntimeExtractOptions<Env>, "env">,
-  shareFirstPages?: ShareFirstPages
+  shareFirstPages?: ShareFirstPages,
+  operationId?: string
 ) => {
   enrichEvent({
     inputKind: request.input.kind,
@@ -63,13 +64,13 @@ const extract = async (
       target.kind === "url" ? URL.parse(target.url)?.hostname : undefined,
   })
   const controller = new AbortController()
-  const pending = reserveUsage()
+  const pending = reserveUsage(operationId)
   const extraction = extractWithLynvoPlugin(request, target, {
     signal: controller.signal,
     onFirstPages:
       shareFirstPages &&
       ((nodes) => {
-        shareFirstPages(nodes).catch(() => controller.signal.aborted)
+        shareFirstPages(nodes).catch(() => undefined)
       }),
   }).then(
     (result) => ({ result }),
@@ -124,10 +125,18 @@ const app = new Hono<PluginServerRequestLoggingEnvironment>()
 
 app.use("*", pluginServerRequestLogging())
 
-app.get("/manifest", (c) => runtime.handleManifest(c.req.raw, c.env))
-app.post("/verify", (c) => runtime.handleVerify(c.req.raw, c.env))
-app.get("/usage", (c) => runtime.handleUsage(c.req.raw, c.env))
-app.post("/extract", (c) => runtime.handleExtract(c.req.raw, c.env))
+app.get("/manifest", (context) =>
+  runtime.handleManifest(context.req.raw, context.env)
+)
+app.post("/verify", (context) =>
+  runtime.handleVerify(context.req.raw, context.env)
+)
+app.get("/usage", (context) =>
+  runtime.handleUsage(context.req.raw, context.env)
+)
+app.post("/extract", (context) =>
+  runtime.handleExtract(context.req.raw, context.env)
+)
 app.notFound(() =>
   Response.json(createProtocolError("BAD_REQUEST", "Route not found."), {
     status: PROTOCOL_ERROR_STATUS.BAD_REQUEST,
@@ -162,12 +171,13 @@ export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
         service: "lynvo-plugin-server",
         route: "extract",
       },
-      this.env.ENVIRONMENT === "development" ? 1 : 0.1,
+      { sampleRate: this.env.ENVIRONMENT === "development" ? 1 : 0.1 },
       async () => {
         try {
           return await extract(
             { request, target: getExtractTarget(request) },
-            shareFirstPages
+            shareFirstPages,
+            requestId
           )
         } catch (error) {
           const failure =

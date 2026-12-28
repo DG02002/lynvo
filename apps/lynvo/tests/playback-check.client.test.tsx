@@ -32,12 +32,16 @@ it("marks a file as played when the check itself fails", async () => {
 
 it("shows the reason once the person is back on the page", async () => {
   answer(async () => Response.json({ problem: "SOURCE_QUOTA_EXCEEDED" }))
+  const hidden = Promise.withResolvers<void>()
   const visibility = vi
     .spyOn(document, "visibilityState", "get")
-    .mockReturnValue("hidden")
+    .mockImplementation(() => {
+      hidden.resolve()
+      return "hidden"
+    })
   const onPlayed = vi.fn()
   const checked = confirmPlayback(FILE, onPlayed)
-  await vi.waitFor(() => expect(visibility).toHaveBeenCalled())
+  await hidden.promise
   expect(showErrorToast).not.toHaveBeenCalled()
 
   visibility.mockReturnValue("visible")

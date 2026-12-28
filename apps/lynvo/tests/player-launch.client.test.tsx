@@ -15,18 +15,30 @@ const recordLaunch = (event: MouseEvent) => {
   launched.push(/package=([^;]+)/.exec(address)?.[1] ?? "")
 }
 
+const checks = new Set<() => void>()
+const checkLaunch = () => {
+  const [check] = checks
+  if (check) {
+    checks.delete(check)
+    check()
+  }
+}
 const open = (id: string) => {
   const player = PLAYER_DEFINITIONS.find((candidate) => candidate.id === id)
   if (!player) {
     throw new Error(`Unknown player ${id}`)
   }
-  return openInSpecificPlayer(MEDIA, player)
+  return openInSpecificPlayer(MEDIA, player, (check) => {
+    checks.add(check)
+    return () => {
+      checks.delete(check)
+    }
+  })
 }
 
 const leavePage = () => window.dispatchEvent(new Event("blur"))
 
 beforeEach(() => {
-  vi.useFakeTimers()
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android")
   vi.spyOn(document, "hasFocus").mockReturnValue(true)
   localStorage.clear()
@@ -36,20 +48,20 @@ beforeEach(() => {
 
 afterEach(() => {
   document.removeEventListener("click", recordLaunch)
-  vi.useRealTimers()
+  checks.clear()
   vi.restoreAllMocks()
 })
 
 it("opens MX Player Pro and stops there when it is installed", () => {
   open("mx")
   leavePage()
-  vi.advanceTimersByTime(10_000)
+  checkLaunch()
   expect(launched).toEqual([PRO])
 })
 
 it("falls back to MX Player and goes straight to it next time", () => {
   open("mx")
-  vi.advanceTimersByTime(2000)
+  checkLaunch()
   leavePage()
   expect(launched).toEqual([PRO, FREE])
   open("mx")
@@ -59,7 +71,8 @@ it("falls back to MX Player and goes straight to it next time", () => {
 
 it("tries MX Player Pro again after neither app opened", () => {
   open("mx")
-  vi.advanceTimersByTime(4000)
+  checkLaunch()
+  checkLaunch()
   open("mx")
   leavePage()
   expect(launched).toEqual([PRO, FREE, PRO])
@@ -67,7 +80,7 @@ it("tries MX Player Pro again after neither app opened", () => {
 
 it("tries one app for the other players", () => {
   open("vlc")
-  vi.advanceTimersByTime(10_000)
+  checkLaunch()
   expect(launched).toEqual(["org.videolan.vlc"])
 })
 

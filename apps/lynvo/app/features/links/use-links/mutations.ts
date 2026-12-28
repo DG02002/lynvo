@@ -212,6 +212,10 @@ export const createLinksMutations = ({
       })
     } catch (error) {
       store.cancelUpdate(id, token)
+      showErrorToast({
+        title: "Couldn’t update this link",
+        description: "Check the connection, then try again.",
+      })
       console.error(error)
     } finally {
       onUnsynced()
