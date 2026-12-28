@@ -290,7 +290,15 @@ export const changelogEntries: Array<ChangelogEntry> = [
           },
           {
             area: "Library",
-            text: "A link that failed to load keeps its name, with the reason and Retry under it.",
+            text: "A link that failed to load keeps its name, with the reason under it.",
+          },
+          {
+            area: "Library",
+            text: "Touch-and-hold a row to open its menu on a small screen, or right-click it on a computer.",
+          },
+          {
+            area: "Library",
+            text: "Content ratings show the age they stand for, such as TV-MA 17+.",
           },
           {
             area: "Library",

@@ -14,12 +14,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import {
+  getMenuPlacement,
+  getMenuRootProps,
+} from "~/hooks/use-card-menu-gesture"
 
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
 import { SelectMenuItem } from "./select-menu-item"
 
 const ResolvableLinkDropdown = ({
   itemLabel,
+  menu,
   onCopyLink,
   onRefresh,
   onRemove,
@@ -29,11 +34,11 @@ const ResolvableLinkDropdown = ({
 
   return (
     <>
-      <DropdownMenu defaultOpen actionsRef={menuRef}>
+      <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
         <DropdownMenuTrigger
           render={<RowMenuTrigger itemLabel={itemLabel} />}
         />
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent {...getMenuPlacement(menu)} className="w-48">
           <DropdownMenuGroup>
             <CopyMenuItem
               label="Copy link"

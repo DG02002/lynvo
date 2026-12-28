@@ -52,6 +52,34 @@ const toCandidates = (
       )
     : undefined
 
+const findSeasonPoster = async (
+  adapter: TmdbAdapter,
+  providerId: number,
+  seasonNumber: number
+): Promise<{ readonly posterPath?: string } | "failed"> => {
+  const canonical = await toCanonicalTvCoordinates({
+    adapter,
+    providerId,
+    seasonNumber,
+  })
+  if (canonical.kind === "failed") {
+    return "failed"
+  }
+  const season = await adapter.getTvSeasonDetails(
+    providerId,
+    canonical.kind === "resolved"
+      ? canonical.coordinates.seasonNumber
+      : seasonNumber
+  )
+  if (season.kind === "failure" && season.failureKind !== "permanent") {
+    return "failed"
+  }
+  return {
+    posterPath:
+      season.kind === "success" ? season.value?.posterPath : undefined,
+  }
+}
+
 const lookupArtworkById = async (
   adapter: TmdbAdapter,
   request: MediaArtworkRequest
@@ -66,10 +94,21 @@ const lookupArtworkById = async (
   if (details.kind !== "success" || !details.value) {
     return failedOutcome
   }
+  const season =
+    request.mediaKind === "tv" && request.seasonNumber !== undefined
+      ? await findSeasonPoster(
+          adapter,
+          request.providerId,
+          request.seasonNumber
+        )
+      : {}
+  if (season === "failed") {
+    return failedOutcome
+  }
   return {
     status: "resolved",
     result: {
-      posterPath: details.value.posterPath,
+      posterPath: season.posterPath ?? details.value.posterPath,
       genres: details.value.genres,
       contentRating: details.value.contentRating,
       identity: toIdentity({
@@ -826,33 +865,20 @@ const lookupSeasonArtwork = async (
     })
     return toSubtitleSeasonArtworkOutcome(subtitleSeason, searchResults)
   }
-  const canonical = await toCanonicalTvCoordinates({
+  const season = await findSeasonPoster(
     adapter,
-    providerId: show.providerId,
-    seasonNumber: request.seasonNumber,
-  })
-  if (canonical.kind === "failed") {
-    return failedOutcome
-  }
-  const canonicalSeasonNumber =
-    canonical.kind === "resolved"
-      ? canonical.coordinates.seasonNumber
-      : request.seasonNumber
-  const season = await adapter.getTvSeasonDetails(
     show.providerId,
-    canonicalSeasonNumber
+    request.seasonNumber
   )
-  if (season.kind === "failure" && season.failureKind !== "permanent") {
+  if (season === "failed") {
     return failedOutcome
   }
-  const seasonPosterPath =
-    season.kind === "success" ? season.value?.posterPath : undefined
   return {
     status: "resolved",
     result: await withWorkLevelDetails(
       { adapter, mediaKind: "tv", providerId: show.providerId },
       {
-        posterPath: seasonPosterPath ?? show.posterPath,
+        posterPath: season.posterPath ?? show.posterPath,
         identity: toIdentity(show),
         candidates: toCandidates("tv", searchResults),
       }

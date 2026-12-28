@@ -7,6 +7,7 @@ import { MenuTriggerButton } from "~/components/menu-trigger-button"
 import type { MenuTriggerLook } from "~/components/menu-trigger-button"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { GalleryGroup } from "~/features/links/media-artwork"
+import type { MenuControls } from "~/hooks/use-card-menu-gesture"
 
 import type { FolderMenuOptions } from "./folder-menu-items"
 
@@ -15,10 +16,7 @@ export interface GalleryGroupMenuProps {
   readonly actions: LinkItemActions
   readonly onExit?: () => void
   readonly triggerLook: MenuTriggerLook
-  readonly menuOpen?: boolean
-  readonly onMenuOpenChange?: (open: boolean) => void
-  readonly onMenuOpenChangeComplete?: (open: boolean) => void
-  readonly menuAlign?: "start" | "end"
+  readonly menu?: MenuControls
   readonly folderOptions?: FolderMenuOptions
 }
 

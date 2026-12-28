@@ -255,6 +255,52 @@ test("a link added inside an open show joins it without leaving the page", async
   await expect(page.locator("[data-nav-key]")).toHaveCount(3)
 })
 
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 393, height: 852 } })
+
+  test("holding a row on a small screen opens its menu and keeps it open", async ({
+    page,
+    signIn,
+  }) => {
+    await signIn("e2e-touch-hold")
+    await saveLink(page, "https://files.example.com/held.mkv", {
+      title: "Held folder",
+      files: [],
+    })
+    await page.addInitScript(() =>
+      localStorage.setItem("lynvo:settings:media-view", "list")
+    )
+    await page.goto("/save")
+    const row = page.locator("[data-nav-key]")
+    await expect(row).toHaveCount(1)
+    await expect
+      .poll(() =>
+        row.evaluate((element) => {
+          const { x, y } = element.getBoundingClientRect()
+          return document.elementFromPoint(x + 120, y + 30) === element
+        })
+      )
+      .toBe(true)
+    const box = await row.boundingBox()
+    const point = { x: (box?.x ?? 0) + 120, y: (box?.y ?? 0) + 30 }
+
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    })
+    const menu = page.getByRole("menu")
+    await expect(menu).toBeVisible()
+    await devtools.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await page.waitForTimeout(400)
+    await expect(menu).toBeVisible()
+    await expect(page).toHaveURL(/\/save$/)
+  })
+})
+
 test("signing out clears this device", async ({ context, page, signIn }) => {
   await signIn("e2e-sign-out")
   await saveLink(page, "https://files.example.com/private-film.mkv")

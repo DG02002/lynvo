@@ -14,6 +14,10 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { linkCopy } from "~/features/links/link-copy"
 import { useCanChangeArtwork } from "~/features/links/media-artwork"
+import {
+  getMenuPlacement,
+  getMenuRootProps,
+} from "~/hooks/use-card-menu-gesture"
 import { formatItemCount } from "~/lib/format-item-count"
 
 import { FolderMenuItems } from "./folder-menu-items"
@@ -25,22 +29,14 @@ import type { GalleryGroupMenuProps } from "./gallery-group-menu-trigger"
 import { getGroupSavedArtwork } from "./group-preload"
 import { SelectMenuItem } from "./select-menu-item"
 
-interface GalleryGroupDropdownProps extends GalleryGroupMenuProps {
-  readonly defaultOpen?: boolean
-}
-
 const GalleryGroupDropdown = ({
   group,
   actions,
   onExit,
   triggerLook,
-  menuOpen,
-  defaultOpen,
-  onMenuOpenChange,
-  onMenuOpenChangeComplete,
-  menuAlign = "end",
+  menu,
   folderOptions,
-}: GalleryGroupDropdownProps) => {
+}: GalleryGroupMenuProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const { setArtwork } = actions
   const canChangeArtwork = useCanChangeArtwork(
@@ -58,19 +54,14 @@ const GalleryGroupDropdown = ({
 
   return (
     <>
-      <DropdownMenu
-        open={menuOpen}
-        defaultOpen={defaultOpen}
-        onOpenChange={onMenuOpenChange}
-        onOpenChangeComplete={onMenuOpenChangeComplete}
-      >
+      <DropdownMenu {...getMenuRootProps(menu)}>
         <DropdownMenuTrigger
           render={
             <GalleryGroupMenuTrigger group={group} triggerLook={triggerLook} />
           }
         />
         <DropdownMenuContent
-          align={menuAlign}
+          {...getMenuPlacement(menu)}
           className={folderOptions ? "w-60" : "w-48"}
         >
           {folderOptions && <FolderMenuItems {...folderOptions} />}

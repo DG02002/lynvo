@@ -35,6 +35,10 @@ import {
 } from "~/features/links/media-node-interaction"
 import { openInPlayerAndLogError } from "~/features/links/open-in-player"
 import { useShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
+import {
+  getMenuPlacement,
+  getMenuRootProps,
+} from "~/hooks/use-card-menu-gesture"
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
 
@@ -42,10 +46,6 @@ import { CopyMenuItem } from "./copy-menu-item"
 import { openLinkDialog } from "./link-dialogs"
 import { LinkItemMenuTrigger } from "./link-item-menu-trigger"
 import type { LinkItemMenuProps } from "./link-item-menu-trigger"
-
-interface LinkItemDropdownProps extends LinkItemMenuProps {
-  readonly defaultOpen?: boolean
-}
 
 const LinkItemDropdown = ({
   item,
@@ -55,14 +55,10 @@ const LinkItemDropdown = ({
   playableLink,
   isRefreshing = false,
   triggerLook,
-  menuOpen,
-  defaultOpen,
-  onMenuOpenChange,
-  onMenuOpenChangeComplete,
-  menuAlign = "end",
+  menu,
   showChangeArtwork = true,
   folderOptions,
-}: LinkItemDropdownProps) => {
+}: LinkItemMenuProps) => {
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const showRefreshAction = !isDirectMediaItem(item)
   const refreshActionLabel = shouldAutoSaveAllLinks
@@ -84,13 +80,7 @@ const LinkItemDropdown = ({
   }
 
   return (
-    <DropdownMenu
-      actionsRef={menuRef}
-      open={menuOpen}
-      defaultOpen={defaultOpen}
-      onOpenChange={onMenuOpenChange}
-      onOpenChangeComplete={onMenuOpenChangeComplete}
-    >
+    <DropdownMenu actionsRef={menuRef} {...getMenuRootProps(menu)}>
       <DropdownMenuTrigger
         render={
           <LinkItemMenuTrigger
@@ -101,7 +91,7 @@ const LinkItemDropdown = ({
         }
       />
       <DropdownMenuContent
-        align={menuAlign}
+        {...getMenuPlacement(menu)}
         className={folderOptions ? "w-60" : "w-48"}
       >
         <>

@@ -10,11 +10,11 @@ const LinkItemDropdown = lazyRouteComponent(
 )
 
 export const LinkItemMenu = (props: LinkItemMenuProps) => {
-  const { item, isRefreshing, triggerLook, menuOpen, onMenuOpenChange } = props
+  const { item, isRefreshing, triggerLook, menu } = props
   return (
     <LazyMenu
-      isOpen={menuOpen}
-      onOpen={() => onMenuOpenChange?.(true)}
+      isOpen={menu?.isOpen}
+      onOpen={() => menu?.setOpen(true)}
       part={LinkItemDropdown}
       renderTrigger={(triggerProps) => (
         <LinkItemMenuTrigger
@@ -25,7 +25,7 @@ export const LinkItemMenu = (props: LinkItemMenuProps) => {
         />
       )}
     >
-      <LinkItemDropdown {...props} defaultOpen={menuOpen === undefined} />
+      <LinkItemDropdown {...props} />
     </LazyMenu>
   )
 }

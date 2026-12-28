@@ -277,8 +277,9 @@ const ResolvedMirrorRow = ({
             <span className="text-xs text-destructive">Not working</span>
           ) : undefined
         }
-        overlay={
+        renderMenu={(menu) => (
           <LinkActionsDotMenu
+            menu={menu}
             itemLabel={mirror.label}
             isPlayable={!mirror.copyOnly}
             onCopyLink={() => copyText(mirrorTarget)}
@@ -289,7 +290,7 @@ const ResolvedMirrorRow = ({
             }
             onOpenInPlayer={handleOpenInPlayer}
           />
-        }
+        )}
         onActivate={handleActivate}
       />
       {nestedMirrors && (
@@ -506,7 +507,10 @@ export const ResolvableContainerRow = ({
             <SaveListRowIcon>{containerIcon}</SaveListRowIcon>
           )
         }
-        title={{ value: rowDisplayTitle }}
+        title={{
+          value: rowDisplayTitle,
+          isEpisodeName: episodeStill?.titleDisplay === "episode",
+        }}
         titleExtractionStatus={{
           status: getExtractionWaitStatusInput(
             shouldShowResolving,
@@ -524,14 +528,15 @@ export const ResolvableContainerRow = ({
           />
         }
         isNew={!link.opened}
-        overlay={
+        renderMenu={(menu) => (
           <ResolvableLinkMenu
+            menu={menu}
             itemLabel={link.label}
             onCopyLink={() => copyText(linkTarget)}
             onRefresh={refreshLink}
             onRemove={onRemove}
           />
-        }
+        )}
         onActivate={openLink}
       />
       {mirrors.length > 0 && isExpanded && !isSelecting && (

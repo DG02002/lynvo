@@ -2,6 +2,7 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
+import type { MenuControls } from "~/hooks/use-card-menu-gesture"
 import type { PlayerDefinition } from "~/lib/player-utils"
 
 import type { RemovalCopy } from "./remove-link-alert-dialog"
@@ -18,6 +19,7 @@ interface LinkActionsRemoveRequest {
 
 export interface LinkActionsDotMenuProps {
   readonly itemLabel: string
+  readonly menu: MenuControls
   readonly onCopyLink?: () => Promise<void>
   readonly resolveCopyLink?: () => Promise<string>
   readonly onOpenInPlayer: (player: PlayerDefinition) => void
@@ -28,6 +30,8 @@ export interface LinkActionsDotMenuProps {
 
 export const LinkActionsDotMenu = (props: LinkActionsDotMenuProps) => (
   <LazyMenu
+    isOpen={props.menu.isOpen}
+    onOpen={() => props.menu.setOpen(true)}
     part={LinkActionsDropdown}
     renderTrigger={(triggerProps) => (
       <RowMenuTrigger

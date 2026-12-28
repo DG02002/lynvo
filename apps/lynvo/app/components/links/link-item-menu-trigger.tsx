@@ -8,6 +8,7 @@ import type { FolderMenuOptions } from "~/components/save-list/folder-menu-items
 import { Spinner } from "~/components/spinner"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import type { MenuControls } from "~/hooks/use-card-menu-gesture"
 
 const MENU_LABEL_MAX_LENGTH = 80
 
@@ -28,10 +29,7 @@ export interface LinkItemMenuProps {
   readonly playableLink?: ExtractedLink
   readonly isRefreshing?: boolean
   readonly triggerLook: MenuTriggerLook
-  readonly menuOpen?: boolean
-  readonly onMenuOpenChange?: (open: boolean) => void
-  readonly onMenuOpenChangeComplete?: (open: boolean) => void
-  readonly menuAlign?: "start" | "end"
+  readonly menu?: MenuControls
   readonly showChangeArtwork?: boolean
   readonly folderOptions?: FolderMenuOptions
 }

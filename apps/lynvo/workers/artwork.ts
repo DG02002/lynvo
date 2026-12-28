@@ -31,15 +31,16 @@ export const createLinkArtworkRequest = (
   const { title, metadata } = item
   const links = metadata.extraction.extractedLinks
   const { artwork } = metadata
+  const { identity } = createLinkCard(item)
   if (artwork) {
     return {
       mediaKind: artwork.mediaKind ?? "tv",
       title: artwork.title,
       providerId: artwork.providerId,
       year: artwork.year,
+      seasonNumber: identity?.seasonNumber,
     }
   }
-  const { identity } = createLinkCard(item)
   if (identity?.mediaKind === "tv") {
     return getShowArtworkRequest(identity)
   }

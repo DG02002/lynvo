@@ -16,7 +16,7 @@ import { startUsageCount } from "./library-storage"
 const STORED_TEXT_LENGTH = 500_000
 const FIRST_HALF_OF_CHARACTER = /[\uD800-\uDBFF]/
 const FILE_TABLES = ["link_files", "link_opened", "link_mirrors"]
-const STORAGE_REVISION = `2:${LINK_CARD_REVISION}`
+const STORAGE_REVISION = `3:${LINK_CARD_REVISION}`
 
 export type LinkRow = {
   readonly id: string
@@ -277,13 +277,8 @@ const withPageTitle = (row: LinkRow, metadata: LinkMetadata): LinkRow => {
     { pageTitle },
     metadata.extraction.extractedLinks
   )
-  return { ...row, title, artwork_json: null }
+  return { ...row, title }
 }
-
-const withoutArtworkMiss = (row: LinkRow): LinkRow =>
-  row.artwork_json?.includes('"artworkSource":"none"')
-    ? { ...row, artwork_json: null }
-    : row
 
 export const prepareLinkStorage = (storage: DurableObjectStorage): void => {
   const { sql } = storage
@@ -300,7 +295,7 @@ export const prepareLinkStorage = (storage: DurableObjectStorage): void => {
       const metadata = row && readStoredMetadata(links, row)
       if (row && metadata) {
         links.writeWithMetadata(
-          withoutArtworkMiss(withPageTitle(row, metadata)),
+          { ...withPageTitle(row, metadata), artwork_json: null },
           metadata,
           version
         )

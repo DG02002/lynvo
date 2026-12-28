@@ -365,7 +365,10 @@ const FinderBrowserLinkRow = ({
       navKey={linkKey}
       label={rowDisplayTitle}
       icon={rowIcon}
-      title={{ value: rowDisplayTitle }}
+      title={{
+        value: rowDisplayTitle,
+        isEpisodeName: isEpisodeRow && titleDisplay === "episode",
+      }}
       titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
       meta={
         <>
@@ -379,27 +382,36 @@ const FinderBrowserLinkRow = ({
         </>
       }
       isNew={!link.opened && !isExpired}
-      overlay={
-        isResolving ? undefined : (
-          <LinkActionsDotMenu
-            itemLabel={link.label}
-            onCopyLink={link.mediaNodeKind === "group" ? undefined : copyLink}
-            onOpenInPlayer={openLinkInPlayer}
-            onRefresh={
-              folderUrl ? () => onRefreshFolder(linkKey, folderUrl) : undefined
-            }
-            isPlayable={!isFolder && !link.copyOnly}
-            removeRequest={{
-              label: isFolder ? "Remove folder" : "Remove file",
-              copy: {
-                title: isFolder ? "Remove this folder?" : "Remove this file?",
-                description: REMOVAL_DESCRIPTION,
-                confirmLabel: "Remove",
-              },
-              onRemove: () => actions.removeLinks?.(item.url, [linkKey]),
-            }}
-          />
-        )
+      renderMenu={
+        isResolving
+          ? undefined
+          : (menu) => (
+              <LinkActionsDotMenu
+                menu={menu}
+                itemLabel={link.label}
+                onCopyLink={
+                  link.mediaNodeKind === "group" ? undefined : copyLink
+                }
+                onOpenInPlayer={openLinkInPlayer}
+                onRefresh={
+                  folderUrl
+                    ? () => onRefreshFolder(linkKey, folderUrl)
+                    : undefined
+                }
+                isPlayable={!isFolder && !link.copyOnly}
+                removeRequest={{
+                  label: isFolder ? "Remove folder" : "Remove file",
+                  copy: {
+                    title: isFolder
+                      ? "Remove this folder?"
+                      : "Remove this file?",
+                    description: REMOVAL_DESCRIPTION,
+                    confirmLabel: "Remove",
+                  },
+                  onRemove: () => actions.removeLinks?.(item.url, [linkKey]),
+                }}
+              />
+            )
       }
       onActivate={
         link.copyOnly ? () => void copyFeedback.copyLink() : onActivate

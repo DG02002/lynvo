@@ -122,6 +122,7 @@ const getGroupArtworkRequest = (
       title: storedArtwork.title,
       providerId: storedArtwork.providerId,
       year: storedArtwork.year,
+      seasonNumber: group.anchorSeason,
     }
   }
   if (group.mediaKind === "tv") {

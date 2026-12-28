@@ -10,11 +10,11 @@ const GalleryGroupDropdown = lazyRouteComponent(
 )
 
 export const GalleryGroupMenu = (props: GalleryGroupMenuProps) => {
-  const { group, triggerLook, menuOpen, onMenuOpenChange } = props
+  const { group, triggerLook, menu } = props
   return (
     <LazyMenu
-      isOpen={menuOpen}
-      onOpen={() => onMenuOpenChange?.(true)}
+      isOpen={menu?.isOpen}
+      onOpen={() => menu?.setOpen(true)}
       part={GalleryGroupDropdown}
       renderTrigger={(triggerProps) => (
         <GalleryGroupMenuTrigger
@@ -24,7 +24,7 @@ export const GalleryGroupMenu = (props: GalleryGroupMenuProps) => {
         />
       )}
     >
-      <GalleryGroupDropdown {...props} defaultOpen={menuOpen === undefined} />
+      <GalleryGroupDropdown {...props} />
     </LazyMenu>
   )
 }

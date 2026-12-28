@@ -439,11 +439,11 @@ const LibraryDemoFinderRow = ({
         />
       }
       isNew={!link.opened}
-      overlay={
+      renderMenu={() => (
         <MenuTriggerButton look="media-row" type="button" tabIndex={-1}>
           <HugeiconsIcon icon={MoreHorizontalIcon} />
         </MenuTriggerButton>
-      }
+      )}
       onActivate={noop}
       isOpened={link.opened === true}
       buttonDataAttributes={{

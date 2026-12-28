@@ -21,6 +21,10 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import {
+  getMenuPlacement,
+  getMenuRootProps,
+} from "~/hooks/use-card-menu-gesture"
 import { notifyClipboardWrite } from "~/lib/clipboard-events"
 import { copyText } from "~/lib/copy-text"
 import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
@@ -55,6 +59,7 @@ const copyResolvedLink = async (text: Promise<string>): Promise<void> => {
 
 const LinkActionsDropdown = ({
   itemLabel,
+  menu,
   onCopyLink,
   resolveCopyLink,
   onOpenInPlayer,
@@ -68,7 +73,7 @@ const LinkActionsDropdown = ({
     : onCopyLink
 
   return (
-    <DropdownMenu defaultOpen actionsRef={menuRef}>
+    <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
       <DropdownMenuTrigger
         render={
           <RowMenuTrigger
@@ -77,7 +82,7 @@ const LinkActionsDropdown = ({
           />
         }
       />
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent {...getMenuPlacement(menu)} className="w-56">
         {copyLink && (
           <CopyMenuItem label="Copy link" copy={copyLink} menuRef={menuRef} />
         )}

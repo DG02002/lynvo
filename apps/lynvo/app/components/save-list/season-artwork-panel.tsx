@@ -4,6 +4,7 @@ import type { SavedArtwork } from "~shared/api-contracts"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
+import { cn } from "~/lib/utils"
 
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
 import { SeasonArtworkFrame } from "./save-list-shared-layout"
@@ -63,6 +64,7 @@ export const SeasonArtworkPanel = ({
   const contentRating = artwork?.contentRating
   const displayContentRating =
     contentRating?.trim().toUpperCase() === "NR" ? undefined : contentRating
+  const hasDetails = Boolean(genres?.length || displayContentRating)
 
   return (
     <div className="flex min-h-0 w-full flex-col">
@@ -79,23 +81,30 @@ export const SeasonArtworkPanel = ({
             className="pointer-events-none absolute inset-0 shadow-depth-gloss"
           />
         </SeasonArtworkFrame>
-        <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere md:hidden">
-          {displayTitle}
-        </h1>
-        {genres?.length || displayContentRating ? (
-          <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
-            {displayContentRating ? (
-              <span className="inline-flex max-w-full shrink-0 items-center rounded-sm border border-foreground/50 px-1 text-2xs font-medium leading-4 text-foreground">
-                {displayContentRating}
-              </span>
-            ) : null}
-            {genres?.length ? (
-              <span className="max-w-full shrink-0 text-center text-sm font-normal text-foreground md:text-base md:font-medium">
-                {genres.join(" · ")}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        <div
+          className={cn(
+            "flex shrink-0 flex-col gap-1",
+            !hasDetails && "md:hidden"
+          )}
+        >
+          <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere md:hidden">
+            {displayTitle}
+          </h1>
+          {hasDetails ? (
+            <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
+              {displayContentRating ? (
+                <span className="inline-flex max-w-full shrink-0 items-center rounded-sm border border-foreground/50 px-1 text-2xs font-medium leading-4 text-foreground">
+                  {displayContentRating}
+                </span>
+              ) : null}
+              {genres?.length ? (
+                <span className="max-w-full shrink-0 text-center text-sm font-normal text-foreground md:text-base md:font-medium">
+                  {genres.join(" · ")}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
       {imagePath ? (
         <div className="flex shrink-0 justify-center pt-2 md:pt-4">

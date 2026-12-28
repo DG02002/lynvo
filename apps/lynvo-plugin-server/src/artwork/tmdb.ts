@@ -436,6 +436,20 @@ const toSearchResult = (
   }
 }
 
+const AGES_BEHIND_LETTERS: ReadonlyMap<string, number> = new Map([
+  ["US TV-MA", 17],
+  ["US R", 17],
+  ["IN A", 18],
+  ["CA R", 18],
+  ["AU M", 15],
+  ["NZ M", 16],
+])
+
+const withAge = ([region, rating]: readonly [string, string]): string => {
+  const age = AGES_BEHIND_LETTERS.get(`${region} ${rating}`)
+  return age === undefined ? rating : `${rating} ${age}+`
+}
+
 const selectContentRating = (
   payload: TmdbDetailsPayload,
   mediaKind: "movie" | "tv",
@@ -459,16 +473,12 @@ const selectContentRating = (
       }
     }
   }
-  if (ratingsByRegion.size === 0) {
-    return undefined
-  }
-  return (
-    (preferredRegion !== undefined
-      ? ratingsByRegion.get(preferredRegion)
-      : undefined) ??
-    ratingsByRegion.get("US") ??
-    ratingsByRegion.values().next().value
-  )
+  const ratings = [...ratingsByRegion]
+  const selected =
+    ratings.find(([region]) => region === preferredRegion) ??
+    ratings.find(([region]) => region === "US") ??
+    ratings[0]
+  return selected && withAge(selected)
 }
 
 const toCollection = (

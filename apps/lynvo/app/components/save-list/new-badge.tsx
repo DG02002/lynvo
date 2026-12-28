@@ -1,15 +1,23 @@
 import { Badge } from "~/components/ui/badge"
+import { cn } from "~/lib/utils"
 
 interface NewBadgeProps {
   readonly placement: "details" | "row-end"
+  readonly isSmallScreenOnly?: boolean
 }
 
-export const NewBadge = ({ placement }: NewBadgeProps) =>
-  placement === "details" ? (
+export const NewBadge = ({
+  placement,
+  isSmallScreenOnly = placement === "details",
+}: NewBadgeProps) =>
+  isSmallScreenOnly ? (
     <Badge
       variant="success"
       size="sm"
-      className="ms-auto md:hidden"
+      className={cn(
+        "md:hidden",
+        placement === "details" ? "ms-auto" : "ms-3 self-center"
+      )}
       aria-hidden="true"
     >
       New

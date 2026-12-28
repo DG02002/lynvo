@@ -9,6 +9,8 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { Checkbox } from "~/components/ui/checkbox"
+import { useCardMenu } from "~/hooks/use-card-menu-gesture"
+import type { MenuControls } from "~/hooks/use-card-menu-gesture"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
 import { formatItemCount } from "~/lib/format-item-count"
 import { cn } from "~/lib/utils"
@@ -133,9 +135,21 @@ export const SaveListItemFallbackIcon = ({
   )
 }
 
+export const RowMenuCell = ({ children }: { readonly children: ReactNode }) => (
+  <div
+    className={cn(
+      "relative flex items-center justify-center max-md:pointer-events-none max-md:absolute max-md:inset-y-0 max-md:end-0 max-md:opacity-0 max-md:has-[:focus-visible]:opacity-100",
+      MEDIA_LIST_ROW_MENU_CELL_CLASS
+    )}
+  >
+    {children}
+  </div>
+)
+
 interface MediaListRowTitleText {
   readonly value: string
   readonly isStruckThrough?: boolean
+  readonly isEpisodeName?: boolean
 }
 
 interface MediaListRowProps {
@@ -144,16 +158,14 @@ interface MediaListRowProps {
   readonly icon: ReactNode
   readonly title: MediaListRowTitleText
   readonly titleExtractionStatus?: ExtractionStatusTitleSpec
-  readonly onRetry?: () => void
   readonly meta?: ReactNode
   readonly isNew?: boolean
-  readonly overlay?: ReactNode
+  readonly renderMenu?: (menu: MenuControls) => ReactNode
   readonly onActivate: () => void
   readonly preloadHandlers?: Pick<
     ComponentProps<"button">,
     "onPointerEnter" | "onFocus"
   >
-  readonly disabled?: boolean
   readonly isOpened?: boolean
   readonly wrapperClassName?: string
   readonly buttonClassName?: string
@@ -168,13 +180,11 @@ export const MediaListRow = ({
   icon,
   title,
   titleExtractionStatus,
-  onRetry,
   meta,
   isNew: isUnopened = false,
-  overlay,
+  renderMenu,
   onActivate,
   preloadHandlers,
-  disabled = false,
   isOpened = false,
   wrapperClassName,
   buttonClassName,
@@ -187,25 +197,26 @@ export const MediaListRow = ({
   const isSelecting =
     navKey !== undefined && selection?.selectedKeys !== undefined
   const isSelected = isSelecting && selection.selectedKeys?.has(navKey)
-  const rowEnd = isSelecting ? (
-    <Checkbox checked={isSelected} readOnly tabIndex={-1} aria-hidden="true" />
-  ) : (
-    overlay && (
-      <RowSelectionContext
-        value={
-          selection && navKey !== undefined
-            ? { ...selection, start: () => selection.start(navKey) }
-            : null
-        }
-      >
-        {overlay}
-      </RowSelectionContext>
-    )
+  const status = titleExtractionStatus?.status ?? "idle"
+  const { menu, menuGestureHandlers, consumeLongPress } = useCardMenu(
+    renderMenu !== undefined &&
+      !isSelecting &&
+      (status === "idle" || status === "failed")
   )
+  const checkbox = isSelecting && (
+    <Checkbox checked={isSelected} readOnly tabIndex={-1} aria-hidden="true" />
+  )
+  const handleClick = () => {
+    if (isSelecting) {
+      selection.toggle(navKey)
+    } else if (!consumeLongPress()) {
+      onActivate()
+    }
+  }
   return (
     <div
       className={cn(
-        "group relative flex w-full items-stretch border-b last:border-b-0",
+        "group relative flex w-full items-stretch border-b select-none last:border-b-0",
         shouldStackIconOnMobile && "flex-col md:flex-row",
         wrapperClassName
       )}
@@ -225,20 +236,16 @@ export const MediaListRow = ({
         }
         role={isSelecting ? "checkbox" : undefined}
         aria-checked={isSelecting ? isSelected : undefined}
-        disabled={disabled}
         className={cn(
           "absolute inset-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          !disabled && MEDIA_LIST_ROW_HOVER_TINT_CLASS,
-          isOpened && !disabled && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
-          !disabled &&
-            (isOpened
-              ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS
-              : PRESS_TINT_CLASS),
-          disabled && "cursor-not-allowed",
+          MEDIA_LIST_ROW_HOVER_TINT_CLASS,
+          isOpened && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
+          isOpened ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS : PRESS_TINT_CLASS,
           buttonClassName,
           isSelected && MEDIA_LIST_ROW_SELECTED_TINT_CLASS
         )}
-        onClick={isSelecting ? () => selection.toggle(navKey) : onActivate}
+        onClick={handleClick}
+        {...menuGestureHandlers}
         {...preloadHandlers}
       />
       <div
@@ -248,10 +255,9 @@ export const MediaListRow = ({
             ? "min-w-0 flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
             : cn(
                 "min-w-0 items-center gap-3 px-4 py-6",
-                rowEnd && "pe-0 md:pe-4"
+                isSelecting && "pe-0 md:pe-4"
               ),
-          contentClassName,
-          disabled && "opacity-60"
+          contentClassName
         )}
       >
         {icon}
@@ -259,7 +265,10 @@ export const MediaListRow = ({
           className={cn(
             "flex min-w-0 flex-1",
             shouldStackIconOnMobile
-              ? "items-start md:items-center"
+              ? cn(
+                  "md:items-center",
+                  title.isEpisodeName ? "items-center" : "items-start"
+                )
               : "items-center"
           )}
         >
@@ -283,42 +292,55 @@ export const MediaListRow = ({
                 message={
                   titleExtractionStatus.fallbackLabel ?? UNABLE_TO_LOAD_LABEL
                 }
-                onRetry={onRetry}
               />
             ) : (
               (meta || isNew) && (
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={MEDIA_LIST_ROW_META_CLASS}>{meta}</span>
-                  {isNew && <NewBadge placement="details" />}
+                  {isNew && !title.isEpisodeName && (
+                    <NewBadge placement="details" />
+                  )}
                 </span>
               )
             )}
           </span>
+          {isNew && title.isEpisodeName && (
+            <NewBadge placement="row-end" isSmallScreenOnly />
+          )}
           {isNew && <NewBadge placement="row-end" />}
-          {shouldStackIconOnMobile && rowEnd && (
+          {shouldStackIconOnMobile && isSelecting && (
             <span
               className={cn(
-                "-me-4 flex shrink-0 self-stretch items-center justify-center md:hidden",
-                isSelecting ? "pointer-events-none" : "pointer-events-auto",
+                "-me-4 flex items-center justify-center self-stretch md:hidden",
                 MEDIA_LIST_ROW_MENU_CELL_CLASS
               )}
             >
-              {rowEnd}
+              {checkbox}
             </span>
           )}
         </span>
       </div>
-      {rowEnd && (
+      {isSelecting && (
         <div
           className={cn(
-            "relative items-center justify-center",
-            isSelecting && "pointer-events-none",
+            "pointer-events-none relative items-center justify-center",
             shouldStackIconOnMobile ? "hidden md:flex" : "flex",
             MEDIA_LIST_ROW_MENU_CELL_CLASS
           )}
         >
-          {rowEnd}
+          {checkbox}
         </div>
+      )}
+      {renderMenu && !isSelecting && (
+        <RowSelectionContext
+          value={
+            selection && navKey !== undefined
+              ? { ...selection, start: () => selection.start(navKey) }
+              : null
+          }
+        >
+          <RowMenuCell>{renderMenu(menu)}</RowMenuCell>
+        </RowSelectionContext>
       )}
     </div>
   )

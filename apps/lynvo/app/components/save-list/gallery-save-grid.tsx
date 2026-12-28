@@ -18,7 +18,6 @@ import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
-import type { CSSVariableStyle } from "~/lib/style"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -61,10 +60,6 @@ import {
 } from "./save-list-state"
 
 const PRIORITY_CARD_COUNT = 12
-
-type MenuAnchorStyle = CSSVariableStyle<
-  "--menu-anchor-left" | "--menu-anchor-top"
->
 
 interface GallerySaveItemProps {
   readonly group: GalleryGroup
@@ -278,28 +273,15 @@ const GallerySaveItem = ({
   const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
-  const {
-    menuGestureHandlers,
-    consumeLongPress,
-    isMenuOpen,
-    setMenuOpen,
-    onMenuOpenChangeComplete,
-    anchorBoxRef,
-    pointerAnchor,
-  } = useCardMenu(canOpenMenu)
-  const menuAnchorStyle: MenuAnchorStyle | undefined = pointerAnchor
-    ? {
-        "--menu-anchor-left": `${pointerAnchor.left}px`,
-        "--menu-anchor-top": `${pointerAnchor.top}px`,
-      }
-    : undefined
+  const { menu, menuGestureHandlers, consumeLongPress } =
+    useCardMenu(canOpenMenu)
 
   const handleActivate = () => {
     if (consumeLongPress()) {
       return
     }
     if (isExtractionVisual && isExtractionFailed) {
-      setMenuOpen(true)
+      menu.setOpen(true)
       return
     }
     if (!isSingleItem || directLink) {
@@ -342,7 +324,7 @@ const GallerySaveItem = ({
           aria-label={activationLabel}
         />
       )}
-      <GalleryCardArtworkFrame ref={anchorBoxRef}>
+      <GalleryCardArtworkFrame>
         <GallerySaveItemArtwork
           displayTitle={cardTitle}
           imagePath={imagePath}
@@ -379,13 +361,7 @@ const GallerySaveItem = ({
         {canOpenMenu && (
           <div
             data-nav-skip
-            className={cn(
-              "pointer-events-none absolute z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 focus-within:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7!",
-              pointerAnchor
-                ? "top-(--menu-anchor-top) left-(--menu-anchor-left) -translate-y-full"
-                : "right-4 bottom-4"
-            )}
-            style={menuAnchorStyle}
+            className="pointer-events-none absolute z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 focus-within:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7! right-4 bottom-4"
           >
             {isSingleItem && item ? (
               <LinkItemMenu
@@ -395,20 +371,14 @@ const GallerySaveItem = ({
                 showRemove
                 isRefreshing={isExtracting}
                 triggerLook="gallery-overlay"
-                menuOpen={isMenuOpen}
-                onMenuOpenChange={setMenuOpen}
-                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
-                menuAlign={pointerAnchor ? "start" : "end"}
+                menu={menu}
               />
             ) : (
               <GalleryGroupMenu
                 group={group}
                 actions={actions}
                 triggerLook="gallery-overlay"
-                menuOpen={isMenuOpen}
-                onMenuOpenChange={setMenuOpen}
-                onMenuOpenChangeComplete={onMenuOpenChangeComplete}
-                menuAlign={pointerAnchor ? "start" : "end"}
+                menu={menu}
               />
             )}
           </div>

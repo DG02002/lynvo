@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
+  TouchEvent as ReactTouchEvent,
 } from "react"
 
 import {
@@ -24,6 +25,7 @@ interface CardMenuGestureHandlers {
   readonly onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
   readonly onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void
   readonly onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void
+  readonly onTouchEnd: (event: ReactTouchEvent<HTMLElement>) => void
   readonly onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void
 }
 
@@ -132,6 +134,12 @@ const useCardMenuGesture = ({
     [cancel]
   )
 
+  const onTouchEnd = useCallback((event: ReactTouchEvent<HTMLElement>) => {
+    if (didLongPress.current) {
+      event.preventDefault()
+    }
+  }, [])
+
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLElement>) => {
       if (pointerId.current !== undefined || didLongPress.current) {
@@ -167,63 +175,69 @@ const useCardMenuGesture = ({
       onPointerMove,
       onPointerUp: onPointerEnd,
       onPointerCancel: onPointerEnd,
+      onTouchEnd,
       onContextMenu,
     },
     consumeLongPress,
   }
 }
 
-interface MenuPointerAnchor {
-  readonly left: number
-  readonly top: number
+interface MenuAnchor {
+  readonly getBoundingClientRect: () => DOMRect
 }
 
+export interface MenuControls {
+  readonly isOpen: boolean
+  readonly setOpen: (open: boolean) => void
+  readonly onOpenChangeComplete: (open: boolean) => void
+  readonly anchor: MenuAnchor | undefined
+}
+
+export const getMenuRootProps = (menu: MenuControls | undefined) =>
+  menu
+    ? {
+        open: menu.isOpen,
+        onOpenChange: menu.setOpen,
+        onOpenChangeComplete: menu.onOpenChangeComplete,
+      }
+    : { defaultOpen: true }
+
+export const getMenuPlacement = (menu: MenuControls | undefined) =>
+  ({
+    align: menu?.anchor ? "start" : "end",
+    anchor: menu?.anchor,
+    finalFocus: (closeType: string) => closeType !== "touch",
+  }) as const
+
 interface CardMenuControls extends CardMenuGestureControls {
-  readonly isMenuOpen: boolean
-  readonly setMenuOpen: (open: boolean) => void
-  readonly onMenuOpenChangeComplete: (open: boolean) => void
-  readonly anchorBoxRef: React.RefObject<HTMLDivElement | null>
-  readonly pointerAnchor: MenuPointerAnchor | undefined
+  readonly menu: MenuControls
 }
 
 export const useCardMenu = (enabled: boolean): CardMenuControls => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [pointerAnchor, setPointerAnchor] = useState<
-    MenuPointerAnchor | undefined
-  >(undefined)
-  const anchorBoxRef = useRef<HTMLDivElement>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const [anchor, setAnchor] = useState<MenuAnchor>()
   const gesture = useCardMenuGesture({
     enabled,
     onOpenMenu: (point) => {
-      const box = anchorBoxRef.current?.getBoundingClientRect()
-      setPointerAnchor(
-        point &&
-          box && {
-            left: Math.min(Math.max(point.x - box.left, 0), box.width),
-            top: Math.min(Math.max(point.y - box.top, 0), box.height),
-          }
+      setAnchor(
+        point && {
+          getBoundingClientRect: () => new DOMRect(point.x, point.y, 0, 0),
+        }
       )
-      setIsMenuOpen(true)
+      setIsOpen(true)
     },
   })
-  const setMenuOpen = useCallback((open: boolean) => {
+  const setOpen = useCallback((open: boolean) => {
     if (open) {
-      setPointerAnchor(undefined)
+      setAnchor(undefined)
     }
-    setIsMenuOpen(open)
+    setIsOpen(open)
   }, [])
-  const onMenuOpenChangeComplete = useCallback((open: boolean) => {
+  const onOpenChangeComplete = useCallback((open: boolean) => {
     if (!open) {
-      setPointerAnchor(undefined)
+      setAnchor(undefined)
     }
   }, [])
 
-  return {
-    ...gesture,
-    isMenuOpen,
-    setMenuOpen,
-    onMenuOpenChangeComplete,
-    anchorBoxRef,
-    pointerAnchor,
-  }
+  return { ...gesture, menu: { isOpen, setOpen, onOpenChangeComplete, anchor } }
 }

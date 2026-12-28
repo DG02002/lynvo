@@ -177,9 +177,11 @@ const GalleryGroupItemRow = ({
           rowFallbackIcon
         )
       }
-      title={{ value: rowDisplayTitle }}
+      title={{
+        value: rowDisplayTitle,
+        isEpisodeName: isEpisodeRow && titleDisplay === "episode",
+      }}
       titleExtractionStatus={getExtractionStatusTitleSpec(item, isExtracting)}
-      onRetry={() => actions.retry(item.url)}
       meta={
         <>
           <MediaListRowMeta
@@ -194,8 +196,9 @@ const GalleryGroupItemRow = ({
         </>
       }
       isNew={shouldShowNewBadge}
-      overlay={
+      renderMenu={(menu) => (
         <LinkItemMenu
+          menu={menu}
           item={item}
           actions={actions}
           playableLink={directLink}
@@ -204,7 +207,7 @@ const GalleryGroupItemRow = ({
           isRefreshing={isExtracting}
           triggerLook="media-row"
         />
-      }
+      )}
       onActivate={handleActivate}
       preloadHandlers={getFolderPreloadHandlers(item, actions, true)}
       isOpened={directLink?.opened === true}
