@@ -8,8 +8,8 @@ import {
   useActiveHeadingTracker,
   useDocumentHeadings,
   useHeadingClickHandler,
-  type PageHeading,
 } from "./page-heading-navigation"
+import type { PageHeading } from "./page-heading-navigation"
 
 const getHeaderHeight = () => (window.innerWidth >= 768 ? 64 : 56)
 const getOutlineScrollOffset = () => (window.innerWidth >= 768 ? 112 : 96)
@@ -23,7 +23,7 @@ export function MobilePageOutline({
 }: {
   className?: string
   bleedToGutter?: boolean
-  headings?: readonly PageHeading[]
+  headings?: ReadonlyArray<PageHeading>
   revealAfterSelector?: string
   targetId?: string
 }) {
@@ -51,7 +51,7 @@ export function MobilePageOutline({
       animationFrameId = undefined
       const revealAfter = document.querySelector(revealAfterSelector)
       const nextVisible =
-        revealAfter instanceof HTMLElement &&
+        revealAfter !== null &&
         revealAfter.getBoundingClientRect().bottom <= getHeaderHeight()
 
       setRevealedByScroll(nextVisible)

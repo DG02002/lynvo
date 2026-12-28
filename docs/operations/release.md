@@ -5,9 +5,9 @@ read-only verification job only. The production job enters the `production`
 GitHub Environment only for a stable product tag after verification succeeds.
 
 The deployment applies pending D1 migrations, deploys the managed Plugin
-Server, deploys Lynvo, verifies the expected release identity and homepage, and
-rolls back Worker versions when post-promotion verification fails. Database
-migrations are not rolled back automatically with Worker code.
+Server, deploys Lynvo, and checks that the expected release and its pages are
+being served. There are no rollback jobs. Cloudflare refuses to roll a Worker
+back past a Durable Object change, so a bad release is fixed with a new one.
 
 ## Version identities
 
@@ -23,8 +23,8 @@ do not hard-code current version numbers in this guide.
 Increment a service's package version in the pull request when its public
 behavior changes. Use patch versions for compatible fixes, minor versions for
 compatible features, and major versions for incompatible behavior. Protocol
-breaking changes require a new supported protocol version and a compatibility
-migration before either service is promoted.
+breaking changes require a new protocol version, and Lynvo accepts only that
+version. Update every Plugin Server in the same release.
 
 ## Required one-time setup
 
@@ -44,12 +44,12 @@ https://lynvo.dg02002.workers.dev/api/auth/callback/google
 ```
 
 Keep Worker-only secrets in Cloudflare. The application Worker requires
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`PLUGIN_CREDENTIAL_ENCRYPTION_KEY`, `MANAGED_PLUGIN_SERVER_API_KEY`, and
-`TMDB_API_READ_ACCESS_TOKEN`. The managed Plugin Server requires
-`PLUGIN_SERVER_AUTH_KEY`; its value must match the application's managed
-Plugin Server key. Never copy a secret into the repository or GitHub unless a
-workflow genuinely needs its plaintext value.
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SIGNING_KEY`, and
+`PLUGIN_CREDENTIAL_ENCRYPTION_KEY`. The managed Plugin Server requires
+`TMDB_API_READ_ACCESS_TOKEN` and `PLUGIN_SERVER_AUTH_KEY`. Create
+`SESSION_SIGNING_KEY` with `openssl rand -base64 32`. Changing it signs everyone
+out. Never copy a secret into the repository or GitHub unless a workflow
+genuinely needs its plaintext value.
 
 Protect `main`, require pull requests, and require the successful
 `Verify / Repository verification` check before merging. Protect the stable
@@ -89,9 +89,8 @@ The production job uses this order:
 4. apply pending D1 migrations remotely
 5. deploy `lynvo-plugin-server`
 6. deploy `lynvo`
-7. verify the expected commit, service version, deployment ID, and homepage
-8. roll back Worker versions if post-promotion verification fails
-9. create the GitHub Release after the deployment health checks pass
+7. verify the expected commit, service version, deployment ID, and pages
+8. create the GitHub Release after the deployment health checks pass
 
 Preserve this order when changing the workflow. Lynvo must not serve code that
 expects a migration or Plugin Server change that has not landed yet.
@@ -122,10 +121,28 @@ The generated release notes are not a committed `CHANGELOG.md` and are not the
 in-app changelog. The protocol package keeps its own hand-maintained changelog
 because that file ships in the npm package.
 
+## First release of the new account storage
+
+This release moves account data from D1 into Durable Objects and signs everyone
+out once. Before it:
+
+1. Set `SESSION_SIGNING_KEY` on `lynvo` and `TMDB_API_READ_ACCESS_TOKEN` on
+   `lynvo-plugin-server`.
+2. Publish `@dg02002/lynvo-plugin-server-protocol` 0.3.0, then remove the local
+   `link:` override from `first10-plugin-server/pnpm-workspace.yaml`.
+3. Deploy in this order: `lynvo-plugin-server`, `first10-plugin-server`,
+   `lynvo`.
+
+After it, delete the unused `MANAGED_PLUGIN_SERVER_API_KEY` secret from `lynvo`.
+The application now calls the managed Plugin Server through its service binding.
+
+Accounts are copied when they are first used. Keep the old D1 tables until a
+later release confirms that every account has moved.
+
 ## D1 and Durable Object changes
 
 Schema changes are SQL files under `apps/lynvo/migrations/`. CI applies them
-with `wrangler d1 migrations apply DB --remote` before promoting a new Worker
+with `cf d1 migrations apply` before promoting a new Worker
 version.
 
 Use an expand-and-contract migration:
@@ -135,19 +152,18 @@ Use an expand-and-contract migration:
 3. Remove compatibility code only after no active Worker version needs it.
 
 Test destructive or unusually large migrations against a scratch database and
-take a recoverable database backup first. D1 data recovery and Worker code
-rollback are separate operations. Use the Cloudflare D1 recovery tools for
-data and the recorded Worker version for code.
+take a recoverable database backup first. Use the Cloudflare D1 recovery tools
+to restore data.
 
-Durable Object class changes are deployment changes. Keep Wrangler migrations
-intact and review class additions, deletions, and state assumptions with the
+Durable Object class changes are deployment changes. Keep the entries for deleted
+classes in `cloudflare.config.ts` and review class additions, deletions, and state assumptions with the
 same care as a schema migration.
 
 ## Cloudflare deployment strategy
 
 The Workers in this repository use Durable Objects, so do not introduce a
 gradual deployment or preview strategy without a compatibility plan for D1,
-Durable Object state, Worker protocols, and server-rendered assets.
+Durable Object state, and Worker protocols.
 
 Runtime caching is not a general coordination mechanism. Add caching endpoint
 by endpoint with an explicit key, ownership, and invalidation rule. Do not use
@@ -159,7 +175,7 @@ GitHub Actions is the only production deployment path for the managed Lynvo
 and managed Plugin Server Workers. Do not connect these directories to
 Cloudflare Workers Builds with an automatic production deploy command. That
 would bypass stable-tag gating, verified release artifacts, D1 migration
-ordering, and rollback handling.
+ordering, and release checks.
 
 Keep the Workers as separate build targets even though they share one
 repository. If a Cloudflare build project is used for a non-production
@@ -167,8 +183,8 @@ preview, include `packages/plugin-server-protocol/**`, the root lockfile, and
 workspace configuration in its watch paths. Protocol or dependency changes
 can affect either Worker.
 
-For local validation, use the repository checks and the dry-run `pnpm build`
-command. The managed Plugin Server's `pnpm deploy` script requires explicit
+For local validation, use the repository checks and `pnpm build`, which does not
+deploy. The managed Plugin Server's `pnpm run deploy` script requires explicit
 `SERVICE_VERSION` and `COMMIT_HASH` values; ordinary production releases must
 still go through the tag workflow above.
 

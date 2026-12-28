@@ -1,3 +1,5 @@
+export const SIGNED_IN_COOKIE_NAME = "lynvo_signed_in"
+
 export const getCookieValueFromHeader = (
   cookieHeader: string | null,
   cookieName: string
@@ -25,9 +27,7 @@ export const getCookieValue = (
 ): string | undefined =>
   getCookieValueFromHeader(request.headers.get("Cookie"), cookieName)
 
-export const normalizeReturnTo = (value: string | undefined): string => {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/"
-  }
-  return value
-}
+const UNSAFE_RETURN_TO = /^\/[/\\]|\p{Cc}/u
+
+export const normalizeReturnTo = (value: string | undefined): string =>
+  value?.startsWith("/") && !UNSAFE_RETURN_TO.test(value) ? value : "/"

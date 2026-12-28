@@ -1,22 +1,17 @@
-import { Component, lazy, Suspense, type ReactNode } from "react"
-import { useLocation } from "react-router"
+import { Component, Suspense } from "react"
+import type { ReactNode } from "react"
 
 import { LogoLink } from "~/components/logo"
-import { type DocumentationSectionKey } from "~/features/site/docs/docs-sections"
+import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { useAppLocation } from "~/lib/navigation"
 import { isDeveloperDocsRoutePathname, isDocsRoutePathname } from "~/lib/paths"
 import { cn } from "~/lib/utils"
 
-import { HeaderAccountControls } from "./header/account-controls"
-import { DocsSectionSwitcher } from "./header/docs-section-switcher"
-
-const DocsMobileNavigation = lazy(() =>
-  import("./header/docs-mobile-navigation-with-catalog").then(
-    ({ DocsMobileNavigationWithCatalog }) => ({
-      default: DocsMobileNavigationWithCatalog,
-    })
-  )
-)
+import {
+  DocsMobileNavigation,
+  DocsSectionSwitcher,
+} from "./header/docs-header-parts"
 
 const DocsMobileNavigationFallback = () => (
   <a
@@ -47,8 +42,8 @@ class DocsMobileNavigationBoundary extends Component<
   }
 }
 
-export const Header = ({ showSaveAction }: { showSaveAction: boolean }) => {
-  const { pathname } = useLocation()
+export const Header = ({ accountControls }: { accountControls: ReactNode }) => {
+  const { pathname } = useAppLocation()
   const isDocsRoute = isDocsRoutePathname(pathname)
   const isDeveloperRoute = isDeveloperDocsRoutePathname(pathname)
   const sectionKey: DocumentationSectionKey = isDeveloperRoute
@@ -57,10 +52,7 @@ export const Header = ({ showSaveAction }: { showSaveAction: boolean }) => {
 
   const navigationActions = (
     <div className="flex shrink-0 items-center gap-2">
-      <HeaderAccountControls
-        showSaveAction={showSaveAction && !isDocsRoute}
-        showUserMenu={!isDocsRoute}
-      />
+      {accountControls}
       {isDocsRoute && (
         <DocsMobileNavigationBoundary
           key={pathname}
@@ -104,7 +96,9 @@ export const Header = ({ showSaveAction }: { showSaveAction: boolean }) => {
           {isDocsRoute && (
             <>
               <span aria-hidden="true" className="h-5 w-0.5 bg-foreground/25" />
-              <DocsSectionSwitcher sectionKey={sectionKey} />
+              <Suspense>
+                <DocsSectionSwitcher sectionKey={sectionKey} />
+              </Suspense>
             </>
           )}
         </div>

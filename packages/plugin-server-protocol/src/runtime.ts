@@ -1,41 +1,32 @@
-import { Result, Schema } from "effect"
-
 import {
+  manifestResponse,
   parseExtractSuccessContract,
   parsePluginServerManifestContract,
   parseUsageResponseContract,
 } from "./contracts.js"
-import {
-  isProtocolError,
-  PROTOCOL_ERROR_STATUS,
-  toProtocolErrorResponse,
-} from "./errors.js"
+import { isProtocolError, toProtocolErrorResponse } from "./errors.js"
 import {
   canPluginServerAttemptTarget,
   getExtractTarget,
   getMatchedPlugin,
 } from "./matching.js"
-import {
-  describeExtractTarget,
-  type DiscoverResponse,
-  type ExtractProtocolError,
-  type ExtractRequest,
-  type ExtractSuccessResponse,
-  type ExtractTarget,
-  type PluginServerManifest,
-  type PluginServerManifestFactory,
-  type PluginServerRuntime,
-  type PluginServerRuntimeManifest,
-  type PluginServerRuntimeOptions,
-  type UsageResponse,
-  type VerifySuccessResponse,
+import { describeExtractTarget } from "./models.js"
+import type {
+  ExtractProtocolError,
+  ExtractRequest,
+  ExtractSuccessResponse,
+  ExtractTarget,
+  PluginServerManifest,
+  PluginServerManifestFactory,
+  PluginServerRuntime,
+  PluginServerRuntimeManifest,
+  PluginServerRuntimeOptions,
+  UsageResponse,
+  VerifySuccessResponse,
 } from "./models.js"
+import { readBoundedResponseJson, ValidatedFetchError } from "./network.js"
 import { createProtocolError } from "./requests.js"
-import {
-  discoverRequestSchema,
-  discoverResponseSchema,
-  extractRequestSchema,
-} from "./schemas.js"
+import { extractRequestSchema } from "./schemas.js"
 
 interface ExtractExecutionOptions<Env> {
   readonly request: Request
@@ -49,9 +40,7 @@ const isManifestFactory = <Env>(
 ): manifest is PluginServerManifestFactory<Env> =>
   typeof manifest === "function"
 
-/** Every protocol response body this runtime serializes to JSON. */
 type PluginServerResponseBody =
-  | DiscoverResponse
   | ExtractProtocolError
   | ExtractSuccessResponse
   | PluginServerManifest
@@ -59,10 +48,35 @@ type PluginServerResponseBody =
   | VerifySuccessResponse
 
 const jsonResponse = (body: PluginServerResponseBody, status = 200): Response =>
-  Response.json(body, { status })
+  Response.json(body, { status, headers: { "cache-control": "no-store" } })
 
 const protocolMismatchResponse = (message: string): Response =>
   jsonResponse(createProtocolError("PROTOCOL_MISMATCH", message), 500)
+
+const readRequest = async (
+  request: Request
+): Promise<{ body: unknown } | { failure: Response }> => {
+  try {
+    return {
+      body: await readBoundedResponseJson(request, {
+        maximumResponseBytes: 65_536,
+      }),
+    }
+  } catch (error) {
+    const large =
+      error instanceof ValidatedFetchError &&
+      error.code === "RESPONSE_TOO_LARGE"
+    return {
+      failure: jsonResponse(
+        createProtocolError(
+          "BAD_REQUEST",
+          large ? "Request exceeds 64 KiB." : "Invalid JSON body."
+        ),
+        large ? 413 : 400
+      ),
+    }
+  }
+}
 
 export const createPluginServerRuntime = <Env>(
   options: PluginServerRuntimeOptions<Env>
@@ -94,7 +108,19 @@ export const createPluginServerRuntime = <Env>(
     request: Request,
     env: Env
   ): Promise<Response | undefined> => {
-    const isAuthenticated = await options.auth.validate({ request, env })
+    let isAuthenticated
+    try {
+      isAuthenticated = await options.auth.validate({ request, env })
+    } catch (error) {
+      options.onError?.(error, { request, env })
+      return jsonResponse(
+        createProtocolError(
+          "TEMPORARY_FAILURE",
+          "Unable to verify credentials right now. Try again."
+        ),
+        500
+      )
+    }
     return isAuthenticated
       ? undefined
       : jsonResponse(
@@ -109,58 +135,62 @@ export const createPluginServerRuntime = <Env>(
     parsedRequest,
     target,
   }: ExtractExecutionOptions<Env>): Promise<Response> => {
-    try {
-      const result = await options.extract({
-        request: parsedRequest,
-        target,
-        env,
-      })
-      const parsedResult = parseExtractSuccessContract(result)
-      const successResult = parsedResult.ok ? parsedResult.value : undefined
-      if (!successResult) {
-        return jsonResponse(
-          createProtocolError(
-            "PROTOCOL_MISMATCH",
-            "Plugin Server returned an invalid response."
-          ),
-          500
-        )
-      }
-      await runHook(
+    const report = (result: ExtractSuccessResponse | ExtractProtocolError) =>
+      runHook(
         async () => {
           await options.onExtractResult?.({
             request: parsedRequest,
-            result: successResult,
+            result,
             runtimeContext: { request, env },
           })
         },
         request,
         env
       )
-      return jsonResponse(successResult)
+    let result: ExtractSuccessResponse | ExtractProtocolError
+    try {
+      const extracted = await options.extract({
+        request: parsedRequest,
+        target,
+        env,
+      })
+      const parsed = parseExtractSuccessContract(extracted)
+      result =
+        parsed.ok && parsed.value
+          ? parsed.value
+          : createProtocolError(
+              "PROTOCOL_MISMATCH",
+              "Plugin Server returned an invalid response."
+            )
     } catch (error) {
       options.onError?.(error, { request, env })
       if (isProtocolError(error)) {
+        await report(
+          createProtocolError(
+            error.code,
+            error.message,
+            error.retryAfterSeconds
+          )
+        )
         return toProtocolErrorResponse(error)
       }
-      const message = error instanceof Error ? error.message : String(error)
-      return jsonResponse(
-        createProtocolError(
-          "TEMPORARY_FAILURE",
-          message || "Failed to extract links."
-        ),
-        500
+      const message = Error.isError(error) ? error.message : String(error)
+      result = createProtocolError(
+        "TEMPORARY_FAILURE",
+        message || "Failed to extract links."
       )
     }
+    await report(result)
+    return jsonResponse(result, "error" in result ? 500 : 200)
   }
 
   return {
     handleManifest: async (request, env) => {
       const manifest = await resolveManifest(request, env)
       return manifest
-        ? jsonResponse(manifest)
+        ? manifestResponse(request, manifest)
         : protocolMismatchResponse(
-            "Plugin Server Manifest does not match protocol v1."
+            "Plugin Server Manifest does not match protocol v2."
           )
     },
     handleVerify: async (request, env) => {
@@ -196,80 +226,18 @@ export const createPluginServerRuntime = <Env>(
         )
       }
     },
-    handleDiscover: async (request, env) => {
-      const authFailure = await authenticate(request, env)
-      if (authFailure) {
-        return authFailure
-      }
-      if (!options.discover) {
-        return jsonResponse(
-          createProtocolError(
-            "UNSUPPORTED_URL",
-            "This Plugin Server does not support source discovery."
-          ),
-          PROTOCOL_ERROR_STATUS.UNSUPPORTED_URL
-        )
-      }
-
-      let body: unknown
-      try {
-        body = await request.json()
-      } catch {
-        return jsonResponse(
-          createProtocolError("BAD_REQUEST", "Invalid JSON body."),
-          400
-        )
-      }
-      const parsed = Schema.decodeUnknownResult(discoverRequestSchema)(body)
-      if (Result.isFailure(parsed)) {
-        return jsonResponse(
-          createProtocolError("BAD_REQUEST", "Invalid discovery request."),
-          400
-        )
-      }
-
-      try {
-        const result = await options.discover({
-          request: parsed.success,
-          targetUrl: parsed.success.url,
-          env,
-        })
-        const parsedResult = Schema.decodeUnknownResult(discoverResponseSchema)(
-          result
-        )
-        return Result.isSuccess(parsedResult)
-          ? jsonResponse(parsedResult.success)
-          : jsonResponse(
-              createProtocolError(
-                "PROTOCOL_MISMATCH",
-                "Plugin Server returned an invalid discovery response."
-              ),
-              500
-            )
-      } catch (error) {
-        options.onError?.(error, { request, env })
-        return jsonResponse(
-          createProtocolError("TEMPORARY_FAILURE", "Source discovery failed."),
-          PROTOCOL_ERROR_STATUS.TEMPORARY_FAILURE
-        )
-      }
-    },
     handleExtract: async (request, env) => {
       const authFailure = await authenticate(request, env)
       if (authFailure) {
         return authFailure
       }
-      let body: unknown
-      try {
-        body = await request.json()
-      } catch {
-        return jsonResponse(
-          createProtocolError("BAD_REQUEST", "Invalid JSON body."),
-          400
-        )
+      const input = await readRequest(request)
+      if ("failure" in input) {
+        return input.failure
       }
-      const parsed = Schema.decodeUnknownResult(extractRequestSchema)(body)
-      if (Result.isFailure(parsed)) {
+      const { body } = input
+      const parsed = extractRequestSchema.decode(body)
+      if (!parsed.ok) {
         return jsonResponse(
           createProtocolError("BAD_REQUEST", "Invalid request body."),
           400
@@ -280,7 +248,7 @@ export const createPluginServerRuntime = <Env>(
       const manifest = await resolveManifest(request, env)
       if (!manifest) {
         return protocolMismatchResponse(
-          "Plugin Server Manifest does not match protocol v1."
+          "Plugin Server Manifest does not match protocol v2."
         )
       }
       if (

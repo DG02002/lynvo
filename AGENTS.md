@@ -41,30 +41,6 @@ Catalogue products organize around their own catalogue. Lynvo starts with the
 link a user chooses, so the Saved link reflects that selection instead of an
 add-on's catalogue.
 
-## Priorities
-
-Performance, stability, and reliability come first. Treat retries, reconnects,
-partial streams, stale clients, and failed upstream calls as normal product
-states. If a tradeoff is required, choose correctness and robustness over
-short-term convenience. In the code itself, prioritize correctness and
-clarity; speed and efficiency are secondary unless the task says otherwise.
-
-Long-term maintainability is a core priority. If you add new functionality,
-first check if shared logic can be extracted into a separate module. Duplicate
-logic across multiple files is a code smell and should be avoided. Don't be
-afraid to change existing code. Don't take shortcuts by just adding local
-logic to solve a problem. Prefer implementing functionality in existing
-files unless it is a new logical component, and avoid creating many small
-files.
-
-## A note from Lynvo
-
-I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
-
-Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to honor the dev's intent in both a minimal and realistic fashion.
-
-The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here. If a rule in this file fights the task in front of you, say so loudly and get a human sign-off before breaking it.
-
 ## A small glossary
 
 Use the product terms in `CONTEXT.md` instead of inventing synonyms.
@@ -77,7 +53,7 @@ Use the product terms in `CONTEXT.md` instead of inventing synonyms.
   Server project.
 - **environment** means a Lynvo deployment and the bindings, data, and
   services it owns.
-- **Lynvo app** means the React Router application and its Cloudflare Worker.
+- **Lynvo app** means the browser application and its Cloudflare Worker.
 - **managed Plugin Server** means the Worker operated by Lynvo for first-party
   Plugins.
 - **Custom Plugin Server** means a server a Lynvo user connects and manages.
@@ -86,18 +62,23 @@ Use the product terms in `CONTEXT.md` instead of inventing synonyms.
 
 ## Product invariants
 
-- D1 is the only Lynvo application database.
+- Each account's data lives in its `UserRealtimeRoom` Durable Object. D1 keeps
+  users, sessions, device codes, pending erasures and refresh times.
 - Every Saved link mutation goes through the Worker API with a client-generated
   `operationId`. The server idempotency ledger handles retries.
 - The server snapshot is the persisted client state for Saved links. Use
   server-assigned IDs, not URLs, as entity identity.
-- Each owned-data write increments the account `data_version` in the same D1
-  transaction and returns it in the response body and
-  `X-Lynvo-Data-Version` header.
-- WebSocket `data-changed` messages reduce latency. They never establish
-  freshness by themselves. Compare versions and fetch the server snapshot.
-- Browser code uses only the opaque HttpOnly `lynvo_session` cookie for
+- Each change increments the account version in the same transaction. Browsers
+  receive the change with the version it follows, and ask for a full copy when
+  they missed one.
+- Browser code uses only the HttpOnly `__Host-session` cookie for
   authentication. Sign-in is Google-only.
+- The security model is deliberately small. Read
+  [ADR 0002](docs/adr/0002-security-and-session-model.md) before adding to it.
+- Breaking changes are made in one step. Do not add compatibility shims or
+  rollback jobs.
+- Bundle sizes are reported in CI. Do not add failing size limits or work
+  around an assumed CPU limit.
 - Plugin Server API keys stay on the server. Browser code talks to Lynvo, not
   directly to a Plugin Server.
 
@@ -121,10 +102,10 @@ which entries applied. Fixing one path is not fixing the feature.
 
 ## Ways to hurt yourself
 
-1. **Pointing wrangler at production.** D1 is the only Lynvo application
-   database, and a logged-in wrangler can reach the real one. Never run
-   `wrangler deploy` or any `--remote` D1 command from a development shell;
-   CI owns production migrations and deploys.
+1. **Pointing `cf` at production.** `cf` commands reach the real account unless
+   they use `--local`, and a signed-in `cf` can change production data. Never
+   run `cf deploy`, or a D1 command without `--local`, from a development
+   shell; CI owns production migrations and deploys.
 2. **Killing processes by pattern.** Never `pkill -f`, pipe `pgrep` to
    `kill`, or kill a PID found by matching a name, path, or worktree
    string; the pattern can match your own session or an unrelated dev
@@ -135,28 +116,12 @@ which entries applied. Fixing one path is not fixing the feature.
 
 - `pnpm dev` applies local D1 migrations and runs the app with the auxiliary
   managed Plugin Server.
-- `pnpm --filter @lynvo/lynvo-plugin-server dev` runs the managed Plugin Server
+- `pnpm dev:plugin-server` runs the managed Plugin Server
   alone.
 - The local resource explorer is for read-only inspection; prefer `SELECT`
   queries and never use it to bypass application write paths.
 - Local Explorer's agent API is under `/cdn-cgi/local/explorer/api`. The local
   development guide documents the verified two-Worker workflow.
-
-## Linting and formatting
-
-While iterating, apply the touched package's `fmt` script and its `lint:fix`
-script where provided. `apps/lynvo` has the only `lint:fix` script; every
-workspace package and the root workspace expose `fmt`/`fmt:check` for their
-checked files. Warnings fail every lint run through `denyWarnings` in the root
-`.oxlintrc.json`, so a warning is a failure everywhere, editors included via
-the committed `.vscode` settings. When feeding lint output back into an agent
-loop, run `oxlint --format=agent <paths>` for one compact line per finding.
-
-Knip runs in both modes inside `pnpm check`: the default run and the
-production run (`knip:production`), which ignores test coverage on purpose.
-After removing an export's last consumer, `pnpm exec knip --fix --fix-type
-exports` strips it; repeat lint and knip until both stay green, because each
-removal can expose the next.
 
 ## Verifying
 
@@ -164,8 +129,8 @@ removal can expose the next.
 - Test meaningful logic and observable behavior through the public interface.
 - Backend behavior changes need focused tests for the behavior they change.
 - Wait on the real completion signal — a response, a delivered realtime
-  message, a version change — never on sleeps or polling. A test that needs
-  a timeout to pass is wrong.
+  message, a version change — never on sleeps or polling. Use fake timers only to
+  test time-based behavior.
 - Docs-only changes need a changed-link check and tests for affected in-app
   documentation.
 - Before handoff, use the repository gates in the local development guide.
@@ -207,36 +172,6 @@ removal can expose the next.
   the developer, not a mandate to spin up more PRs.
 - When babysitting: poll checks and comments newer than the last push, verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new. Stop when the bots are green on the latest commit.
 
-## Rules hygiene
-
-AGENTS.md is read by every agent session. Keep it high-signal.
-
-### After any agentic session
-
-If you discover a non-obvious pattern that would help future sessions,
-include a **Suggested AGENTS.md additions** section in the PR description
-with the proposed text. Do **not** edit AGENTS.md inline during normal
-feature or fix work. Reviewers decide what gets merged.
-
-### High bar for new rules
-
-Editing or clarifying existing rules is always welcome. New rules must meet
-all three criteria:
-
-1. **Non-obvious** — someone familiar with the codebase would still get it
-   wrong without the rule.
-2. **Repeatedly encountered** — it came up more than once (multiple hits in
-   one session counts).
-3. **Specific enough to act on** — a concrete instruction, not a vague
-   principle.
-
-If lint or formatting can enforce it, it belongs in the oxlint or oxfmt
-configuration, not here. Avoid architectural descriptions of the codebase
-(module layout, data flow, key types): they go stale fast, the agent can
-gather them by reading the code, and durable architecture belongs in
-`docs/internals/`. Rules should be **traps to avoid**, not **maps to
-follow**.
-
 ## Plans and work artifacts
 
 - Do not commit implementation plans, research notes, or agent scratch files.
@@ -276,20 +211,20 @@ code.
 ## How it works
 
 The browser calls Lynvo's same-origin API. The app Worker authenticates the
-session, owns D1 transactions and Durable Object coordination, and routes
+session, passes account changes to the account's Durable Object, and routes
 extraction through the managed or Custom Plugin Server. Plugin Servers return
 versioned Media Nodes. Lynvo stores the account snapshot and hands selected
 Playable links to an external Android player.
 
 ## Where code lives
 
-- `apps/lynvo` - React Router UI, Hono/Worker, D1, Durable Objects, extraction,
+- `apps/lynvo` - browser app, Hono Worker, D1, Durable Objects, extraction,
   realtime, and in-app docs.
 - `apps/lynvo/shared` - contracts and utilities imported by both the browser and
   Worker. Browser imports use the `~shared/*` alias.
 - `apps/lynvo-plugin-server` - managed Worker, protocol routes, and Source
   adapters.
-- `packages/plugin-server-protocol` - Effect/Schema contracts, runtime
+- `packages/plugin-server-protocol` - public contracts, decoders, runtime
   helpers, and protocol docs.
 - `packages/create-lynvo-plugin-server` - standalone generator and template.
 - `apps/lynvo/app/components/ui/` - generated shadcn primitives. Treat them as
@@ -298,15 +233,8 @@ Playable links to an external Android player.
   or hand-edit its files. Delete wholly-unused components instead of keeping
   them; knip flags them and the shadcn CLI can restore them.
 - `apps/lynvo/app/lib/api-contracts.ts` contains app-only route and settings
-  contracts. Keep browser/Worker contracts in `apps/lynvo/shared` so Worker
-  code does not import from the app tree.
-- `tools/oxlint/anti-slop/` - vendored Oxlint plugin installed by the
-  `install-anti-slop` skill. Never edit or reformat it; update it by re-running
-  the skill. Project-specific lint rules live in their own plugin.
-- `.repos/` - vendored read-only references. Prefer their patterns over
-  invented ones. Never edit or import from them. Sync with
-  `pnpm run sync:repos` when bumping the matching dependency. Read
-  `.repos/effect/LLMS.md` before writing Effect code.
+  contracts. The browser SPA must never import from `apps/lynvo/workers/`.
+- Run `pnpm lint:boundaries` after moving modules or changing imports.
 
 ## Taste
 
@@ -323,12 +251,9 @@ Playable links to an external Android player.
   package.
 - Never silently discard errors. Handle them, propagate them, or surface them
   to the user. When discarding an error is genuinely intended, make the
-  discard explicit and leave a comment saying why.
+  discard explicit in code, such as `catch { return }`.
 - When implementing async operations that may fail, make sure the error
   reaches the UI so the user gets meaningful feedback.
-- Comments exist to explain why code is written a certain way when the reason
-  is tricky or non-obvious. Do not write organizational comments or comments
-  that summarize the code.
 - Use full words in names (no abbreviations like `q` for `queue`).
 - A lying spinner, stale label, or dropped realtime update is a product bug.
 
@@ -339,7 +264,8 @@ Playable links to an external Android player.
   user's personal session. If the tooling fights you, stop and ask the user
   to check the result instead of grinding.
 - When the developer asks for browser verification, drive the chrome-devtools
-  MCP server (dedicated persistent profile) against `pnpm dev --no-auth`
+  MCP server (dedicated persistent profile) against `pnpm dev:no-auth`
+  instead of automating a personal browser session.
 
 ## Agent skills
 
@@ -354,4 +280,3 @@ Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Use a single-context layout with root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
-  instead of automating a personal browser session.

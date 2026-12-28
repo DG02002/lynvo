@@ -1,23 +1,23 @@
-import { getLinkViewItemFlatMeta } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkViewItemExtractedLinks,
+  getLinkViewItemFlatMeta,
+  getLinkViewItemPluginServerId,
+  getLinkViewItemSourceId,
+} from "~/features/links/link-metadata-accessors"
+import { attachResolvedChildren } from "~/features/links/link-tree-metadata"
 import {
   reportGenericSavedLinkError,
   SAVED_LINK_REFRESH_ERROR_MESSAGE,
 } from "~/features/links/saved-link-interaction"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkViewItem,
-  MetaData,
-} from "~/features/links/types"
-import { ApiClientError } from "~/lib/api/client"
+import type { ExtractedLink } from "~/features/links/types"
 import { extractionOrchestration } from "~/lib/extraction/orchestration"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import type {
   FolderExpandOptions,
   MirrorExpandOptions,
   SoftRefreshOptions,
 } from "./action-types"
-import { getExtractionErrorMessage } from "./extraction-error-message"
 
 const reportRefreshFailure = (
   reporter: SoftRefreshOptions["reporter"],
@@ -27,159 +27,8 @@ const reportRefreshFailure = (
   console.error(cause)
   reportGenericSavedLinkError(
     reporter,
-    getExtractionErrorMessage(cause, fallbackMessage)
+    getUserFacingErrorMessage(cause, fallbackMessage)
   )
-}
-
-type RefreshDebugLogDetails = Pick<
-  LinkDebugLogEntry,
-  "requestId" | "errorCode" | "detail" | "httpStatus"
->
-
-const getRefreshFailureDetails = (cause: unknown): RefreshDebugLogDetails => {
-  if (cause instanceof ApiClientError) {
-    return {
-      // The Worker echoes the request id it logged for this attempt, so a
-      // report referencing it can be found in Cloudflare observability.
-      requestId: cause.headers.get("x-request-id") ?? undefined,
-      errorCode: cause.body?.message ?? cause._tag,
-      detail: cause.message,
-      httpStatus: cause.status,
-    }
-  }
-  if (cause instanceof Error) {
-    return { errorCode: cause.name, detail: cause.message }
-  }
-  return {
-    errorCode: "UNKNOWN_FAILURE",
-    detail: "The extraction request failed.",
-  }
-}
-
-type RefreshDebugLogOptions = {
-  item: LinkViewItem
-  meta?: MetaData
-  outcome: LinkDebugLogEntry["outcome"]
-  startedAt: number
-  nodeCount?: number
-} & RefreshDebugLogDetails
-
-const getNextRefreshAttempt = (item: LinkViewItem): number =>
-  Math.max(
-    0,
-    ...(item.metadata.debugLog ?? []).map((entry) => entry.attempt ?? 0)
-  ) + 1
-
-const createRefreshDebugLogEntry = ({
-  item,
-  meta,
-  outcome,
-  startedAt,
-  nodeCount,
-  ...details
-}: RefreshDebugLogOptions): LinkDebugLogEntry => {
-  const existingMeta = getLinkViewItemFlatMeta(item)
-  return {
-    at: Date.now(),
-    pluginServerId: meta?.pluginServerId ?? existingMeta?.pluginServerId,
-    pluginId: meta?.pluginId ?? existingMeta?.pluginId,
-    outcome,
-    attempt: getNextRefreshAttempt(item),
-    durationMs: Math.max(0, Date.now() - startedAt),
-    nodeCount,
-    ...details,
-  }
-}
-
-type RefreshAttemptPublicationOptions = Omit<RefreshDebugLogOptions, "item"> & {
-  reporter: SoftRefreshOptions["reporter"]
-  itemUrl: string
-  item: LinkViewItem | undefined
-}
-
-const publishRefreshAttempt = ({
-  reporter,
-  itemUrl,
-  item,
-  meta,
-  outcome,
-  startedAt,
-  nodeCount,
-  ...details
-}: RefreshAttemptPublicationOptions): void => {
-  if (!item) {
-    return
-  }
-  reporter.publish({
-    kind: "refresh-attempt",
-    itemUrl,
-    debugLogEntry: createRefreshDebugLogEntry({
-      item,
-      meta,
-      outcome,
-      startedAt,
-      nodeCount,
-      ...details,
-    }),
-  })
-}
-
-const publishUpdatedLinks = ({
-  reporter,
-  itemUrl,
-  item,
-  links,
-  meta,
-  startedAt,
-}: {
-  reporter: SoftRefreshOptions["reporter"]
-  itemUrl: string
-  item: LinkViewItem | undefined
-  links: ExtractedLink[]
-  meta?: MetaData
-  startedAt: number
-}): void => {
-  if (!item) {
-    return
-  }
-  reporter.publish({
-    kind: "links-updated",
-    itemUrl,
-    links,
-    debugLogEntry: createRefreshDebugLogEntry({
-      item,
-      meta,
-      outcome: "complete",
-      startedAt,
-      nodeCount: links.length,
-    }),
-  })
-}
-
-const appendRefreshFailureLog = ({
-  reporter,
-  itemUrl,
-  item,
-  cause,
-  startedAt,
-  meta,
-}: {
-  reporter: SoftRefreshOptions["reporter"]
-  itemUrl: string
-  item: LinkViewItem | undefined
-  cause: unknown
-  startedAt: number
-  meta?: MetaData
-}): void => {
-  publishRefreshAttempt({
-    reporter,
-    itemUrl,
-    item,
-    meta,
-    outcome: "failed",
-    startedAt,
-    ...getRefreshFailureDetails(cause),
-  })
 }
 
 export const softRefreshLink = async ({
@@ -187,38 +36,23 @@ export const softRefreshLink = async ({
   links,
   reporter,
 }: SoftRefreshOptions) => {
-  const startedAt = Date.now()
   const currentItem = links.find((linkItem) => linkItem.url === itemUrl)
   try {
     if (currentItem) {
-      const refreshedLinks =
-        await extractionOrchestration.refreshSource(currentItem)
-      publishUpdatedLinks({
-        reporter,
+      const refreshed = await extractionOrchestration.refreshSource(currentItem)
+      reporter.publish({
+        kind: "links-updated",
         itemUrl,
-        item: currentItem,
-        links: refreshedLinks,
-        startedAt,
+        links: refreshed.links,
+        isIncomplete: refreshed.isIncomplete,
       })
     }
     reporter.publish({ kind: "refresh-succeeded" })
   } catch (error) {
-    appendRefreshFailureLog({
-      reporter,
-      itemUrl,
-      item: currentItem,
-      cause: error,
-      startedAt,
-    })
     reportRefreshFailure(reporter, error, SAVED_LINK_REFRESH_ERROR_MESSAGE)
   }
 }
 
-/**
- * Extracts the Source again. `askForSelection` opens the selection dialog for
- * several links, as "Refresh link choices" does; without it every link is
- * kept, as the first save does, and the card still offers "Choose links".
- */
 export const hardRefreshLink = async ({
   itemUrl,
   links,
@@ -226,10 +60,9 @@ export const hardRefreshLink = async ({
   askForSelection,
 }: SoftRefreshOptions & { askForSelection: boolean }) => {
   const item = links.find((linkItem) => linkItem.url === itemUrl)
-  const startedAt = Date.now()
 
   try {
-    const { mergedMeta, presentation } =
+    const { mergedMeta, presentation, isIncomplete } =
       await extractionOrchestration.prepareSource({
         targetUrl: itemUrl,
         links,
@@ -237,15 +70,6 @@ export const hardRefreshLink = async ({
       })
 
     if (presentation.kind === "selectionDialog" && askForSelection) {
-      publishRefreshAttempt({
-        reporter,
-        itemUrl,
-        item,
-        meta: mergedMeta,
-        outcome: "pending",
-        startedAt,
-        nodeCount: presentation.links.length,
-      })
       reporter.publish({
         kind: "selection-required",
         selection: {
@@ -259,42 +83,22 @@ export const hardRefreshLink = async ({
     }
 
     if (presentation.kind !== "error") {
-      publishUpdatedLinks({
-        reporter,
+      reporter.publish({
+        kind: "links-updated",
         itemUrl,
-        item,
         links:
           presentation.kind === "directSave"
             ? [presentation.link]
             : presentation.links,
-        meta: mergedMeta,
-        startedAt,
+        isIncomplete,
       })
       reporter.publish({ kind: "refresh-succeeded" })
       return
     }
 
     const message = "No playable links are available. Try another Source page."
-    publishRefreshAttempt({
-      reporter,
-      itemUrl,
-      item,
-      meta: mergedMeta,
-      outcome: "failed",
-      startedAt,
-      nodeCount: 0,
-      errorCode: "EMPTY_RESULT",
-      detail: message,
-    })
     reportGenericSavedLinkError(reporter, message)
   } catch (error) {
-    appendRefreshFailureLog({
-      reporter,
-      itemUrl,
-      item,
-      cause: error,
-      startedAt,
-    })
     reportRefreshFailure(
       reporter,
       error,
@@ -309,21 +113,18 @@ export const expandMirrorLinks = async ({
   itemUrl,
   lazyItemUrl,
   links,
-  reporter,
-  throwOnError,
-}: MirrorExpandOptions): Promise<ExtractedLink[] | null> => {
+}: MirrorExpandOptions): Promise<Array<ExtractedLink>> => {
   try {
     const item = links.find((linkItem) => linkItem.url === itemUrl)
     return await extractionOrchestration.resolveMirror(item, lazyItemUrl)
   } catch (error) {
-    const fallback = "Playable links couldn’t be loaded. Try again."
-    if (throwOnError) {
-      throw new Error(getExtractionErrorMessage(error, fallback), {
-        cause: error,
-      })
-    }
-    reportRefreshFailure(reporter, error, fallback)
-    return null
+    throw new Error(
+      getUserFacingErrorMessage(
+        error,
+        "Playable links couldn’t be loaded. Try again."
+      ),
+      { cause: error }
+    )
   }
 }
 
@@ -340,13 +141,25 @@ export const expandFolderLink = async ({
       return null
     }
 
-    const expandedLinks = await extractionOrchestration.expandFolder({
-      item: currentItem,
+    const children = await extractionOrchestration.resolveFolder({
+      folderUrl: linkUrl,
+      linkId: currentItem.id,
+      pluginServerId: getLinkViewItemPluginServerId(currentItem),
+      pluginId: getLinkViewItemSourceId(currentItem),
+    })
+    reporter.publish({
+      kind: "folder-expanded",
+      itemUrl,
+      linkKey: linkId,
+      linkUrl,
+      children,
+    })
+    return attachResolvedChildren({
+      links: getLinkViewItemExtractedLinks(currentItem),
       linkId,
       linkUrl,
+      resolvedChildren: children,
     })
-    reporter.publish({ kind: "links-updated", itemUrl, links: expandedLinks })
-    return expandedLinks
   } catch (error) {
     reportRefreshFailure(
       reporter,

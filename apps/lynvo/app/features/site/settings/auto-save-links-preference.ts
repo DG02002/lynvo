@@ -1,44 +1,14 @@
-import { useSyncExternalStore } from "react"
+import {
+  createBrowserPreference,
+  parseBooleanPreference,
+} from "~/lib/browser-preference"
 
-export const AUTO_SAVE_LINKS_STORAGE_KEY = "lynvo:settings:auto-save-all-links"
-export const AUTO_SAVE_LINKS_PREFERENCE_EVENT =
-  "lynvo:auto-save-all-links-preference-changed"
+const preference = createBrowserPreference<boolean>({
+  key: "lynvo:settings:auto-save-all-links",
+  fallback: true,
+  parse: parseBooleanPreference,
+})
 
-const subscribeToAutoSaveLinksPreference = (onStoreChange: () => void) => {
-  window.addEventListener("storage", onStoreChange)
-  window.addEventListener(AUTO_SAVE_LINKS_PREFERENCE_EVENT, onStoreChange)
-
-  return () => {
-    window.removeEventListener("storage", onStoreChange)
-    window.removeEventListener(AUTO_SAVE_LINKS_PREFERENCE_EVENT, onStoreChange)
-  }
-}
-
-export const getShouldAutoSaveAllLinks = (): boolean => {
-  if (globalThis.localStorage === undefined) {
-    return true
-  }
-
-  return localStorage.getItem(AUTO_SAVE_LINKS_STORAGE_KEY) !== "false"
-}
-
-export const setShouldAutoSaveAllLinks = (
-  shouldAutoSaveAllLinks: boolean
-): void => {
-  if (globalThis.localStorage !== undefined) {
-    localStorage.setItem(
-      AUTO_SAVE_LINKS_STORAGE_KEY,
-      String(shouldAutoSaveAllLinks)
-    )
-  }
-  if (globalThis.window !== undefined) {
-    window.dispatchEvent(new Event(AUTO_SAVE_LINKS_PREFERENCE_EVENT))
-  }
-}
-
-export const useShouldAutoSaveAllLinks = () =>
-  useSyncExternalStore(
-    subscribeToAutoSaveLinksPreference,
-    getShouldAutoSaveAllLinks,
-    () => true
-  )
+export const getShouldAutoSaveAllLinks = preference.get
+export const setShouldAutoSaveAllLinks = preference.set
+export const useShouldAutoSaveAllLinks = preference.use

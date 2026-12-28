@@ -17,11 +17,11 @@ To add the Plugin Server after its production contract checks pass:
 4. Enter the production bearer key in **API key**
 5. Select **Add Custom Plugin Server**
 
-Lynvo fetches `GET /manifest` and validates it, including the protocol version — any `1.x` manifest is accepted. It then calls `POST /verify` with the bearer key and `GET /usage`, and stores the Plugin Server only when all three responses pass validation. A failed step surfaces the Worker's message in the dialog, such as `API key verification failed.` or `Plugin Server Manifest does not match protocol v1.`
+Lynvo fetches `GET /manifest` and validates it, including the protocol version, which must be `2.0`. It then calls `POST /verify` with the bearer key and `GET /usage`, and stores the Plugin Server only when all three responses pass validation. If a step fails, the dialog says why, such as `API key verification failed.` or `Plugin Server Manifest does not match protocol v2.`
 
 ## Origin requirements
 
-Production and remote Plugin Server origins must use HTTPS. For local development against a development build of Lynvo on the same machine, use an origin whose hostname is exactly `localhost`, such as `http://localhost:8787`. Lynvo rejects plain HTTP origins that use `127.0.0.1`, a LAN address, or any other hostname.
+Production and remote Plugin Server origins must use HTTPS. For local development against a development build of Lynvo on the same machine, use an origin whose hostname is exactly `localhost`, such as `http://localhost:8787`. You can leave **API key** empty when the server runs in development, as described in [bearer authentication](/developer/authentication). Lynvo rejects plain HTTP origins that use `127.0.0.1`, a LAN address, or any other hostname.
 
 ## Confirm the Sources work
 

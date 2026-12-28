@@ -43,7 +43,7 @@ List view shows Saved links in rows, grouped under **Today**, weekday names, and
 
 ### Browse related links in Gallery view
 
-Gallery view groups related movies and shows with posters and Artwork. A show can be grouped by Season and Episode, with poster or episode-still Artwork. Choose a group to browse its contents; the page lists the work's genres and content rating under the poster when the metadata source has them. **Show episode names** changes whether episode names appear in the gallery. Touch-and-hold a Saved link or Gallery group to open its menu. A group menu offers **Delete all**, which removes every Saved link in the group without opening it.
+Gallery view groups related movies and shows with posters and Artwork. A show can be grouped by Season and Episode, with poster or episode-still Artwork. Choose a group to browse its contents; the page lists the work's genres and content rating under the poster when the metadata source has them. A rating that hides its age, such as TV-MA, shows the age too: **TV-MA 17+**. **Show episode names**, in the menu of an open show, switches between episode names and file names. Touch-and-hold a Saved link or Gallery group to open its menu. A group menu offers **Delete all**, which removes every Saved link in the group without opening it.
 
 <DocsScreenshot
   name="library-gallery-view"
@@ -52,16 +52,18 @@ Gallery view groups related movies and shows with posters and Artwork. A show ca
 
 ### Open a Saved link menu
 
-Open the item menu for actions that depend on the selected Saved link:
+On a small screen, touch-and-hold a row to open its menu. On a larger screen, choose the **...** button or right-click the row. The menu's actions depend on the selected Saved link:
 
 - **Copy Source link** copies the original URL you saved.
-- **Report issue** opens a report with the Request ID and Extraction details prefilled, ready to send to GitHub or Telegram. You can edit the message before sending.
+- **Report issue** opens a report with the Source URL, what happened when Lynvo last opened the link, and the Request ID, ready to send to GitHub or Telegram. You can edit the message before sending.
 - **Refresh** runs Extraction again. When automatic saving is off, it appears as **Refresh link choices** because the new choices need your selection. Direct Media links are their own playable link, so their menu offers no refresh.
 - **Open in** lets you choose a supported Android player for this open.
 - **Remove saved link** removes the Saved link from your Library; you can save it again from the Source URL.
-- In Gallery view, a Gallery group's menu offers **Change artwork**, which opens the artwork chooser, already searching for the title Lynvo parsed from the Saved link. When several works share a name, such as remakes in different years, Lynvo asks you to pick instead of guessing.
+- **Change artwork** appears when Lynvo found no poster, or is not sure about the one it found. It opens the artwork chooser, already searching for the title Lynvo parsed from the Saved link. When several works share a name, such as remakes in different years, Lynvo asks you to pick instead of guessing.
 
 In Finder, a folder with a Source URL has its own **Refresh** action. It loads fresh contents for that folder and keeps you in the current view.
+
+Shows appear under their TMDB name. A year follows the name only when two saved shows share it. When two Direct Media links in a list have the same name, each one shows its server's domain.
 
 ### Read expiry and opened states
 

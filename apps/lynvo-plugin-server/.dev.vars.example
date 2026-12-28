@@ -1,2 +1,6 @@
-# Plugin Server Authentication Key (must match MANAGED_PLUGIN_SERVER_API_KEY in lynvo)
+# API key for requests to the Plugin Server over HTTP
 PLUGIN_SERVER_AUTH_KEY=dev-local-api-key
+
+# TMDB read access token, used for posters and episode stills
+# Create one at: https://www.themoviedb.org/settings/api
+TMDB_API_READ_ACCESS_TOKEN=

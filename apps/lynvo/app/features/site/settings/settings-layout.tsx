@@ -1,14 +1,14 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
-import { Link, type LinkProps } from "react-router"
+import React from "react"
 
+import { Link } from "~/components/app-link"
+import type { LinkProps } from "~/components/app-link"
 import { SelectTrigger as LynvoSelectTrigger } from "~/components/select-trigger"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
 import { SelectContent } from "~/components/ui/select"
 import { Skeleton } from "~/components/ui/skeleton"
-import { useViewTransition } from "~/lib/client-profile"
 import { cn } from "~/lib/utils"
 
 import {
@@ -159,10 +159,6 @@ export function SettingsLoadingBars({
   )
 }
 
-// Every settings select renders as a quiet inline value control: no chrome,
-// no focus ring, muted hover. The restyle classes are the SelectTrigger
-// contract in .oxlintrc.json; what the trigger already provides (text-sm,
-// h-8 at size sm, transition, outline) is not repeated here.
 const settingsSelectTriggerRestyleClass =
   "bg-transparent border-transparent px-2.5 py-1 gap-1 rounded-xl text-foreground hover:bg-muted focus-visible:ring-0 select-none w-auto justify-end"
 
@@ -193,21 +189,11 @@ type SettingsActionRowProps =
   | ({ as: "div" } & React.ComponentProps<"div">)
 
 export function SettingsActionRow(props: SettingsActionRowProps) {
-  const clientViewTransition = useViewTransition()
-
   if (props.as === "link") {
-    const {
-      as: _as,
-      className,
-      viewTransition = true,
-      prefetch = "intent",
-      ...linkProps
-    } = props
+    const { as: _as, className, ...linkProps } = props
     return (
       <Link
         {...linkProps}
-        prefetch={prefetch}
-        viewTransition={clientViewTransition && viewTransition}
         className={cn(
           settingsActionRowClass,
           "cursor-pointer select-none",
@@ -370,7 +356,7 @@ export function SettingsUsageMeter({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         {title}
-        <div className="flex shrink-0 items-center gap-2 text-base font-normal tabular-nums text-foreground">
+        <div className="flex shrink-0 items-center gap-2 text-base font-normal text-foreground">
           {trailing}
         </div>
       </div>

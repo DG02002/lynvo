@@ -2,6 +2,7 @@ export * from "./models.js"
 export * from "./schemas.js"
 export * from "./fixtures.js"
 export * from "./errors.js"
+export { createSourceError, readSourceError } from "./source-error.js"
 export * from "./nodes.js"
 export {
   createNodeExtractRequest,
@@ -12,7 +13,6 @@ export {
   canPluginServerAttemptUrl,
   canPluginServerAttemptTarget,
   getExtractTarget,
-  getLynvoManifestExtension,
   getMatchedPlugin,
   matchPluginServerUrl,
 } from "./matching.js"
@@ -29,7 +29,7 @@ export { createPluginServerRuntime } from "./runtime.js"
 export { sleep } from "./sleep.js"
 export { runWithRetries } from "./retry.js"
 export { isBlockedIpUrl, isLocalUrl } from "./ip-address-policy.js"
-export { validateBearerCredential } from "./auth.js"
+export { isKeylessLocalRequest, validateBearerCredential } from "./auth.js"
 export {
   fetchValidatedRedirects,
   readBoundedResponseJson,
@@ -39,4 +39,6 @@ export {
   type ValidatedFetchErrorCode,
   type ValidatedFetchResponseBodyMode,
   type ValidatedRedirectFetchOptions,
-} from "./validated-fetch.js"
+} from "./network.js"
+export { collectHtml, decodeHtmlEntities } from "./html.js"
+export { manifestResponse, OPERATION_ID_HEADER } from "./contracts.js"

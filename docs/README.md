@@ -11,7 +11,9 @@ policy live in [CONTRIBUTING.md](../CONTRIBUTING.md); agent rules live in
 
 - [Architecture](internals/architecture.md)
 - [Local development and quality gates](internals/development.md)
-- [Coding standards](internals/coding-standards.md)
+- [Media artwork](internals/media-artwork.md)
+- [Code highlighting in the docs](internals/docs-highlighting.md)
+- [Security and session model](adr/0002-security-and-session-model.md)
 - [Plugin Server maintainer guide](internals/plugin-server-maintainer-guide.md)
 
 ## Operations

@@ -1,22 +1,18 @@
-import { Result, Schema } from "effect"
-import { useCallback, useId } from "react"
+import { useId, useSyncExternalStore } from "react"
 
+import { PlayerOption } from "~/components/player-option"
 import { Select, SelectItem, SelectValue } from "~/components/ui/select"
-import { usePlayerPreferenceIdentity } from "~/context/player-preference-context"
+import { Switch } from "~/components/ui/switch"
 import {
-  clearAsyncResourceCache,
-  useAsyncResource,
-} from "~/hooks/use-async-resource"
-import { PlayerIdSchema } from "~/lib/api-contracts"
-import { PLAYER_DEFINITIONS, type PlayerId } from "~/lib/player-utils"
-import {
-  loadCloudPlayerPreferences,
-  saveCloudPlayerPreferences,
-} from "~/lib/settings/player-preferences-api"
-import { showErrorToast } from "~/lib/toast-notifications"
-import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
+  getDefaultPlayerPreferences,
+  getPlayerPreferences,
+  parsePlayerId,
+  PLAYER_DEFINITIONS,
+  subscribeToPlayerPreferences,
+} from "~/lib/player-utils"
+import type { PlayerDefinition, PlayerId } from "~/lib/player-utils"
 
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { saveAccountPreference } from "./save-account-preference"
 import {
   SettingsPanel,
   SettingsList,
@@ -25,168 +21,111 @@ import {
   SettingsSelectContent,
   SettingsSelectTrigger,
 } from "./settings-layout"
-import { useRangePlayerPreferences } from "./use-range-player-preferences"
 
-export const PlayerSettings = ({
-  loadPlayerPreferences = loadCloudPlayerPreferences,
-  savePlayerPreferences = saveCloudPlayerPreferences,
+const PLAYER_ROWS: ReadonlyArray<{
+  readonly preference: "rangeSupportedPlayerId" | "rangeUnsupportedPlayerId"
+  readonly label: string
+  readonly description: string
+}> = [
+  {
+    preference: "rangeSupportedPlayerId",
+    label: "Links with HTTP byte-range support",
+    description: "Use for links that let the player jump forward or backward.",
+  },
+  {
+    preference: "rangeUnsupportedPlayerId",
+    label: "Links without HTTP byte-range support",
+    description:
+      "Use for links that may not let the player jump forward or backward.",
+  },
+]
+
+const PlayerLabel = ({ player }: { player: PlayerDefinition }) => (
+  <div className="flex items-center gap-2">
+    <PlayerOption player={player} />
+  </div>
+)
+
+const PlayerRow = ({
+  label,
+  description,
+  playerId,
+  onChange,
 }: {
-  loadPlayerPreferences?: typeof loadCloudPlayerPreferences
-  savePlayerPreferences?: typeof saveCloudPlayerPreferences
-} = {}) => {
-  const playerPreferenceIdentity = usePlayerPreferenceIdentity()
-  const playerCacheKey = playerPreferenceIdentity
-    ? getSettingsDataCacheKey("player", playerPreferenceIdentity)
-    : undefined
-  const { data: cloudPreferencesData, reload } = useAsyncResource(
-    () =>
-      playerPreferenceIdentity
-        ? loadPlayerPreferences()
-        : Promise.resolve(undefined),
-    [loadPlayerPreferences, playerPreferenceIdentity],
-    {
-      cacheKey: playerCacheKey,
-    }
+  label: string
+  description: string
+  playerId: PlayerId
+  onChange: (playerId: PlayerId) => void
+}) => {
+  const labelId = useId()
+  const selected = PLAYER_DEFINITIONS.find(({ id }) => id === playerId)
+  return (
+    <SettingsRow>
+      <SettingsRowInfo
+        label={label}
+        labelId={labelId}
+        description={description}
+      />
+      <Select
+        value={playerId}
+        onValueChange={(value: string | null) => {
+          const next = parsePlayerId(value)
+          if (next) {
+            onChange(next)
+          }
+        }}
+      >
+        <SettingsSelectTrigger aria-labelledby={labelId}>
+          <SelectValue>
+            {selected && <PlayerLabel player={selected} />}
+          </SelectValue>
+        </SettingsSelectTrigger>
+        <SettingsSelectContent align="end">
+          {PLAYER_DEFINITIONS.map((player) => (
+            <SelectItem key={player.id} value={player.id}>
+              <PlayerLabel player={player} />
+            </SelectItem>
+          ))}
+        </SettingsSelectContent>
+      </Select>
+    </SettingsRow>
   )
-  const cloudPreferences = cloudPreferencesData
-  const updateCloudPreferences = useCallback(
-    async (preferences: {
-      rangeSupportedPlayerId?: PlayerId
-      rangeUnsupportedPlayerId?: PlayerId
-    }) => {
-      await savePlayerPreferences(preferences)
-      if (playerCacheKey) {
-        clearAsyncResourceCache(playerCacheKey)
-      }
-      try {
-        await reload()
-      } catch (error) {
-        showErrorToast({
-          title: "Player settings were saved, but couldn’t be refreshed",
-          description: getUserFacingErrorMessage(
-            error,
-            "Saved player settings couldn’t be refreshed. Try again."
-          ),
-        })
-      }
-    },
-    [playerCacheKey, reload, savePlayerPreferences]
-  )
-  const {
-    rangeSupportedPlayerId,
-    rangeUnsupportedPlayerId,
-    handleRangeSupportedChange,
-    handleRangeUnsupportedChange,
-  } = useRangePlayerPreferences({
-    cloudPreferences,
-    playerPreferenceIdentity,
-    updateCloudPreferences,
-  })
+}
 
-  const selectedRangeSupported = PLAYER_DEFINITIONS.find(
-    (p) => p.id === rangeSupportedPlayerId
+export const PlayerSettings = () => {
+  const autoPickLabelId = useId()
+  const preferences = useSyncExternalStore(
+    subscribeToPlayerPreferences,
+    getPlayerPreferences,
+    getDefaultPlayerPreferences
   )
-  const selectedRangeUnsupported = PLAYER_DEFINITIONS.find(
-    (p) => p.id === rangeUnsupportedPlayerId
-  )
-  const rangeSupportedLabelId = useId()
-  const rangeUnsupportedLabelId = useId()
-  const updateRangeSupportedPlayer = (value: string | null) => {
-    const playerId = Schema.decodeUnknownResult(PlayerIdSchema)(value)
-    if (Result.isSuccess(playerId)) {
-      handleRangeSupportedChange(playerId.success)
-    }
-  }
-  const updateRangeUnsupportedPlayer = (value: string | null) => {
-    const playerId = Schema.decodeUnknownResult(PlayerIdSchema)(value)
-    if (Result.isSuccess(playerId)) {
-      handleRangeUnsupportedChange(playerId.success)
-    }
-  }
-
   return (
     <SettingsPanel>
       <SettingsList>
+        {PLAYER_ROWS.map(({ preference, label, description }) => (
+          <PlayerRow
+            key={preference}
+            label={label}
+            description={description}
+            playerId={preferences[preference]}
+            onChange={(playerId) =>
+              void saveAccountPreference({ [preference]: playerId })
+            }
+          />
+        ))}
         <SettingsRow>
           <SettingsRowInfo
-            label="Links with HTTP byte-range support"
-            labelId={rangeSupportedLabelId}
-            description="Use for links that let the player jump forward or backward."
+            label="Pick the best server automatically"
+            labelId={autoPickLabelId}
+            description="When a file has several servers, check them and play the first one that works."
           />
-          <Select
-            value={rangeSupportedPlayerId}
-            onValueChange={updateRangeSupportedPlayer}
-          >
-            <SettingsSelectTrigger aria-labelledby={rangeSupportedLabelId}>
-              <SelectValue>
-                {selectedRangeSupported && (
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={selectedRangeSupported.iconUrl}
-                      alt=""
-                      className="size-5 rounded-sm object-cover shrink-0"
-                    />
-                    <span>{selectedRangeSupported.name}</span>
-                  </div>
-                )}
-              </SelectValue>
-            </SettingsSelectTrigger>
-            <SettingsSelectContent align="end">
-              {PLAYER_DEFINITIONS.map((player) => (
-                <SelectItem key={player.id} value={player.id}>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={player.iconUrl}
-                      alt=""
-                      className="size-5 rounded-sm object-cover shrink-0"
-                    />
-                    <span>{player.name}</span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SettingsSelectContent>
-          </Select>
-        </SettingsRow>
-
-        <SettingsRow>
-          <SettingsRowInfo
-            label="Links without HTTP byte-range support"
-            labelId={rangeUnsupportedLabelId}
-            description="Use for links that may not let the player jump forward or backward."
+          <Switch
+            checked={preferences.autoPickServer}
+            onCheckedChange={(autoPickServer) =>
+              void saveAccountPreference({ autoPickServer })
+            }
+            aria-labelledby={autoPickLabelId}
           />
-          <Select
-            value={rangeUnsupportedPlayerId}
-            onValueChange={updateRangeUnsupportedPlayer}
-          >
-            <SettingsSelectTrigger aria-labelledby={rangeUnsupportedLabelId}>
-              <SelectValue>
-                {selectedRangeUnsupported && (
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={selectedRangeUnsupported.iconUrl}
-                      alt=""
-                      className="size-5 rounded-sm object-cover shrink-0"
-                    />
-                    <span>{selectedRangeUnsupported.name}</span>
-                  </div>
-                )}
-              </SelectValue>
-            </SettingsSelectTrigger>
-            <SettingsSelectContent align="end">
-              {PLAYER_DEFINITIONS.map((player) => (
-                <SelectItem key={player.id} value={player.id}>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={player.iconUrl}
-                      alt=""
-                      className="size-5 rounded-sm object-cover shrink-0"
-                    />
-                    <span>{player.name}</span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SettingsSelectContent>
-          </Select>
         </SettingsRow>
       </SettingsList>
     </SettingsPanel>

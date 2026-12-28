@@ -1,15 +1,6 @@
 import { getMediaNodeInteractionState } from "./media-node-interaction"
 import type { ExtractedLink } from "./types"
 
-// Display-time ordering for listed Media Nodes. Callers sort a copy of the
-// snapshot they render; saved data and server order are never changed.
-//
-// Within one sibling list: folders first, then files. Files and ordinary
-// folders are natural A-Z. Folders whose label carries a resolution token
-// (except season folders) rank by resolution, highest first, then by total
-// size, largest first, then by natural label. Folders without a token follow
-// the quality folders.
-
 interface MediaSortEntry {
   readonly label: string
   readonly isFolder: boolean
@@ -23,7 +14,6 @@ interface MediaSortKey extends MediaSortEntry {
 }
 
 const BYTES_PER_KIBIBYTE = 1024
-// Matches formatFileSize in the Plugin Server: 1024-based units.
 const SIZE_PATTERN = /^\s*(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB)\s*$/i
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"]
 
@@ -40,7 +30,6 @@ const NAMED_RESOLUTION_HEIGHTS: ReadonlyArray<
 const PIXEL_HEIGHT_PATTERN = /\b(\d{3,4})[pi]\b/gi
 const WIDTH_HEIGHT_PATTERN = /\b\d{3,4}\s*x\s*(\d{3,4})\b/gi
 
-// Numeric collation: "Episode 2" < "Episode 10", "S02E01" < "S02E10".
 const naturalCollator = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: "base",
@@ -54,14 +43,10 @@ const parseSizeBytes = (size: string | undefined): number => {
   if (!match) {
     return 0
   }
-  const unitExponent = SIZE_UNITS.findIndex(
-    (unit) => unit === match[2]?.toUpperCase()
-  )
+  const unitExponent = SIZE_UNITS.indexOf(match[2].toUpperCase())
   return Number(match[1]) * BYTES_PER_KIBIBYTE ** unitExponent
 }
 
-// The highest plausible height named by the label: "4K", "UHD", "2160p",
-// or "1920x1080". Labels without one have no resolution.
 const getResolutionHeight = (label: string): number | undefined => {
   const heights = NAMED_RESOLUTION_HEIGHTS.flatMap(([pattern, height]) =>
     pattern.test(label) ? [height] : []
@@ -79,10 +64,6 @@ const getResolutionHeight = (label: string): number | undefined => {
   return plausibleHeights.length > 0 ? Math.max(...plausibleHeights) : undefined
 }
 
-// Season folders keep natural order even when their label also names a
-// resolution ("Season 1 1080p"): their sibling order is the season order. The
-// media parser is not used here because it reads a season-only label such as
-// "Season 2 720p" as untitled, not as a season.
 const SEASON_LABEL_PATTERN =
   /\bseason\s*\d{1,3}\b|\bS\d{1,3}(?:\s*E\d{1,4})?\b/i
 
@@ -140,20 +121,15 @@ const compareSortKeys = (first: MediaSortKey, second: MediaSortKey): number => {
   return compareNaturalLabels(first.label, second.label)
 }
 
-/**
- * Sorts a sibling list for display. Returns a new array; the input is not
- * changed. Equal entries keep their input order.
- */
 export const sortMediaEntries = <T>(
-  entries: readonly T[],
+  entries: ReadonlyArray<T>,
   toEntry: (entry: T) => MediaSortEntry
-): T[] =>
+): Array<T> =>
   entries
     .map((entry) => ({ entry, key: toSortKey(toEntry(entry)) }))
     .toSorted((first, second) => compareSortKeys(first.key, second.key))
     .map(({ entry }) => entry)
 
-// A folder's size is the sum of the leaf nodes beneath it.
 const getLeafSizeBytes = (link: ExtractedLink): number => {
   const children = link.children ?? []
   if (children.length === 0) {
@@ -171,7 +147,6 @@ const toExtractedLinkSortEntry = (link: ExtractedLink): MediaSortEntry => ({
   sizeBytes: getLeafSizeBytes(link),
 })
 
-/** Sorts sibling Media Nodes for every listing that shows them. */
 export const sortMediaNodes = (
-  links: readonly ExtractedLink[]
-): ExtractedLink[] => sortMediaEntries(links, toExtractedLinkSortEntry)
+  links: ReadonlyArray<ExtractedLink>
+): Array<ExtractedLink> => sortMediaEntries(links, toExtractedLinkSortEntry)

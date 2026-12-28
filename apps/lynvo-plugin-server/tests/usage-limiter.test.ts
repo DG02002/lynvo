@@ -12,30 +12,57 @@ import {
   setUsageCounters,
 } from "./usage-limiter-test-helpers"
 
-const requestAt = (
+const requestAt = async (
   path: string,
   timestampMs: number,
   init?: RequestInit
 ): Promise<Response> => {
-  const headers = new Headers(init?.headers)
-  headers.set("x-lynvo-now-ms", String(timestampMs))
-  return getUsageLimiterStub().fetch(`https://usage.internal${path}`, {
-    ...init,
-    headers,
-  })
+  const stub = getUsageLimiterStub()
+  if (path === "/reserve") {
+    return Response.json(await stub.reserve(timestampMs))
+  }
+  if (path === "/usage") {
+    return Response.json(await stub.usage(timestampMs))
+  }
+  if (path !== "/settle" || typeof init?.body !== "string") {
+    throw new Error("Unknown quota operation")
+  }
+  const body: { reservationId: string; succeeded: boolean } = JSON.parse(
+    init.body
+  )
+  await stub.settle(body.reservationId, body.succeeded)
+  return new Response(null, { status: 204 })
 }
 
 describe("usage limiter", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   beforeEach(async () => {
     await runInUsageLimiter(async (_instance, state) => {
       await state.storage.deleteAlarm()
       state.storage.sql.exec("DELETE FROM usage_counters")
       state.storage.sql.exec("DELETE FROM usage_reservations")
+      state.storage.sql.exec("DELETE FROM usage_operations")
     })
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
+  it("counts a retried operation once even after settlement", async () => {
+    const stub = getUsageLimiterStub()
+    const now = Date.UTC(2100, 6, 19)
+    const first = await stub.reserve(now, "one")
+    expect(await stub.reserve(now, "one")).toMatchObject({
+      reserved: false,
+      reservationId: null,
+      inFlight: true,
+    })
+    expect((await stub.usage(now)).metrics[0].used).toBe(1)
+    if (!first.reservationId) {
+      throw new Error("Missing reservation")
+    }
+    await stub.settle(first.reservationId, true)
+    expect(await stub.reserve(now, "one")).toEqual(first)
+    expect((await stub.usage(now)).metrics[0].used).toBe(1)
   })
 
   it("reserves concurrent capacity without losing increments", async () => {

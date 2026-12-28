@@ -9,15 +9,15 @@ coverage/
 
 build/
 dist/
-.react-router/
 .wrangler/
 .mf/
 .cache/
 
 # Generated Wrangler runtime types (cf-typegen); never committed
-apps/lynvo/worker-configuration.d.ts
-apps/lynvo-plugin-server/worker-configuration.d.ts
+.cloudflare/
 apps/lynvo/.screenshots/intermediates/
+apps/lynvo/.screenshots/font-diff/
+apps/lynvo/.screenshots/font-control/
 
 .env*
 !.env.example

@@ -1,4 +1,5 @@
-import { useEffect, useState, type RefObject } from "react"
+import { useEffect, useState } from "react"
+import type { RefObject } from "react"
 
 import type { CSSVariableStyle } from "~/lib/style"
 
@@ -13,8 +14,6 @@ export interface HomeDemoCursorPosition {
   top: number
 }
 
-// The scripted cursor position travels through a custom property so the
-// .home-demo-cursor class owns the transform declaration it transitions.
 type HomeDemoCursorStyle = CSSVariableStyle<"--home-demo-cursor-transform">
 
 const getHomeDemoCursorPosition = (
@@ -37,10 +36,6 @@ const getHomeDemoCursorPosition = (
   }
 }
 
-/**
- * Tracks the element marked `data-demo-target={targetName}` inside the stage.
- * The position is re-measured on target change and on window resize.
- */
 export const useHomeDemoCursorPosition = (
   stageRef: RefObject<HTMLElement | null>,
   targetName: string | null
@@ -88,9 +83,6 @@ export const HomeDemoCursor = ({
   }
 
   return (
-    // A pointer glyph renders white fill on a black outline, like an OS
-    // cursor, regardless of theme.
-    // oxlint-disable shadcn/no-raw-colors -- OS cursor glyph colors, not a theme color
     <svg
       className="home-demo-cursor pointer-events-none absolute z-[60] h-7 w-7 drop-shadow-cursor"
       data-visible={isVisible}
@@ -102,13 +94,12 @@ export const HomeDemoCursor = ({
       <path
         className="home-demo-cursor__shape"
         d="M5 3.5 22.1 17l-8.4 1.2-4.6 7.1L5 3.5Z"
-        fill="white"
-        stroke="black"
+        fill="var(--color-mark-white)"
+        stroke="var(--color-mark-black)"
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
     </svg>
-    // oxlint-enable shadcn/no-raw-colors
   )
 }
 
@@ -131,20 +122,11 @@ const useHomeDemoReducedMotion = () => {
 }
 
 interface HomeDemoScriptOptions {
-  // Index i is how long step i stays on screen. The script loops back to step
-  // 0 after the last entry.
-  readonly stepDurationsMs: readonly number[]
-  // Shown instead of the timed script when reduced motion is requested. It
-  // may be a step with no duration; the timer never runs for it.
+  readonly stepDurationsMs: ReadonlyArray<number>
   readonly reducedMotionStep: number
   readonly isAnimationActive: boolean
 }
 
-/**
- * Advances a scripted demo one step at a time. Timers stop while the demo is
- * off-screen or the page is hidden, and restart from the same step when it
- * becomes active again. Reduced motion pins the demo to reducedMotionStep.
- */
 export const useHomeDemoScript = ({
   stepDurationsMs,
   reducedMotionStep,

@@ -1,0 +1,70 @@
+@theme inline {
+  --animate-in: motion-enter var(--tw-duration, 150ms) var(--tw-ease, ease)
+    var(--motion-fill, none);
+  --animate-out: motion-exit var(--tw-duration, 150ms) var(--tw-ease, ease)
+    var(--motion-fill, none);
+}
+
+@keyframes motion-enter {
+  from {
+    opacity: var(--motion-enter-opacity, 1);
+    transform: translate3d(
+        var(--motion-enter-x, 0),
+        var(--motion-enter-y, 0),
+        0
+      )
+      scale(var(--motion-enter-scale, 1));
+  }
+}
+
+@keyframes motion-exit {
+  to {
+    opacity: var(--motion-exit-opacity, 1);
+    transform: scale(var(--motion-exit-scale, 1));
+  }
+}
+
+@utility fade-in {
+  --motion-enter-opacity: 0;
+}
+
+@utility fade-in-0 {
+  --motion-enter-opacity: 0;
+}
+
+@utility fade-out-0 {
+  --motion-exit-opacity: 0;
+}
+
+@utility zoom-in-95 {
+  --motion-enter-scale: 0.95;
+}
+
+@utility zoom-out-95 {
+  --motion-exit-scale: 0.95;
+}
+
+@utility slide-in-from-top-* {
+  --motion-enter-y: --spacing(--value(integer) * -1);
+}
+
+@utility slide-in-from-bottom-* {
+  --motion-enter-y: --spacing(--value(integer));
+}
+
+@utility slide-in-from-left-* {
+  --motion-enter-x: --spacing(--value(integer) * -1);
+}
+
+@utility slide-in-from-right-* {
+  --motion-enter-x: --spacing(--value(integer));
+}
+
+@utility animation-duration-* {
+  animation-duration: calc(--value(integer) * 1ms);
+}
+
+@utility fill-mode-both {
+  --motion-fill: both;
+  animation-fill-mode: both;
+}

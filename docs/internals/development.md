@@ -39,9 +39,9 @@ Register this redirect URI in the Google OAuth client:
 http://localhost:5173/api/auth/callback/google
 ```
 
-The two `.dev.vars.example` files use the same local managed Plugin Server key.
-Keep those values matching if you change either one. Never commit `.dev.vars`,
-`.env`, credentials, test links, or local database state.
+Posters need a TMDB read access token in `apps/lynvo-plugin-server/.dev.vars`.
+Never commit `.dev.vars`, `.env`, credentials, test links, or local database
+state.
 
 ## Run the app
 
@@ -56,22 +56,21 @@ not use production bindings for local tests.
 Run the managed Plugin Server alone when its Worker needs focused debugging:
 
 ```sh
-pnpm --filter @lynvo/lynvo-plugin-server dev
+pnpm dev:plugin-server
 ```
 
-Regenerate Cloudflare bindings after changing Wrangler configuration:
+Regenerate the binding types after changing a `cloudflare.config.ts` file:
 
 ```sh
 pnpm --filter @lynvo/app cf-typegen
 ```
 
-The generated `worker-configuration.d.ts` files are gitignored; the apps
-regenerate them inside `check`/`typecheck`. Do not commit them.
+The generated types are ignored by Git. `pnpm typecheck` creates them.
 
 ## Inspect local state
 
 [Cloudflare Local Explorer](https://developers.cloudflare.com/workers/local-development/local-explorer/)
-is available from local Wrangler and Vite development servers. For this repo,
+is available from the local development servers. For this repo,
 the local human UI is:
 
 ```text
@@ -109,49 +108,32 @@ production.
 ## Start local development with both Workers
 
 Use `pnpm dev` from the repository root. It runs
-`apps/lynvo/scripts/start-local-dev.mjs`, which applies local D1 migrations
-with Wrangler and then starts the React Router/Vite dev server.
-
-The dev server invokes the local minute Cron Trigger so queued Saved link
-extractions can resume after a retry delay.
-
-Local D1 records migrations by filename, so a migration edited after a local
-run applied it never re-runs and the local schema silently drifts. The
-symptom is a 503 from every route reading the drifted table, such as
-`GET /api/proxy` failing with "Proxy settings couldn't be loaded" when
-`user_proxy_providers` lacks a column the code selects. Compare
-`PRAGMA table_info(<table>)` through the read-only D1 inspection above with
-the migration that created the table, then repair the local database with a
-targeted `ALTER TABLE ... ADD COLUMN` (from `apps/lynvo`, `pnpm exec wrangler
-d1 execute lynvo-db --local --command "..."`) or reset the local state
-entirely when the data is disposable. Never add a repository migration for
-the repair: environments that applied the merged migration already have the
-column and would fail on it.
-
-The app's `apps/lynvo/vite.config.ts` configures
-`apps/lynvo-plugin-server/wrangler.jsonc` as an auxiliary Worker. The local
-environment in `apps/lynvo/wrangler.jsonc` maps `LYNVO_PLUGIN_SERVER` to
-`lynvo-plugin-server-local`.
-
-This is the one-command workflow for both Workers. To verify it, start
-`pnpm dev` and press `b` in the terminal. The bindings output should list both
-`lynvo-local` and `lynvo-plugin-server-local`, with
-`env.LYNVO_PLUGIN_SERVER` pointing to the auxiliary Worker.
-
+`apps/lynvo/scripts/start-local-dev.ts`, which applies local D1 migrations and
+starts one Vite server for the app, its Worker and the managed Plugin Server.
 Do not start the Plugin Server in a second terminal for the normal app
-workflow. The standalone command above is only for focused Worker debugging.
+workflow. The standalone command above is only for debugging that Worker.
 
-After changing `apps/lynvo/vite.config.ts`, `apps/lynvo/wrangler.jsonc`, or
-`apps/lynvo/app/routes.ts`, restart the existing `pnpm dev` session. Hot reload
-can leave the generated Worker entry serving 500 responses even when a fresh
-start at the same commit works. Stop the current session with Ctrl+C before
-starting it again; do not launch another concurrent app server.
+In a terminal, each request is one short line, and repeated requests are
+joined. Coding agents and piped output get the full JSON records instead. To
+choose, run `pnpm dev --json`, or set `DEV_LOGS` to `json` or `readable`. The
+same applies to `pnpm dev:seed` and `pnpm dev:no-auth`. Press `q` and Enter to
+stop the server.
 
-Cloudflare documents both the Wrangler multiple-config mode and the Vite
-`auxiliaryWorkers` pattern in [Developing with multiple Workers](https://developers.cloudflare.com/workers/local-development/multi-workers/).
-This React Router app depends on Vite's generated
-`virtual:react-router/server-build`, so replacing the current command with raw
-`wrangler dev` would be a migration, not a script rename.
+`vite.config.ts` sets `server.forwardConsole` because Vite turns it on only for
+coding agents. The two setups would then rebuild each other's dependency cache
+on every start.
+
+The dev server also runs the scheduled work every minute, so waiting Saved links
+continue on their own.
+
+Local D1 records migrations by filename. A migration edited after it ran locally
+never runs again, and the local tables no longer match the code. Compare
+`PRAGMA table_info(<table>)` with the migration, then repair the local database
+or reset the local state when its data is disposable. Never add a repository
+migration for the repair.
+
+Restart `pnpm dev` after changing `apps/lynvo/vite.config.ts` or a
+`cloudflare.config.ts` file. Do not run a second app server next to the first.
 
 ## Runtime testing in a real browser
 
@@ -177,7 +159,7 @@ Start the app for agent-driven testing with the fixed local development
 account so no Google sign-in is needed:
 
 ```sh
-pnpm dev --no-auth
+pnpm dev:no-auth
 ```
 
 Then ask the agent to test against `http://localhost:5173`, for example "open
@@ -195,32 +177,44 @@ Start the app with the sample Saved links, Plugin Server settings, and device
 sessions in one command:
 
 ```sh
-pnpm dev --seed
+pnpm dev:seed
 ```
 
-`--seed` implies `--no-auth`, and the dev server keeps its port instead of
-moving to a free one. The launcher seeds the origin from `LYNVO_SEED_ORIGIN`,
-which defaults to `http://localhost:5173`; combining `--seed` with `--port`
-requires setting `LYNVO_SEED_ORIGIN` to the same port, and the launcher exits
-before migrations when the two disagree.
+Choose how much to load with `--size`. The command replaces the Saved links from
+an earlier size, so you can switch between them:
 
-The scenario registers one Custom Plugin Server per fixture Worker so the
-Plugins and proxy settings pages render every state. The current ports, names,
-and enabled/proxy states are defined in
-`apps/lynvo/scripts/docs-seed-fixtures.mjs`; proxy keys and balances are in
+```sh
+pnpm dev:seed --size full
+```
+
+| Size     |  Saved links | Use it to test                                         |
+| -------- | -----------: | ------------------------------------------------------ |
+| `empty`  |            0 | The empty library                                      |
+| `small`  |            3 | A new account                                          |
+| `docs`   |           45 | The default, and the scenario in the docs pictures     |
+| `large`  |          250 | A busy account, a long season, deep folders            |
+| `full`   |  about 4,500 | A realistic library that fills the 3 MB of storage     |
+| `most`   | about 11,800 | The most links that fit, each as small as possible     |
+| `widest` |            1 | The biggest single folder that fits, with 15,263 files |
+
+`apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
+
+`pnpm dev:seed` signs you in like `pnpm dev:no-auth`, and the dev server keeps
+its port instead of moving to a free one. The launcher seeds the origin from
+`LYNVO_SEED_ORIGIN`, which defaults to `http://localhost:5173`. With `--port`,
+set `LYNVO_SEED_ORIGIN` to the same port, or the launcher exits before
+migrations.
+
+The launcher also serves three small Custom Plugin Servers from
+`apps/lynvo/scripts/serve-seed-plugin-servers.ts`, so the Plugins and proxy
+settings pages show every state. Each one has its own Plugins, defined with the
+ports, names, usage, and enabled/proxy states in
+`apps/lynvo/scripts/seed-plugin-servers.ts`. They use the real protocol package
+and need no API key. Proxy keys and balances are in
 `apps/lynvo/shared/docs-seed-constants.ts`.
 
-A Lynvo Plugin Server already serving one of these ports is reused and left
-running; otherwise the launcher starts the fixture Worker there. The Workers
-keep serving the dev session after the seed finishes and stop when the dev
-server exits, so the seeded servers stay verified while you browse. Stop one
-of the Workers and reopen Settings > Plugins to see the down state. When a
-port serves something else, seeding fails with an error while the app keeps
-running.
-
-Run `pnpm dev --seed` to start the no-auth app, start and verify the fixture
-Workers in sequence, and seed the docs scenario. The app and Workers stay
-available until the dev server exits.
+The Plugin Servers stop when the dev server exits. When another program uses
+one of their ports, the command stops with an error.
 
 ## Capture the screenshot manifest
 
@@ -230,11 +224,11 @@ Install Playwright's Chromium browser once after installing dependencies:
 pnpm --filter @lynvo/app exec playwright install chromium
 ```
 
-Keep `pnpm dev --seed` running as above, then capture the checked-in screenshot
+Keep `pnpm dev:seed` running as above, then capture the checked-in screenshot
 manifest:
 
 ```sh
-pnpm capture:screenshots
+pnpm screenshots:capture
 ```
 
 The runner reseeds the selected scenarios before opening isolated browser
@@ -270,27 +264,82 @@ accounting.
 Public builds do not include the Development settings UI. A direct request to
 `/settings/development` redirects to `/settings/general` instead.
 
-## Preview the production bundle
+## Update pictures
 
-Build the workspace, then serve the app's generated Worker locally with Vite's
-preview server:
+The WebP files are the sources. After adding or changing one, create its AVIF
+copies:
 
 ```sh
-pnpm build
-pnpm --filter @lynvo/app exec vite preview --host 127.0.0.1 --port 4173
+pnpm --filter @lynvo/app images:avif
 ```
 
-The app package also has a `preview` script that builds only the app before
-starting Vite. Keep the explicit commands above when the check needs the full
-workspace build.
+The script encodes each picture at several widths. For every copy it picks the
+lowest quality at which the worst 1% of the picture still matches the original,
+so text and posters stay sharp and flat screens stay small. Only changed
+pictures are encoded again. A new docs screenshot needs its visible part listed in `scripts/share-card.ts`;
+the command stops and names the picture when it is missing.
 
-The preview uses local Worker bindings and `.dev.vars`. It does not deploy or
-connect to production. Production bundles do not enable the `--no-auth`
-development bypass, so use Google sign-in or an existing local session before
-opening authenticated routes. Use one hostname consistently because a cookie
-created for `localhost` is not sent to `127.0.0.1`, or vice versa. Use the
-Chrome DevTools MCP against `http://127.0.0.1:4173` when checking route
-transitions or hard reloads.
+CI runs the same command with `--check`.
+
+Never save a source smaller than the screen that shows it. A picture that is
+stretched looks blurry at any quality.
+
+### Link previews
+
+Every public page has its own preview picture in `public/images/og/`. It is
+drawn from the built page: the home hero, a changelog post's hero, a docs
+page's title beside its own screenshot or code, or the title alone when the
+page has nothing worth showing. After changing one of those,
+build and draw the changed pictures again:
+
+```sh
+pnpm --filter @lynvo/app build
+```
+
+```sh
+pnpm --filter @lynvo/app images:share
+```
+
+CI runs the same command with `--check`, because a shared link would otherwise
+show an old title.
+
+### Icons
+
+`public/favicon.svg` is the only source. After changing it, run
+`pnpm --filter @lynvo/app images:icons` to draw the favicon and app icons. The
+iPhone icon must stay opaque: iOS fills transparent parts with black, which
+hides the mark.
+
+## Update fonts
+
+`pnpm --filter @lynvo/app fonts:subset` creates the small Inter files from the
+npm package. `fonts:verify` compares pages drawn with the small files and with
+the full font. It needs a running `pnpm dev:seed` and the matching
+`LYNVO_SEED_ORIGIN`.
+
+## Preview the production bundle
+
+```sh
+pnpm preview
+```
+
+The preview uses local bindings. It does not deploy or connect to production.
+Production builds do not contain the `dev:no-auth` sign-in, so sign in with Google
+or use the browser tests below.
+
+## Test the production build in a browser
+
+Install the test browser once, then build and test:
+
+```sh
+pnpm --filter @lynvo/app exec playwright install chromium-headless-shell
+pnpm --filter @lynvo/app build
+pnpm test:e2e
+```
+
+The tests serve the finished build with a temporary database and signed test
+sessions. Some problems appear only in the finished build, so run them before
+handing off a change to loading, routing or the service worker.
 
 ## Test without Google OAuth
 
@@ -298,11 +347,8 @@ Start the app with a fixed local development account when you need to test
 without signing in through Google:
 
 ```sh
-pnpm --filter @lynvo/app dev --no-auth
+pnpm dev:no-auth
 ```
-
-From the repository root, `pnpm dev --no-auth` is equivalent; the filtered
-command above also works from any directory in the workspace.
 
 Every request is signed in as a fixed local development user and session
 backed by local D1. The mode is not specific to the TV Bro layout: the account
@@ -311,7 +357,7 @@ extraction through the managed Plugin Server, and changing settings. Combine
 it with the `TV Bro/1.0` user-agent prefix above to exercise the TV Bro
 layout while signed in.
 
-The mode does not disable CSRF checks, usage limits, Plugin Server limits, or
+The mode does not disable cross-site checks, usage limits, Plugin Server limits, or
 any other application behavior. The development launcher sets the local
 `LYNVO_NO_AUTH` binding; production builds ignore the bypass. Each request
 restores the fixed local user and session in D1, so this mode cannot test
@@ -323,21 +369,32 @@ Use targeted checks while iterating. Before handing off code changes, run all
 repository gates from the root:
 
 ```sh
+pnpm typecheck
 pnpm check
 pnpm test
-pnpm test:workers
 pnpm build
-pnpm check:plugin-server-release
+pnpm audit:build
+pnpm test:e2e
+pnpm release:check
 ```
 
-The checks cover formatting, lint, unused-code detection in both default and
-production modes (knip), type generation and typechecking, browser tests,
-Worker tests, builds, and the standalone generated Plugin Server smoke test.
-`pnpm build` produces dry-run artifacts; it does not deploy them.
+Run `pnpm lint:boundaries` after moving modules. It checks the app, managed
+Plugin Server, protocol, and template with explicit source paths. A new
+deep import must fail the check.
+
+`pnpm check:styles` checks CSS tokens and declarations. `pnpm lint` runs
+type-aware Oxlint and rejects code comments.
+
+The name of a test file picks where it runs: `*.workerd.test.ts` in the Workers
+runtime, `*.client.test.tsx` in a browser-like environment, and other
+`*.test.ts` files in Node.js. Files in `tests/e2e/` run in a real browser.
+
+`audit:build` prints the size of each page. Sizes are reported, not enforced. It
+fails when the build contains local-only code, secrets, or the code highlighter
+on a page that has no code.
 
 Knip scans generated shadcn UI files for unused files while ignoring export
-noise inside them. Vendored code stays outside its scope: `.repos/**` and
-`tools/oxlint/anti-slop/**` belong to no Knip project. Resolve a finding in
+noise inside them. Resolve a finding in
 vendored code by excluding it in configuration, never by editing the file.
 
 Oxlint follows semver, but new rules arrive in minor versions, and warnings
@@ -345,7 +402,7 @@ fail by configuration. A dependency bump can therefore turn CI red with
 findings the previous version could not see — treat that as stronger
 analysis, not a broken upgrade, and fix the new findings in the bump PR.
 Three surfaces Oxlint explicitly exempts from semver entirely are in use
-here: JS plugins (the anti-slop rules), type-aware linting, and nursery
+here: JS plugins, type-aware linting, and nursery
 rules if ever enabled; their behavior may change in any release.
 
 For a docs-only change, check changed repository links and run the affected

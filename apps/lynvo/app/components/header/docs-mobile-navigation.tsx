@@ -2,7 +2,6 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useEffect, useState } from "react"
-import { useLocation } from "react-router"
 
 import { LogoLink } from "~/components/logo"
 import { Button } from "~/components/ui/button"
@@ -13,17 +12,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog"
-import {
-  getDocumentationPageSlugFromPathname,
-  type DocumentationSectionKey,
-} from "~/features/site/docs/docs-sections"
-import {
-  DocsSidebarContents,
-  type DocsSidebarGroup,
-} from "~/features/site/docs/docs-sidebar-contents"
+import { getDocumentationPageSlugFromPathname } from "~/features/site/docs/docs-sections"
+import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
+import { DocsSidebarContents } from "~/features/site/docs/docs-sidebar-contents"
+import type { DocsSidebarGroup } from "~/features/site/docs/docs-sidebar-contents"
+import { useAppLocation } from "~/lib/navigation"
 
-import { HeaderAccountControls } from "./account-controls"
 import { DocsSectionSwitcher } from "./docs-section-switcher"
+import { PublicAccountControls } from "./public-account-controls"
 
 const desktopMediaQuery = "(min-width: 64rem)"
 
@@ -32,15 +28,13 @@ export const DocsMobileNavigation = ({
   groups,
 }: {
   sectionKey: DocumentationSectionKey
-  groups: readonly DocsSidebarGroup[]
+  groups: ReadonlyArray<DocsSidebarGroup>
 }) => {
-  const { pathname, key: locationKey } = useLocation()
+  const { pathname, key: locationKey } = useAppLocation()
   const [menuState, setMenuState] = useState({
     open: false,
     locationKey,
   })
-  // Opening records the current location, so any navigation (including a
-  // same-path link) no longer matches and closes the panel without an effect.
   const open = menuState.open && menuState.locationKey === locationKey
   const currentSlug = getDocumentationPageSlugFromPathname(sectionKey, pathname)
 
@@ -95,10 +89,7 @@ export const DocsMobileNavigation = ({
               <DocsSectionSwitcher sectionKey={sectionKey} />
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <HeaderAccountControls
-                showSaveAction={false}
-                showUserMenu={false}
-              />
+              <PublicAccountControls />
               <DialogClose
                 render={
                   <Button

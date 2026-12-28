@@ -1,11 +1,10 @@
-import { mergeUnique } from "./link-tree-metadata"
 import { getMediaNodeTargetOrUndefined } from "./media-node-interaction"
-import type { ExtractedLink, LinkMetadata } from "./types"
+import type { ExtractedLink } from "./types"
 
 export const applyOpenedState = (
-  links: ExtractedLink[],
+  links: Array<ExtractedLink>,
   openedUrls: Set<string>
-): ExtractedLink[] =>
+): Array<ExtractedLink> =>
   links.map((link) => {
     const target = getMediaNodeTargetOrUndefined(link)
     const updated = {
@@ -21,37 +20,15 @@ export const applyOpenedState = (
     }
   })
 
-export const withOpenedUrl = (
-  metadata: LinkMetadata,
-  linkUrl: string
-): LinkMetadata => {
-  return {
-    ...metadata,
-    playback: {
-      ...metadata.playback,
-      openedUrls: mergeUnique(metadata.playback.openedUrls, [linkUrl]),
-    },
-  }
-}
-
-export const withResolvedMirrors = (
-  metadata: LinkMetadata,
-  lazyItemUrl: string,
-  mirrors: ExtractedLink[]
-): LinkMetadata => {
-  return {
-    ...metadata,
-    playback: {
-      ...metadata.playback,
-      resolvedMirrors: {
-        ...metadata.playback.resolvedMirrors,
-        [lazyItemUrl]: mirrors,
-      },
-    },
-  }
-}
-
 export const isPlayableLinkFresh = (
   link: ExtractedLink,
   currentTimeMs: number = Date.now()
 ): boolean => link.expiry === undefined || link.expiry > currentTimeMs
+
+export const keepFreshMirrors = (
+  mirrors: ReadonlyArray<ExtractedLink>,
+  currentTimeMs?: number
+): Array<ExtractedLink> =>
+  mirrors.every((mirror) => isPlayableLinkFresh(mirror, currentTimeMs))
+    ? [...mirrors]
+    : []

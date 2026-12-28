@@ -10,7 +10,7 @@ export interface DocumentationSection {
   readonly homeDescription: string
 }
 
-export const documentationSections: readonly DocumentationSection[] = [
+export const documentationSections: ReadonlyArray<DocumentationSection> = [
   {
     key: "user",
     otherKey: "developer",
@@ -27,7 +27,7 @@ export const documentationSections: readonly DocumentationSection[] = [
     root: "/developer",
     label: "Developers",
     shortLabel: "Developer",
-    homeTitle: "Developer Docs",
+    homeTitle: "Lynvo Developer Docs",
     homeDescription:
       "Build and connect a Lynvo-compatible Custom Plugin Server for the Sources you support.",
   },
@@ -70,8 +70,6 @@ const getDeveloperDocsRedirectSlug = (slug: string): string | undefined => {
   return undefined
 }
 
-// Slugs whose pages were merged into another page. The mapping keeps already
-// published URLs as redirects instead of 404s.
 const mergedDeveloperSlugs = new Set([
   "extraction-requests",
   "media-nodes",

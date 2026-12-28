@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react"
-import { useLocation, useNavigate, useParams } from "react-router"
 
-import type { LinkListItem, SavedLinkListItem } from "~/features/links/types"
+import type { SavedLinkListItem } from "~/features/links/types"
+import { useAppLocation, useAppNavigate } from "~/lib/navigation"
 import { savePaths } from "~/lib/paths"
 
 import {
@@ -10,65 +10,47 @@ import {
   getSaveListScrollPosition,
 } from "./use-save-list-fullscreen"
 
-const FOLDER_SPLAT_PREFIX = "folder/"
-
-// The saved folder lives in the splat of the single /save route: /save itself
-// has an empty splat, a folder URL carries "folder/<encoded saved link id>",
-// and anything else under /save is not a route this app renders.
-const readSavedLinkIdFromSplat = (splat: string | undefined): string | null => {
-  if (!splat) {
+const readSavedLinkId = (pathname: string): string | null => {
+  if (!pathname.startsWith(savePaths.folderPrefix)) {
     return null
   }
-  if (!splat.startsWith(FOLDER_SPLAT_PREFIX)) {
-    return ""
-  }
   try {
-    return decodeURIComponent(splat.slice(FOLDER_SPLAT_PREFIX.length))
+    return decodeURIComponent(pathname.slice(savePaths.folderPrefix.length))
   } catch {
     return ""
   }
 }
 
 export const useSaveFolderRoute = (
-  items: LinkListItem[],
+  items: ReadonlyArray<SavedLinkListItem>,
   isPending: boolean
 ) => {
-  const { "*": splat } = useParams<"*">()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const savedLinkId = readSavedLinkIdFromSplat(splat)
-  const selectedItemUrl = useMemo(() => {
-    if (!savedLinkId) {
-      return null
-    }
-    return (
-      items.find((item) => item.kind === "saved" && item.id === savedLinkId)
-        ?.url ?? null
-    )
-  }, [items, savedLinkId])
+  const location = useAppLocation()
+  const navigate = useAppNavigate()
+  const savedLinkId = readSavedLinkId(location.pathname)
+  const selectedItem = useMemo(
+    () =>
+      savedLinkId ? items.find((item) => item.id === savedLinkId) : undefined,
+    [items, savedLinkId]
+  )
 
   useEffect(() => {
-    if (savedLinkId !== null && !isPending && !selectedItemUrl) {
+    if (savedLinkId !== null && !isPending && !selectedItem) {
       void navigate(savePaths.root, { replace: true })
     }
-  }, [isPending, navigate, savedLinkId, selectedItemUrl])
+  }, [isPending, navigate, savedLinkId, selectedItem])
 
   return {
-    selectedItemUrl,
+    selectedItem,
     isFolderRoute: Boolean(savedLinkId),
     openSavedFolder: (itemUrl: string, scrollPosition: number) => {
-      const savedLink = items.find(
-        (item): item is SavedLinkListItem =>
-          item.kind === "saved" && item.url === itemUrl && item.id !== undefined
-      )
+      const savedLink = items.find((item) => item.url === itemUrl)
       if (savedLink?.id) {
         void navigate(
           `${savePaths.folderPrefix}${encodeURIComponent(savedLink.id)}`,
           {
             state: {
               ...createSaveListScrollLocationState(scrollPosition),
-              // Back must return to the page the folder was opened from — the
-              // group view when that is where the user came from.
               lynvoSaveListReturnTo: `${location.pathname}${location.search}`,
             },
           }

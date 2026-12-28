@@ -4,6 +4,26 @@ import {
   MEDIA_YEAR_MIN,
 } from "./constants"
 
+export interface MediaClassificationCandidate {
+  readonly kind:
+    | "movie"
+    | "episode"
+    | "episode-range"
+    | "season"
+    | "unknown"
+    | "ambiguous"
+  readonly originalFilename: string
+  readonly rawText: string
+  readonly title?: string
+  readonly normalizedTitle?: string
+  readonly year?: number
+  readonly seasonNumber?: number
+  readonly episodeNumber?: number
+  readonly episodeEnd?: number
+  readonly episodeTitle?: string
+  readonly confidence: "high" | "medium" | "low"
+}
+
 const MEDIA_EXTENSION_PATTERN =
   /\.(?:3g2|avi|flac|flv|iso|m2ts|m4v|mkv|mov|mp4|mpeg|mpg|ts|webm|wmv)$/i
 const NON_MEDIA_EXTENSION_PATTERN =
@@ -62,45 +82,27 @@ const CHILD_EPISODE_PATTERN = new RegExp(
   `\\b(?:EPISODE|EP)\\s*(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\b`,
   "i"
 )
-// Release names use compact "Ep06" markers without a season number. Keep
-// "Episode 06" parent-folder-only so prose titles stay unambiguous.
 const EPISODE_LABEL_PATTERN = new RegExp(
   `\\bEP\\s*(\\d{1,${MEDIA_FILENAME_MAX_EPISODE_DIGITS}})\\b`,
   "gi"
 )
-// A digit marker missing its episode number may be any case, and placeholder
-// slots are filler characters (SxxEyy) in any case — but the general
-// letter-shaped form is only meaningful in uppercase, because lowercase
-// matches ordinary words like "Sorcerer" or "Storyteller".
 const MALFORMED_MARKER_DIGIT_PATTERN = /(?:^|\s)S\d{1,3}\s*[\s._-]*E(?!\d)/i
 const MALFORMED_MARKER_PLACEHOLDER_PATTERN =
   /(?:^|\s)S[xy#?*]{1,5}E[xy#?*]{1,5}\b/i
 const MALFORMED_MARKER_UPPERCASE_PATTERN = /(?:^|\s)S[A-Z]{2,5}E[A-Z]{2,5}\b/
 const TECHNICAL_TOKEN_PATTERN =
-  /\b(?:2160p|1440p|1080p|720p|576p|480p|4k|8k|\d{3,4}x\d{3,4}|\d{1,2}bit|hdr10?\+?|hdr|dolby\s+vision|dv|web[- ]?dl|webrip|web|bluray|blu[- ]?ray|brrip|bdrip|hdtc|hdtv|hevc|x264|x265|h[.\s]?264|h[.\s]?265|av1|aac|dts|ddp|atmos|remux|final\s+cut|subs?|subtitles?|480i|576i|bd|itunes)\b/i
-// Release aliases can also be ordinary title words. Match these only in
-// uppercase when deciding where a title ends.
+  /\b(?:2160p|1440p|1080p|720p|576p|480p|4k|8k|\d{3,4}x\d{3,4}|\d{1,2}bit|hdr10?\+?|hdr|dolby\s+vision|dv|web[- ]?dl|webrip|web|bluray|blu[- ]?ray|brrip|bdrip|hdtc|hdtv|hevc|avc|xvid|divx|x264|x265|h[.\s]?264|h[.\s]?265|av1|aac|dts|ddp|atmos|remux|final\s+cut|subs?|subtitles?|480i|576i|bd|itunes)\b/i
 const UPPERCASE_TECHNICAL_TOKEN_PATTERN =
   /\b(?:DD|TRUEHD|AC3|EAC3|DUAL\s+AUDIO|MULTI\s+AUDIO|MULTI|AMZN|NF|ATV|DSNP|HULU|PCOK|STRZ|NTSC|DS4K|DVD|DVDRIP)\b/
 const TECHNICAL_TOKEN_PATTERNS = [
   TECHNICAL_TOKEN_PATTERN,
   UPPERCASE_TECHNICAL_TOKEN_PATTERN,
 ]
-// Edition/version tokens can sit between the title and the year or marker,
-// where they would poison the title slice on no-year names. Uppercase-only
-// on purpose: scene naming writes these in caps, while mixed case is an
-// ordinary title word ("Uncut Gems", "The Extended Stay").
 const EDITION_TOKEN_PATTERN =
   /(?:^|\s)(?:PROPER|REPACK|RERIP|REMASTERED|EXTENDED|UNCUT|IMAX|COMBINED)\b|\bv\d+\b/
 const GENERIC_TITLE_PATTERN = /^(?:file|sample|video|movie|episode|untitled)$/i
-// Release names often append "AKA <alternate title>" between the primary
-// title and the year/technical tail. Uppercase-only on purpose: lowercase
-// "aka" can be an ordinary word in the title, and a wrong cut poisons the
-// lookup worse than no cut at all.
 const ALTERNATE_TITLE_TOKEN_PATTERN = /\bAKA\b/
 const ALTERNATE_TITLE_BOUNDARY_PATTERN = /[[(]|\b(?:19|20)\d{2}\b/
-// Season and episode markers must survive the cut: alternate titles can
-// carry the release's only marker ("… AKA Tôkyô Ribenjâzu S03 1080p…").
 const ALTERNATE_TITLE_MARKER_BOUNDARY_PATTERN =
   /\b(?:S\d{1,3}|SEASON\s*\d{1,3})\b/i
 
@@ -149,8 +151,6 @@ const stripAlternateTitle = (value: string): string => {
   }
   const head = value.slice(0, alternateTokenMatch.index)
   if (!head.trim()) {
-    // A name that begins with "AKA" carries it as the title itself, not as
-    // an alternate-name note.
     return value
   }
   const tail = value.slice(alternateTokenMatch.index)
@@ -167,8 +167,6 @@ const stripAlternateTitle = (value: string): string => {
   return keptTail ? `${head.trim()} ${keptTail}` : head.trim()
 }
 
-// Numbered releases list their films ("1. Harry Potter ... (2001)"); the index
-// is not part of the title. The dot and space make it distinct from "1917".
 const LEADING_LIST_INDEX_PATTERN = /^\s*\d{1,3}\.\s+(?=\S)/
 
 const getMatchingText = (filename: string): string =>
@@ -178,8 +176,8 @@ const getMatchingText = (filename: string): string =>
     )
   )
 
-const getAllYearMatches = (value: string): YearMatch[] => {
-  const matches: YearMatch[] = []
+const getAllYearMatches = (value: string): Array<YearMatch> => {
+  const matches: Array<YearMatch> = []
   YEAR_PATTERN.lastIndex = 0
   for (
     let match = YEAR_PATTERN.exec(value);
@@ -203,11 +201,6 @@ const isEnclosedYear = (value: string, index: number): boolean => {
   return (before === "(" && after === ")") || (before === "[" && after === "]")
 }
 
-/**
- * Prefer an explicit release year so year-shaped words stay in the title
- * ("Blade Runner 2049 (2017)"). Without one, a leading year is a title word
- * ("1917 2019"), and a lone leading year is never a release year.
- */
 const getYearMatch = (value: string): YearMatch | undefined => {
   const matches = getAllYearMatches(value)
   if (matches.length === 0) {
@@ -263,8 +256,6 @@ const normalizeTitle = (value: string): string | undefined => {
   return normalized
 }
 
-// Apostrophes join their word, as in normalizeMediaTitle: release filenames
-// drop them ("Gods Plan") where saved titles keep them ("God's Plan").
 const getNormalizedTitleIdentity = (title: string): string =>
   title
     .normalize("NFKC")
@@ -282,14 +273,12 @@ const getFilenameEpisodeTitle = (
   const technicalStart = findTechnicalTokenStart(suffix)
   const episodeTitleSuffix =
     technicalStart === undefined ? suffix : suffix.slice(0, technicalStart)
-  // A release year right after the episode marker is not an episode title.
   const leadingYear = EPISODE_RELEASE_YEAR_PATTERN.exec(episodeTitleSuffix)
   const titleSuffix =
     leadingYear &&
     Number(leadingYear[1] ?? leadingYear[2] ?? leadingYear[3]) === releaseYear
       ? episodeTitleSuffix.slice(leadingYear[0].length)
       : episodeTitleSuffix
-  // Some releases append an eight-character hex id after the episode marker.
   return normalizeTitle(titleSuffix.replace(/\s+\([A-F\d]{8}\)\s*$/i, ""))
 }
 
@@ -390,6 +379,27 @@ const findMarkerMatch = (matchingText: string): MarkerMatch | undefined => {
   }
 }
 
+const NAMED_SEASON_PATTERNS = [
+  /\bSEASON\s*(\d{1,3})\b[\s)\]-]*$/i,
+  TRAILING_ORDINAL_SEASON_PATTERN,
+]
+
+const withNamedSeason = (
+  matchingText: string,
+  marker: MarkerMatch | undefined
+): MarkerMatch | undefined => {
+  if (marker?.kind === "season" || marker?.seasonNumber !== 1) {
+    return marker
+  }
+  const titlePrefix = matchingText.slice(0, marker.index)
+  const namedSeason = NAMED_SEASON_PATTERNS.map((pattern) =>
+    pattern.exec(titlePrefix)
+  ).find((match) => match !== null)
+  return namedSeason
+    ? { ...marker, seasonNumber: Number(namedSeason[1]) }
+    : marker
+}
+
 const getMarkerTitleText = (
   matchingText: string,
   marker: MarkerMatch | undefined,
@@ -403,8 +413,6 @@ const getMarkerTitleText = (
   if (trailingSeason && Number(trailingSeason[1]) === marker.seasonNumber) {
     return titlePrefix.slice(0, trailingSeason.index)
   }
-  // A season ordinal or numeral is only a season marker when it agrees with
-  // the release's own marker; otherwise it is part of the title ("Rocky II").
   const trailingOrdinalSeason =
     TRAILING_ORDINAL_SEASON_PATTERN.exec(titlePrefix)
   if (
@@ -547,19 +555,10 @@ const createCandidate = ({
   }
 }
 
-// Anime releases number episodes across the whole show, so the number is an
-// absolute episode. A [Group] tag marks such a release: the number follows the
-// title, optionally after a "(YYYY)" year, and ends at a tag, an " - episode
-// name", or the name's end. A "(YYYY)" right after the number means the number
-// is part of a movie title ("[YTS] Apollo 13 (1995)").
 const GROUPED_ABSOLUTE_EPISODE_PATTERN =
   /^\[[^\]]+\]\s*(?<title>.*?\S)(?:\s+\((?<year>(?:19|20)\d{2})\))?(?:(?<dash>\s*-\s*)|\s+)(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s*[[(]|\s+-\s|\s*$)/i
-// Without a [Group] tag only the explicit " - NNN" separator counts, so titles
-// ending in a number ("Apollo 13", "Ocean's 11") stay movies.
 const DASH_ABSOLUTE_EPISODE_PATTERN =
   /^(?<title>.*?\S)(?:\s+\((?<year>(?:19|20)\d{2})\))?\s+-\s+(?<episode>\d{2,4})(?:v\d+)?(?!\s*\((?:19|20)\d{2}\))(?=\s+-\s|\s*[[(]|\s*$)/i
-// Resolutions written bare beside a [Group] tag ("[Group] Show 1080 [BD]") are
-// not episode numbers; the " - NNN" form may still number an episode 720.
 const RESOLUTION_LIKE_EPISODE_NUMBERS = new Set([
   480, 576, 720, 1080, 1440, 2160, 4320,
 ])
@@ -683,7 +682,7 @@ const parseFilename = (
     return toUnknownCandidate(originalFilename)
   }
 
-  const marker = findMarkerMatch(matchingText)
+  const marker = withNamedSeason(matchingText, findMarkerMatch(matchingText))
   const episodeMarkerCount = (pattern: RegExp): number => {
     pattern.lastIndex = 0
     return [...matchingText.matchAll(pattern)].length
@@ -715,9 +714,6 @@ const parseFilename = (
   })
 }
 
-// The title text of a release name or folder label: the text before its first
-// quality, codec, or audio tag, with the release group removed. Undefined when
-// nothing title-like remains or the text is a generic word such as "Movie".
 export const getReleaseTitleText = (value: string): string | undefined => {
   const normalizedValue = normalizeSeparators(value)
   const technicalTokenStart = findTechnicalTokenStart(normalizedValue)
@@ -731,8 +727,6 @@ export const getReleaseTitleText = (value: string): string | undefined => {
 export const getMediaFilenameMatchingText = (filename: string): string =>
   getMatchingText(filename)
 
-// Sidecar files (subtitles, artwork, metadata, archives) ride along with
-// media and must not disqualify a listing from episode treatment.
 export const isNonMediaFilename = (filename: string): boolean =>
   NON_MEDIA_EXTENSION_PATTERN.test(filename)
 

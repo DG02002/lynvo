@@ -1,163 +1,133 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-import { Skeleton } from "~/components/ui/skeleton"
 import {
   TMDB_IMAGE_BASE_URL,
-  TMDB_IMAGE_CARD_BASE_URL,
-  TMDB_IMAGE_CARD_PREVIEW_BASE_URL,
-  TMDB_IMAGE_DETAIL_BASE_URL,
-  TMDB_IMAGE_DETAIL_PREVIEW_BASE_URL,
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
-type TmdbImageType = "poster" | "still"
+export type TmdbImageType = "poster" | "still"
 
 interface TmdbImageProps {
   readonly path: string | undefined
-  readonly variant: "card" | "detail" | "wide-card"
   readonly alt: string
-  readonly isLazy?: boolean
-  readonly className?: string
-  readonly width?: number
-  readonly height?: number
+  readonly sizes: string
+  readonly width: number
+  readonly height: number
   readonly imageType?: TmdbImageType
-  readonly sizes?: string
+  readonly isPriority?: boolean
+  readonly className?: string
+  readonly pendingLabel?: string
 }
 
-interface TmdbImageBaseUrlPair {
-  readonly full: string
-  readonly preview: string
+const SLOW_IMAGE_MS = 500
+const DEFAULT_WIDTH_PX = { poster: 342, still: 780 } as const
+const SRC_WIDTHS_PX = {
+  poster: TMDB_POSTER_SRC_WIDTHS_PX,
+  still: TMDB_STILL_SRC_WIDTHS_PX,
+} as const
+
+const getSources = (path: string, imageType: TmdbImageType) =>
+  path.startsWith("http")
+    ? { src: path, srcSet: undefined }
+    : {
+        src: `${TMDB_IMAGE_BASE_URL}/w${DEFAULT_WIDTH_PX[imageType]}${path}`,
+        srcSet: SRC_WIDTHS_PX[imageType]
+          .map((width) => `${TMDB_IMAGE_BASE_URL}/w${width}${path} ${width}w`)
+          .join(", "),
+      }
+
+const loadedSources = new Map<string, string>()
+
+interface PreloadTmdbImageOptions {
+  readonly sizes: string
+  readonly imageType: TmdbImageType
 }
 
-const getTmdbImageBaseUrlPair = (
-  variant: TmdbImageProps["variant"]
-): TmdbImageBaseUrlPair => {
-  if (variant === "card") {
-    return {
-      full: TMDB_IMAGE_CARD_BASE_URL,
-      preview: TMDB_IMAGE_CARD_PREVIEW_BASE_URL,
-    }
-  }
-  return {
-    full: TMDB_IMAGE_DETAIL_BASE_URL,
-    preview: TMDB_IMAGE_DETAIL_PREVIEW_BASE_URL,
-  }
+export const preloadTmdbImage = (
+  path: string,
+  { sizes, imageType }: PreloadTmdbImageOptions
+): void => {
+  const { src, srcSet = "" } = getSources(path, imageType)
+  Object.assign(new Image(), { sizes, srcset: srcSet, src })
 }
 
-const hasImageLoaded = (element: HTMLImageElement | null): boolean =>
-  Boolean(element?.complete && element.naturalWidth > 0)
-
-const getTmdbImageSrcSet = (path: string, imageType: TmdbImageType): string => {
-  const srcWidths =
-    imageType === "still" ? TMDB_STILL_SRC_WIDTHS_PX : TMDB_POSTER_SRC_WIDTHS_PX
-  return srcWidths
-    .map(
-      (srcWidth) => `${TMDB_IMAGE_BASE_URL}/w${srcWidth}${path} ${srcWidth}w`
-    )
-    .join(", ")
-}
-
-const getTmdbFullUrl = (path: string | undefined, fullBaseUrl: string) => {
-  if (!path) {
-    return undefined
-  }
-
-  return `${fullBaseUrl}${path}`
-}
-
-const TmdbImageContent = ({
+const TmdbPicture = ({
   path,
-  variant,
   alt,
-  isLazy = true,
-  className,
+  sizes,
   width,
   height,
   imageType = "poster",
-  sizes,
+  isPriority = false,
+  className,
+  pendingLabel,
 }: TmdbImageProps) => {
-  const [isPreviewLoaded, setIsPreviewLoaded] = useState(false)
-  const [isFullLoaded, setIsFullLoaded] = useState(false)
-  const [wasFullCachedOnMount, setWasFullCachedOnMount] = useState(false)
-  const previewImageRef = useRef<HTMLImageElement | null>(null)
-  const fullImageRef = useRef<HTMLImageElement | null>(null)
-
-  const isRemotePath = path?.startsWith("http") ?? false
-  const baseUrlPair = getTmdbImageBaseUrlPair(variant)
-  const fullUrl = isRemotePath ? path : getTmdbFullUrl(path, baseUrlPair.full)
-  const previewUrl =
-    !path || isRemotePath ? undefined : `${baseUrlPair.preview}${path}`
-  const fullSrcSet =
-    path && !isRemotePath ? getTmdbImageSrcSet(path, imageType) : undefined
-
-  // Layout effects run before paint, so an image the browser already has
-  // shows with its card instead of after an empty frame.
-  useLayoutEffect(() => {
-    if (hasImageLoaded(previewImageRef.current)) {
-      setIsPreviewLoaded(true)
-    }
+  const [shownPath, setShownPath] = useState<string>()
+  const [isFading, setIsFading] = useState(false)
+  const waitStartRef = useRef(0)
+  useEffect(() => {
+    waitStartRef.current = performance.now()
   }, [])
+  const preview = path && loadedSources.get(path)
+  const isShown = path !== undefined && shownPath === path
 
-  useLayoutEffect(() => {
-    if (hasImageLoaded(fullImageRef.current)) {
-      setWasFullCachedOnMount(true)
-      setIsFullLoaded(true)
+  const showImage = async (element: HTMLImageElement) => {
+    await element.decode().catch(() => undefined)
+    if (!path || !element.isConnected) {
+      return
     }
-  }, [])
-
-  if (!path) {
-    return null
+    setIsFading(
+      loadedSources.has(path) ||
+        performance.now() - waitStartRef.current > SLOW_IMAGE_MS
+    )
+    loadedSources.set(path, element.currentSrc)
+    setShownPath(path)
   }
-
-  const shouldShowSkeleton = !isFullLoaded && (!previewUrl || !isPreviewLoaded)
 
   return (
     <>
-      {shouldShowSkeleton && (
-        <Skeleton className="absolute inset-0 size-full" />
-      )}
-      {previewUrl && !isFullLoaded && (
+      {preview && (
         <img
-          ref={previewImageRef}
-          src={previewUrl}
+          src={preview}
           alt=""
-          aria-hidden="true"
-          data-tmdb-image-preview="true"
-          className={cn(
-            "absolute inset-0 size-full scale-110 object-cover blur-md transition-opacity duration-300 motion-reduce:blur-none motion-reduce:transition-none",
-            isPreviewLoaded ? "opacity-100" : "opacity-0",
-            className
-          )}
-          loading={isLazy ? "lazy" : "eager"}
-          decoding="async"
-          onLoad={() => setIsPreviewLoaded(true)}
+          decoding="sync"
+          className="absolute inset-0 size-full object-cover"
         />
       )}
-      <img
-        ref={fullImageRef}
-        src={fullUrl}
-        srcSet={fullSrcSet}
-        sizes={sizes}
-        alt={alt}
-        width={width}
-        height={height}
-        className={cn(
-          "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
-          isFullLoaded ? "opacity-100" : "opacity-0",
-          wasFullCachedOnMount && "transition-none",
-          className
-        )}
-        loading={isLazy ? "lazy" : "eager"}
-        decoding="async"
-        onLoad={() => setIsFullLoaded(true)}
-      />
+      {!preview && !isShown && (
+        <span
+          role={pendingLabel ? "status" : undefined}
+          aria-label={pendingLabel}
+          className="slow-image-pulse absolute inset-0 bg-foreground/10"
+        />
+      )}
+      {path && (
+        <img
+          key={path}
+          {...getSources(path, imageType)}
+          sizes={sizes}
+          alt={alt}
+          width={width}
+          height={height}
+          className={cn(
+            "relative size-full object-cover",
+            !isShown && "opacity-0",
+            isFading && "transition-opacity duration-200 ease-out",
+            className
+          )}
+          loading={isPriority ? "eager" : "lazy"}
+          fetchPriority={isPriority ? "high" : undefined}
+          decoding="async"
+          onLoad={(event) => void showImage(event.currentTarget)}
+        />
+      )}
     </>
   )
 }
 
-export const TmdbImage = (props: TmdbImageProps) => {
-  const imageIdentity = `${props.variant}:${props.imageType ?? "poster"}:${props.path ?? ""}`
-  return <TmdbImageContent key={imageIdentity} {...props} />
-}
+export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) =>
+  path || pendingLabel ? (
+    <TmdbPicture path={path} pendingLabel={pendingLabel} {...props} />
+  ) : null

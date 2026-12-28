@@ -1,11 +1,9 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import {
   SupportChannelLinks,
   TelegramSupportLink,
 } from "~/components/support-channel-links"
-import { useViewTransition } from "~/lib/client-profile"
 import { policyPaths } from "~/lib/paths"
 
 const TMDB_API_TERMS_URL = "https://www.themoviedb.org/api-terms-of-use"
@@ -96,15 +94,14 @@ const TermsOfUseRetentionContent = () => (
 const TermsOfUseLimitsContent = () => (
   <>
     <p>
-      Each account currently has a 3 MB storage limit for account records. A
-      single saved link can use up to 256 KB, and an account can contain up to
-      1,000 saved links. These limits cover stored records and metadata, not the
-      size of a linked video file.
+      Each account currently has a 3 MB storage limit for account records. You
+      can use that space for any number of saved links. The limit covers stored
+      records and metadata, not the size of a linked video file.
     </p>
     <p>
-      Lynvo Plugin Server extraction requests, including Direct Media, share an
-      allowance of 30 requests per day and 200 requests per month. Custom Plugin
-      Servers report and enforce their own finite limits.
+      Lynvo Plugin Server extraction requests share an allowance of 30 requests
+      per day and 200 requests per month. Direct Media links do not count toward
+      it. Custom Plugin Servers report and enforce their own finite limits.
     </p>
     <p>
       Lynvo may reject a record, require you to remove data, or change limits to
@@ -115,8 +112,6 @@ const TermsOfUseLimitsContent = () => (
 )
 
 const TermsOfUseLinksContent = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <>
       <p>
@@ -140,9 +135,7 @@ const TermsOfUseLinksContent = () => {
       <p>
         You must use Lynvo lawfully and follow the{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Usage policy
@@ -191,16 +184,12 @@ const TermsOfUsePluginsContent = () => (
 )
 
 const TermsOfUsePrivacyContent = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <>
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Privacy policy
@@ -211,18 +200,14 @@ const TermsOfUsePrivacyContent = () => {
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.cookiePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Cookie policy
         </Link>{" "}
         explains Lynvo&apos;s cookies and browser storage. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Usage policy
@@ -232,9 +217,7 @@ const TermsOfUsePrivacyContent = () => {
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.licenses}
-          viewTransition={viewTransition}
           className="font-normal underline underline-offset-4"
         >
           Open-source licenses

@@ -1,5 +1,6 @@
 import { ModernTvIcon, SmartPhone02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 import { useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
@@ -8,7 +9,9 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 
 import { settingsCopy } from "./settings-copy"
+import { sessionsResource } from "./settings-data"
 import { SettingsList, SettingsRow } from "./settings-layout"
+import { SettingsLoadState } from "./settings-load-state"
 
 const LaptopMinimalIcon = [
   [
@@ -47,7 +50,7 @@ export interface UserSession {
 }
 
 interface ActiveSessionsViewProps {
-  sessions: readonly UserSession[]
+  sessions: ReadonlyArray<UserSession> | undefined
   busy: string | null
   onRevokeSession: (sessionId: string) => Promise<void>
   onRevokeAllSessions: () => void
@@ -58,7 +61,6 @@ const getSessionClientName = (deviceName: string) =>
     ? "Lynvo on Android"
     : "Lynvo Web"
 
-// TV Bro sessions report "TV Bro on Android TV"; a TV must not read as a phone.
 const getSessionDeviceIcon = (deviceName: string): IconSvgElement => {
   if (/android tv|tv bro/i.test(deviceName)) {
     return ModernTvIcon
@@ -84,7 +86,7 @@ const formatSessionDate = (lastActiveAt: number) =>
     })
     .replace(",", " at")
 
-const orderSessions = (sessions: readonly UserSession[]) =>
+const orderSessions = (sessions: ReadonlyArray<UserSession>) =>
   sessions.toSorted(
     (left, right) =>
       Number(Boolean(right.isCurrent)) - Number(Boolean(left.isCurrent)) ||
@@ -114,7 +116,7 @@ export const ActiveSessionsView = ({
       await onRevokeSession(sessionToRevoke.sessionId)
       setRevokeDialogOpen(false)
     } catch {
-      // The caller presents the operation error; keep the dialog open to retry.
+      return
     } finally {
       setIsRevoking(false)
     }
@@ -123,7 +125,12 @@ export const ActiveSessionsView = ({
   return (
     <div className="flex flex-col gap-6 py-4">
       <SettingsList className="divide-y-0 border-y-0">
-        {orderSessions(sessions).map((session) => {
+        <SettingsLoadState
+          resource={sessionsResource}
+          loadingLabel="Loading sessions"
+          failure="Your sessions couldn’t be loaded. Check the connection, then try again."
+        />
+        {orderSessions(sessions ?? []).map((session) => {
           const DeviceIcon = getSessionDeviceIcon(session.deviceName)
           const clientName = getSessionClientName(session.deviceName)
 

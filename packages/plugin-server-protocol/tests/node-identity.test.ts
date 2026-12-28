@@ -1,4 +1,3 @@
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -21,39 +20,37 @@ const nodeIdentities = [
 
 describe("node identity", () => {
   it.each(nodeIdentities)("accepts $label for node input", (identity) => {
-    const result = Schema.decodeUnknownResult(nodeInputSchema)({
+    const result = nodeInputSchema.decode({
       kind: "node",
       ...identity,
     })
 
-    expect(Result.isSuccess(result)).toBe(true)
+    expect(result.ok).toBe(true)
   })
 
   it.each(nodeIdentities)("accepts $label for resolvable nodes", (identity) => {
-    const result = Schema.decodeUnknownResult(resolvableNodeSchema)({
+    const result = resolvableNodeSchema.decode({
       kind: "resolvable",
-      label: "Resolvable node",
       ...identity,
     })
 
-    expect(Result.isSuccess(result)).toBe(true)
+    expect(result.ok).toBe(true)
   })
 
   it("rejects node input without an identity", () => {
-    const result = Schema.decodeUnknownResult(nodeInputSchema)({
+    const result = nodeInputSchema.decode({
       kind: "node",
     })
 
-    expect(Result.isFailure(result)).toBe(true)
+    expect(!result.ok).toBe(true)
   })
 
   it("rejects resolvable nodes without an identity", () => {
-    const result = Schema.decodeUnknownResult(resolvableNodeSchema)({
+    const result = resolvableNodeSchema.decode({
       kind: "resolvable",
-      label: "Resolvable node",
     })
 
-    expect(Result.isFailure(result)).toBe(true)
+    expect(!result.ok).toBe(true)
   })
 
   it("uses a resource ID when a node URL is absent", () => {
@@ -73,8 +70,6 @@ describe("node identity", () => {
   it("rejects a node request without an identity", () => {
     expect(() =>
       createNodeExtractRequest(
-        // SAFETY: Bypass the compile-time identity requirement to exercise
-        // the runtime guard for malformed JavaScript callers.
         {} as Parameters<typeof createNodeExtractRequest>[0]
       )
     ).toThrow(NODE_IDENTITY_ERROR)

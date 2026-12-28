@@ -1,7 +1,9 @@
 import { ArrowRight02Icon, AlertCircleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import React from "react"
 
+import { LazyWhen } from "~/components/lazy-when"
 import { Spinner } from "~/components/spinner"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
@@ -12,39 +14,19 @@ import {
 } from "~/components/ui/input-group"
 import { linkCopy } from "~/features/links/link-copy"
 import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
-import type { ExtractionPreview } from "~/features/links/use-link-actions"
+import { saveInputStore } from "~/features/links/use-link-actions"
+import { LINK_INPUT_ID, takeEarlyLinkInput } from "~/lib/early-link-input"
+import { useExternalStore } from "~/lib/external-store"
+import { takeSharedLink } from "~/lib/shared-link"
 import { cn } from "~/lib/utils"
 
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
-import { ClipboardPermissionDialog } from "./clipboard-permission-dialog"
-import { ExtractionSourceFlow } from "./extraction-source-flow"
 import { useClipboardUrl } from "./use-clipboard-url"
 
-const sourceStatusMessage = (status: string | undefined) => {
-  if (status === "maintenance") {
-    return "This Source is undergoing maintenance. Some links may be unavailable."
-  }
-  if (status === "degraded") {
-    return "This Source is responding slowly. Some links may be unavailable."
-  }
-  if (status === "down") {
-    return "This Source is temporarily unavailable. Try again later."
-  }
-  return undefined
-}
-
-const sourceStatusLabel = (status: string) => {
-  if (status === "maintenance") {
-    return "Maintenance"
-  }
-  if (status === "degraded") {
-    return "Degraded"
-  }
-  if (status === "down") {
-    return "Unavailable"
-  }
-  return "Status unavailable"
-}
+const ClipboardPermissionDialog = lazyRouteComponent(
+  () => import("./clipboard-permission-dialog"),
+  "ClipboardPermissionDialog"
+)
 
 const errorTitles = {
   duplicate: linkCopy.errors.duplicate,
@@ -56,64 +38,88 @@ const getErrorTitle = (error: SavedLinkInteractionError) =>
   errorTitles[error.kind]
 
 interface LinkInputSectionProps {
-  url: string
-  setUrl: (url: string) => void
   onSave: (url?: string) => void
   isSaving: boolean
-  extractionPreview: ExtractionPreview | null
   error: SavedLinkInteractionError | null
   setError: (error: SavedLinkInteractionError | null) => void
-  savedUrls?: ReadonlySet<string>
+  savedUrls: ReadonlySet<string>
 }
 
-const EMPTY_SAVED_URLS = new Set<string>()
+const useEarlyLinkInput = (
+  inputRef: React.RefObject<HTMLInputElement | null>
+) => {
+  React.useEffect(() => {
+    const early = takeEarlyLinkInput()
+    if (early?.value) {
+      saveInputStore.set(early.value)
+    }
+    if (early?.isFocused) {
+      inputRef.current?.focus()
+    }
+  }, [inputRef])
+}
+
+const usePrefilledSharedLink = (
+  saveButtonRef: React.RefObject<HTMLButtonElement | null>
+) => {
+  React.useEffect(() => {
+    const prefill = () => {
+      const sharedUrl = takeSharedLink()
+      if (sharedUrl) {
+        saveInputStore.set(sharedUrl)
+        window.requestAnimationFrame(() => saveButtonRef.current?.focus())
+      }
+    }
+    prefill()
+    window.addEventListener("hashchange", prefill)
+    return () => window.removeEventListener("hashchange", prefill)
+  }, [saveButtonRef])
+}
+
 export function LinkInputSection({
-  url,
-  setUrl,
   onSave,
   isSaving,
-  extractionPreview,
   error,
   setError,
-  savedUrls = EMPTY_SAVED_URLS,
+  savedUrls,
 }: LinkInputSectionProps) {
+  const url = useExternalStore(saveInputStore)
+  const saveButtonRef = React.useRef<HTMLButtonElement>(null)
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  useEarlyLinkInput(inputRef)
+  usePrefilledSharedLink(saveButtonRef)
   const linkInputErrorId = React.useId()
   const [isClipboardDialogOpen, setIsClipboardDialogOpen] =
     React.useState(false)
   const {
     clipboardUrl,
     clipboardPermission,
-    checkClipboard,
     requestClipboardAccess,
-    pasteClipboardUrl,
-    clearMatchedClipboardUrl,
+    applyCopiedUrl,
   } = useClipboardUrl({
     currentUrl: url,
     savedUrls,
-    setUrl,
-    setError,
-    onSave,
+    onUse: (copiedUrl) => {
+      saveInputStore.set(copiedUrl)
+      setError(null)
+      onSave(copiedUrl)
+    },
   })
-  const statusMessage = sourceStatusMessage(
-    extractionPreview?.meta.sourceStatus
-  )
 
   return (
-    <div className="w-full mx-auto mb-8 flex flex-col gap-4">
+    <div className="mx-auto flex w-full flex-col gap-4">
       <div
         inert={!clipboardUrl}
         className={cn(
-          "grid transition-collapse duration-200 motion-reduce:transition-none",
-          clipboardUrl
-            ? "grid-rows-[1fr] opacity-100"
-            : "grid-rows-[0fr] opacity-0"
+          "relative h-0 transition-opacity duration-200 motion-reduce:transition-none",
+          clipboardUrl ? "opacity-100" : "opacity-0"
         )}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="absolute inset-x-0 -bottom-2">
           <button
             type="button"
             className="w-full cursor-pointer rounded-md px-1 py-2 text-left"
-            onClick={pasteClipboardUrl}
+            onClick={applyCopiedUrl}
             tabIndex={clipboardUrl ? 0 : -1}
           >
             <span className="shimmer shimmer-color-blue-500/60 shimmer-duration-5000 shimmer-spread-24 motion-reduce:animate-none block max-w-full truncate text-base font-normal text-primary">
@@ -138,29 +144,25 @@ export function LinkInputSection({
         </div>
       )}
 
-      <label htmlFor="link-input" className="sr-only">
+      <label htmlFor={LINK_INPUT_ID} className="sr-only">
         Link
       </label>
       <InputGroup variant="url" className="w-full sm:flex-1">
         <InputGroupInput
-          id="link-input"
+          ref={inputRef}
+          id={LINK_INPUT_ID}
           placeholder="https://example.com/video"
           variant="url"
           data-url-field-input=""
           value={url}
-          onChange={(e) => {
-            setUrl(e.target.value)
-            if (e.target.value === "") {
-              setError(null)
-            } else if (error) {
+          onChange={(event) => {
+            saveInputStore.set(event.target.value)
+            if (error) {
               setError(null)
             }
-            clearMatchedClipboardUrl(e.target.value)
           }}
-          onClick={checkClipboard}
-          onFocus={checkClipboard}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               onSave()
             }
           }}
@@ -183,6 +185,7 @@ export function LinkInputSection({
             </InputGroupButton>
           )}
           <InputGroupButton
+            ref={saveButtonRef}
             type="button"
             onClick={() => onSave()}
             disabled={isSaving || !url.trim()}
@@ -206,30 +209,16 @@ export function LinkInputSection({
         </InputGroupAddon>
       </InputGroup>
 
-      <ClipboardPermissionDialog
-        open={isClipboardDialogOpen}
-        onOpenChange={setIsClipboardDialogOpen}
-        onAllow={requestClipboardAccess}
-      />
-
-      {isSaving && extractionPreview && (
-        <div className="flex flex-col gap-1 px-3 text-xs text-muted-foreground">
-          <ExtractionSourceFlow
-            meta={extractionPreview.meta}
-            statusLabel={
-              extractionPreview.meta.sourceStatus &&
-              extractionPreview.meta.sourceStatus !== "active"
-                ? sourceStatusLabel(extractionPreview.meta.sourceStatus)
-                : undefined
-            }
-          />
-          {statusMessage && (
-            <span className="text-xs text-muted-foreground">
-              {statusMessage}
-            </span>
-          )}
-        </div>
-      )}
+      <LazyWhen
+        part={ClipboardPermissionDialog}
+        isNeeded={isClipboardDialogOpen}
+      >
+        <ClipboardPermissionDialog
+          open={isClipboardDialogOpen}
+          onOpenChange={setIsClipboardDialogOpen}
+          onAllow={requestClipboardAccess}
+        />
+      </LazyWhen>
     </div>
   )
 }

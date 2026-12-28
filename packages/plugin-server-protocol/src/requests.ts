@@ -1,11 +1,11 @@
-import {
-  requireNodeIdentity,
-  type ErrorCode,
-  type ExtractProtocolError,
-  type ExtractRequest,
-  type HttpBasicAuth,
-  type RequiredNodeIdentity,
-  type ProxyCredential,
+import { requireNodeIdentity } from "./models.js"
+import type {
+  ErrorCode,
+  ExtractProtocolError,
+  ExtractRequest,
+  HttpBasicAuth,
+  RequiredNodeIdentity,
+  ProxyCredential,
 } from "./models.js"
 
 interface ExtractRequestOptions {
@@ -31,12 +31,10 @@ export const createProtocolError = (
     ? {
         ok: false,
         error: { code, message },
-        extensions: {},
       }
     : {
         ok: false,
         error: { code, message, retryAfterSeconds },
-        extensions: {},
       }
 
 const createExtractRequest = (

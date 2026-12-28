@@ -27,11 +27,12 @@ import {
   TriangleIcon,
   TrophyIcon,
   HelpSquareIcon,
-  type ThreeDViewIcon,
 } from "@hugeicons/core-free-icons"
+import type { ThreeDViewIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
-import { getPluginIconSource, type PluginIconSource } from "~/lib/plugin-icons"
+import { getPluginIconSource } from "~/lib/plugin-icons"
+import type { PluginIconSource } from "~/lib/plugin-icons"
 import { cn } from "~/lib/utils"
 
 interface PluginIconProps {
@@ -78,9 +79,6 @@ export const PluginIcon = ({ icon, iconUrl, className }: PluginIconProps) => {
   )
 }
 
-// Plugin Servers do not declare icons. Each registered server gets a stable
-// decorative avatar instead: a stroke icon from the shapes, games, mathematics,
-// and science packs on an aurora gradient that keeps the white glyph legible.
 const PLUGIN_SERVER_AVATAR_ICONS = [
   CubeIcon,
   HexagonIcon,
@@ -108,7 +106,7 @@ const PLUGIN_SERVER_AVATAR_ICONS = [
   TelescopeIcon,
   Rocket01Icon,
   MicroscopeIcon,
-] as const satisfies readonly (typeof ThreeDViewIcon)[]
+] as const satisfies ReadonlyArray<typeof ThreeDViewIcon>
 
 const PLUGIN_SERVER_AVATAR_GRADIENTS = [
   "from-violet-500 to-purple-700",
@@ -122,10 +120,10 @@ const PLUGIN_SERVER_AVATAR_GRADIENTS = [
 ] as const
 
 const hashPluginServerId = (serverId: string): number => {
-  let hash = 0x811c9dc5
+  let hash = 0x81_1c_9d_c5
   for (let index = 0; index < serverId.length; index += 1) {
     hash ^= serverId.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193)
+    hash = Math.imul(hash, 0x01_00_01_93)
   }
   return hash >>> 0
 }
@@ -163,9 +161,6 @@ export const PluginServerAvatar = ({
   )
 }
 
-// The official Lynvo Plugin Server keeps its own mark instead of a hashed
-// avatar: the white Loom glyph on the brand-black tile sets the first-party
-// server apart from the decorative Custom Server avatars.
 export const LynvoPluginServerAvatar = ({
   name,
   className,
@@ -179,8 +174,7 @@ export const LynvoPluginServerAvatar = ({
     data-plugin-server-avatar="lynvo-plugin-server"
     className={cn(
       PLUGIN_SERVER_AVATAR_SURFACE_CLASS,
-      // oxlint-disable-next-line shadcn/no-raw-colors -- Requested black first-party mark, stable across themes.
-      "from-neutral-900 to-black",
+      "from-mark-graphite to-mark-black",
       className
     )}
   >

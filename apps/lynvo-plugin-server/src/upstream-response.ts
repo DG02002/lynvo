@@ -1,10 +1,13 @@
 import {
+  ProtocolError,
   fetchValidatedRedirects,
   readBoundedResponseJson,
   readBoundedResponseText,
   ValidatedFetchError,
-  type JsonValue,
-  type ValidatedFetchErrorCode,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  JsonValue,
+  ValidatedFetchErrorCode,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
@@ -20,9 +23,15 @@ const REDIRECT_CREDENTIAL_HEADERS = [
   "od-protected-token",
 ] as const
 
-export class UpstreamPolicyError extends Error {}
+export class UpstreamPolicyError extends ProtocolError {
+  constructor(message: string) {
+    super("UNSUPPORTED_URL", message)
+  }
+}
 
-export class UpstreamRedirectLimitError extends Error {}
+export class UpstreamResponseError extends Error {}
+
+export class UpstreamRedirectLimitError extends UpstreamResponseError {}
 
 export interface FetchValidatedUpstreamOptions {
   readonly timeoutMs?: number
@@ -48,7 +57,7 @@ const throwUpstreamError = (error: ValidatedFetchError): never => {
   if (error.code === "TOO_MANY_REDIRECTS") {
     throw new UpstreamRedirectLimitError(message)
   }
-  throw new Error(message)
+  throw new UpstreamResponseError(message)
 }
 
 const withUpstreamErrors = async <Value>(
@@ -80,17 +89,13 @@ export const fetchValidatedUpstream = (
     })
   )
 
-/**
- * Release a response after its body is intentionally discarded. Cleanup is
- * best-effort so a stream failure does not replace the adapter's chosen error.
- */
 export const cancelUpstreamResponseBody = async (
   response: Response
 ): Promise<void> => {
   try {
     await response.body?.cancel()
   } catch {
-    // Response cleanup must not replace the status-derived adapter result.
+    return
   }
 }
 

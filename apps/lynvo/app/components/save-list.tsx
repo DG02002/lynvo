@@ -1,139 +1,84 @@
-import { useMemo, useState, type ReactNode } from "react"
-import { useLocation } from "react-router"
+import { lazyRouteComponent } from "@tanstack/react-router"
+import { useEffect, useMemo } from "react"
 
-import { AddPluginDomainAlertDialog } from "~/components/links/add-plugin-domain-alert-dialog"
-import { GalleryGroupBrowser } from "~/components/save-list/gallery-group-browser"
-import { GallerySaveGrid } from "~/components/save-list/gallery-save-grid"
-import { SaveListBrowser } from "~/components/save-list/save-list-browser"
-import { SaveListImmersiveLoadingState } from "~/components/save-list/save-list-state"
+import { LazyWhen } from "~/components/lazy-when"
+import {
+  SaveListFolderFailedState,
+  SaveListImmersiveLoadingState,
+} from "~/components/save-list/save-list-state"
+import {
+  FinderBrowser,
+  GalleryLibrary,
+  loadOtherViewsWhenIdle,
+  SaveListBrowser,
+} from "~/components/save-list/save-views"
 import { useGalleryGroupRoute } from "~/components/save-list/use-gallery-group-route"
 import { useSaveFolderRoute } from "~/components/save-list/use-save-folder-route"
 import {
   getSaveListScrollPosition,
   useSaveListFullscreen,
 } from "~/components/save-list/use-save-list-fullscreen"
+import { FolderAddLink } from "~/components/send-link/folder-add-link"
 import { LinkInputSection } from "~/components/send-link/link-input-section"
-import { LinkSelectionDialog } from "~/components/send-link/link-selection-dialog"
-import type { GalleryGroup } from "~/features/links/media-artwork"
-import type { LinkViewItem, SavedLinkListItem } from "~/features/links/types"
-import { useLinkActions } from "~/features/links/use-link-actions"
-import { useLinks, type InitialSnapshotMeta } from "~/features/links/use-links"
-import { useIsTvBroAndroidTv } from "~/lib/client-profile"
+import { getItemTitle } from "~/features/links/episode-listing"
+import {
+  highlightLink,
+  useLinkActions,
+} from "~/features/links/use-link-actions"
+import { useLinkFiles, useLinks } from "~/features/links/use-links"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { useAppLocation } from "~/lib/navigation"
+import { takeSavedLinkId } from "~/lib/shared-link"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import { SaveListSessionProvider } from "./save-list/save-list-session"
 
-declare global {
-  interface SaveListProps {
-    readonly initialItems?: LinkViewItem[]
-    readonly initialSnapshotMeta?: InitialSnapshotMeta
-  }
+const AddPluginDomainAlertDialog = lazyRouteComponent(
+  () => import("~/components/links/add-plugin-domain-alert-dialog"),
+  "AddPluginDomainAlertDialog"
+)
+const LinkSelectionDialog = lazyRouteComponent(
+  () => import("~/components/send-link/link-selection-dialog"),
+  "LinkSelectionDialog"
+)
+
+const useHighlightedSavedLink = () => {
+  useEffect(() => {
+    const savedLinkId = takeSavedLinkId()
+    if (savedLinkId) {
+      highlightLink(savedLinkId)
+    }
+  }, [])
 }
 
-interface SaveListContentOptions {
-  readonly isGroupRoute: boolean
-  readonly openGalleryGroup: GalleryGroup | undefined
-  readonly isGalleryMediaView: boolean
-  readonly isFolderRoute: boolean
-  readonly galleryGroups: readonly GalleryGroup[] | undefined
-  readonly links: SavedLinkListItem[]
-  readonly selectedItemUrl: string | null
-  readonly openSavedFolder: (itemUrl: string) => void
-  readonly closeSavedFolder: () => void
-  readonly onExitGroup: () => void
-  readonly onOpenGroup: (groupKey: string) => void
-}
-
-const renderSaveListContent = ({
-  isGroupRoute,
-  openGalleryGroup,
-  isGalleryMediaView,
-  isFolderRoute,
-  galleryGroups,
-  links,
-  selectedItemUrl,
-  openSavedFolder,
-  closeSavedFolder,
-  onExitGroup,
-  onOpenGroup,
-}: SaveListContentOptions): ReactNode => {
-  if (isGroupRoute && openGalleryGroup) {
-    return (
-      <GalleryGroupBrowser
-        group={openGalleryGroup}
-        onExit={onExitGroup}
-        onOpenItem={openSavedFolder}
-      />
-    )
-  }
-
-  if (isGalleryMediaView && !isFolderRoute && galleryGroups) {
-    return (
-      <GallerySaveGrid
-        groups={galleryGroups}
-        onOpenItem={openSavedFolder}
-        onOpenGroup={onOpenGroup}
-      />
-    )
-  }
-
-  return (
-    <SaveListBrowser
-      items={links}
-      selectedItemUrl={selectedItemUrl}
-      onSelectedItemUrlChange={(itemUrl) =>
-        itemUrl ? openSavedFolder(itemUrl) : closeSavedFolder()
-      }
-    />
-  )
-}
-
-const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
-  const location = useLocation()
+export const SaveList = () => {
+  const location = useAppLocation()
   const isTvBroSaveInputHidden = useIsTvBroAndroidTv()
-  const [highlightedId, setHighlightedId] = useState<string | null>(null)
-  const hasInitialItems = initialItems !== undefined
-  const resolvedInitialSnapshotMeta = useMemo<InitialSnapshotMeta>(
-    () => ({
-      hasRouteSnapshot:
-        initialSnapshotMeta?.hasRouteSnapshot ?? hasInitialItems,
-      dataVersion: initialSnapshotMeta?.dataVersion,
-    }),
-    [
-      hasInitialItems,
-      initialSnapshotMeta?.dataVersion,
-      initialSnapshotMeta?.hasRouteSnapshot,
-    ]
-  )
-  const { links, actions, isLoading, isHydrating } = useLinks({
-    initialItems,
-    initialSnapshotMeta: resolvedInitialSnapshotMeta,
-  })
-  const isPending = isHydrating || isLoading
-  const { selectedItemUrl, isFolderRoute, openSavedFolder, closeSavedFolder } =
-    useSaveFolderRoute(links, isPending)
+  const { links, isLoading } = useLinks()
+  const { selectedItem, isFolderRoute, openSavedFolder, closeSavedFolder } =
+    useSaveFolderRoute(links, isLoading)
+  const folderFiles = useLinkFiles(selectedItem)
   const {
     input,
-    isSaving,
     extractingItems,
+    highlightedId,
     linkItemActions,
     selectionDialog,
     pluginDomainDialog,
-  } = useLinkActions({
-    links,
-    linkActions: actions,
-    setHighlightedId,
-  })
+  } = useLinkActions()
+  useHighlightedSavedLink()
+  useEffect(loadOtherViewsWhenIdle, [])
   const {
     isGalleryMediaView,
-    galleryGroups,
-    openGalleryGroup,
-    isGroupRoute,
-    isImmersiveRoute,
+    openGroupKey,
     exitGroup,
     openGroup,
-  } = useGalleryGroupRoute({ links, isFolderRoute, isPending })
+    clearGroupParam,
+    showInLibrary,
+  } = useGalleryGroupRoute()
+  const isGroupRoute = openGroupKey !== null
+  const isImmersiveRoute = isFolderRoute || isGroupRoute
 
   const { getRememberedScrollPosition, rememberScrollPosition } =
     useSaveListFullscreen(
@@ -148,12 +93,23 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
     rememberScrollPosition()
     openGroup(groupKey, getRememberedScrollPosition())
   }
-  const savedUrls = useMemo(
-    () => new Set(links.map((link) => link.url)),
-    [links]
-  )
-  if (isImmersiveRoute && isPending) {
-    // Keep the route's back action visible while the saved-link snapshot loads.
+  const linkInput = {
+    onSave: (url?: string) => void input.saveLink(url),
+    isSaving: input.isSaving,
+    error: input.error,
+    setError: input.setError,
+    savedUrls: useMemo(() => new Set(links.map((link) => link.url)), [links]),
+  }
+  if (selectedItem && folderFiles.status === "failed") {
+    return (
+      <SaveListFolderFailedState
+        title={getItemTitle(selectedItem)}
+        onNavigateBack={closeSavedFolder}
+        onRetry={folderFiles.retry}
+      />
+    )
+  }
+  if (isImmersiveRoute && (isLoading || folderFiles.status === "loading")) {
     return (
       <SaveListImmersiveLoadingState
         onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
@@ -172,17 +128,8 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
       )}
     >
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
-        <div className="w-full">
-          <LinkInputSection
-            url={input.url}
-            setUrl={input.setUrl}
-            onSave={input.handleSave}
-            isSaving={isSaving}
-            extractionPreview={input.extractionPreview}
-            error={input.error}
-            setError={input.setError}
-            savedUrls={savedUrls}
-          />
+        <div className="mb-8 w-full">
+          <LinkInputSection {...linkInput} />
         </div>
       )}
 
@@ -190,45 +137,81 @@ const SaveList = ({ initialItems, initialSnapshotMeta }: SaveListProps) => {
         actions={linkItemActions}
         extractingItems={extractingItems}
         highlightedId={highlightedId}
-        isHydrating={isHydrating}
+        isLoading={isLoading}
         shouldShowRowPosters={isGalleryMediaView}
       >
         <div className="w-full">
-          {renderSaveListContent({
-            isGroupRoute,
-            openGalleryGroup,
-            isGalleryMediaView,
-            isFolderRoute,
-            galleryGroups,
-            links,
-            selectedItemUrl,
-            openSavedFolder: openSavedFolderFromLibrary,
-            closeSavedFolder,
-            onExitGroup: exitGroup,
-            onOpenGroup: openGroupFromLibrary,
-          })}
+          {selectedItem && (
+            <FinderBrowser
+              key={selectedItem.url}
+              item={selectedItem}
+              onExit={closeSavedFolder}
+            />
+          )}
+          {!isFolderRoute &&
+            (isGalleryMediaView ? (
+              <GalleryLibrary
+                links={links}
+                openGroupKey={openGroupKey}
+                isLoading={isLoading}
+                onOpenItem={openSavedFolderFromLibrary}
+                onOpenGroup={openGroupFromLibrary}
+                onExitGroup={exitGroup}
+                onMissingGroup={clearGroupParam}
+              />
+            ) : (
+              <SaveListBrowser
+                items={links}
+                onOpenItem={openSavedFolderFromLibrary}
+              />
+            ))}
         </div>
       </SaveListSessionProvider>
 
-      <LinkSelectionDialog
-        open={selectionDialog.state.open}
-        onOpenChange={selectionDialog.setOpen}
-        links={selectionDialog.state.links}
-        onConfirm={selectionDialog.confirmSelection}
-        onExpandFolder={selectionDialog.expandFolder}
-        pluginIcon={selectionDialog.display.pluginIcon}
-        pluginName={selectionDialog.display.pluginName}
-        pageTitle={selectionDialog.display.pageTitle}
-        audioInfo={selectionDialog.display.audioInfo}
-      />
-      <AddPluginDomainAlertDialog
-        suggestion={pluginDomainDialog.suggestion}
-        isAdding={pluginDomainDialog.isAdding}
-        onAdd={pluginDomainDialog.add}
-        onDismiss={pluginDomainDialog.dismiss}
-      />
+      {isImmersiveRoute && (
+        <FolderAddLink
+          links={links}
+          savedLinkId={input.savedLinkId}
+          input={linkInput}
+          actions={linkItemActions}
+          extractingItems={extractingItems}
+          onOpenFolder={(itemUrl) =>
+            openSavedFolder(itemUrl, getRememberedScrollPosition())
+          }
+          onOpenMedia={(item) =>
+            showInLibrary(item, links, getRememberedScrollPosition())
+          }
+        />
+      )}
+      <LazyWhen
+        part={LinkSelectionDialog}
+        isNeeded={selectionDialog.state.open}
+      >
+        <LinkSelectionDialog
+          open={selectionDialog.state.open}
+          onOpenChange={selectionDialog.setOpen}
+          links={selectionDialog.state.links}
+          onConfirm={(selected) =>
+            void selectionDialog.confirmSelection(selected)
+          }
+          onExpandFolder={selectionDialog.expandFolder}
+          pluginIcon={selectionDialog.display.pluginIcon}
+          pluginName={selectionDialog.display.pluginName}
+          pageTitle={selectionDialog.display.pageTitle}
+          audioInfo={selectionDialog.display.audioInfo}
+        />
+      </LazyWhen>
+      <LazyWhen
+        part={AddPluginDomainAlertDialog}
+        isNeeded={pluginDomainDialog.suggestion !== null}
+      >
+        <AddPluginDomainAlertDialog
+          suggestion={pluginDomainDialog.suggestion}
+          isAdding={pluginDomainDialog.isAdding}
+          onAdd={(credentials) => void pluginDomainDialog.add(credentials)}
+          onDismiss={pluginDomainDialog.dismiss}
+        />
+      </LazyWhen>
     </div>
   )
 }
-
-export default SaveList

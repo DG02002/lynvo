@@ -8,7 +8,5 @@ export const SAVE_LIST_FEEDBACK_RING_CLASSES = {
   row: {
     highlighted:
       "data-[highlighted]:ring-1 data-[highlighted]:ring-inset data-[highlighted]:ring-primary",
-    failed:
-      "data-[extraction-state=failed]:ring-1 data-[extraction-state=failed]:ring-inset data-[extraction-state=failed]:ring-destructive",
   },
 } as const

@@ -40,31 +40,28 @@ export const runWithRetries = async <Value>(
     await waitForRetry(decision)
     return true
   }
-  let retryNumber = 0
-
-  while (true) {
+  async function attempt(retryNumber: number): Promise<Value> {
     let value: Value
     try {
-      // oxlint-disable-next-line no-await-in-loop -- Each attempt must finish before the next retry starts.
       value = await execute()
-    } catch (cause) {
+    } catch (error) {
       if (retryNumber >= options.maxRetries) {
-        throw cause
+        throw error
       }
-      // oxlint-disable-next-line no-await-in-loop -- Backoff must finish before the next attempt.
-      if (!(await shouldRetry({ _tag: "failure", cause }, retryNumber + 1))) {
-        throw cause
+      if (
+        !(await shouldRetry({ _tag: "failure", cause: error }, retryNumber + 1))
+      ) {
+        throw error
       }
-      retryNumber += 1
-      continue
+      return attempt(retryNumber + 1)
     }
     if (retryNumber >= options.maxRetries) {
       return value
     }
-    // oxlint-disable-next-line no-await-in-loop -- Backoff must finish before the next attempt.
     if (!(await shouldRetry({ _tag: "success", value }, retryNumber + 1))) {
       return value
     }
-    retryNumber += 1
+    return attempt(retryNumber + 1)
   }
+  return attempt(0)
 }

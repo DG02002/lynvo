@@ -21,16 +21,8 @@ concurrency:
 jobs:
   build:
     name: Build package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
-    env:
-      NODE_OPTIONS: --no-experimental-webstorage
-      GOOGLE_CLIENT_ID: ci-test-google-client-id
-      GOOGLE_CLIENT_SECRET: ci-test-google-client-secret
-      PLUGIN_CREDENTIAL_ENCRYPTION_KEY: ci-test-plugin-credential-encryption-key
-      MANAGED_PLUGIN_SERVER_API_KEY: ci-test-managed-plugin-server-api-key
-      TMDB_API_READ_ACCESS_TOKEN: ci-test-tmdb-api-read-access-token
-      PLUGIN_SERVER_AUTH_KEY: ci-test-plugin-server-auth-key
     outputs:
       package-version: ${{ steps.release.outputs.package-version }}
       node-version: ${{ steps.node-version.outputs.value }}
@@ -39,17 +31,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          sparse-checkout: |
-            /*
-            !/.repos/
-          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Read Node version
         id: node-version
         run: echo "value=$(tr -d '[:space:]' < .node-version)" >> "$GITHUB_OUTPUT"
-      # No pnpm store cache: this job builds the artifact that npm publish ships,
-      # so the dependency graph must come from the lockfile, not a restored cache
-      # (zizmor cache-poisoning).
       - uses: $/.github/actions/setup-node-pnpm
         with:
           cache: false
@@ -88,11 +73,12 @@ jobs:
           pnpm images:optimize
           pnpm --filter @lynvo/lynvo-plugin-server images:optimize
           git diff --exit-code
+          pnpm --filter @dg02002/lynvo-plugin-server-protocol build
+          pnpm typecheck
           pnpm check
           pnpm test
-          pnpm test:workers
           pnpm build
-          pnpm check:plugin-server-release
+          pnpm release:check
 
       - name: Confirm this version is unpublished
         run: |
@@ -121,7 +107,7 @@ jobs:
   publish:
     name: Publish package
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     environment: npm
     permissions:
@@ -154,7 +140,7 @@ jobs:
   release:
     name: Create package GitHub release
     needs: publish
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     permissions:
       contents: write

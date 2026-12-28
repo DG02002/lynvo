@@ -6,15 +6,17 @@ import {
   validateUsageContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { exports } from "cloudflare:workers"
-import { Result, Schema } from "effect"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { GLOBAL_DAILY_OPERATION_LIMIT } from "../src/constants"
 import {
+  getUsageLimiterStub,
   clearUsageCounters,
   currentUsagePeriodKeys,
   setUsageCounters,
 } from "./usage-limiter-test-helpers"
+
+afterEach(() => vi.restoreAllMocks())
 
 const authenticatedHeaders = {
   Authorization: "Bearer test-api-key",
@@ -68,34 +70,32 @@ describe("Lynvo Plugin Server protocol routes", () => {
     expect(validateUsageContract(usage)).toEqual({ ok: true, issues: [] })
   })
 
-  it("discovers index URLs without Lynvo knowing their URL pattern", async () => {
-    const response = await fetchRoute("/discover", {
-      method: "POST",
-      headers: authenticatedHeaders,
-      body: JSON.stringify({
-        url: "https://unknown.example/0:/Collections/",
-      }),
-    })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      matched: true,
-      pluginId: "bhadoo-google-drive-index",
-      confidence: "pattern",
-    })
+  it("rejects a concurrent HTTP retry without releasing the active operation", async () => {
+    const stub = getUsageLimiterStub()
+    const operationId = crypto.randomUUID()
+    const first = await stub.reserve(Date.now(), operationId)
+    if (!first.reservationId) {
+      throw new Error("Missing reservation")
+    }
+    try {
+      const response = await fetchRoute("/extract", {
+        method: "POST",
+        headers: { ...authenticatedHeaders, "x-operation-id": operationId },
+        body: JSON.stringify({
+          pluginId: "bhadoo-google-drive-index",
+          input: {
+            kind: "source",
+            sourceUrl:
+              "https://drive.example/0:/Collections/example.mkv?a=view",
+          },
+        }),
+      })
+      expect(response.status).toBe(429)
+      expect(response.headers.get("retry-after")).toBe("1")
+    } finally {
+      await stub.settle(first.reservationId, false)
+    }
   })
-
-  it("does not claim unrelated URLs during discovery", async () => {
-    const response = await fetchRoute("/discover", {
-      method: "POST",
-      headers: authenticatedHeaders,
-      body: JSON.stringify({ url: "https://unknown.example/movies/" }),
-    })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ matched: false })
-  })
-
   it("extracts a direct drive-index media node", async () => {
     const response = await fetchRoute("/extract", {
       method: "POST",
@@ -116,7 +116,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
       issues: [],
     })
     expect(result).toMatchObject({
-      plugin: { pluginId: "bhadoo-google-drive-index" },
+      pluginId: "bhadoo-google-drive-index",
       nodes: [{ kind: "playable", label: "example.mkv" }],
     })
   })
@@ -131,14 +131,10 @@ describe("Lynvo Plugin Server protocol routes", () => {
       }),
     })
 
-    // Keep this focused on the protocol envelope; the source-specific error
-    // code is not part of the logging regression.
     expect(response.ok).toBe(false)
     expect(response.headers.get("content-type")).toContain("application/json")
     const result: unknown = await response.json()
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(extractErrorSchema)(result))
-    ).toBe(true)
+    expect(extractErrorSchema.decode(result).ok).toBe(true)
   })
 
   it("returns a distinct protocol error for unsupported opaque targets", async () => {
@@ -163,6 +159,7 @@ describe("Lynvo Plugin Server protocol routes", () => {
 
   it("returns retry guidance when extraction capacity is exhausted", async () => {
     const periodKeys = currentUsagePeriodKeys()
+    const outbound = vi.spyOn(globalThis, "fetch")
     try {
       await setUsageCounters(periodKeys, GLOBAL_DAILY_OPERATION_LIMIT)
       const response = await fetchRoute("/extract", {
@@ -187,7 +184,9 @@ describe("Lynvo Plugin Server protocol routes", () => {
           retryAfterSeconds: expect.any(Number),
         },
       })
+      expect(outbound).not.toHaveBeenCalled()
     } finally {
+      outbound.mockRestore()
       await clearUsageCounters(periodKeys)
     }
   })

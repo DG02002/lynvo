@@ -5,7 +5,7 @@ import type { ExtractedLink } from "~/features/links/types"
 import { LinkSelectionTreeItem } from "./link-selection-tree-item"
 
 interface LinkSelectionTreeProps {
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   selectedIds: Set<string>
   onToggleSelect: (id: string) => void
   onExpandFolder?: (linkId: string, linkUrl: string) => Promise<boolean>

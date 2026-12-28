@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { numeric, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { LinkMetadata, MetaData } from "./types"
 
@@ -10,50 +10,27 @@ export const getMetadataPluginServerId = (
   }
 
   if ("source" in metadata) {
-    const pluginServerId = Schema.decodeUnknownResult(Schema.String)(
-      metadata.source.pluginServerId
-    )
-    return Result.isSuccess(pluginServerId) ? pluginServerId.success : undefined
+    const pluginServerId = text.decode(metadata.source.pluginServerId)
+    return pluginServerId.ok ? pluginServerId.success : undefined
   }
 
   return metadata.pluginServerId
-}
-
-export interface LinkSourceFields {
-  filename?: string
-  contentType?: string
-  contentLength?: number
-  lastModified?: string
-  rangeRequest?: "supported" | "unsupported" | "unknown"
-  pluginName?: string
-  pluginIcon?: string
-  pluginId?: string
-  sourceName?: string
-  sourceIconUrl?: string
-  sourceStatus?: "active" | "maintenance" | "degraded" | "down"
-  sourceVersion?: string
-  sourceCredentialKind?: "domain-password" | "http-basic"
-  audio?: string
-  pageTitle?: string
-  title?: string
-  badge?: string
-  pluginServerId?: string
 }
 
 const getSourceString = (
   source: LinkMetadata["source"] | undefined,
   key: string
 ) => {
-  const result = Schema.decodeUnknownResult(Schema.String)(source?.[key])
-  return Result.isSuccess(result) ? result.success : undefined
+  const result = text.decode(source?.[key])
+  return result.ok ? result.success : undefined
 }
 
 const getSourceNumber = (
   source: LinkMetadata["source"] | undefined,
   key: string
 ) => {
-  const result = Schema.decodeUnknownResult(Schema.Number)(source?.[key])
-  return Result.isSuccess(result) ? result.success : undefined
+  const result = numeric.decode(source?.[key])
+  return result.ok ? result.success : undefined
 }
 
 const getRangeRequest = (source: LinkMetadata["source"] | undefined) => {
@@ -82,9 +59,7 @@ const getSourceCredentialKind = (
     : undefined
 }
 
-export const getLinkSourceFields = (
-  metadata: LinkMetadata
-): LinkSourceFields => ({
+export const getLinkSourceFields = (metadata: LinkMetadata): MetaData => ({
   filename: getSourceString(metadata.source, "filename"),
   contentType: getSourceString(metadata.source, "contentType"),
   contentLength: getSourceNumber(metadata.source, "contentLength"),

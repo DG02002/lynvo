@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
+import type { ReactNode } from "react"
 
 import {
   EXTRACTION_STATUS_MESSAGES,
@@ -13,7 +14,6 @@ import { TVBRO_FILTER_FREE_ENTER_CLASS } from "./save-list-motion-constants"
 interface ExtractionStatusTitleProps {
   readonly status: ExtractionStatusInput
   readonly fallbackLabel?: string
-  readonly error?: string
   readonly titleClassName?: string
   readonly children: ReactNode
 }
@@ -138,10 +138,6 @@ const ExtractionStatusText = ({
       titleClassName ?? MEDIA_LIST_ROW_TITLE_CLASS
     )}
   >
-    {/* No key on the message: rotating messages must swap in place, or each
-        2.4s tick replays the entrance fade as a flicker. The wrapper mounts
-        once per waiting phase, so the fade-in still covers the first
-        appearance. */}
     <span
       className={cn(
         TVBRO_FILTER_FREE_ENTER_CLASS,
@@ -175,7 +171,6 @@ const renderExtractionStatusChildren = (
 export const ExtractionStatusTitle = ({
   status,
   fallbackLabel = DEFAULT_FALLBACK_LABEL,
-  error,
   titleClassName,
   children,
 }: ExtractionStatusTitleProps) => {
@@ -184,21 +179,6 @@ export const ExtractionStatusTitle = ({
     fallbackLabel,
     shouldRotateMessages: true,
   })
-
-  if (status === "failed") {
-    return (
-      <span
-        className={cn(
-          "flex min-w-0 items-center gap-1.5 text-destructive",
-          titleClassName ?? MEDIA_LIST_ROW_TITLE_CLASS
-        )}
-        role="alert"
-        title={error || "Unable to load links"}
-      >
-        <span className="min-w-0 truncate">{error || fallbackLabel}</span>
-      </span>
-    )
-  }
 
   if (lifecycle.phase === "idle") {
     return renderExtractionStatusChildren(

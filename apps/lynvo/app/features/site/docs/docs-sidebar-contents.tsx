@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import {
   Accordion,
   AccordionContent,
@@ -11,8 +11,6 @@ import { cn } from "~/lib/utils"
 
 import { getDocumentationPageIcon } from "./docs-navigation-icons"
 
-// The non-current press previews the selected bg-muted instead of the shared
-// press tint: pressing darker than the page you land on would read wrong.
 const getNavigationLinkStateClassName = (isCurrentPage: boolean) =>
   isCurrentPage
     ? "bg-muted font-medium text-foreground"
@@ -20,17 +18,16 @@ const getNavigationLinkStateClassName = (isCurrentPage: boolean) =>
 
 export type DocsSidebarGroup = {
   readonly group: string
-  readonly pages: readonly Pick<
-    DocumentationPage,
-    "slug" | "url" | "navLabel" | "preloadContent"
-  >[]
+  readonly pages: ReadonlyArray<
+    Pick<DocumentationPage, "slug" | "url" | "navLabel">
+  >
 }
 
 export const DocsSidebarContents = ({
   groups,
   currentSlug,
 }: {
-  groups: readonly DocsSidebarGroup[]
+  groups: ReadonlyArray<DocsSidebarGroup>
   currentSlug?: string
 }) => {
   const currentGroup = currentSlug
@@ -61,9 +58,6 @@ export const DocsSidebarContents = ({
                     <li key={page.slug}>
                       <Link
                         to={page.url}
-                        prefetch="intent"
-                        onFocus={page.preloadContent}
-                        onMouseEnter={page.preloadContent}
                         aria-current={isCurrentPage ? "page" : undefined}
                         className={cn(
                           "flex items-center gap-2.5 rounded-lg px-3 py-2 no-underline! text-sm leading-5 tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

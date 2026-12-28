@@ -1,6 +1,6 @@
 "use client"
 
-import * as React from "react"
+import React from "react"
 
 import { useFieldContext, useFieldErrorId } from "~/components/field"
 import { cn } from "~/lib/utils"

@@ -1,23 +1,26 @@
-import { Result, Schema } from "effect"
 import {
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import {
+  linkFilesResponseSchema,
   SavedLinkListResponseSchema,
-  type SavedLinkApiRecord,
-  type SavedLinkListResponse,
-  type DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
+import type {
+  DeleteSavedLinksByIdsResponse,
+  LinkFiles,
+  SavedLinkListResponse,
+} from "~shared/api-contracts"
+import { linkDebugLogSchema } from "~shared/link-debug-log"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
+import type { LinkOperation } from "~shared/link-operations"
 
-import { parseLinkMetadata } from "~/features/links/link-metadata-normalization"
-import {
-  toLinkViewItem,
-  type SavedLink,
-} from "~/features/links/link-view-models"
-import type { LinkExtractionStatus } from "~/features/links/types"
-import {
-  client,
-  requestSameOrigin,
-  type RequestOptions,
-} from "~/lib/api/client"
+import { client, requestSameOrigin } from "~/lib/api/client"
+import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
+import { takeEarlyResponse } from "~/lib/early-responses"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
 
@@ -35,57 +38,23 @@ declare global {
   }
 }
 
-export type SavedLinkResponseBody =
-  | Pick<SavedLinkListResponse, "links">
-  | CreateOrUpdateSavedLinkResponse
-  | SavedLinkMutationResponse
-  | DeleteSavedLinksByIdsResponse
-
-const toSavedLink = (record: SavedLinkApiRecord): SavedLink => ({
-  id: record.id,
-  url: record.url,
-  title: record.title ?? undefined,
-  createdAt: record.createdAt,
-  updatedAt: record.updatedAt,
-  metadata: parseLinkMetadata(record.metaJson),
-})
-
-export const savedLinkApiRecordToViewItem = (record: SavedLinkApiRecord) => {
-  try {
-    const extractionStatus: LinkExtractionStatus = {
-      state: record.extractionState ?? "complete",
-    }
-    if (record.extractionError) {
-      extractionStatus.error = record.extractionError
-    }
-    return {
-      ...toLinkViewItem(toSavedLink(record)),
-      extractionStatus,
-    }
-  } catch (error) {
-    console.error("Unable to hydrate saved link", { linkId: record.id, error })
-    return undefined
-  }
-}
-
-const failureBodySchema = Schema.Struct({
-  failure: Schema.Struct({
-    kind: Schema.String,
-    message: Schema.optional(Schema.String),
-    usedBytes: Schema.optional(Schema.Number),
-    sizeBytes: Schema.optional(Schema.Number),
-    limitBytes: Schema.optional(Schema.Number),
-    reference: Schema.optional(Schema.String),
+const failureBodySchema = struct({
+  failure: struct({
+    kind: text,
+    message: optional(text),
+    usedBytes: optional(numeric),
+    limitBytes: optional(numeric),
+    reference: optional(text),
   }),
 })
 
 const toCommandError = async (
   httpResponse: globalThis.Response
 ): Promise<SavedLinkCommandError> => {
-  const parsed = Schema.decodeUnknownResult(failureBodySchema)(
+  const parsed = failureBodySchema.decode(
     await httpResponse.json().catch(() => null)
   )
-  if (Result.isFailure(parsed)) {
+  if (!parsed.ok) {
     return new SavedLinkCommandError({
       failure: {
         kind: "temporarily-unavailable",
@@ -106,20 +75,8 @@ const toCommandError = async (
         })
       }
       break
-    case "link-too-large":
-      if (failure.sizeBytes !== undefined && failure.limitBytes !== undefined) {
-        return new SavedLinkCommandError({
-          failure: {
-            kind: "link-too-large",
-            sizeBytes: failure.sizeBytes,
-            limitBytes: failure.limitBytes,
-          },
-        })
-      }
-      break
     case "session-expired":
     case "session-changed":
-    case "csrf-expired":
       return new SavedLinkCommandError({ failure: { kind: failure.kind } })
     case "validation":
       return new SavedLinkCommandError({
@@ -150,11 +107,11 @@ const sendDataRequest = async <Payload = undefined>(
       includeSessionIdentityHeaders: false,
       timeoutMs: DATA_API_TIMEOUT_MS,
     })
-  } catch (cause) {
+  } catch (error) {
     throw new SavedLinkCommandError({
       failure: {
         kind: "temporarily-unavailable",
-        reference: cause instanceof Error ? cause.name : "network",
+        reference: error instanceof Error ? error.name : "network",
       },
     })
   }
@@ -180,59 +137,18 @@ export interface CreateOrUpdateSavedLinkInput {
   readonly extractionState?: "queued"
 }
 
-export interface UpdateSavedLinkMetaInput {
+export interface ApplyLinkOperationInput {
   readonly operationId: string
   readonly id: string
-  readonly meta: string
+  readonly operation: LinkOperation
 }
-
-export interface ApplyMetadataOperationInput {
-  readonly operationId: string
-  readonly id: string
-  readonly operation:
-    | {
-        readonly kind: "markOpened"
-        readonly linkUrl: string
-      }
-    | {
-        readonly kind: "cacheMirrors"
-        readonly lazyItemUrl: string
-        readonly mirrorsJson: string
-      }
-    | {
-        readonly kind: "removeExtractedLink"
-        readonly linkKey: string
-        readonly linkUrl: string
-      }
-    | {
-        readonly kind: "replaceExtraction"
-        readonly expectedExtractionJson: string
-        readonly extractedLinksJson: string
-        readonly debugLogEntryJson?: string
-        readonly selectionFinalized?: boolean
-      }
-    | {
-        readonly kind: "appendDebugLog"
-        readonly debugLogEntryJson: string
-      }
-    | {
-        readonly kind: "setArtwork"
-        readonly providerId: number
-        readonly title: string
-        readonly year?: number
-        readonly mediaKind?: "movie" | "tv"
-      }
-}
-
-export type SavedLinkApiMetadataOperation =
-  ApplyMetadataOperationInput["operation"]
 
 export const linksDataApi = {
   listSavedLinks: async (): Promise<SavedLinkListResponse> => {
-    const httpResponse = await sendDataRequest("/api/data/links")
-    const body = Schema.decodeUnknownSync(SavedLinkListResponseSchema)(
-      await httpResponse.json()
-    )
+    const httpResponse =
+      (await takeEarlyResponse("links")) ??
+      (await sendDataRequest("/api/data/links"))
+    const body = SavedLinkListResponseSchema.parse(await httpResponse.json())
     return {
       links: body.links,
       dataVersion: Number(
@@ -247,38 +163,36 @@ export const linksDataApi = {
       method: "POST",
       payload: input,
     }),
-  updateMeta: (
-    input: UpdateSavedLinkMetaInput
-  ): Promise<SavedLinkMutationResponse> =>
-    requestDataJson("/api/data/links/update-meta", {
-      method: "POST",
-      payload: input,
-    }),
-  applyMetadataOperation: (
-    input: ApplyMetadataOperationInput
+  listFiles: async (
+    ids: ReadonlyArray<string>
+  ): Promise<ReadonlyArray<LinkFiles>> => {
+    const query = new URLSearchParams({ ids: ids.join(",") })
+    const body = await requestDataJson(`/api/data/links/files?${query}`)
+    return linkFilesResponseSchema.parse(body).files
+  },
+  readDebugLog: async (
+    id: string
+  ): Promise<ReadonlyArray<LinkDebugLogEntry>> => {
+    const body = await requestDataJson(
+      `/api/data/links/${encodeURIComponent(id)}/debug-log`
+    )
+    return linkDebugLogSchema.parse(body).entries
+  },
+  applyOperation: (
+    input: ApplyLinkOperationInput
   ): Promise<SavedLinkMutationResponse> =>
     requestDataJson("/api/data/links/apply-metadata-operation", {
       method: "POST",
       payload: input,
     }),
-  deleteById: (input: {
-    readonly id: string
-  }): Promise<SavedLinkMutationResponse> =>
-    requestDataJson("/api/data/links/delete", {
-      method: "POST",
-      payload: {
-        operationId: crypto.randomUUID(),
-        id: input.id,
-      },
-    }),
   deleteByIds: (input: {
-    readonly ids: readonly string[]
+    readonly ids: ReadonlyArray<string>
   }): Promise<DeleteSavedLinksByIdsResponse> =>
     client.savedLinks.deleteMany({
       timeoutMs: DATA_API_TIMEOUT_MS,
       payload: {
         operationId: crypto.randomUUID(),
-        ids: input.ids,
+        ids: [...input.ids],
       },
     }),
 }

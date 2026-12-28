@@ -1,10 +1,13 @@
 import {
   ProtocolError,
-  type MediaNode,
-  type ExtractSuccessResponse,
-  type HttpBasicAuth,
+  readSourceError,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { Schema } from "effect"
+import type {
+  MediaNode,
+  JsonObject,
+  ExtractSuccessResponse,
+  HttpBasicAuth,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import { createBasicAuthorization } from "../auth"
 import {
@@ -14,11 +17,10 @@ import {
   BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT,
   BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-  type PluginAdapterOptions,
-  type SourceRequestContext,
+import { getSourceRequestContext } from "../plugin-adapter"
+import type {
+  PluginAdapterOptions,
+  SourceRequestContext,
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
@@ -31,11 +33,10 @@ import { extractDirectMedia } from "./direct-media"
 import { fetchWithSourceRetries } from "./fetch-with-retries"
 import { formatFileSize } from "./file-size"
 import { getLastPathSegment } from "./media-metadata"
-import {
-  createSourceFolderNodes,
-  type SourceFolderNodeInput,
-} from "./media-node"
-import { paginateUpstream, type UpstreamPage } from "./pagination"
+import { createSourceFolderNodes } from "./media-node"
+import type { SourceFolderNodeInput } from "./media-node"
+import { paginateUpstream } from "./pagination"
+import type { PaginatedNodes, UpstreamPage } from "./pagination"
 import { isVideoFile } from "./video-file"
 
 export interface BhadooGoogleDriveItem {
@@ -49,15 +50,20 @@ export interface BhadooGoogleDriveItem {
 export interface BhadooGoogleDriveListResponse {
   nextPageToken: string | null
   curPageIndex: number
-  data?: { files?: readonly BhadooGoogleDriveItem[] }
+  data?: { files?: ReadonlyArray<BhadooGoogleDriveItem> }
   error?: { code?: number; message?: string }
 }
 
-type BhadooRequester = (
-  endpoint: URL,
-  contentType: string,
-  body: string
-) => Promise<Response>
+type BhadooDialect = "json" | "envelope"
+
+interface BhadooPost {
+  readonly endpoint: URL
+  readonly contentType: string
+  readonly body: string
+  readonly signal?: AbortSignal
+}
+
+type BhadooRequester = (post: BhadooPost) => Promise<Response>
 
 interface BhadooPageRequestOptions {
   readonly endpointUrl: URL
@@ -65,6 +71,7 @@ interface BhadooPageRequestOptions {
   readonly requestPage: BhadooRequester
   readonly pageToken: string
   readonly pageIndex: number
+  readonly isSignedIn: boolean
 }
 
 interface BhadooPageRequestBody {
@@ -91,41 +98,79 @@ interface BhadooPaginationOptions extends SourceRequestContext {
   readonly fallbackId?: string
   readonly requestPage: BhadooRequester
   readonly folderUrl: URL
+  readonly isSignedIn: boolean
 }
 
 interface BhadooFileResponseOptions {
   readonly filename: string
   readonly folderUrl: URL
-  readonly plugin: PluginAdapterOptions["plugin"]
-  readonly publicAssetOrigin?: string
 }
 
-const bhadooGoogleDriveItemSchema = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  mimeType: Schema.String,
-  link: Schema.optional(Schema.NullOr(Schema.String)),
-  size: Schema.optional(Schema.String),
-})
+const record = (value: unknown): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
 
-const bhadooGoogleDriveListResponseSchema = Schema.Struct({
-  nextPageToken: Schema.NullOr(Schema.String),
-  curPageIndex: Schema.Number,
-  data: Schema.optional(
-    Schema.Struct({
-      files: Schema.optional(Schema.Array(bhadooGoogleDriveItemSchema)),
-    })
-  ),
-  error: Schema.optional(
-    Schema.Struct({
-      code: Schema.optional(Schema.Number),
-      message: Schema.optional(Schema.String),
-    })
-  ),
-})
+const readItem = (value: unknown): BhadooGoogleDriveItem => {
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.mimeType !== "string" ||
+    (value.link !== undefined &&
+      value.link !== null &&
+      typeof value.link !== "string") ||
+    (value.size !== undefined && typeof value.size !== "string")
+  ) {
+    throw new Error("Invalid Bhadoo item.")
+  }
+  return {
+    id: value.id,
+    name: value.name,
+    mimeType: value.mimeType,
+    ...(value.link === undefined ? null : { link: value.link }),
+    ...(value.size === undefined ? null : { size: value.size }),
+  }
+}
+
+const readListing = (value: unknown): BhadooGoogleDriveListResponse => {
+  if (
+    !record(value) ||
+    typeof value.curPageIndex !== "number" ||
+    (value.nextPageToken !== null && typeof value.nextPageToken !== "string")
+  ) {
+    throw new Error("Invalid Bhadoo page.")
+  }
+  const result: BhadooGoogleDriveListResponse = {
+    curPageIndex: value.curPageIndex,
+    nextPageToken: value.nextPageToken,
+  }
+  const { data, error } = value
+  if (data !== undefined) {
+    if (
+      !record(data) ||
+      (data.files !== undefined && !Array.isArray(data.files))
+    ) {
+      throw new Error("Invalid Bhadoo file list.")
+    }
+    result.data = { files: data.files?.map(readItem) ?? [] }
+  }
+  if (error !== undefined) {
+    if (
+      !record(error) ||
+      (error.code !== undefined && typeof error.code !== "number") ||
+      (error.message !== undefined && typeof error.message !== "string")
+    ) {
+      throw new Error("Invalid Bhadoo error.")
+    }
+    result.error = {
+      ...(error.code === undefined ? null : { code: error.code }),
+      ...(error.message === undefined ? null : { message: error.message }),
+    }
+  }
+  return result
+}
 
 export const getBhadooPathFilename = (url: string | URL): string => {
-  const parsedUrl = url instanceof URL ? url : new URL(url)
+  const parsedUrl = typeof url === "string" ? new URL(url) : url
   return getLastPathSegment(parsedUrl.pathname, "Google Drive Index")
 }
 
@@ -156,9 +201,9 @@ export const formatBhadooFileSize = (size?: string): string | undefined => {
 }
 
 export const createBhadooNodes = (
-  items: readonly BhadooGoogleDriveItem[],
+  items: ReadonlyArray<BhadooGoogleDriveItem>,
   folderUrl: URL
-): MediaNode[] =>
+): Array<MediaNode> =>
   createSourceFolderNodes(
     items.flatMap<SourceFolderNodeInput>((item) => {
       if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME_TYPE) {
@@ -190,30 +235,28 @@ export const createBhadooNodes = (
           label: item.name,
           mediaUrl: playableUrl.toString(),
           size,
-          // The index supplies the final URL but does not expose a safe probe
-          // endpoint, so range capability remains unknown.
           rangeRequest: "unknown",
         },
       ]
     })
   )
 
-const decodeBhadooReverseEnvelope = (
+const envelopeDecoder = new TextDecoder()
+const envelopeEncoder = new TextEncoder()
+export const decodeBhadooReverseEnvelope = (
   encodedResponse: string
 ): BhadooGoogleDriveListResponse => {
-  const reversedResponse = encodedResponse.split("").toReversed().join("")
-  const base64Response = reversedResponse
-    .slice(BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT)
-    .slice(0, -BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT)
-  const responseBytes = Uint8Array.from(atob(base64Response), (character) =>
-    character.charCodeAt(0)
+  const bytes = envelopeEncoder.encode(encodedResponse)
+  bytes.reverse()
+  const base64 = envelopeDecoder.decode(
+    bytes.subarray(
+      BHADOO_REVERSE_ENVELOPE_PREFIX_CHARACTER_COUNT,
+      -BHADOO_REVERSE_ENVELOPE_SUFFIX_CHARACTER_COUNT
+    )
   )
-  return Schema.decodeUnknownSync(bhadooGoogleDriveListResponseSchema)(
-    JSON.parse(new TextDecoder().decode(responseBytes))
-  )
+  const responseBytes = Uint8Array.fromBase64(base64)
+  return readListing(JSON.parse(envelopeDecoder.decode(responseBytes)))
 }
-
-const loginResponseSchema = Schema.Struct({ ok: Schema.Boolean })
 
 const invalidBhadooPassword = () =>
   new ProtocolError(
@@ -221,7 +264,7 @@ const invalidBhadooPassword = () =>
     "Bhadoo rejected the username or password."
   )
 
-const isClearingCookie = (attributes: readonly string[]): boolean =>
+const isClearingCookie = (attributes: ReadonlyArray<string>): boolean =>
   attributes.some((attribute) => {
     const [name, attributeValue] = attribute.trim().split("=", 2)
     const normalizedName = name?.toLowerCase()
@@ -258,7 +301,9 @@ const parseBhadooSessionCookie = (
   }
 }
 
-const parseBhadooSessionCookies = (headers: readonly string[]): string[] => {
+const parseBhadooSessionCookies = (
+  headers: ReadonlyArray<string>
+): Array<string> => {
   const cookiesByName = new Map<string, string>()
   for (const header of headers) {
     const parsedCookie = parseBhadooSessionCookie(header)
@@ -282,9 +327,8 @@ const readBhadooSession = async (login: Response): Promise<string> => {
   const responseText = await readBoundedUpstreamText(login)
   let ok: boolean
   try {
-    ;({ ok } = Schema.decodeUnknownSync(loginResponseSchema)(
-      JSON.parse(responseText)
-    ))
+    const parsed: unknown = JSON.parse(responseText)
+    ok = record(parsed) && parsed.ok === true
   } catch {
     throw invalidBhadooPassword()
   }
@@ -369,6 +413,43 @@ const loginToBhadoo = async (
   return readBhadooSession(login)
 }
 
+const sessions = new Map<string, { cookie: string; until: number }>()
+const dialects = new Map<string, { dialect: BhadooDialect; until: number }>()
+const DIALECT_HEAD_START_MS = 300
+
+const delay = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+const remember = <T>(cache: Map<string, T>, key: string, value: T) => {
+  if (cache.size >= 128) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) {
+      cache.delete(oldest)
+    }
+  }
+  cache.set(key, value)
+}
+
+const sessionKey = async (origin: string, credentials: HttpBasicAuth) => {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([origin, credentials.username, credentials.password])
+  )
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex()
+}
+
+const activeCookie = (key: string | undefined) => {
+  const cached = key && sessions.get(key)
+  return cached && cached.until > Date.now() ? cached.cookie : undefined
+}
+
+const anySignal = (
+  first: AbortSignal | undefined,
+  second: AbortSignal | undefined
+): AbortSignal | undefined =>
+  first && second ? AbortSignal.any([first, second]) : (first ?? second)
+
 const createBhadooRequester = (
   origin: string,
   credentials: HttpBasicAuth | undefined,
@@ -382,8 +463,10 @@ const createBhadooRequester = (
         ),
       }
     : {}
-  let session: string | undefined
-  return async (endpoint, contentType, body) => {
+  const keyPromise = credentials && sessionKey(origin, credentials)
+  return async ({ endpoint, contentType, body, signal }) => {
+    const key = await keyPromise
+    let session = activeCookie(key)
     const send = () =>
       fetchWithSourceRetries(
         endpoint,
@@ -395,26 +478,38 @@ const createBhadooRequester = (
           },
           body,
         },
-        { ...context, requestReplaySafe: true }
+        {
+          ...context,
+          signal: anySignal(context.signal, signal),
+          requestReplaySafe: true,
+          ...(contentType === "application/json"
+            ? { retry: { maxRetries: 0, delayMs: 0 } }
+            : null),
+        }
       )
     const response = await send()
     if (response.status !== 401) {
       return response
     }
     await cancelUpstreamResponseBody(response)
-    if (!credentials) {
+    if (!credentials || !key) {
       throw new ProtocolError(
         "AUTH_REQUIRED",
         "This Bhadoo Index requires sign-in."
       )
     }
-    // A 401 without a challenge means the form session is missing or expired.
+    sessions.delete(key)
     if (!response.headers.has("www-authenticate")) {
-      const signedInSession = await loginToBhadoo(origin, credentials, context)
-      if (signedInSession) {
-        session = signedInSession
+      session = await loginToBhadoo(origin, credentials, context)
+      if (session) {
         const authenticated = await send()
         if (authenticated.status !== 401) {
+          if (authenticated.ok) {
+            remember(sessions, key, {
+              cookie: session,
+              until: Date.now() + 60_000,
+            })
+          }
           return authenticated
         }
         await cancelUpstreamResponseBody(authenticated)
@@ -482,71 +577,131 @@ const createBhadooFolderTarget = (folderUrl: URL): BhadooFolderTarget => {
   return { endpointUrl, fallbackId }
 }
 
-// Bhadoo encodes read-only listing operations in POST bodies, so bounded retries are safe.
-const requestBhadooPage = async ({
-  endpointUrl,
-  fallbackId,
-  requestPage,
-  pageToken,
-  pageIndex,
-}: BhadooPageRequestOptions): Promise<BhadooGoogleDriveListResponse> => {
-  const jsonResponse = await requestPage(
-    endpointUrl,
-    "application/json",
-    JSON.stringify(
-      createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
-    )
-  )
-  if (jsonResponse.ok) {
-    return Schema.decodeUnknownSync(bhadooGoogleDriveListResponseSchema)(
-      await readBoundedUpstreamJson(jsonResponse)
-    )
-  }
-  await cancelUpstreamResponseBody(jsonResponse)
+class DialectError extends Error {
+  readonly sourceError?: ProtocolError
 
-  // HACK: Deployed Bhadoo indexes can require this reverse-envelope POST.
-  // Keep this active protocol until those deployments are retired.
-  const reverseEnvelopeResponse = await requestPage(
-    endpointUrl,
-    "application/x-www-form-urlencoded; charset=UTF-8",
-    createBhadooPageFormBody(fallbackId, pageToken, pageIndex)
-  )
-  if (!reverseEnvelopeResponse.ok) {
-    await cancelUpstreamResponseBody(reverseEnvelopeResponse)
-    throw new Error(
-      `Bhadoo Index upstream request failed (JSON ${jsonResponse.status}; reverse envelope ${reverseEnvelopeResponse.status}).`
-    )
+  constructor(message: string, sourceError?: ProtocolError) {
+    super(message)
+    this.sourceError = sourceError
   }
-  return decodeBhadooReverseEnvelope(
-    await readBoundedUpstreamText(reverseEnvelopeResponse)
+}
+
+const isUnavailable = (error: unknown): boolean =>
+  error instanceof ProtocolError && error.code === "SOURCE_UNAVAILABLE"
+
+const throwDialectFailure = (errors: ReadonlyArray<unknown>): never => {
+  const known = errors.flatMap((error) =>
+    error instanceof DialectError ? (error.sourceError ?? []) : []
+  )
+  throw (
+    known.find((error) => !isUnavailable(error)) ?? known.at(-1) ?? errors[1]
   )
 }
 
-// This POST retrieves a listed item and does not mutate the index.
+const requestDialect = async (
+  dialect: BhadooDialect,
+  options: BhadooPageRequestOptions,
+  signal: AbortSignal
+): Promise<BhadooGoogleDriveListResponse> => {
+  const { endpointUrl, fallbackId, requestPage, pageToken, pageIndex } = options
+  const response = await requestPage({
+    endpoint: endpointUrl,
+    signal,
+    ...(dialect === "json"
+      ? {
+          contentType: "application/json",
+          body: JSON.stringify(
+            createBhadooPageRequestBody(fallbackId, pageToken, pageIndex)
+          ),
+        }
+      : {
+          contentType: "application/x-www-form-urlencoded; charset=UTF-8",
+          body: createBhadooPageFormBody(fallbackId, pageToken, pageIndex),
+        }),
+  })
+  if (!response.ok) {
+    throw new DialectError(
+      `Bhadoo Index upstream request failed (${dialect} ${response.status}).`,
+      await readSourceError(response)
+    )
+  }
+  return dialect === "json"
+    ? readListing(await readBoundedUpstreamJson(response))
+    : decodeBhadooReverseEnvelope(await readBoundedUpstreamText(response))
+}
+
+const requestBhadooPage = async (
+  options: BhadooPageRequestOptions
+): Promise<BhadooGoogleDriveListResponse> => {
+  const { origin } = options.endpointUrl
+  const known = dialects.get(origin)
+  const first = known && known.until > Date.now() ? known.dialect : "json"
+  const second = first === "json" ? "envelope" : "json"
+  const race = new AbortController()
+  const settled = Promise.withResolvers<"failed">()
+  const run = async (dialect: BhadooDialect) => {
+    const page = await requestDialect(dialect, options, race.signal)
+    remember(dialects, origin, { dialect, until: Date.now() + 300_000 })
+    return page
+  }
+  const runFirst = async () => {
+    try {
+      return await run(first)
+    } catch (error) {
+      if (
+        (error instanceof ProtocolError && !isUnavailable(error)) ||
+        (options.isSignedIn && !(error instanceof DialectError))
+      ) {
+        race.abort(error)
+      }
+      settled.resolve("failed")
+      throw error
+    }
+  }
+  const runSecond = async () => {
+    const wait = options.isSignedIn
+      ? settled.promise
+      : Promise.race([settled.promise, delay(DIALECT_HEAD_START_MS)])
+    await wait
+    race.signal.throwIfAborted()
+    return await run(second)
+  }
+  try {
+    return await Promise.any([runFirst(), runSecond()])
+  } catch (error) {
+    dialects.delete(origin)
+    if (error instanceof AggregateError) {
+      throwDialectFailure(error.errors)
+    }
+    throw error
+  } finally {
+    race.abort()
+    settled.resolve("failed")
+  }
+}
+
 const requestBhadooFallbackItem = async ({
   endpointUrl,
   fallbackId,
   requestPage,
 }: BhadooFallbackItemRequestOptions): Promise<BhadooGoogleDriveItem> => {
-  const response = await requestPage(
-    endpointUrl,
-    "application/json",
-    JSON.stringify({ id: fallbackId })
-  )
+  const response = await requestPage({
+    endpoint: endpointUrl,
+    contentType: "application/json",
+    body: JSON.stringify({ id: fallbackId }),
+  })
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error(`Bhadoo fallback item request failed (${response.status}).`)
+    throw (
+      (await readSourceError(response)) ??
+      new Error(`Bhadoo fallback item request failed (${response.status}).`)
+    )
   }
-  return Schema.decodeUnknownSync(bhadooGoogleDriveItemSchema)(
-    await readBoundedUpstreamJson(response)
-  )
+  return readItem(await readBoundedUpstreamJson(response))
 }
 
 const createBhadooFileResponse = ({
   filename,
   folderUrl,
-  plugin,
-  publicAssetOrigin,
 }: BhadooFileResponseOptions): ExtractSuccessResponse => {
   const playableUrl = new URL(folderUrl)
   const actionValues = playableUrl.searchParams.getAll("a")
@@ -555,9 +710,8 @@ const createBhadooFileResponse = ({
     .filter((value) => value !== "view")
     .forEach((value) => playableUrl.searchParams.append("a", value))
   return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, filename),
+    pageTitle: filename,
     nodes: [{ kind: "playable", label: filename, url: playableUrl.toString() }],
-    extensions: {},
   }
 }
 
@@ -567,7 +721,10 @@ const fetchBhadooNodes = async ({
   requestPage,
   folderUrl,
   startedAtMs,
-}: BhadooPaginationOptions): Promise<MediaNode[]> => {
+  isSignedIn,
+  onFirstPages,
+  signal,
+}: BhadooPaginationOptions): Promise<PaginatedNodes<MediaNode>> => {
   let nextPageIndex = 0
   const fetchPage = async (
     pageToken: string
@@ -578,6 +735,7 @@ const fetchBhadooNodes = async ({
       requestPage,
       pageToken,
       pageIndex: nextPageIndex,
+      isSignedIn,
     })
     if (result.error) {
       throw new Error(
@@ -600,6 +758,8 @@ const fetchBhadooNodes = async ({
     {
       sourceName: "Bhadoo Index",
       startedAtMs,
+      onFirstPages,
+      signal,
     }
   )
 }
@@ -608,7 +768,6 @@ export const extractBhadooGoogleDriveIndex = async ({
   request,
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -624,7 +783,6 @@ export const extractBhadooGoogleDriveIndex = async ({
       request,
       targetUrl: folderUrl.toString(),
       plugin,
-      publicAssetOrigin,
       sourceRequestContext,
     })
   }
@@ -633,9 +791,6 @@ export const extractBhadooGoogleDriveIndex = async ({
     request.basicAuth,
     sourceRequestContext
   )
-  // The index's item endpoint fails for folder ids, so only single-item `a`
-  // views request it. Fallback folder listings carry no folder name, so they
-  // omit pageTitle and Lynvo names the folder from its contents.
   const fallbackItem =
     folderTarget.fallbackId && folderUrl.searchParams.has("a")
       ? await requestBhadooFallbackItem({
@@ -646,37 +801,26 @@ export const extractBhadooGoogleDriveIndex = async ({
       : undefined
   if (fallbackItem) {
     return {
-      plugin: createPluginResponseMetadata(
-        plugin,
-        publicAssetOrigin,
-        fallbackItem.name
-      ),
+      pageTitle: fallbackItem.name,
       nodes: createBhadooNodes([fallbackItem], folderUrl),
-      extensions: {},
     }
   }
   const filename = getBhadooPathFilename(folderUrl)
   const pageTitle = folderTarget.fallbackId ? undefined : filename
   if (!folderUrl.pathname.endsWith("/") && isVideoFile(filename)) {
-    return createBhadooFileResponse({
-      filename,
-      folderUrl,
-      plugin,
-      publicAssetOrigin,
-    })
+    return createBhadooFileResponse({ filename, folderUrl })
   }
 
-  const nodes = await fetchBhadooNodes({
+  const folder = await fetchBhadooNodes({
     endpointUrl: folderTarget.endpointUrl,
     fallbackId: folderTarget.fallbackId,
     requestPage,
     folderUrl,
     startedAtMs: sourceRequestContext.startedAtMs,
+    onFirstPages: sourceRequestContext.onFirstPages,
+    signal: sourceRequestContext.signal,
+    isSignedIn: request.basicAuth !== undefined,
   })
 
-  return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, pageTitle),
-    nodes,
-    extensions: {},
-  }
+  return { ...folder, pageTitle }
 }

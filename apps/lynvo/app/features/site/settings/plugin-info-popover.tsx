@@ -48,8 +48,6 @@ export function PluginInfoPopover({
   return (
     <Popover>
       <PopoverTrigger
-        // Touch has no hover: the popover stays a tap target there while
-        // pointer users keep the familiar hover reveal.
         openOnHover
         render={
           <Button

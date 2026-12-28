@@ -15,8 +15,8 @@ import {
   extractBhadooGoogleDriveIndex,
   formatBhadooFileSize,
   getBhadooPathFilename,
-  type BhadooGoogleDriveListResponse,
 } from "../src/sources/bhadoo-google-drive-index"
+import type { BhadooGoogleDriveListResponse } from "../src/sources/bhadoo-google-drive-index"
 import { extractDirectMedia } from "../src/sources/direct-media"
 import {
   createGoogleDriveDownloadUrl,
@@ -33,32 +33,35 @@ import {
   extractOneDriveIndex,
 } from "../src/sources/onedrive-index"
 import { fetchValidatedUpstream } from "../src/upstream-response"
+import loginHtml from "./fixtures/bhadoo-login.html?raw"
+import driveHtml from "./fixtures/drive.html?raw"
+import oneDriveHtml from "./fixtures/onedrive.html?raw"
 
 afterEach(() => vi.restoreAllMocks())
 
 type FetchCall = Parameters<typeof fetch>
 
-/** Read the URL a recorded fetch call names. */
 const calledUrl = (call: FetchCall | undefined): string => {
   const input = call?.[0]
   if (input === undefined) {
     throw new Error("Expected a recorded fetch call")
   }
-  if (input instanceof Request) {
-    return input.url
+  if (typeof input === "string") {
+    return input
   }
-  return input instanceof URL ? input.href : input
+  return "url" in input ? input.url : input.href
 }
 
-/** Parse a JSON string body from a recorded fetch call. */
 const calledJsonBody = (call: FetchCall | undefined) => {
   const body = call?.[1]?.body
-  if (body === null || body === undefined) {
+  if (typeof body !== "string") {
     throw new Error("Expected a JSON string fetch body")
   }
-  // SAFETY: source adapters serialize their JSON request bodies as strings.
-  const jsonBody = body as string
-  return JSON.parse(jsonBody)
+  const value: unknown = JSON.parse(body)
+  if (!value || typeof value !== "object") {
+    throw new Error("Expected an object")
+  }
+  return value
 }
 
 const createBhadooReverseEnvelope = (
@@ -180,6 +183,14 @@ describe("Validated upstream requests", () => {
   })
 })
 
+const driveQuotaBody = JSON.stringify({
+  error: {
+    code: 403,
+    message: "The download quota for this file has been exceeded.",
+    errors: [{ domain: "usageLimits", reason: "downloadQuotaExceeded" }],
+  },
+})
+
 describe("Direct Media source adapter", () => {
   const plugin = LYNVO_PLUGIN_CATALOG.find(
     (candidate) => candidate.id === "direct-media"
@@ -206,11 +217,9 @@ describe("Direct Media source adapter", () => {
       },
       targetUrl: "https://media.example/example-video.mp4",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result).toMatchObject({
-      plugin: { pluginId: "direct-media", pluginName: "Direct Media" },
       nodes: [
         {
           kind: "playable",
@@ -269,14 +278,45 @@ describe("Direct Media source adapter", () => {
         plugin: { ...plugin, retry: { maxRetries: 2, delayMs: 0 } },
       })
     ).rejects.toMatchObject({
-      code: "TEMPORARY_FAILURE",
-      message: "Direct Media upstream request failed (503).",
+      code: "SOURCE_UNAVAILABLE",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(3)
   })
 
-  it("marks ignored ranges unsupported and preserves signed URL expiry", async () => {
+  it.each([
+    [403, driveQuotaBody, "SOURCE_QUOTA_EXCEEDED"],
+    [403, "Forbidden", "SOURCE_DENIED"],
+    [404, "Not found", "SOURCE_NOT_FOUND"],
+    [410, "", "SOURCE_NOT_FOUND"],
+  ])("says why a source answered %s %#", async (status, body, code) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(body, {
+        status,
+        headers: { "Content-Type": "text/html;charset=UTF-8" },
+      })
+    )
+    const targetUrl = "https://files.example.workers.dev/id/film.mkv"
+    await expect(
+      extractDirectMedia({
+        request: { input: { kind: "source", sourceUrl: targetUrl } },
+        targetUrl,
+        plugin,
+      })
+    ).rejects.toMatchObject({ code })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    "Expires=1798761600",
+    "expires=1798761600",
+    "exp=1798761600",
+    "se=2027-01-01T00:00:00Z",
+    "X-Amz-Date=20261231T230000Z&X-Amz-Expires=3600",
+    "X-Goog-Date=20261231T230000Z&X-Goog-Expires=3600",
+  ])("preserves signed URL expiry for %s", async (query) => {
+    vi.spyOn(Date, "now").mockReturnValue(1_798_760_000_000)
+    const url = `https://media.example/video.mp4?${query}`
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(new Uint8Array([0]), {
         status: 200,
@@ -291,10 +331,10 @@ describe("Direct Media source adapter", () => {
       request: {
         input: {
           kind: "source",
-          sourceUrl: "https://media.example/video.mp4?Expires=1798761600",
+          sourceUrl: url,
         },
       },
-      targetUrl: "https://media.example/video.mp4?Expires=1798761600",
+      targetUrl: url,
       plugin,
     })
 
@@ -302,7 +342,6 @@ describe("Direct Media source adapter", () => {
       rangeRequest: "unsupported",
       size: "1.05 MB",
       expiry: 1_798_761_600_000,
-      expirySource: "signed-url",
     })
   })
 
@@ -332,7 +371,6 @@ describe("Direct Media source adapter", () => {
 
     expect(result.nodes[0]).toMatchObject({
       expiry: now + 3_600_000,
-      expirySource: "signed-url",
     })
   })
 
@@ -359,7 +397,6 @@ describe("Direct Media source adapter", () => {
     })
 
     expect(result.nodes[0]).not.toHaveProperty("expiry")
-    expect(result.nodes[0]).not.toHaveProperty("expirySource")
   })
 
   it("rejects non-media files served as generic binary content", async () => {
@@ -449,7 +486,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/download.aspx?file=signed",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -559,7 +595,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl,
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -588,7 +623,7 @@ describe("Bhadoo source adapter", () => {
         url: "https://index.example/download.aspx?file=signed",
       },
     ])
-    expect(result.plugin.pageTitle).toBeUndefined()
+    expect(result.pageTitle).toBeUndefined()
   })
 
   it("extracts fallback file views through the fallback API", async () => {
@@ -610,7 +645,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl,
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -643,7 +677,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/0:/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
     const [calledRequest] = fetchSpy.mock.calls
     expect(calledUrl(calledRequest)).toBe("https://drive.example/0:/")
@@ -657,7 +690,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -713,7 +746,7 @@ describe("Bhadoo source adapter", () => {
       expect(headers.get("Cookie")).toBe("session=fixture-session")
       expect(headers.has("Authorization")).toBe(false)
     }
-    expect(result.plugin.pageTitle).toBeUndefined()
+    expect(result.pageTitle).toBeUndefined()
     expect(result.nodes).toMatchObject([
       { kind: "playable", label: "episode.mkv" },
     ])
@@ -725,7 +758,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -768,7 +801,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -790,7 +823,7 @@ describe("Bhadoo source adapter", () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -812,7 +845,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "Text/HTML; charset=utf-8" },
         })
@@ -859,7 +892,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -887,7 +920,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -915,7 +948,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -940,7 +973,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -966,7 +999,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -992,7 +1025,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -1016,7 +1049,7 @@ describe("Bhadoo source adapter", () => {
       )
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -1088,7 +1121,7 @@ describe("Bhadoo source adapter", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ ok: false }, { status: 401 }))
       .mockResolvedValueOnce(
-        new Response('<form id="login-form"></form>', {
+        new Response(loginHtml, {
           status: 401,
           headers: { "Content-Type": "text/html" },
         })
@@ -1144,7 +1177,7 @@ describe("Bhadoo source adapter", () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        new Response("JSON endpoint unavailable", { status: 404 })
+        new Response("JSON endpoint unavailable", { status: 503 })
       )
       .mockResolvedValueOnce(
         new Response(
@@ -1167,12 +1200,11 @@ describe("Bhadoo source adapter", () => {
 
     const result = await extractBhadooGoogleDriveIndex({
       request: {
-        input: { kind: "source", sourceUrl: "https://drive.example/0:/" },
+        input: { kind: "source", sourceUrl: "https://wrapped.example/0:/" },
         basicAuth: { username: "viewer", password: "secret" },
       },
-      targetUrl: "https://drive.example/0:/",
+      targetUrl: "https://wrapped.example/0:/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
@@ -1185,6 +1217,24 @@ describe("Bhadoo source adapter", () => {
         Authorization: `Basic ${btoa("viewer:secret")}`,
       },
       body: "password=&page_token=&page_index=0",
+    })
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        createBhadooReverseEnvelope({
+          nextPageToken: null,
+          curPageIndex: 0,
+          data: { files: [] },
+        })
+      )
+    )
+    const folder = "https://wrapped.example/0:/folder/"
+    await extractBhadooGoogleDriveIndex({
+      request: { input: { kind: "source", sourceUrl: folder } },
+      targetUrl: folder,
+      plugin,
+    })
+    expect(fetchSpy.mock.calls[2]?.[1]?.headers).toMatchObject({
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     })
     expect(result.nodes).toMatchObject([
       { kind: "playable", label: "wrapped-video.mkv" },
@@ -1217,7 +1267,6 @@ describe("Bhadoo source adapter", () => {
       },
       targetUrl: "https://drive.example/0:/fake-video.mkv/",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toMatchObject([
@@ -1245,9 +1294,8 @@ describe("Bhadoo source adapter", () => {
         },
         targetUrl: "https://drive.example/0:/",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
-    ).rejects.toThrow("repeated a continuation token")
+    ).rejects.toThrow("could not be read completely")
   })
 })
 
@@ -1262,7 +1310,7 @@ describe("OneDrive source adapter", () => {
           id: "file-1",
           name: "playable-item.mp4",
           file: {},
-          size: 203059200,
+          size: 203_059_200,
         },
         { id: "image-1", name: "cover.jpg", file: {} },
       ],
@@ -1301,24 +1349,34 @@ describe("OneDrive source adapter", () => {
     ).rejects.toMatchObject({ code: "UNSUPPORTED_URL" })
   })
 
-  it("extracts Next.js page data and forwards a hashed Plugin Domain password", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        '<script id="__NEXT_DATA__" type="application/json">' +
-          JSON.stringify({
-            props: {
-              pageProps: {
-                folder: {
-                  value: [
-                    { id: "file-1", name: "playable-item.mp4", file: {} },
-                  ],
-                },
-              },
-            },
-          }) +
-          "</script>"
+  it("uses the OneDrive API first and keeps the files it read when a later page fails", async () => {
+    const files = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: String(i),
+        name: `${i}.mp4`,
+        file: {},
+      }))
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({ folder: { value: files(3) }, next: "more" })
       )
-    )
+      .mockResolvedValue(new Response(null, { status: 403 }))
+    const targetUrl = "https://index.example/Collections"
+    const result = await extractOneDriveIndex({
+      request: { input: { kind: "source", sourceUrl: targetUrl } },
+      targetUrl,
+      plugin,
+    })
+    expect(result.nodes).toHaveLength(3)
+    expect(result.isIncomplete).toBe(true)
+    expect(calledUrl(fetch.mock.calls[0])).toContain("/api?path=")
+  })
+
+  it("extracts Next.js page data and forwards a hashed Plugin Domain password", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(oneDriveHtml))
     const result = await extractOneDriveIndex({
       request: {
         input: {
@@ -1329,7 +1387,6 @@ describe("OneDrive source adapter", () => {
       },
       targetUrl: "https://index.example/Collections",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
     expect(result.nodes).toMatchObject([{ kind: "playable" }])
     expect(fetchSpy.mock.calls[0][1]?.headers).toHaveProperty(
@@ -1371,7 +1428,6 @@ describe("OneDrive source adapter", () => {
       },
       targetUrl: "https://index.example/Collections",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toMatchObject([{ label: "continued.mp4" }])
@@ -1402,15 +1458,13 @@ describe("OneDrive source adapter", () => {
           },
           targetUrl: "https://index.example/Collections",
           plugin,
-          publicAssetOrigin: "https://lynvo.example",
         })
-      } catch (cause) {
-        error = cause
+      } catch (error_) {
+        error = error_
       }
 
       expect(error).toBeInstanceOf(ProtocolError)
       expect(error).toMatchObject({ code: expected })
-      // SAFETY: the instance and code assertions above prove error is a ProtocolError.
       const response = toProtocolErrorResponse(error as ProtocolError)
       expect(response.status).toBe(401)
       expect(await response.json()).toMatchObject({
@@ -1438,7 +1492,6 @@ describe("OneDrive source adapter", () => {
         },
         targetUrl: "https://index.example/Collections",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
     ).rejects.toThrow("response exceeded its byte limit")
   })
@@ -1462,7 +1515,6 @@ describe("OneDrive source adapter", () => {
         },
         targetUrl: "https://index.example/Collections",
         plugin,
-        publicAssetOrigin: "https://lynvo.example",
       })
     ).rejects.toThrow()
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -1472,46 +1524,6 @@ describe("OneDrive source adapter", () => {
 
 describe("Google Drive public files source adapter", () => {
   const [, plugin] = LYNVO_PLUGIN_CATALOG
-  const folderItem = [
-    "folder-id",
-    ["parent-id"],
-    "Nested folder",
-    "application/vnd.google-apps.folder",
-  ]
-  const videoItem = [
-    "video-id",
-    ["parent-id"],
-    "Café video.mkv",
-    "video/x-matroska",
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    1105713,
-  ]
-  const unrelatedItem = [
-    "document-id",
-    ["parent-id"],
-    "Notes.txt",
-    "text/plain",
-  ]
-
-  const createFolderHtml = (): string => {
-    const payload = Array.from(
-      new TextEncoder().encode(
-        JSON.stringify([[folderItem, videoItem, unrelatedItem]])
-      )
-    )
-      .map((byte) => `\\x${byte.toString(16).padStart(2, "0")}`)
-      .join("")
-    return `<title>Public tests – Google Drive</title><script>window['_DRIVE_ivd'] = '${payload}';</script>`
-  }
-
   it("extracts a file ID and creates the direct download URL", () => {
     const fileId = extractGoogleDriveFileId(
       "https://drive.google.com/file/d/1AbCdEfGh123/view?usp=sharing"
@@ -1573,7 +1585,7 @@ describe("Google Drive public files source adapter", () => {
       )
     ).toBe("folder-id")
 
-    const items = parseGoogleDrivePublicFolderItems(createFolderHtml())
+    const items = parseGoogleDrivePublicFolderItems(driveHtml)
     expect(createGoogleDrivePublicFolderNodes(items)).toEqual([
       {
         kind: "resolvable",
@@ -1594,16 +1606,19 @@ describe("Google Drive public files source adapter", () => {
   })
 
   it("decodes both cases of hex-escaped public folder payloads", () => {
-    const uppercasePayload = createFolderHtml().replaceAll("\\x", "\\X")
+    const uppercasePayload = driveHtml.replaceAll(
+      String.raw`\x`,
+      String.raw`\X`
+    )
 
     expect(parseGoogleDrivePublicFolderItems(uppercasePayload)).toEqual(
-      parseGoogleDrivePublicFolderItems(createFolderHtml())
+      parseGoogleDrivePublicFolderItems(driveHtml)
     )
   })
 
   it("extracts a public folder page without Google authentication", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(createFolderHtml(), {
+      new Response(driveHtml, {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       })
     )
@@ -1617,10 +1632,9 @@ describe("Google Drive public files source adapter", () => {
       },
       targetUrl: "https://drive.google.com/drive/folders/parent-id",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
-    expect(result.plugin.pageTitle).toBe("Public tests")
+    expect(result.pageTitle).toBe("Public tests")
     expect(result.nodes).toHaveLength(2)
   })
 
@@ -1651,7 +1665,6 @@ describe("Google Drive public files source adapter", () => {
       targetUrl:
         "https://drive.google.com/file/d/1AbCdEfGh123/view?usp=sharing",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes).toEqual([
@@ -1687,7 +1700,6 @@ describe("Google Drive public files source adapter", () => {
       },
       targetUrl: "https://drive.google.com/file/d/1AbCdEfGh123/view",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     expect(result.nodes[0]).toMatchObject({
@@ -1738,7 +1750,6 @@ describe("Google Drive public files source adapter", () => {
       targetUrl:
         "https://drive.google.com/file/d/resource-key-file-id/view?resourcekey=0-example-key",
       plugin,
-      publicAssetOrigin: "https://lynvo.example",
     })
 
     const expectedUrl =
@@ -1755,20 +1766,13 @@ describe("Google Drive public files source adapter", () => {
     const response = new Response("<html>quota exceeded</html>", {
       headers: { "Content-Type": "text/html; charset=utf-8" },
     })
-    if (!response.body) {
-      throw new Error("Expected the test response to have a body.")
-    }
-    const cancel = vi.spyOn(response.body, "cancel")
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response)
 
     await expect(
       fetchGoogleDrivePublicFileMetadata(
         "https://drive.usercontent.google.com/download?id=file-id"
       )
-    ).rejects.toThrow(
-      "Google Drive file is rate-limited. Try again in 24 hours."
-    )
-    expect(cancel).toHaveBeenCalledOnce()
+    ).rejects.toMatchObject({ code: "SOURCE_QUOTA_EXCEEDED" })
   })
 
   it("does not mistake a partial response length for the Drive file size", async () => {

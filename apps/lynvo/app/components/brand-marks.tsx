@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { cn } from "~/lib/utils"
 
@@ -9,11 +9,7 @@ interface BrandMarkProps {
 const useUniqueSvgId = (prefix: string): string =>
   `${prefix}-${React.useId().replaceAll(":", "")}`
 
-// Official Scrape.do mark from https://scrape.do/favicon.svg. Its yellow
-// glyph with the translucent white overlay reads on both light and dark
-// backgrounds, so it needs no backing tile.
 export const ScrapeDoMark = ({ className }: BrandMarkProps) => (
-  // oxlint-disable shadcn/no-raw-colors -- Official Scrape.do mark colors, per https://scrape.do
   <svg
     viewBox="0 0 65 64"
     fill="none"
@@ -24,28 +20,25 @@ export const ScrapeDoMark = ({ className }: BrandMarkProps) => (
     <path
       opacity="0.23"
       d="M32.8603 32.9431L3.6875 16.966L32.8603 2.70508V32.9431Z"
-      fill="white"
+      fill="var(--color-mark-white)"
     />
     <path
       fillRule="evenodd"
       clipRule="evenodd"
       d="M29.8107 6.10936L8.01241 16.6698L29.8107 28.5841V6.10936ZM29.8107 34.3213L5.03449 20.7794V29.9981L29.8107 42.7706V34.3213ZM29.8107 48.4346L1.75344 33.9706C0.676619 33.4157 0 32.3055 0 31.0941V14.9574L30.1977 0.327842C32.347 -0.713417 34.8453 0.852174 34.8453 3.2404V14.9972L62.3227 29.0922C63.4027 29.6463 64.0821 30.7581 64.0821 31.9718V46.4616C64.0821 47.674 63.4041 48.7848 62.3259 49.3396L34.5275 63.6374C32.3737 64.745 29.8107 63.1814 29.8107 60.7592V48.4346ZM34.8453 20.6553V57.8127L59.0475 45.3645V33.0703L34.8453 20.6553Z"
-      fill="#F9D94A"
+      fill="var(--color-scrape-accent)"
     />
   </svg>
-  // oxlint-enable shadcn/no-raw-colors
 )
 
-// Official Telegram logo, shared by the Help Center and report actions.
 export const TelegramMark = ({ className }: BrandMarkProps) => {
   const gradientId = useUniqueSvgId("telegram-brand-gradient")
   return (
-    // oxlint-disable shadcn/no-raw-colors -- Official Telegram brand colors, per https://telegram.org
     <svg viewBox="0 0 256 256" aria-hidden="true" className={className}>
       <defs>
         <linearGradient id={gradientId} x1="50%" x2="50%" y1="0%" y2="100%">
-          <stop offset="0%" stopColor="#2AABEE" />
-          <stop offset="100%" stopColor="#229ED9" />
+          <stop offset="0%" stopColor="var(--color-telegram-500)" />
+          <stop offset="100%" stopColor="var(--color-telegram-600)" />
         </linearGradient>
       </defs>
       <path
@@ -53,15 +46,13 @@ export const TelegramMark = ({ className }: BrandMarkProps) => {
         d="M128 0C94.06 0 61.48 13.494 37.5 37.49A128.038 128.038 0 0 0 0 128c0 33.934 13.5 66.514 37.5 90.51C61.48 242.506 94.06 256 128 256s66.52-13.494 90.5-37.49c24-23.996 37.5-56.576 37.5-90.51 0-33.934-13.5-66.514-37.5-90.51C194.52 13.494 161.94 0 128 0Z"
       />
       <path
-        fill="#FFF"
+        fill="var(--color-mark-white)"
         d="M57.94 126.648c37.32-16.256 62.2-26.974 74.64-32.152 35.56-14.786 42.94-17.354 47.76-17.441 1.06-.017 3.42.245 4.96 1.49 1.28 1.05 1.64 2.47 1.82 3.467.16.996.38 3.266.2 5.038-1.92 20.24-10.26 69.356-14.5 92.026-1.78 9.592-5.32 12.808-8.74 13.122-7.44.684-13.08-4.912-20.28-9.63-11.26-7.386-17.62-11.982-28.56-19.188-12.64-8.328-4.44-12.906 2.76-20.386 1.88-1.958 34.64-31.748 35.26-34.45.08-.338.16-1.598-.6-2.262-.74-.666-1.84-.438-2.64-.258-1.14.256-19.12 12.152-54 35.686-5.1 3.508-9.72 5.218-13.88 5.128-4.56-.098-13.36-2.584-19.9-4.708-8-2.606-14.38-3.984-13.82-8.41.28-2.304 3.46-4.662 9.52-7.072Z"
       />
     </svg>
-    // oxlint-enable shadcn/no-raw-colors
   )
 }
 
-// Official GitHub mark, shared by the Help Center and report actions.
 export const GitHubMark = ({ className }: BrandMarkProps) => (
   <svg
     viewBox="0 0 1024 1024"

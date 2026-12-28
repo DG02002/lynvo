@@ -1,10 +1,13 @@
-import { Archive04Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { AlertCircleIcon, Archive04Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 import type { ReactNode } from "react"
 
+import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { cn } from "~/lib/utils"
 
+import { BrowserTitle } from "./browser-title"
 import {
   GALLERY_CARD_RADIUS_CLASS,
   FINDER_FOLDER_CONTENT_GRID_CLASS,
@@ -15,6 +18,7 @@ import {
 import {
   ImmersiveBrowserHeader,
   SeasonArtworkAside,
+  SeasonArtworkFrame,
 } from "./save-list-shared-layout"
 
 interface SaveListStateProps {
@@ -31,14 +35,12 @@ interface SaveListLoadingStateProps {
   readonly variant?: "list" | "gallery"
 }
 
-const SKELETON_BLOCK_CLASS = "loading-skeleton-pulse rounded-xl bg-muted"
-
 const SaveListSkeletonRow = () => (
   <div className="flex items-center gap-4 py-4">
-    <div className={`size-10 shrink-0 rounded-full ${SKELETON_BLOCK_CLASS}`} />
+    <Skeleton radius="full" className="size-10 shrink-0" />
     <div className="flex w-full max-w-md flex-col gap-2">
-      <div className={`h-4 w-3/5 ${SKELETON_BLOCK_CLASS}`} />
-      <div className={`h-3 w-2/5 ${SKELETON_BLOCK_CLASS}`} />
+      <Skeleton className="h-4 w-3/5" />
+      <Skeleton className="h-3 w-2/5" />
     </div>
   </div>
 )
@@ -48,11 +50,12 @@ const SaveListSkeletonTile = () => (
     <div
       className={cn(
         GALLERY_CARD_RADIUS_CLASS,
-        "aspect-2/3 w-full",
-        SKELETON_BLOCK_CLASS
+        "aspect-2/3 w-full overflow-hidden"
       )}
-    />
-    <div className={`mx-auto mt-3 h-4 w-2/3 ${SKELETON_BLOCK_CLASS}`} />
+    >
+      <Skeleton radius="none" className="size-full" />
+    </div>
+    <Skeleton className="mx-auto mt-3 h-4 w-2/3" />
   </div>
 )
 
@@ -146,11 +149,9 @@ const FolderAside = () => (
 
 const GalleryGroupAside = () => (
   <SeasonArtworkAside>
-    <div className="mx-auto w-full max-w-72 md:mx-0 md:w-full md:max-w-none">
-      <div className="save-list-group-artwork-frame relative aspect-2/3 overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m">
-        <SaveListCardSkeleton label="Loading artwork…" />
-      </div>
-    </div>
+    <SeasonArtworkFrame>
+      <SaveListCardSkeleton label="Loading artwork…" />
+    </SeasonArtworkFrame>
   </SeasonArtworkAside>
 )
 
@@ -158,7 +159,6 @@ interface ImmersiveLoadingPreset {
   readonly contentGridClass: string
   readonly contentScrollClass: string
   readonly loadingLabel: string
-  readonly loadingVariant: "list" | "gallery"
   readonly Aside: () => ReactNode
 }
 
@@ -168,7 +168,6 @@ const immersiveLoadingPresets = {
     contentScrollClass:
       "overflow-x-hidden overflow-y-auto overscroll-y-contain",
     loadingLabel: "Loading folder…",
-    loadingVariant: "gallery",
     Aside: FolderAside,
   },
   "gallery-group": {
@@ -176,7 +175,6 @@ const immersiveLoadingPresets = {
     contentScrollClass:
       "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain",
     loadingLabel: "Loading gallery group…",
-    loadingVariant: "list",
     Aside: GalleryGroupAside,
   },
 } satisfies Record<"folder" | "gallery-group", ImmersiveLoadingPreset>
@@ -200,12 +198,7 @@ export const SaveListImmersiveLoadingState = ({
             <Skeleton aria-hidden="true" className="hidden h-5 w-48 md:block" />
           </div>
         }
-        center={
-          <div className="flex items-center justify-center">
-            <Skeleton aria-hidden="true" radius="sm" className="size-5" />
-          </div>
-        }
-        menuCellClassName="flex items-center justify-center border-l"
+        menuCellClassName="col-start-4 flex items-center justify-center border-l"
         menu={<Skeleton aria-hidden="true" radius="lg" className="size-9" />}
       />
       <div className={preset.contentGridClass}>
@@ -216,15 +209,49 @@ export const SaveListImmersiveLoadingState = ({
             preset.contentScrollClass
           )}
         >
-          <SaveListLoadingState
-            label={preset.loadingLabel}
-            variant={preset.loadingVariant}
-          />
+          <SaveListLoadingState label={preset.loadingLabel} />
         </div>
       </div>
     </section>
   )
 }
+
+interface SaveListFolderFailedStateProps {
+  readonly title: string
+  readonly onNavigateBack: () => void
+  readonly onRetry: () => void
+}
+
+export const SaveListFolderFailedState = ({
+  title,
+  onNavigateBack,
+  onRetry,
+}: SaveListFolderFailedStateProps) => (
+  <section
+    className={cn(
+      SAVE_LIST_BROWSER_LAYOUT_CLASS,
+      "flex h-svh flex-col overflow-hidden bg-background"
+    )}
+  >
+    <ImmersiveBrowserHeader
+      onNavigateBack={onNavigateBack}
+      title={<BrowserTitle title={title} />}
+      menu={null}
+    />
+    <SaveListState
+      title="Couldn’t open this folder"
+      titleId="save-list-folder-failed-title"
+      description="Check your connection, then try again."
+      icon={AlertCircleIcon}
+      role="alert"
+      action={
+        <Button type="button" className="mt-5" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    />
+  </section>
+)
 
 export const SaveListEmptyState = () => (
   <SaveListState

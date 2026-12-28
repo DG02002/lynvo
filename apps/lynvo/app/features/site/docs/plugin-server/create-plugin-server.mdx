@@ -24,9 +24,9 @@ pnpm build
 
 </CodeBlock>
 
-`pnpm check` type-checks the project, `pnpm test` runs the contract tests, and `pnpm build` optimizes Plugin icons and bundles the Worker with a Wrangler dry run. None of them require a live Cloudflare Worker.
+`pnpm check` type-checks the project, `pnpm test` runs the contract tests, and `pnpm build` optimizes Plugin icons and bundles the Worker without deploying it. None of them require a live Cloudflare Worker.
 
-Set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars`, then run `pnpm dev` to start the local Worker. The generator installs dependencies for you; if you pass `--skip-install`, run `pnpm install` before the checks.
+Run `pnpm dev` to start the local Worker. It needs no API key on `localhost`; set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars` to test with one. The generator installs dependencies for you; if you pass `--skip-install`, run `pnpm install` before the checks.
 
 ## What the generator creates
 
@@ -34,7 +34,7 @@ Set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars`, then run `pnpm dev` to start t
 - `src/plugins/example.ts` with a deterministic example Source adapter
 - `scripts/optimize-images.mjs` for Plugin icons in `public/icons/sources/`
 - `tests/contract.test.ts` with the first contract checks
-- `wrangler.jsonc`, `.dev.vars.example`, `tsconfig.json`, and `vitest.config.ts`
+- `cloudflare.config.ts`, `vite.config.ts`, `.dev.vars.example`, `tsconfig.json`, and `vitest.config.ts`
 - `package.json` with a semver dependency on `@dg02002/lynvo-plugin-server-protocol`
 - A `README.md`, an MIT `LICENSE`, and a `.gitignore`
 

@@ -1,5 +1,3 @@
-import { sitePaths } from "~/lib/paths"
-
 import googleDriveIndexImage from "../changelog/images/2026-08-08-google-drive-index.webp"
 import androidPlayerSelectionImage from "../changelog/images/2026-08-08-player-selection.webp"
 import libraryViewsImage from "../changelog/images/2026-08-31-library-view-setting.webp"
@@ -12,12 +10,14 @@ import gallerySeasonsImage from "../changelog/images/2026-10-22-gallery-seasons.
 import inAppGuidesImage from "../changelog/images/2026-10-22-in-app-guides.webp"
 import pluginDomainSetupImage from "../changelog/images/2026-10-22-plugin-domain-setup.webp"
 import pluginServerGuideImage from "../changelog/images/2026-10-22-plugin-server-guide.webp"
-import googleDriveIndexCover from "../changelog/images/framed/2026-08-08-google-drive-index.webp"
+import videoQualityImage from "../changelog/images/2026-12-28-video-quality.webp"
 import androidPlayerSelectionCover from "../changelog/images/framed/2026-08-08-player-selection.webp"
 import libraryViewsCover from "../changelog/images/framed/2026-08-31-library-view-setting.webp"
 import customPluginUsageCover from "../changelog/images/framed/2026-08-31-plugin-usage-details.webp"
 import galleryOverviewCover from "../changelog/images/framed/2026-10-22-gallery-overview.webp"
 import pluginDomainSetupCover from "../changelog/images/framed/2026-10-22-plugin-domain-setup.webp"
+import folderSelectCover from "../changelog/images/framed/2026-12-28-folder-select.webp"
+import sourceErrorCover from "../changelog/images/framed/2026-12-28-source-error.webp"
 import remotePlayConnectImage from "../docs/images/remote-play-connect.webp"
 
 export interface ChangelogEntry {
@@ -29,9 +29,10 @@ export interface ChangelogEntry {
   category: "Product" | "Plugin Server"
   image?: ChangelogImage
   coverImage?: ChangelogImage
-  description: readonly string[]
-  sections: readonly ChangelogSection[]
-  updates: readonly ChangelogUpdateGroup[]
+  chart?: ChangelogChart
+  description: ReadonlyArray<string>
+  sections: ReadonlyArray<ChangelogSection>
+  updates: ReadonlyArray<ChangelogUpdateGroup>
 }
 
 export interface ChangelogImage {
@@ -43,8 +44,18 @@ export interface ChangelogImage {
 
 interface ChangelogSection {
   title: string
-  paragraphs: readonly ChangelogParagraph[]
+  paragraphs: ReadonlyArray<ChangelogParagraph>
   image?: ChangelogImage
+}
+
+export interface ChangelogChart {
+  headline: { value: string; label: string; before: string }
+  rows: ReadonlyArray<{
+    label: string
+    before: number
+    now: number
+    unit: string
+  }>
 }
 
 interface ChangelogInlineText {
@@ -61,10 +72,12 @@ interface ChangelogInlineLink {
 export type ChangelogParagraphSegment =
   | ChangelogInlineText
   | ChangelogInlineLink
-export type ChangelogParagraph = string | readonly ChangelogParagraphSegment[]
+export type ChangelogParagraph =
+  | string
+  | ReadonlyArray<ChangelogParagraphSegment>
 export interface ChangelogUpdateGroup {
   category: "Features" | "Improvements" | "Fixes" | "API"
-  items: readonly ChangelogUpdateItem[]
+  items: ReadonlyArray<ChangelogUpdateItem>
 }
 
 export interface ChangelogUpdateItem {
@@ -86,8 +99,346 @@ export interface ChangelogUpdateItem {
 
 export type ChangelogType = "general" | "plugin-server"
 
-// Newest first. The home changelog section reads the leading entries.
-export const changelogEntries: ChangelogEntry[] = [
+export const changelogEntries: Array<ChangelogEntry> = [
+  {
+    slug: "2026-12-28-faster-and-offline",
+    type: "general",
+    date: "Dec 28, 2026",
+    dateTime: "2026-12-28",
+    title: "Lynvo is lighter, faster, and opens offline",
+    category: "Product",
+    chart: {
+      headline: {
+        value: "0 ms",
+        label: "of server time to build your Library page",
+        before: "It was up to 321 ms.",
+      },
+      rows: [
+        { label: "Server code", before: 5743, now: 165, unit: "KB" },
+        { label: "Changelog page", before: 1263, now: 434, unit: "KB" },
+        { label: "Home page code", before: 329, now: 141, unit: "KB" },
+        { label: "Library code", before: 350, now: 209, unit: "KB" },
+      ],
+    },
+    description: [
+      "We rebuilt the app so pages arrive ready to show, instead of being made on a server for every visit. After the first visit, your Library opens from your device and catches up in the background.",
+    ],
+    sections: [
+      {
+        title: "Faster behind the scenes",
+        paragraphs: [
+          "The server used to spend up to 321 milliseconds building the Library page each time you opened it, and up to 164 for the home page. Now every page is ready before you ask for it, so the server does nothing.",
+          "A change on one device sends only that change to your others, not the whole Library. Posters are stored with your links, so they no longer wait for a lookup. Cleanup that ran every minute now runs once an hour.",
+          "There is less to download too. A phone now loads 819 KB for the home page instead of 1,477 KB, because pictures come in the size your screen needs.",
+        ],
+      },
+      {
+        title: "Your Library without a network",
+        paragraphs: [
+          "Lynvo keeps a copy of your Library on your device, so it opens even when you are offline. Playing a link still needs a connection.",
+        ],
+      },
+      {
+        title: "What changed underneath",
+        paragraphs: [
+          "Each account now has its own small database instead of a share of one big one, so your devices talk to it directly.",
+          "Sessions are simpler too, so you need to sign in once more after this update. Your Saved links and settings move over the first time you open Lynvo.",
+        ],
+      },
+    ],
+    updates: [
+      {
+        category: "Improvements",
+        items: [
+          {
+            area: "Library",
+            text: "Refreshing the Library or opening a folder no longer shows a loading screen or flashes the posters.",
+          },
+          {
+            area: "Library",
+            text: "Episode images are saved with each show, so they are ready when you open a folder.",
+          },
+          {
+            area: "Docs",
+            text: "Shared links to Lynvo pages show a preview picture made for that page.",
+          },
+          {
+            area: "Changelog",
+            text: "Product and Plugin Server posts have their own addresses.",
+          },
+          {
+            area: "Library",
+            text: "Long lists draw only what is near the screen, so a folder with 1,000 files opens quickly.",
+          },
+          {
+            area: "Docs",
+            text: "Screenshots are sharper and smaller, and code examples are easier to read.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "2026-12-28-select-and-video-quality",
+    type: "general",
+    date: "Dec 28, 2026",
+    dateTime: "2026-12-28",
+    title: "Tidy your folders and save only the quality you want",
+    category: "Product",
+    image: {
+      src: folderSelectCover,
+      alt: "A Lynvo folder with two of its three files selected, a Select all button, and a Delete button.",
+      width: 2940,
+      height: 1654,
+    },
+    description: [
+      "Folders in your Library now work like folders on a computer. Open the menu of a folder or file, choose Select, pick as many items as you want, and delete them together.",
+    ],
+    sections: [
+      {
+        title: "Save only the video quality you want",
+        paragraphs: [
+          [
+            {
+              type: "text",
+              text: "Pick 2160p, 1080p, 720p, or any mix of them under Video quality in ",
+            },
+            {
+              type: "link",
+              label: "Settings > General",
+              to: "/settings/general",
+            },
+            {
+              type: "text",
+              text: ". New saves and refreshes then leave out the other versions. Files that do not name a quality are always kept, and All keeps everything.",
+            },
+          ],
+        ],
+        image: {
+          src: videoQualityImage,
+          alt: "The Video quality setting in Lynvo with All, 2160p, 1080p, and 720p.",
+          width: 2940,
+          height: 1672,
+        },
+      },
+      {
+        title: "Let Lynvo pick a working server",
+        paragraphs: [
+          [
+            {
+              type: "text",
+              text: "When a file is on several servers, Lynvo can check them and open the first one that works. It remembers the result, so opening the file again starts at once, and it lists the servers only when none of them works. Turn on Pick the best server automatically in ",
+            },
+            {
+              type: "link",
+              label: "Settings > Player",
+              to: "/settings/player",
+            },
+            { type: "text", text: "; it is off by default." },
+          ],
+        ],
+      },
+    ],
+    updates: [
+      {
+        category: "Features",
+        items: [
+          {
+            area: "Android TV",
+            text: "Arrow keys on a TV remote move between cards and rows in the Library.",
+          },
+          {
+            area: "Save",
+            text: "Install Lynvo on Android to send it links from the share menu of other apps.",
+          },
+          {
+            area: "Save",
+            text: "Add link, in the menu of an open folder or show, saves a link without leaving the page.",
+          },
+        ],
+      },
+      {
+        category: "Improvements",
+        items: [
+          {
+            area: "Library",
+            text: "Shows use their TMDB name, with a year only when two saved shows share a name. Folders inside a show no longer repeat the show name and season.",
+          },
+          {
+            area: "Library",
+            text: "When TMDB has no picture for an episode, Lynvo now looks for one on TVmaze.",
+          },
+          {
+            area: "Library",
+            text: "Change artwork appears only when Lynvo found no poster or is not sure about the one it found.",
+          },
+          {
+            area: "Library",
+            text: "When two direct links have the same name, each one shows the server it comes from.",
+          },
+          {
+            area: "Library",
+            text: "Report issue now sends the full link, the file that failed, the real error, and an ID that finds the request in the server logs.",
+          },
+          {
+            area: "Library",
+            text: "Copying a link turns its icon into a check. Settings and Remote Play also show results in place instead of in a notification.",
+          },
+          {
+            area: "Library",
+            text: "Show episode names moved into the menu of an open show.",
+          },
+          {
+            area: "Library",
+            text: "A link that failed to load keeps its name, with the reason under it.",
+          },
+          {
+            area: "Library",
+            text: "Touch-and-hold a row to open its menu on a small screen, or right-click it on a computer.",
+          },
+          {
+            area: "Library",
+            text: "Content ratings show the age they stand for, such as TV-MA 17+.",
+          },
+          {
+            area: "Library",
+            text: "Folder addresses are much shorter. Bookmarks to a folder inside a Saved link open the Saved link instead.",
+          },
+          {
+            area: "Save",
+            text: "The limits of 1,000 Saved links and 256 KB per link are gone. Your Library can use up to 3 MB.",
+          },
+          {
+            area: "Player",
+            text: "MX Player and MX Player Pro are one choice. Lynvo opens the one you have installed.",
+          },
+        ],
+      },
+      {
+        category: "Fixes",
+        items: [
+          {
+            area: "Library",
+            text: "Shows saved from a page find the right poster when the address or the file names are unclear.",
+          },
+          {
+            area: "Extraction",
+            text: "One link that can’t be opened no longer blocks other links from the same Plugin Server.",
+          },
+          {
+            area: "Extraction",
+            text: "When a Plugin Server reaches its request limit, the message says so instead of blaming the link.",
+          },
+          {
+            area: "Settings",
+            text: "A new Plugin Server or Plugin Domain appears without a page reload, and changing one player no longer resets the other.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "2026-12-28-clear-source-errors-and-large-folders",
+    type: "plugin-server",
+    date: "Dec 28, 2026",
+    dateTime: "2026-12-28",
+    title: "See why a link fails, and open large folders in part",
+    category: "Plugin Server",
+    coverImage: {
+      src: sourceErrorCover,
+      alt: "The Lynvo Library with one failed card that says the link no longer exists on the source site.",
+      width: 2940,
+      height: 1654,
+    },
+    description: [
+      "When a file is deleted, out of download quota, or its site is down, Lynvo now says so. You can tell a problem with the Source from a problem with Lynvo.",
+    ],
+    sections: [
+      {
+        title: "Keep what was read from a large folder",
+        paragraphs: [
+          "A folder that is too large or too slow to read in full keeps the files Lynvo could read, and is marked as incomplete. Refresh reads it again.",
+        ],
+      },
+      {
+        title: "Plugin Server Protocol package 0.3.0",
+        paragraphs: [
+          [
+            {
+              type: "text",
+              text: "The protocol is now version 2.0, and Lynvo no longer accepts version 1.0. Update a Custom Plugin Server to this package, deploy it again, then refresh it in Settings > Plugins. The JavaScript package has no dependencies now, and its schemas are read with schema.decode or schema.parse instead of Effect. The ",
+            },
+            {
+              type: "link",
+              label: "protocol overview",
+              to: "/developer/protocol-overview",
+            },
+            { type: "text", text: " describes the current contract." },
+          ],
+        ],
+      },
+    ],
+    updates: [
+      {
+        category: "API",
+        items: [
+          {
+            area: "API",
+            text: "Report SOURCE_NOT_FOUND, SOURCE_QUOTA_EXCEEDED, SOURCE_DENIED, or SOURCE_UNAVAILABLE when the Source is the reason for a failure.",
+          },
+          {
+            area: "API",
+            text: "Set autoPick on playable nodes to say in which order Lynvo tries servers for the same file, and return a page node for a web page that people can only copy.",
+          },
+          {
+            area: "API",
+            text: "List Plugins under plugins in the manifest, and declare the URLs of each Plugin only in its matchers. The extensions objects are gone.",
+          },
+          {
+            area: "API",
+            text: "Return pluginId, pageTitle, and audio at the top level of an Extraction response. Lynvo takes names and icons from the manifest.",
+          },
+          {
+            area: "API",
+            text: "Remove POST /discover and the manifest fields auth, usage, features.password, and features.lazyNodes.",
+          },
+          {
+            area: "API",
+            text: "Await validateBearerCredential, which is asynchronous now. Use isKeylessLocalRequest to accept localhost requests without a key while developing.",
+          },
+          {
+            area: "API",
+            text: "Private endpoints refuse request bodies over 64 KiB, and all redirects of one request share a single deadline.",
+          },
+        ],
+      },
+      {
+        category: "Improvements",
+        items: [
+          {
+            area: "Plugin Server",
+            text: "Direct Media links no longer count toward the daily or monthly allowance.",
+          },
+          {
+            area: "Plugin Server",
+            text: "Moving through a list loads at most three servers ahead of time, so browsing no longer uses up a Plugin Server’s daily limit.",
+          },
+          {
+            area: "Plugin Server",
+            text: "A domain assigned to a Plugin in Settings > Plugins now sends its links to that Plugin on a Custom Plugin Server.",
+          },
+          {
+            area: "Plugin Server",
+            text: "Lynvo waits up to 45 seconds for a Custom Plugin Server, so slow Sources can finish.",
+          },
+          {
+            area: "Plugin Server",
+            text: "The starter project can share a local Plugin Server with the live Lynvo app through a temporary address, protected by its API key.",
+          },
+        ],
+      },
+    ],
+  },
   {
     slug: "2026-12-08-gallery-view-generally-available",
     type: "general",
@@ -656,7 +1007,7 @@ export const changelogEntries: ChangelogEntry[] = [
       height: 1654,
     },
     coverImage: {
-      src: googleDriveIndexCover,
+      src: googleDriveIndexImage,
       alt: "Bhadoo’s Google Drive Index chooser listing folders and playable links to save.",
       width: 2940,
       height: 1654,
@@ -682,6 +1033,3 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
 ]
-
-export const getChangelogEntryPath = (entry: ChangelogEntry) =>
-  `${sitePaths.changelog}/${entry.dateTime}?type=${entry.type}#${entry.slug}`

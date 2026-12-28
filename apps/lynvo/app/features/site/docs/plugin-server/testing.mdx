@@ -7,7 +7,7 @@ contentType: Tutorial
 
 <DocSection id="testing">
 
-The generated checks prove the protocol contract — types, endpoint behavior, and the Wrangler bundle — without a live Cloudflare Worker. Run them after implementing the Plugin and before deploying the Worker.
+The generated checks prove the protocol contract — types, endpoint behavior, and the Worker bundle — without a live Cloudflare Worker. Run them after implementing the Plugin and before deploying the Worker.
 
 To run the local checks, use:
 
@@ -35,13 +35,12 @@ curl http://localhost:8787/manifest
 
 </CodeBlock>
 
-To verify the local bearer key, call:
+The local Worker needs no key on `localhost`. To confirm that it accepts Lynvo, call:
 
 <CodeBlock label="Terminal">
 
 ```sh
-curl -X POST http://localhost:8787/verify \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY"
+curl -X POST http://localhost:8787/verify
 ```
 
 </CodeBlock>
@@ -51,8 +50,7 @@ Lynvo also reads usage when it connects a server, so confirm the usage response 
 <CodeBlock label="Terminal">
 
 ```sh
-curl http://localhost:8787/usage \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY"
+curl http://localhost:8787/usage
 ```
 
 </CodeBlock>
@@ -63,7 +61,6 @@ To test a Source Extraction, send a request like:
 
 ```sh
 curl -X POST http://localhost:8787/extract \
-  -H "Authorization: Bearer YOUR_LOCAL_PLUGIN_SERVER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "input": {
@@ -79,7 +76,17 @@ curl -X POST http://localhost:8787/extract \
 
 Use `http://localhost:8787` when Lynvo and the Plugin Server run on the same machine. Lynvo accepts local HTTP only when the hostname is exactly `localhost`; loopback IP addresses such as `127.0.0.1`, LAN addresses, and every other host must use HTTPS.
 
-To test against a remotely hosted Lynvo instance, expose the local Worker through an HTTPS tunnel. Wrangler's interactive development server starts one with the `t` shortcut. To verify the public origin before connecting it, call:
+The deployed Lynvo app cannot reach `localhost`. To test your local Worker with it, set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars`, then run:
+
+<CodeBlock label="Terminal">
+
+```sh
+pnpm dev:tunnel
+```
+
+</CodeBlock>
+
+The command builds the Worker and shares that build through a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). The first run downloads `cloudflared`. To verify the printed address before connecting it, call:
 
 <CodeBlock label="Terminal">
 
@@ -89,7 +96,11 @@ curl https://<your-tunnel-hostname>/manifest
 
 </CodeBlock>
 
-The response must succeed, and every absolute manifest URL, including Plugin icon URLs, must use the public HTTPS origin. A tunnel commonly terminates TLS before forwarding HTTP to the Worker: if the manifest generates absolute URLs from the request, honor `X-Forwarded-Proto: https` or configure the public origin explicitly. Never hardcode a temporary tunnel hostname.
+In Lynvo, add the address and the key, and keep the command running while you test. Run it again after changing code. The address changes each time, so never hardcode it.
+
+Anyone who has the address can reach the Worker, so the tunnel always requires the key. It shares only the built Worker: source files, `.dev.vars`, and the Local Explorer stay private. Avoid opening a tunnel to `pnpm dev`, which serves source files.
+
+Every absolute manifest URL, including Plugin icon URLs, must use the public HTTPS origin. Build them from the request URL, which carries the tunnel's address.
 
 ## Grow the contract suite
 

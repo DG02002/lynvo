@@ -1,35 +1,28 @@
 {
   "extends": "./tsconfig.json",
   "include": [
-    ".react-router/types/**/*",
     "app/**/*",
-    "app/**/.server/**/*",
-    "app/**/.client/**/*",
     "shared/**/*",
     "workers/**/*",
-    "worker-configuration.d.ts"
+    "cloudflare.config.ts",
+    "tests/**/*",
+    "scripts/prerender.ts"
   ],
   "compilerOptions": {
-    "composite": true,
     "strict": true,
-    "lib": [
-      "DOM",
-      "DOM.Iterable",
-      "ESNext"
-    ],
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
     "types": [
+      "./.cloudflare/types/index.d.ts",
+      "@cloudflare/vitest-plugin/types",
       "vite/client",
-      "@cloudflare/workers-types",
+      "node",
       "mdx"
     ],
+    "allowImportingTsExtensions": true,
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "rootDirs": [
-      ".",
-      "./.react-router/types"
-    ],
     "paths": {
       "~/*": ["./app/*"],
       "~shared/*": ["./shared/*"]

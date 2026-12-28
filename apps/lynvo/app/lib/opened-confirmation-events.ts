@@ -3,21 +3,19 @@ import { getShouldAskBeforeMarkingAsWatched } from "~/lib/settings/opened-confir
 export const OPENED_CONFIRMATION_EVENT = "lynvo:opened-confirmation"
 
 declare global {
+  interface WindowEventMap {
+    [OPENED_CONFIRMATION_EVENT]: CustomEvent<OpenedConfirmationDetail>
+  }
   interface OpenedConfirmationDetail {
     readonly itemLabel: string
     readonly markOpened: () => void
   }
 }
 
-export const markAfterAcceptedHandoff = ({
-  accepted,
+export const markAfterPlayback = ({
   itemLabel,
   markOpened,
-}: PlaybackHandoffResult & OpenedConfirmationDetail) => {
-  if (!accepted) {
-    return
-  }
-
+}: OpenedConfirmationDetail) => {
   if (getShouldAskBeforeMarkingAsWatched()) {
     window.dispatchEvent(
       new CustomEvent<OpenedConfirmationDetail>(OPENED_CONFIRMATION_EVENT, {

@@ -1,29 +1,17 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
-import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
-import type { CSSVariableStyle } from "~/lib/style"
+import { AvifPicture } from "~/components/avif-picture"
+import { readStorageItem, writeStorageItem } from "~/lib/browser-storage"
 
+import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
-
-// The measured loop start offset travels through a custom property so the
-// .player-edge-carousel__motion class owns the animation-delay declaration.
-type PlayerCarouselMotionStyle =
-  CSSVariableStyle<"--player-carousel-start-delay">
-
-const PLAYER_PREVIEWS = {
-  just: "/images/player-previews/just-player.webp",
-  vlc: "/images/player-previews/vlc-player.webp",
-  mpv: "/images/player-previews/mpv-player.webp",
-  mx: "/images/player-previews/mx-player.webp",
-} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
 
 const STORAGE_KEY = "lynvo-player-carousel-track-start"
 const LOOP_DURATION = 36_000
 
 export const PlayerEdgeCarousel = () => {
   const { animationContainerRef, isAnimationActive } =
-    useAnimationActivity<HTMLDivElement>()
-  const [animationDelay, setAnimationDelay] = useState<number | null>(null)
+    useAnimationActivity<HTMLElement>()
   const motionRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{
     animation: Animation
@@ -35,23 +23,20 @@ export const PlayerEdgeCarousel = () => {
   useEffect(() => {
     let trackStartedAt = Date.now()
 
-    try {
-      const persisted = Number(window.localStorage.getItem(STORAGE_KEY))
-      if (Number.isFinite(persisted) && persisted > 0) {
-        trackStartedAt = persisted
-      } else {
-        trackStartedAt -= Math.random() * LOOP_DURATION
-        window.localStorage.setItem(STORAGE_KEY, String(trackStartedAt))
-      }
-    } catch {
-      // The carousel can still run if storage is blocked.
+    const persisted = Number(readStorageItem(STORAGE_KEY))
+    if (Number.isFinite(persisted) && persisted > 0) {
+      trackStartedAt = persisted
+    } else {
+      trackStartedAt -= Math.random() * LOOP_DURATION
+      writeStorageItem(STORAGE_KEY, String(trackStartedAt))
     }
 
     const elapsed = (Date.now() - trackStartedAt) % LOOP_DURATION
-    // Mount-only animation seed persisted in localStorage; computing it
-    // during render would break server rendering.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setAnimationDelay(-elapsed)
+    const track = motionRef.current
+    if (track) {
+      track.style.setProperty("--player-carousel-start-delay", `${-elapsed}ms`)
+      track.dataset.ready = "true"
+    }
   }, [])
 
   const finishDrag = (pointerId: number) => {
@@ -65,35 +50,23 @@ export const PlayerEdgeCarousel = () => {
     dragRef.current = null
     motionRef.current?.releasePointerCapture(pointerId)
 
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        String(Date.now() - (timelineTime % LOOP_DURATION))
-      )
-    } catch {
-      // Continue from the dragged position when storage is unavailable.
-    }
+    writeStorageItem(
+      STORAGE_KEY,
+      String(Date.now() - (timelineTime % LOOP_DURATION))
+    )
   }
 
-  const motionStyle: PlayerCarouselMotionStyle | undefined =
-    animationDelay === null
-      ? undefined
-      : { "--player-carousel-start-delay": `${animationDelay}ms` }
-
   return (
-    <div
+    <section
       ref={animationContainerRef}
       className="player-edge-carousel"
-      role="region"
       aria-roledescription="carousel"
       aria-label="Android player previews"
     >
       <div
         ref={motionRef}
         className="player-edge-carousel__motion"
-        data-ready={animationDelay !== null || undefined}
         data-animation-active={isAnimationActive || undefined}
-        style={motionStyle}
         onPointerDown={(event) => {
           if (event.button !== 0) {
             return
@@ -103,8 +76,8 @@ export const PlayerEdgeCarousel = () => {
           const items = event.currentTarget.querySelectorAll<HTMLElement>(
             ".player-edge-carousel__item"
           )
-          const loopDistance = items[PLAYER_DEFINITIONS.length]
-            ? items[PLAYER_DEFINITIONS.length].offsetLeft - items[0].offsetLeft
+          const loopDistance = items[HOME_PLAYERS.length]
+            ? items[HOME_PLAYERS.length].offsetLeft - items[0].offsetLeft
             : 0
 
           if (!animation || loopDistance <= 0) {
@@ -135,9 +108,7 @@ export const PlayerEdgeCarousel = () => {
       >
         <ul className="player-edge-carousel__track">
           {[0, 1, 2].flatMap((setIndex) =>
-            PLAYER_DEFINITIONS.map((player) => {
-              const preview = PLAYER_PREVIEWS[player.id]
-
+            HOME_PLAYERS.map((player) => {
               return (
                 <li
                   key={`${setIndex}-${player.id}`}
@@ -146,8 +117,11 @@ export const PlayerEdgeCarousel = () => {
                 >
                   <div className="player-edge-carousel__card">
                     <span className="player-edge-carousel__preview">
-                      <img
-                        src={preview}
+                      <AvifPicture
+                        avifSrcSet={player.previewAvif}
+                        sizes={PLAYER_PREVIEW_SIZES}
+                        src={player.preview}
+                        loading="lazy"
                         alt={`${player.name} interface preview`}
                         className="size-full bg-black object-contain"
                         draggable={false}
@@ -170,6 +144,6 @@ export const PlayerEdgeCarousel = () => {
           )}
         </ul>
       </div>
-    </div>
+    </section>
   )
 }

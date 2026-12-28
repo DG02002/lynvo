@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest"
 import {
   PROTOCOL_ERROR_STATUS,
   parseExtractSuccessContract,
@@ -6,6 +5,8 @@ import {
   validatePluginServerManifestContract,
   validateVerifyErrorContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import { describe, expect, it } from "vitest"
+
 import app, { manifest } from "../src/index.js"
 
 const environment = {
@@ -14,6 +15,14 @@ const environment = {
 
 const authorizedHeaders = {
   Authorization: "Bearer local-test-secret",
+}
+
+const verify = async (origin: string, ENVIRONMENT: string) => {
+  const response = await app.fetch(
+    new Request(`${origin}/verify`, { method: "POST" }),
+    { ...environment, ENVIRONMENT }
+  )
+  return response.status
 }
 
 describe("__PROJECT_DISPLAY_NAME__ Plugin Server contract", () => {
@@ -43,6 +52,12 @@ describe("__PROJECT_DISPLAY_NAME__ Plugin Server contract", () => {
       ok: true,
       issues: [],
     })
+  })
+
+  it("accepts a missing key only from localhost in development", async () => {
+    expect(await verify("http://localhost:8787", "development")).toBe(200)
+    expect(await verify("http://localhost:8787", "production")).toBe(401)
+    expect(await verify("https://worker.example", "development")).toBe(401)
   })
 
   it("publishes finite usage for an authorized request", async () => {

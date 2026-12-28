@@ -4,23 +4,19 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from "react"
+import type { RefObject } from "react"
 import { createPortal } from "react-dom"
 
+import { AvifPicture } from "~/components/avif-picture"
 import { cn } from "~/lib/utils"
 
-// Port of the Linear docs image viewer, measured from linear.app/docs. The
-// clone keeps the thumbnail's exact rect and a single transform moves it to a
-// centered viewport fit, which keeps the image spatially attached throughout
-// the animation. Motion's 400ms, bounce=0 spring is represented by the same
-// piecewise-linear easing string the reference emits for the Web Animations
-// API. The animation's finished promise owns teardown so an interrupted close
-// cannot reveal the thumbnail before the clone reaches it.
 const DOCS_SCREENSHOT_ZOOM_GUTTER_PX = 24
 const DOCS_SCREENSHOT_ZOOM_DURATION_MS = 400
 const DOCS_SCREENSHOT_ZOOM_SPRING_EASING =
   "linear(0, 0.1803, 0.4551, 0.6711, 0.8122, 0.8966, 0.9445, 0.9708, 0.9848, 0.9922, 0.996, 0.998, 1)"
+
+const DOCS_SCREENSHOT_SIZES = "(min-width: 48rem) 45rem, 100vw"
 
 interface ZoomPose {
   borderRadius: number
@@ -203,13 +199,11 @@ const animateStyle = ({
       fill: "both",
     })
   } catch {
-    // Browsers without WAAPI or with unsupported easing still reach the final pose.
     element.style[property] = to
     onFinish?.(undefined)
     return undefined
   }
   if (onFinish) {
-    // Cancelling a retargeted animation rejects `finished` by design.
     void animation.finished.then(
       () => onFinish(animation),
       () => undefined
@@ -259,8 +253,6 @@ const getCollapseState = ({
   return { collapsedTransform, currentOpacity, currentTransform }
 }
 
-// The viewer mounts only from a click, never during server rendering, so its
-// layout effect can commit the source pose before the first paint.
 function DocsScreenshotZoom({
   alt,
   imageSource,
@@ -273,6 +265,7 @@ function DocsScreenshotZoom({
   onClose: () => void
 }) {
   const overlayRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const zoomedImageRef = useRef<HTMLButtonElement>(null)
   const imageAnimationRef = useRef<Animation | undefined>(undefined)
   const overlayAnimationRef = useRef<Animation | undefined>(undefined)
@@ -347,6 +340,11 @@ function DocsScreenshotZoom({
       finishClose()
       return
     }
+    const stage = stageRef.current
+    if (stage) {
+      stage.style.top = `${window.scrollY}px`
+      stage.dataset.closing = ""
+    }
     startCollapse()
   }, [finishClose, startCollapse])
 
@@ -357,9 +355,7 @@ function DocsScreenshotZoom({
     const pose = measureZoomPose(thumbnail)
     let disposed = false
     restoredFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : thumbnail
+      document.querySelector<HTMLElement>(":focus:not(svg *)") ?? thumbnail
     zoomedImage?.focus({ preventScroll: true })
     if (!zoomedImage || !pose) {
       return () => {
@@ -411,8 +407,7 @@ function DocsScreenshotZoom({
       }
     }
 
-    if (lightboxImage instanceof HTMLImageElement) {
-      // Decoding improves the opening transition, but a decode failure must not block the viewer.
+    if (lightboxImage) {
       try {
         void lightboxImage.decode().then(expand, expand)
       } catch {
@@ -476,19 +471,12 @@ function DocsScreenshotZoom({
         zoomedImageRef.current?.focus({ preventScroll: true })
       }
     }
-    const handleScroll = () => {
-      if (closingRef.current) {
-        startCollapse()
-      } else {
-        collapse()
-      }
-    }
     window.addEventListener("keydown", handleKeyDown)
-    window.addEventListener("scroll", handleScroll, { passive: true })
+    window.addEventListener("scroll", collapse, { passive: true })
     window.addEventListener("resize", handleResize, { passive: true })
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
-      window.removeEventListener("scroll", handleScroll)
+      window.removeEventListener("scroll", collapse)
       window.removeEventListener("resize", handleResize)
     }
   }, [collapse, startCollapse, thumbnailRef])
@@ -501,16 +489,19 @@ function DocsScreenshotZoom({
         className="docs-screenshot-zoom__overlay"
       />
       <div
+        ref={stageRef}
         role="dialog"
         aria-modal="true"
         aria-label={alt}
         className="docs-screenshot-zoom__stage"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            collapse()
-          }
-        }}
       >
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Close preview"
+          className="absolute inset-0"
+          onClick={collapse}
+        />
         <button
           ref={zoomedImageRef}
           type="button"
@@ -532,19 +523,23 @@ function DocsScreenshotZoom({
 
 export function DocsZoomableFigure({
   alt,
+  avifSrcSet,
   className,
   fetchPriority,
   height,
   loading = "lazy",
+  sizes = DOCS_SCREENSHOT_SIZES,
   source,
   thumbnailClassName,
   width,
 }: {
   alt: string
+  avifSrcSet?: string
   className?: string
   fetchPriority?: "high" | "low" | "auto"
   height?: number
   loading?: "eager" | "lazy"
+  sizes?: string
   source: string
   thumbnailClassName?: string
   width?: number
@@ -565,9 +560,9 @@ export function DocsZoomableFigure({
           thumbnailClassName
         )}
       >
-        {/* Framed captures share one canvas per set, so full-width
-            rendering keeps every figure in a set the same size. */}
-        <img
+        <AvifPicture
+          avifSrcSet={avifSrcSet}
+          sizes={sizes}
           src={source}
           alt={alt}
           width={width}

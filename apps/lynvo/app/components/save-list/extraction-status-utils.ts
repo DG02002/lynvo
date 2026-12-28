@@ -1,11 +1,12 @@
 import type { LinkExtractionStatus, LinkListItem } from "~/features/links/types"
 
+export const UNABLE_TO_LOAD_LABEL = "Unable to load links"
+
 export type ExtractionStatusInput = "idle" | "waiting" | "failed"
 
 export interface ExtractionStatusTitleSpec {
   readonly status: ExtractionStatusInput
   readonly fallbackLabel?: string
-  readonly error?: string
 }
 
 export type LinkExtractionState = LinkExtractionStatus["state"]
@@ -58,7 +59,6 @@ export const getExtractionStatusTitleSpec = (
     fallbackLabel: item
       ? getExtractionStatusLabel(extractionState, item.extractionStatus?.error)
       : undefined,
-    error: item?.extractionStatus?.error,
   }
 }
 
@@ -72,7 +72,7 @@ export const getExtractionStatusLabel = (
     case "queued":
       return "Waiting to load…"
     case "failed":
-      return error || "Unable to load links"
+      return error || UNABLE_TO_LOAD_LABEL
     default:
       return ""
   }

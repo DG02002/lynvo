@@ -32,7 +32,7 @@ export const isProbablyValidUrl = (value: string) => {
     if (hostname.indexOf(".") === -1) {
       return false
     }
-    const topLevelDomain = hostnameParts[hostnameParts.length - 1]
+    const topLevelDomain = hostnameParts.at(-1)
     if (!topLevelDomain || topLevelDomain.length < 2) {
       return false
     }

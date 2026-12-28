@@ -1,0 +1,615 @@
+import type { Locator } from "playwright/test"
+
+import { E2E_ORIGIN } from "./environment.ts"
+import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
+
+const SHARED_URL = "https://files.example.com/shared-film.mkv"
+const SHOW_FOLDER = {
+  title: "Night Harbor S01",
+  files: [1, 2, 3].map((episode) => ({
+    label: `Night.Harbor.S01E0${episode}.1080p.mkv`,
+    url: `https://files.example.com/night-harbor-${episode}.mkv`,
+    type: "file",
+    mediaNodeKind: "playable",
+  })),
+}
+const PIXEL = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>`
+
+test("signed-in app pages load without problems", async ({
+  page,
+  problems,
+  signIn,
+}) => {
+  await signIn("e2e-shell")
+  await page.goto("/save")
+  await expect(page.locator('input[type="url"], input').first()).toBeEditable()
+  await expect(page.locator("[aria-label='Loading saved links…']")).toHaveCount(
+    0
+  )
+  await page.goto("/settings/account")
+  await expect(page.getByText("e2e-shell@example.com").first()).toBeVisible()
+  expect(problems).toEqual([])
+})
+
+test("another site cannot save a link", async ({ page, signIn }) => {
+  await signIn("e2e-share")
+  await page.route("https://other.example/", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<form method="post" action="${E2E_ORIGIN}/api/share"><input name="url" value="${SHARED_URL}"><button>Go</button></form>`,
+    })
+  )
+  await page.goto("https://other.example/")
+  await page.getByRole("button").click()
+  await page.waitForURL(/\/(?:save|auth\/log-in)/)
+  await page.goto(`/save?url=${encodeURIComponent(SHARED_URL)}`)
+  await expect(page.getByRole("textbox").first()).toHaveValue(SHARED_URL)
+  expect(new URL(page.url()).search).toBe("")
+  expect(await readLibraryUrls(page)).toEqual([])
+})
+
+test("the library opens again without a network", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-offline")
+  await saveLink(page, "https://files.example.com/offline-film.mkv")
+  await page.goto("/save")
+  const card = page.getByText(/offline.film/i).first()
+  await expect(card).toBeVisible()
+  await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready
+    if (active?.state !== "activated") {
+      await new Promise((resolve) => {
+        active?.addEventListener("statechange", resolve, { once: true })
+      })
+    }
+  })
+  await context.setOffline(true)
+  await page.goto("/save")
+  await expect(card).toBeVisible()
+})
+
+test("a saved library shows no loading state on a refresh or when it opens", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-refresh")
+  for (const episode of ["S01E01", "S01E02"]) {
+    await saveLink(
+      page,
+      `https://files.example.com/Night.Harbor.${episode}.mkv`
+    )
+  }
+  await page.goto("/save")
+  const group = page.getByRole("button", { name: /Open Night Harbor/ })
+  await expect(group).toBeVisible()
+  await page.addInitScript(() => {
+    const look = () => {
+      for (const status of document.querySelectorAll("[role=status]")) {
+        const label = status.getAttribute("aria-label") ?? ""
+        if (
+          /^Loading (?:saved links|folder|gallery group)/.test(label) &&
+          status.checkVisibility({ visibilityProperty: true })
+        ) {
+          document.documentElement.dataset.seenLoadingState = label
+        }
+      }
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  const root = page.locator("html")
+
+  await page.reload()
+  await expect(group).toBeVisible()
+  await group.click({ position: { x: 20, y: 20 } })
+  const episodes = page.locator("[data-nav-key]")
+  await expect(episodes).toHaveCount(2)
+  await expect(root).not.toHaveAttribute("data-seen-loading-state")
+  await expect(page.getByText(/watched/i)).toHaveCount(0)
+
+  await page.reload()
+  await expect(episodes).toHaveCount(2)
+  await expect(root).not.toHaveAttribute("data-seen-loading-state")
+})
+
+test("pointing at a show folder loads its episode images before it opens", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-episodes")
+  await saveLink(page, "https://files.example.com/night-harbor", SHOW_FOLDER)
+  const asked: Array<{ episodeNumber?: number; knownShowId?: number }> = []
+  await page.route("**/api/data/media-artwork", async (route) => {
+    const { requests } = route.request().postDataJSON() as {
+      requests: typeof asked
+    }
+    asked.push(...requests)
+    await route.fulfill({
+      json: {
+        results: requests.map(({ episodeNumber }) => ({
+          posterPath: "/poster.jpg",
+          stillPath: episodeNumber && `/still-${episodeNumber}.jpg`,
+          episodeTitle: episodeNumber && `Tide ${episodeNumber}`,
+          identity: { providerId: 7, title: "Night Harbor" },
+        })),
+      },
+    })
+  })
+  await page.route("https://image.tmdb.org/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: PIXEL })
+  )
+  const pointed = Promise.withResolvers<undefined>()
+  await page.route("**/api/data/links/files?*", async (route) => {
+    await pointed.promise
+    await route.continue()
+  })
+  await page.goto("/save")
+  const card = page.getByRole("button", { name: /View Night Harbor/ })
+  await expect(page.locator('img[src*="/poster.jpg"]').first()).toBeVisible()
+  expect(asked.some(({ episodeNumber }) => episodeNumber)).toBe(false)
+  await card.hover({ position: { x: 20, y: 20 } })
+  pointed.resolve(undefined)
+  await expect.poll(() => asked.length).toBe(4)
+  expect(
+    asked
+      .slice(1)
+      .map(({ episodeNumber, knownShowId }) => [episodeNumber, knownShowId])
+  ).toEqual([
+    [1, 7],
+    [2, 7],
+    [3, 7],
+  ])
+  await card.click({ position: { x: 20, y: 20 } })
+  await expect(page.locator('img[src*="/still-"]')).toHaveCount(3)
+  await expect(page.getByText("2. Tide 2").first()).toBeVisible()
+  expect(asked).toHaveLength(4)
+})
+
+test("changing pages quickly raises no errors", async ({
+  page,
+  problems,
+  signIn,
+}) => {
+  await signIn("e2e-quick")
+  await page.goto("/settings/general")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  await expect(
+    page.getByRole("button", { name: /@example\.com/ })
+  ).toBeVisible()
+  await tabs.evaluate(async (navigation) => {
+    const links = [...navigation.querySelectorAll("a")]
+    for (const [index, link] of [...links, ...links, ...links].entries()) {
+      link.click()
+      await new Promise((resolve) => {
+        setTimeout(resolve, index)
+      })
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300)
+    })
+  })
+  expect(problems).toEqual([])
+})
+
+test("arrow keys move between cards in the TV browser", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-remote-control")
+  for (const name of ["first", "second", "third"]) {
+    await saveLink(page, `https://files.example.com/${name}-film.mkv`)
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "TVBro", { value: {} })
+  })
+  await page.goto("/save")
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-lynvo-client-profile",
+    "tvbro-android-tv"
+  )
+  const cards = page.locator("[data-nav-key]")
+  await expect(cards).toHaveCount(3)
+  await cards.nth(0).focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(cards.nth(1)).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(cards.nth(2)).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(cards.nth(2)).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(cards.nth(1)).toBeFocused()
+})
+
+test("a link added inside an open show joins it without leaving the page", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-add-link")
+  await saveLink(page, "https://files.example.com/Tide.Watch.2019.S01E01.mkv")
+  await saveLink(page, "https://files.example.com/Tide.Watch.2019.S01E02.mkv")
+  await page.goto("/save")
+  await page
+    .getByRole("button", { name: /Open Tide Watch/ })
+    .click({ position: { x: 20, y: 20 } })
+  await expect(page).toHaveURL(/group=/)
+  const openShow = page.url()
+
+  await page
+    .locator("header")
+    .getByRole("button", { name: /Open menu/ })
+    .click()
+  await page.getByRole("menuitem", { name: "Add link" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add link" })
+  const input = dialog.getByRole("textbox", { name: "Link" })
+  await input.fill("https://files.example.com/Tide.Watch.S01E03.mkv")
+  await input.press("Enter")
+  await expect(dialog.getByRole("status", { name: "Added link" })).toBeVisible()
+  await expect(page).toHaveURL(openShow)
+
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(openShow)
+  await expect(page.locator("[data-nav-key]")).toHaveCount(3)
+})
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 393, height: 852 } })
+
+  test("holding a row on a small screen opens its menu and keeps it open", async ({
+    page,
+    signIn,
+  }) => {
+    await signIn("e2e-touch-hold")
+    await saveLink(page, "https://files.example.com/held.mkv", {
+      title: "Held folder",
+      files: [],
+    })
+    await page.addInitScript(() =>
+      localStorage.setItem("lynvo:settings:media-view", "list")
+    )
+    await page.goto("/save")
+    const row = page.locator("[data-nav-key]")
+    await expect(row).toHaveCount(1)
+    await expect
+      .poll(() =>
+        row.evaluate((element) => {
+          const { x, y } = element.getBoundingClientRect()
+          return document.elementFromPoint(x + 120, y + 30) === element
+        })
+      )
+      .toBe(true)
+    const box = await row.boundingBox()
+    const point = { x: (box?.x ?? 0) + 120, y: (box?.y ?? 0) + 30 }
+
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    })
+    const menu = page.getByRole("menu")
+    await expect(menu).toBeVisible()
+    await devtools.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await page.waitForTimeout(400)
+    await expect(menu).toBeVisible()
+    await expect(page).toHaveURL(/\/save$/)
+  })
+})
+
+test("signing out clears this device", async ({ context, page, signIn }) => {
+  await signIn("e2e-sign-out")
+  await saveLink(page, "https://files.example.com/private-film.mkv")
+  await page.goto("/save")
+  await expect(page.getByText(/private.film/i).first()).toBeVisible()
+  await page.goto("/auth/logout")
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await page.waitForURL("/")
+  const stored = await page.evaluate(() => JSON.stringify(localStorage))
+  expect(stored).not.toMatch(/private.film/i)
+  expect(stored).not.toContain("e2e-sign-out")
+  const cookies = await context.cookies()
+  expect(cookies.map(({ name }) => name)).toEqual([])
+})
+
+test("menus and dialogs open right after the first click", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-instant")
+  await page.goto("/save", { waitUntil: "networkidle" })
+  const measureOpening = (control: Locator, opened: string): Promise<number> =>
+    control.evaluate(
+      (element, selector) =>
+        new Promise<number>((resolve) => {
+          const clickedAt = performance.now()
+          const check = () => {
+            if (document.querySelector(selector)) {
+              resolve(performance.now() - clickedAt)
+              return
+            }
+            requestAnimationFrame(check)
+          }
+          element.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+          check()
+        }),
+      opened
+    )
+  const account = page.getByRole("button", { name: /e2e-instant/ })
+  expect(await measureOpening(account, "[role=menu]")).toBeLessThan(250)
+  const signOut = page.getByRole("menuitem", { name: "Sign out" })
+  expect(
+    await measureOpening(signOut, "[role=alertdialog], [role=dialog]")
+  ).toBeLessThan(250)
+})
+
+test("a page stays in place until its transition starts", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-instant")
+  await saveLink(page, "https://files.example.com/Quiet.Harbor.2019.mkv")
+  await page.goto("/save", { waitUntil: "networkidle" })
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = (update) => {
+      const cards = document.querySelectorAll("[data-testid=gallery-save-item]")
+      const { dataset } = document.documentElement
+      dataset.cardsBefore = `${dataset.cardsBefore ?? ""}${cards.length}`
+      return start(update)
+    }
+  })
+  await page
+    .getByRole("button", { name: /View Quiet.Harbor/ })
+    .click({ position: { x: 20, y: 20 } })
+  await expect(page.getByTestId("gallery-save-item")).toHaveCount(0)
+  await expect(page.locator("html")).toHaveAttribute("data-cards-before", "1")
+})
+
+test("a file that is missing once does not break the app", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-chunk")
+  let failures = 0
+  await context.route(/\/assets\/app-runtime-.*\.js$/, async (route) => {
+    failures += 1
+    await (failures === 1
+      ? route.fulfill({ status: 404, body: "" })
+      : route.continue())
+  })
+  await page.goto("/save")
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  expect(failures).toBeGreaterThan(1)
+})
+
+test("Sign out stays inactive until its script has loaded", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-slow-sign-out")
+  const scripts = Promise.withResolvers<undefined>()
+  await page.route("**/assets/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.goto("/auth/logout", { waitUntil: "commit" })
+  const signOut = page.getByRole("button", { name: "Sign out" })
+  await expect(signOut).toBeDisabled()
+  scripts.resolve(undefined)
+  await signOut.click()
+  await page.waitForURL("/")
+})
+
+test("a link saved before the actions have loaded is kept", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-early-save")
+  const actions = Promise.withResolvers<undefined>()
+  await context.route(/\/assets\/commands-.*\.js$/, async (route) => {
+    await actions.promise
+    await route.continue()
+  })
+  await page.goto("/save")
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  await page
+    .getByLabel("Link", { exact: true })
+    .fill("https://files.example.com/early-film.mkv")
+  await page.getByRole("button", { name: "Save link" }).click()
+  await expect(page.getByLabel("Saving link…")).toBeVisible()
+  actions.resolve(undefined)
+  await expect(
+    page.getByRole("button", { name: "Open menu for early-film.mkv" })
+  ).toBeVisible()
+  await expect(
+    page
+      .locator('[data-slot="toast"]')
+      .filter({ hasText: "Couldn’t load the saved link" })
+  ).toHaveCount(1)
+})
+
+test("a link typed before the scripts have loaded is kept", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-early-typing")
+  const scripts = Promise.withResolvers<undefined>()
+  await page.route("**/assets/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.goto("/save", { waitUntil: "commit" })
+  const input = page.getByLabel("Link", { exact: true })
+  await input.fill("https://files.example.com/typed-early.mkv")
+  scripts.resolve(undefined)
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  await expect(input).toHaveValue("https://files.example.com/typed-early.mkv")
+  await expect(input).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("button", { name: "Open menu for typed-early.mkv" })
+  ).toBeVisible()
+})
+
+test("a save error is gone after leaving the page, and a link can be removed", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-leave-and-remove")
+  await page.goto("/save")
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  const input = page.getByLabel("Link", { exact: true })
+  await input.fill("not a link")
+  await page.keyboard.press("Enter")
+  await expect(input).toHaveAttribute("aria-invalid", "true")
+  await page.getByRole("button", { name: /@example\.com/ }).click()
+  await page.getByRole("menuitem", { name: "Settings" }).click()
+  await expect(input).toHaveCount(0)
+  await page.goBack()
+  await expect(input).toHaveAttribute("aria-invalid", "false")
+
+  await input.fill("https://files.example.com/remove-me.mkv")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
+  await page
+    .getByRole("button", { name: "Open actions for remove me" })
+    .click({ position: { x: 20, y: 20 } })
+  await page.getByRole("menuitem", { name: "Remove saved link" }).click()
+  await page.getByRole("button", { name: "Remove", exact: true }).click()
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+})
+
+test("settings tabs keep the scroll position", async ({ page, signIn }) => {
+  await signIn("e2e-settings-tabs")
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await page.goto("/settings/general")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  const readScroll = () =>
+    page.evaluate(async () => {
+      await document.activeViewTransition?.finished
+      return Math.round(window.scrollY)
+    })
+  await expect(
+    page.getByRole("button", { name: /@example\.com/ })
+  ).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 150))
+  expect(await readScroll()).toBe(150)
+  await tabs.getByRole("link", { name: "Plugins" }).dispatchEvent("click")
+  await expect(
+    page.getByRole("heading", { name: "Plugins", exact: true }).first()
+  ).toBeVisible()
+  expect(await readScroll()).toBe(150)
+  await tabs.getByRole("link", { name: "Usage" }).dispatchEvent("click")
+  await expect(
+    page.getByRole("heading", { name: "Usage", exact: true }).first()
+  ).toBeVisible()
+  expect(await readScroll()).toBe(150)
+})
+
+test("the clipboard never suggests a Lynvo address", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await signIn("e2e-clipboard")
+  await page.goto("/save")
+  const copy = async (url: string) => {
+    await page.evaluate(async (text) => {
+      await navigator.clipboard.writeText(text)
+      window.dispatchEvent(new Event("focus"))
+    }, url)
+  }
+  const suggestion = (url: string) => page.getByRole("button", { name: url })
+  const outside = "https://files.example/copied.mkv"
+  await copy(outside)
+  await expect(suggestion(outside)).toBeVisible()
+  await copy("https://lynvo.dg02002.workers.dev/docs/start-guide")
+  await expect(suggestion("https://")).toHaveCount(0)
+  await copy(outside)
+  await expect(suggestion(outside)).toBeVisible()
+  await copy("http://localhost:5173/save")
+  await expect(suggestion("http")).toHaveCount(0)
+})
+
+test("a clipboard suggestion does not move the page and stays after a visit elsewhere", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await signIn("e2e-clipboard")
+  await page.goto("/save")
+  const input = page.getByRole("textbox", { name: "Link" })
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  const before = await input.boundingBox()
+  const copied = "https://files.example/copied.mkv"
+  await page.evaluate(async (text) => {
+    await navigator.clipboard.writeText(text)
+    window.dispatchEvent(new Event("focus"))
+  }, copied)
+  const suggestion = page.getByRole("button", { name: copied })
+  await expect(suggestion).toBeVisible()
+  expect(await input.boundingBox()).toEqual(before)
+
+  await page.goto("/settings/general")
+  await page.goBack()
+  await expect(suggestion).toBeVisible()
+  expect(await input.boundingBox()).toEqual(before)
+})
+
+test("a changed setting shows even when a later refresh fails", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-settings")
+  const failAllButFirstRead = async (path: string): Promise<void> => {
+    let reads = 0
+    const laterRead = Promise.withResolvers<undefined>()
+    await page.route(`**${path}`, async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue()
+        return
+      }
+      reads += 1
+      if (reads === 1) {
+        await laterRead.promise
+        await route.continue()
+        return
+      }
+      await route.fulfill({ status: 503, json: {} })
+      laterRead.resolve(undefined)
+    })
+  }
+
+  await page.goto("/settings/plugins")
+  await page.getByRole("button", { name: "Lynvo Plugins" }).click()
+  await page
+    .getByRole("button", { name: /^Add domain for/ })
+    .first()
+    .click()
+  const dialog = page.getByRole("dialog", { name: /^Add domain for/ })
+  await dialog.getByLabel("Domain", { exact: true }).fill("index.example.com")
+  await failAllButFirstRead("/api/plugin-domains")
+  await dialog.getByRole("button", { name: "Add domain" }).click()
+  await expect(page.getByRole("main")).toContainText("index.example.com")
+  await expect(dialog).toBeHidden()
+
+  await page.goto("/settings/storage")
+  const period = page.getByRole("combobox", {
+    name: "Delete saved links after",
+  })
+  await expect(period).toHaveText("30 days")
+  await failAllButFirstRead("/api/data/storage-settings")
+  await period.click()
+  await page.getByRole("option", { name: "7 days" }).click()
+  await expect(period).toHaveText("7 days")
+  await expect(period).toBeEnabled()
+})

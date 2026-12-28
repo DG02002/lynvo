@@ -1,12 +1,6 @@
 import type { ErrorCode, ExtractProtocolError } from "./models.js"
 import { createProtocolError } from "./requests.js"
 
-/**
- * Typed extract failure. Throw it from a Plugin Server's extract
- * implementation and the runtime maps it to the protocol error envelope,
- * the documented HTTP status, and a Retry-After header when one applies.
- * Prefer this over throwing magic error-message strings.
- */
 export class ProtocolError extends Error {
   readonly code: ErrorCode
   readonly retryAfterSeconds?: number
@@ -23,7 +17,6 @@ export class ProtocolError extends Error {
   }
 }
 
-/** Documented mapping from protocol error codes to HTTP response statuses. */
 export const PROTOCOL_ERROR_STATUS = {
   UNSUPPORTED_URL: 400,
   UNSUPPORTED_TARGET: 400,
@@ -33,6 +26,10 @@ export const PROTOCOL_ERROR_STATUS = {
   PASSWORD_REQUIRED: 401,
   INVALID_PASSWORD: 401,
   NODE_EXPIRED: 410,
+  SOURCE_NOT_FOUND: 404,
+  SOURCE_QUOTA_EXCEEDED: 429,
+  SOURCE_DENIED: 403,
+  SOURCE_UNAVAILABLE: 502,
   RATE_LIMITED: 429,
   TEMPORARY_FAILURE: 500,
   PERMANENT_FAILURE: 500,
@@ -48,7 +45,10 @@ export const toProtocolErrorResponse = (error: ProtocolError): Response => {
     error.message,
     error.retryAfterSeconds
   )
-  const headers = new Headers({ "content-type": "application/json" })
+  const headers = new Headers({
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  })
   if (error.retryAfterSeconds !== undefined) {
     headers.set("retry-after", String(error.retryAfterSeconds))
   }

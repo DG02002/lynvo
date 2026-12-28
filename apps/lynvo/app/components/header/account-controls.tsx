@@ -1,63 +1,48 @@
+import { lazyRouteComponent } from "@tanstack/react-router"
 import { useState } from "react"
-import { useNavigate, useRouteLoaderData } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
-import { signOut } from "~/lib/session-http"
+import { LazyWhen } from "~/components/lazy-when"
+import { signOut } from "~/lib/account-session"
+import { useSessionUser } from "~/lib/session-store"
 
-import { GuestNavActions } from "./guest-nav-actions"
-import { LogoutDialog } from "./logout-dialog"
 import { UserNavActions } from "./user-nav-actions"
+
+const LogoutDialog = lazyRouteComponent(
+  () => import("./logout-dialog"),
+  "LogoutDialog"
+)
 
 export const HeaderAccountControls = ({
   showSaveAction,
-  showUserMenu = true,
 }: {
   showSaveAction: boolean
-  // Docs pages keep Sign in for guests but drop the signed-in account menu.
-  showUserMenu?: boolean
 }) => {
-  const navigate = useNavigate()
-  const data = useRouteLoaderData<{
-    user: { email: string; name?: string | null } | null
-  }>("root")
-  const user = data?.user
+  const user = useSessionUser()
   const [remotePlayOpen, setRemotePlayOpen] = useState(false)
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
-  const viewTransition = useViewTransition()
-
-  const handleLogout = async () => {
-    try {
-      await signOut()
-      await navigate("/", { viewTransition })
-    } catch (error) {
-      console.error("Sign-out failed:", error)
-    }
-  }
 
   if (!user) {
-    return <GuestNavActions />
-  }
-
-  if (!showUserMenu) {
     return null
   }
 
   return (
     <>
       <UserNavActions
-        name={user.name}
+        name={user.displayName}
         email={user.email}
         showSaveAction={showSaveAction}
         remotePlayOpen={remotePlayOpen}
         onRemotePlayOpenChange={setRemotePlayOpen}
         onLogoutDialogOpen={() => setLogoutDialogOpen(true)}
       />
-      <LogoutDialog
-        open={logoutDialogOpen}
-        onOpenChange={setLogoutDialogOpen}
-        email={user.email}
-        onLogout={() => void handleLogout()}
-      />
+      <LazyWhen part={LogoutDialog} isNeeded={logoutDialogOpen}>
+        <LogoutDialog
+          open={logoutDialogOpen}
+          onOpenChange={setLogoutDialogOpen}
+          email={user.email}
+          onLogout={() => void signOut()}
+        />
+      </LazyWhen>
     </>
   )
 }

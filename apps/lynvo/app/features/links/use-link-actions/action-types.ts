@@ -8,34 +8,28 @@ import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 
 export interface OpenSelectionDialogOptions {
   originalUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   meta: MetaData
   existingItemId?: string
   pluginDomainSuggestion?: PluginDomainSuggestion
 }
 
-export interface ExtractionPreview {
-  meta: MetaData
-}
-
 export interface SoftRefreshOptions {
   itemUrl: string
-  links: LinkViewItem[]
+  links: ReadonlyArray<LinkViewItem>
   reporter: SavedLinkInteractionReporter
 }
 
 export interface MirrorExpandOptions {
-  throwOnError?: boolean
   itemUrl: string
   lazyItemUrl: string
-  links: LinkViewItem[]
-  reporter: SavedLinkInteractionReporter
+  links: ReadonlyArray<LinkViewItem>
 }
 
 export interface FolderExpandOptions {
   itemUrl: string
   linkId: string
   linkUrl: string
-  links: LinkViewItem[]
+  links: ReadonlyArray<LinkViewItem>
   reporter: SavedLinkInteractionReporter
 }

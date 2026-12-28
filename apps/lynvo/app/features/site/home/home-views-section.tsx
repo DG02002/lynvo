@@ -1,43 +1,45 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react"
-import { Link } from "react-router"
+import { useId, useRef, useState } from "react"
+import type { KeyboardEvent } from "react"
 
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import "./home-views.css"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
+import { LibraryMorph } from "./library-morph"
 
 type HomeViewName = "gallery" | "list"
 
-const VIEW_TABS: {
+const VIEW_TABS: Array<{
   view: HomeViewName
   label: string
   capture: string
   alt: string
-}[] = [
-  {
-    view: "gallery",
-    label: "Gallery",
-    capture: "library-view-gallery",
-    alt: "Lynvo Library in Gallery view",
-  },
+}> = [
   {
     view: "list",
     label: "List",
     capture: "library-view-list",
     alt: "Lynvo Library in List view",
   },
+  {
+    view: "gallery",
+    label: "Gallery",
+    capture: "library-view-gallery",
+    alt: "Lynvo Library in Gallery view",
+  },
 ]
 
 const LIBRARY_IMAGE_HEIGHT = 1672
-// Matches PAGE_GUTTER_CLASS at each breakpoint: 24px, 32px, then 40px per side.
 const LIBRARY_DESKTOP_SIZES =
   "(min-width: 1280px) calc(100vw - 80px), (min-width: 1024px) calc(100vw - 64px), calc(100vw - 48px)"
 const LIBRARY_PHONE_SIZES = "calc(100vw - 48px)"
 
 export const HomeViewsSection = () => {
-  const [activeView, setActiveView] = useState<HomeViewName>("gallery")
+  const [activeView, setActiveView] = useState<HomeViewName>("list")
+  const panelRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<
     Partial<Record<HomeViewName, HTMLButtonElement | null>>
   >({})
@@ -45,8 +47,24 @@ export const HomeViewsSection = () => {
   const panelId = `${idPrefix}-panel`
   const getTabId = (view: HomeViewName) => `${idPrefix}-tab-${view}`
 
-  // Roving tabindex: arrows move focus and select together, so a D-pad or
-  // keyboard user moves through the views without a separate Enter press.
+  const showView = (view: HomeViewName) => {
+    const panel = panelRef.current
+    const sources = VIEW_TABS.map(({ view: name }) => {
+      const images = panel?.querySelectorAll<HTMLImageElement>(
+        `[data-library-view="${name}"] img`
+      )
+      const visible = [...(images ?? [])].find((image) => image.offsetWidth > 0)
+      return { name, source: visible?.complete ? visible.currentSrc : "" }
+    })
+    if (panel && sources.every(({ source }) => source)) {
+      for (const { name, source } of sources) {
+        panel.style.setProperty(`--library-${name}`, `url("${source}")`)
+      }
+      panel.dataset.libraryReady = ""
+    }
+    setActiveView(view)
+  }
+
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number
@@ -57,7 +75,7 @@ export const HomeViewsSection = () => {
     event.preventDefault()
     const step = event.key === "ArrowRight" ? 1 : -1
     const next = VIEW_TABS[(index + step + VIEW_TABS.length) % VIEW_TABS.length]
-    setActiveView(next.view)
+    showView(next.view)
     tabRefs.current[next.view]?.focus()
   }
 
@@ -74,12 +92,11 @@ export const HomeViewsSection = () => {
           Two ways to see your Library.
         </h2>
         <p className="max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          Gallery groups related movies and shows with Artwork. List shows each
-          Saved link in a row with its file name, size, and Source. Pick a tab
-          to compare them. You can change the view in Settings &gt; General.
+          List shows each Saved link in a row with its file name, size, and
+          Source. Gallery groups related movies and shows with Artwork. Pick a
+          tab to compare them. You can change the view in Settings &gt; General.
         </p>
         <Link
-          prefetch="intent"
           to="/docs/library-views"
           className="inline-flex w-fit items-center rounded-sm text-base text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
@@ -108,7 +125,7 @@ export const HomeViewsSection = () => {
                 aria-controls={panelId}
                 tabIndex={isActive ? 0 : -1}
                 className="min-h-10 cursor-pointer rounded-full px-5 text-base font-medium text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
-                onClick={() => setActiveView(view)}
+                onClick={() => showView(view)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
                 {label}
@@ -118,10 +135,12 @@ export const HomeViewsSection = () => {
         </div>
 
         <div
+          ref={panelRef}
           id={panelId}
           role="tabpanel"
+          data-library-active={activeView}
           aria-labelledby={getTabId(activeView)}
-          className="grid overflow-hidden rounded-xl border border-border"
+          className="relative isolate grid overflow-hidden rounded-xl border border-border"
         >
           {VIEW_TABS.map(({ view, capture, alt }) => {
             const isActive = view === activeView
@@ -129,8 +148,7 @@ export const HomeViewsSection = () => {
               <div
                 key={view}
                 aria-hidden={!isActive}
-                data-state={isActive ? "active" : "inactive"}
-                data-library-view=""
+                data-library-view={view}
                 className="col-start-1 row-start-1"
               >
                 <HomeScreenshotPicture
@@ -138,24 +156,23 @@ export const HomeViewsSection = () => {
                   theme="light"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
-                  phoneHeight={1848}
+                  phoneHeight={2772}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
-                  loading="lazy"
                 />
                 <HomeScreenshotPicture
                   name={capture}
                   theme="dark"
                   alt={alt}
                   desktopHeight={LIBRARY_IMAGE_HEIGHT}
-                  phoneHeight={1848}
+                  phoneHeight={2772}
                   desktopSizes={LIBRARY_DESKTOP_SIZES}
                   phoneSizes={LIBRARY_PHONE_SIZES}
-                  loading="lazy"
                 />
               </div>
             )
           })}
+          <LibraryMorph />
         </div>
       </div>
     </section>

@@ -1,15 +1,9 @@
 import type { ExtractSuccessResponse } from "@dg02002/lynvo-plugin-server-protocol"
 
 export const extractExampleSource = (
-  targetUrl: string,
-  pluginServerId: string
+  targetUrl: string
 ): ExtractSuccessResponse => ({
-  plugin: {
-    pluginServerId,
-    displayName: "__PROJECT_DISPLAY_NAME__",
-    pluginId: "example-source",
-    pluginName: "Example Source",
-  },
+  pluginId: "example-source",
   nodes: [
     {
       kind: "playable",
@@ -17,5 +11,4 @@ export const extractExampleSource = (
       url: targetUrl,
     },
   ],
-  extensions: {},
 })

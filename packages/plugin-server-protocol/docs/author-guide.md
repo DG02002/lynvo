@@ -29,7 +29,7 @@ pnpm create lynvo-plugin-server@latest my-plugin-server
 ```
 
 The generator creates the Worker, Hono route wiring, contract tests, and
-Wrangler configuration. It installs the published protocol package rather
+Cloudflare configuration. It installs the published protocol package rather
 than requiring a Lynvo checkout.
 
 Then read:
@@ -143,8 +143,7 @@ Report the probe in the node metadata:
 For expiry, prefer signed URL parameters when they carry an explicit expiry,
 then `Cache-Control: max-age`, then a future response `Expires` header. Treat
 `max-age=0` as "no cache expiry available." Store the result in `expiry` as
-Unix milliseconds and identify the source with
-`expirySource`. Cache-Control is only an estimate; it does not prove when an
+Unix milliseconds. Cache-Control is only an estimate; it does not prove when an
 origin will invalidate a link. The same caution applies to an `Expires` header,
 because both are response caching metadata rather than a signed URL guarantee.
 
@@ -165,7 +164,7 @@ Enable `nodejs_compat` only when you actually need npm packages or Node APIs tha
 Cloudflare currently documents that:
 
 - `nodejs_compat` requires a compatibility date of `2024-09-23` or later
-- it enables built-in Node APIs plus Wrangler polyfills
+- it enables built-in Node APIs plus polyfills
 
 Do not enable it by reflex. Many Plugin Servers can stay on pure web-standard APIs:
 
@@ -183,7 +182,7 @@ This keeps the Worker smaller and avoids adding APIs you do not need.
 
 Use Cloudflare's documented approach:
 
-- store secrets with `wrangler secret`
+- store secrets as Cloudflare Worker secrets
 - do not commit secrets into source
 - prefer runtime bindings over hard-coded values
 
@@ -200,7 +199,6 @@ Recommended route layout:
 - `GET /manifest`
 - `POST /verify`
 - `GET /usage`
-- `POST /discover` when `features.discovery` is true
 - `POST /extract`
 
 Keep route handlers focused on calling the shared runtime. Put extraction logic
@@ -212,8 +210,9 @@ Use `Authorization: Bearer <apiKey>`.
 
 Recommended behavior:
 
-- reject missing auth on `POST /verify`, `GET /usage`, `POST /discover`, and
-  `POST /extract`
+- reject missing auth on `POST /verify`, `GET /usage`, and `POST /extract`
+- skip the key only through `isKeylessLocalRequest`, which accepts keyless
+  `localhost` requests while the server runs in development
 - validate the bearer token before doing expensive extraction work
 - report finite credential-scoped usage and enforce it before extraction work
 - return structured protocol errors
@@ -228,21 +227,12 @@ Do not:
 
 The manifest is public. Keep it simple and stable.
 
-Recommended contents:
-
-- protocol version
-- Plugin Server id
-- display metadata
-- HTTPS icon URL
-- auth type
-- local matchers
-- feature flags
-
-The manifest is not the place for:
+Declare the server and its Plugins, and nothing else. Do not put these in the
+manifest:
 
 - private credentials
-- dynamic per-user state
-- source-specific extraction examples that can go stale quickly
+- state that changes per person
+- examples of source links
 
 ### Plugin Server identity
 
@@ -250,68 +240,47 @@ The manifest does not declare a Plugin Server icon. Lynvo assigns each
 registered server a decorative icon of its own, so do not add icon fields at
 the manifest top level.
 
-### Plugin icons
+### Plugins
 
-If one Plugin Server supports multiple Plugins, publish those identities under `extensions.lynvo.plugins`.
+List every Plugin under `plugins`. Lynvo takes names, icons, versions, and URL
+matching from this list, so a response only needs the `pluginId`.
 
-Example:
+```ts
+import { PROTOCOL_VERSION } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
 
-```json
-{
-  "extensions": {
-    "lynvo": {
-      "plugins": [
+export const manifest: PluginServerManifest = {
+  protocolVersion: PROTOCOL_VERSION,
+  pluginServerId: "com.example.plugin-server",
+  displayName: "Example Plugin Server",
+  plugins: [
+    {
+      id: "resolver-beta",
+      displayName: "Resolver Beta",
+      iconUrl: "https://example.com/icons/resolver-beta.webp",
+      status: "active",
+      version: "1.2.3",
+      matchers: [
         {
-          "id": "resolver-beta",
-          "displayName": "Resolver Beta",
-          "description": "Resolves playable media from Resolver Beta deployments.",
-          "homepage": "https://resolver-beta.example",
-          "hasIcon": true,
-          "iconUrl": "https://example.com/icons/resolver-beta.webp",
-          "status": "active",
-          "version": "1.2.3",
-          "matchStrategy": "static",
-          "hosts": ["resolver-beta.example"],
-          "matchers": [
-            {
-              "hosts": ["resolver-beta.example"],
-              "hostPatterns": ["*resolver-beta*"],
-              "pathPatterns": ["/**"]
-            }
-          ],
-          "credential": {
-            "kind": "domain-password",
-            "scope": "domain",
-            "required": false
-          }
-        }
-      ]
-    }
-  }
+          hosts: ["resolver-beta.example"],
+          hostPatterns: ["*resolver-beta*"],
+        },
+      ],
+      credential: { kind: "domain-password", scope: "domain", required: false },
+    },
+  ],
 }
 ```
 
-Lynvo displays these Plugin icons in the Custom Plugin Server settings table. Set Plugin `hasIcon` to `false` and omit `iconUrl` to request Lynvo's Plugin fallback.
+The [specification](spec.md#plugins) lists every field.
 
-`status` is optional and may be `active`, `maintenance`, `degraded`, or `down`. `version` is optional and should describe the Plugin Server's source-specific adapter version, not the upstream site's version.
-
-`routesToPluginId` is optional. Set it to another source id from the same manifest when this source resolves into that downstream source. Lynvo can then show the source route before extraction starts.
-
-`usageMultiplier` is optional. Set it to a positive integer when one extraction through this source can consume multiple units of your metered extraction limit (for example `5` when the source requires a headless-browser rendering proxy). Lynvo shows this in the Plugin info tooltip so people know the Plugin may use more of their usage allowance. Omit it when an extraction always costs one unit.
-
-`proxyCreditUsage` is optional human-readable text describing how one extraction uses proxy credits. Use it when the total depends on the selected link, redirects, mirrors, cache state, or another runtime condition. Describe fixed request costs and variable requests separately, and do not present a fixed total unless the Plugin guarantees it. Lynvo shows this text in the Plugin info tooltip.
-
-`matchers` is optional but recommended. Lynvo uses it to show which Plugin is likely to handle a URL before extraction starts.
-
-`matchStrategy` defaults to `static`. Static Plugins declare `hosts` or
-`matchers`. Set `matchStrategy` to `probe` only for a bounded capability probe
-that runs after explicit selection, configured Plugin Domains, and static
-matches. Probe Plugins must leave `hosts` empty and omit `matchers`; never use a
-wildcard matcher to claim every URL.
-
-`description`, `homepage`, and `credential` are optional source capability metadata. A credential `kind` is either `domain-password` or `http-basic`, its `scope` is `domain`, and `required` states whether every extraction needs it. These fields describe configuration requirements and must not contain credentials or UI layout instructions.
-
-Lynvo v1 does not define a live health endpoint. Source status is read from the manifest and refreshed when the user refreshes the Plugin Server Manifest in settings. This keeps the protocol predictable and avoids polling every Custom Plugin Server.
+- Raise `version` when your Plugin changes. It is not the version of the source
+  website.
+- Set `status` to `down` to stop Lynvo from sending links to a Plugin.
+- Describe fixed and variable request costs separately in `proxyCreditUsage`.
+  Do not promise a fixed total unless the Plugin guarantees it.
+- Use `matchStrategy: "probe"` only when the URL cannot tell whether the Plugin
+  supports a link. Never claim every URL with a wildcard matcher.
 
 ## Extract handler guidance
 
@@ -356,27 +325,20 @@ This means:
 
 ## Normalization rules
 
-Return only Lynvo-normalized nodes:
-
-- `group`
-- `resolvable`
-- `playable`
-
-Do not return custom UI instructions.
-
-Do not return raw implementation details unless you place them under `extensions`.
+Return only `playable`, `resolvable`, `group`, and `page` nodes. Do not return
+interface instructions.
 
 ## Node implementation reference
 
-The protocol has three wire-level node kinds. Lynvo uses the product terms
-"playable item," "folder," "group," and "unresolved item" for them:
+The protocol has four node kinds. Lynvo uses these product terms for them:
 
-| Product item           | Protocol kind | Important fields                |
-| ---------------------- | ------------- | ------------------------------- |
-| Playable item          | `playable`    | `url`                           |
-| Display-only group     | `group`       | `selectable: false`, `children` |
-| Selectable folder      | `group`       | `selectable: true`, `children`  |
-| Unresolved item        | `resolvable`  | `nodeUrl` and/or `resourceId`   |
+| Product item       | Protocol kind | Important fields                |
+| ------------------ | ------------- | ------------------------------- |
+| Playable item      | `playable`    | `url`                           |
+| Display-only group | `group`       | `selectable: false`, `children` |
+| Selectable folder  | `group`       | `selectable: true`, `children`  |
+| Unresolved item    | `resolvable`  | `nodeUrl` and/or `resourceId`   |
+| Web page           | `page`        | `url`                           |
 
 Import `MediaNode` so TypeScript checks copyable implementations against
 the shared contract.
@@ -468,27 +430,27 @@ metadata.
 
 Set `resolutionKind` to `folder` when resolving the node returns folder
 contents. Set it to `mirrors` when resolving returns alternative playable
-routes. Omit it only for backward compatibility; Lynvo treats an omitted value
-as `mirrors`.
+routes. Lynvo treats an omitted value as `mirrors`.
+
+### Web page
+
+Use `page` for a server that only a person can use, such as a page with a login
+or a Telegram link. Lynvo shows it in the list and offers its URL for copying.
+
+```ts
+const telegramPage = {
+  kind: "page",
+  id: "telegram",
+  label: "Get file in Telegram",
+  url: "https://telegram.example/file/1",
+} satisfies MediaNode
+```
 
 ## UI metadata
 
-You may return minimal source metadata:
-
-- `displayName`
-- `pluginId`
-- `pluginName`
-- `pluginIconUrl`
-- `pageTitle`
-- `audio`
-
-This is presentation data only.
-
-Do not assume:
-
-- it controls layout
-- it controls button styles
-- it overrides Lynvo UX rules
+A response may include `pageTitle` and `audio`. Lynvo uses the title to name the
+saved link and to find its poster. Everything else that Lynvo shows about a
+Plugin comes from the manifest.
 
 ## Error handling
 
@@ -556,89 +518,65 @@ have `kind: "url"` and expose `target.url`; opaque node identities have
 the same Plugin Server that emitted it.
 
 ```ts
-import { Hono } from "hono"
-import { createPluginServerRuntime } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  createPluginServerRuntime,
+  validateBearerCredential,
+} from "@dg02002/lynvo-plugin-server-protocol"
+import { Hono } from "hono/tiny"
 
-const app = new Hono()
+import { manifest } from "./manifest"
+import { readUsage } from "./usage"
 
-const sources = [
-  {
-    id: "example-source",
-    displayName: "Example Source",
-    iconUrl: "https://example.com/icons/source.webp",
-    status: "active",
-    version: "1.0.0",
-    hosts: ["example.com"],
-    matchers: [{ hosts: ["example.com"], pathPatterns: ["/**"] }],
-  },
-]
+interface Env {
+  LYNVO_PLUGIN_SERVER_API_KEY?: string
+}
 
-const runtime = createPluginServerRuntime({
-  manifest: {
-    protocolVersion: "1.0",
-    pluginServerId: "com.example.lynvo.plugin-server",
-    displayName: "Example Plugin Server",
-    auth: { type: "bearer" },
-    matchers: [{ hosts: ["example.com"], pathPatterns: ["/**"] }],
-    features: { password: true, lazyNodes: true, basicAuth: true },
-    extensions: {
-      lynvo: { plugins: sources },
-    },
-  },
+const runtime = createPluginServerRuntime<Env>({
+  manifest,
   auth: {
-    validate: ({ request }) =>
-      request.headers.get("Authorization") === "Bearer expected-key",
+    validate: ({ request, env }) =>
+      validateBearerCredential(request, env.LYNVO_PLUGIN_SERVER_API_KEY),
   },
-  extract: async ({ request, target }) => {
+  usage: ({ request, env }) => readUsage(request, env),
+  extract: ({ request, target }) => {
     if (target.kind === "resourceId") {
       throw new Error("Resolve target.resourceId in this Plugin.")
     }
-    const targetUrl = target.url
-    if (request.input.kind === "source") {
-      return {
-        plugin: {
-          pluginServerId: "com.example.lynvo.plugin-server",
-          displayName: "Example Plugin Server",
-          pluginId: "example-source",
-          pluginName: "Example Source",
-          pluginIconUrl: "https://example.com/icons/source.webp",
-        },
-        nodes: [
-          {
-            kind: "resolvable",
-            id: "example-node",
-            label: "Resolve example",
-            nodeUrl: targetUrl,
-          },
-        ],
-        extensions: {},
-      }
-    }
-
     return {
-      plugin: {
-        pluginServerId: "com.example.lynvo.plugin-server",
-        displayName: "Example Plugin Server",
-        pluginId: "example-source",
-        pluginName: "Example Source",
-        pluginIconUrl: "https://example.com/icons/source.webp",
-      },
+      pluginId: "resolver-beta",
       nodes: [
-        {
-          kind: "playable",
-          id: "example-playable",
-          label: "Play example",
-          url: targetUrl,
-        },
+        request.input.kind === "source"
+          ? {
+              kind: "resolvable",
+              id: "servers",
+              label: "Example film",
+              nodeUrl: target.url,
+            }
+          : {
+              kind: "playable",
+              id: "server-1",
+              label: "Server 1",
+              url: target.url,
+            },
       ],
-      extensions: {},
     }
   },
 })
 
-app.get("/manifest", (c) => runtime.handleManifest(c.req.raw, c.env))
-app.post("/verify", (c) => runtime.handleVerify(c.req.raw, c.env))
-app.post("/extract", (c) => runtime.handleExtract(c.req.raw, c.env))
+const app = new Hono<{ Bindings: Env }>()
+
+app.get("/manifest", (context) =>
+  runtime.handleManifest(context.req.raw, context.env)
+)
+app.post("/verify", (context) =>
+  runtime.handleVerify(context.req.raw, context.env)
+)
+app.get("/usage", (context) =>
+  runtime.handleUsage(context.req.raw, context.env)
+)
+app.post("/extract", (context) =>
+  runtime.handleExtract(context.req.raw, context.env)
+)
 
 export default app
 ```

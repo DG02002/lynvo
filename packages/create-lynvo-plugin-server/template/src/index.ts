@@ -1,44 +1,42 @@
-import { Hono } from "hono"
 import {
   createPluginServerRuntime,
+  isKeylessLocalRequest,
+  PROTOCOL_VERSION,
   ProtocolError,
-  validPluginServerManifestFixture,
   validUsageResponseFixture,
   validateBearerCredential,
-  type PluginServerManifest,
 } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
+import { Hono } from "hono/tiny"
+
 import { extractExampleSource } from "./plugins/example.js"
 
-export interface Env {
+interface Env {
+  ENVIRONMENT?: string
   LYNVO_PLUGIN_SERVER_API_KEY?: string
 }
 
-export const manifest = {
-  ...validPluginServerManifestFixture,
+export const manifest: PluginServerManifest = {
+  protocolVersion: PROTOCOL_VERSION,
   pluginServerId: "__PROJECT_SERVER_ID__",
   displayName: "__PROJECT_DISPLAY_NAME__",
-  matchers: [{ hosts: ["media.example.com"] }],
-  extensions: {
-    lynvo: {
-      plugins: [
-        {
-          id: "example-source",
-          displayName: "Example Source",
-          description: "Replace this example with your source implementation.",
-          status: "active",
-          version: "0.1.0",
-          matchStrategy: "static",
-          hosts: ["media.example.com"],
-        },
-      ],
+  plugins: [
+    {
+      id: "example-source",
+      displayName: "Example Source",
+      description: "Replace this example with your source implementation.",
+      status: "active",
+      version: "0.1.0",
+      matchers: [{ hosts: ["media.example.com"] }],
     },
-  },
-} satisfies PluginServerManifest
+  ],
+}
 
 const runtime = createPluginServerRuntime<Env>({
   manifest,
   auth: {
     validate: ({ request, env }) =>
+      isKeylessLocalRequest(request, env.ENVIRONMENT) ||
       validateBearerCredential(request, env.LYNVO_PLUGIN_SERVER_API_KEY),
   },
   usage: () => validUsageResponseFixture,
@@ -49,7 +47,7 @@ const runtime = createPluginServerRuntime<Env>({
         "This example only accepts URL targets."
       )
     }
-    return extractExampleSource(target.url, manifest.pluginServerId)
+    return extractExampleSource(target.url)
   },
 })
 

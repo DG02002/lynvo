@@ -1,5 +1,6 @@
+import type { AsyncRouteComponent } from "@tanstack/react-router"
 import type { MDXComponents } from "mdx/types.js"
-import type { ComponentType, LazyExoticComponent } from "react"
+import type { ComponentProps, ComponentType } from "react"
 
 import type { LynvoPlugin } from "~/features/site/settings/plugin-settings-data"
 
@@ -7,10 +8,8 @@ import type { DocumentationFrontmatter } from "./features/site/docs/docs-frontma
 import type { PluginIconSource } from "./lib/plugin-icons"
 
 declare global {
-  const __BUILD_TIME__: string
-
   interface UsageReadInput {
-    lynvoPlugins: readonly LynvoPlugin[]
+    lynvoPlugins: ReadonlyArray<LynvoPlugin>
   }
 
   interface UsageReadTotal {
@@ -31,8 +30,8 @@ declare global {
   interface UsageReadSection {
     total: UsageReadTotal
     resetsAt?: string
-    entries: readonly UsageReadEntry[]
-    failures: readonly string[]
+    entries: ReadonlyArray<UsageReadEntry>
+    failures: ReadonlyArray<string>
   }
 
   interface UsageReadCustomGroup {
@@ -40,12 +39,12 @@ declare global {
     serverName: string
     usedPercent: number
     resetsAt?: string
-    entries: readonly UsageReadEntry[]
+    entries: ReadonlyArray<UsageReadEntry>
   }
 
   interface UsageReadCustomSection {
-    groups: readonly UsageReadCustomGroup[]
-    failures: readonly string[]
+    groups: ReadonlyArray<UsageReadCustomGroup>
+    failures: ReadonlyArray<string>
   }
 
   interface UsageReadSnapshot {
@@ -65,10 +64,9 @@ declare global {
     title: string
     description: string
     contentType: "Tutorial" | "How-to" | "Reference" | "Conceptual"
-    Content: LazyExoticComponent<DocumentationMdxModule["default"]>
-    /** Warms the lazy content chunk so navigation renders it without a
-     * placeholder. Safe to call repeatedly; the import is memoized. */
-    preloadContent: () => void
+    Content: AsyncRouteComponent<
+      ComponentProps<DocumentationMdxModule["default"]>
+    >
   }
 
   interface DocumentationHeading {
@@ -79,12 +77,12 @@ declare global {
 
   interface DocumentationChapterGroup {
     group: string
-    pages: readonly DocumentationPage[]
+    pages: ReadonlyArray<DocumentationPage>
   }
 
   interface DocumentationPageContext {
     page: DocumentationPage
-    groups: readonly DocumentationChapterGroup[]
+    groups: ReadonlyArray<DocumentationChapterGroup>
     group: string
     section: "user" | "developer"
     previous?: DocumentationPage
@@ -98,6 +96,6 @@ declare global {
 
   interface DocumentationMetaGroup {
     title: string
-    pages: readonly string[]
+    pages: ReadonlyArray<string>
   }
 }

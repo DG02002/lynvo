@@ -1,28 +1,30 @@
 import {
+  collectHtml,
   matchPluginServerUrl,
+  PROTOCOL_VERSION,
   ProtocolError,
-  type PluginServerManifest,
-  type PluginServerMatcher,
-  type PluginMetadata,
-  type ExtractSuccessResponse,
-  type ExtractRequest,
-  type ExtractTarget,
-  type DiscoverResponse,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { load } from "cheerio"
+import type {
+  PluginMetadata,
+  PluginServerManifest,
+  ExtractSuccessResponse,
+  ExtractRequest,
+  ExtractTarget,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   BHADOO_SOURCE_ID,
-  BHADOO_SOURCE_IMPLEMENTATION_VERSION,
-  BHADOO_FALLBACK_PATH,
   DIRECT_MEDIA_SOURCE_ID,
   PLUGIN_SERVER_ID,
   PLUGIN_SERVER_NAME,
   GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID,
   ONEDRIVE_SOURCE_ID,
-  SOURCE_IMPLEMENTATION_VERSION,
 } from "./constants"
-import type { LynvoPluginDefinition } from "./plugin-adapter"
+import type {
+  LynvoPluginDefinition,
+  SourceRequestContext,
+} from "./plugin-adapter"
+import { PLUGIN_DETAILS } from "./plugin-details"
 import { extractBhadooGoogleDriveIndex } from "./sources/bhadoo-google-drive-index"
 import { extractDirectMedia } from "./sources/direct-media"
 import { DEFAULT_SOURCE_RETRY_POLICY } from "./sources/fetch-with-retries"
@@ -39,84 +41,26 @@ const ONEDRIVE_INDEX_REPOSITORY_URL =
 const isProbePlugin = (plugin: LynvoPluginDefinition): boolean =>
   plugin.matchStrategy === "probe"
 
-const bhadooMatchers: PluginServerMatcher[] = [
-  {
-    hosts: ["drive.example.invalid"],
-    hostPatterns: ["*"],
-    pathPatterns: ["/0:/**", BHADOO_FALLBACK_PATH],
-    schemes: ["https"],
-  },
-]
+const extractors = {
+  [BHADOO_SOURCE_ID]: extractBhadooGoogleDriveIndex,
+  [GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID]: extractGoogleDrivePublicLink,
+  [DIRECT_MEDIA_SOURCE_ID]: extractDirectMedia,
+  [ONEDRIVE_SOURCE_ID]: extractOneDriveIndex,
+} satisfies Record<
+  (typeof PLUGIN_DETAILS)[number]["id"],
+  LynvoPluginDefinition["extract"]
+>
 
-const googleDrivePublicFileMatchers: PluginServerMatcher[] = [
-  {
-    hosts: ["drive.google.com"],
-    pathPatterns: ["/file/d/**", "/drive/folders/**"],
-    schemes: ["https"],
-  },
-]
+const toPluginDefinition = (
+  details: (typeof PLUGIN_DETAILS)[number]
+): LynvoPluginDefinition => ({
+  ...details,
+  retry: DEFAULT_SOURCE_RETRY_POLICY,
+  extract: extractors[details.id],
+})
 
-export const LYNVO_PLUGIN_CATALOG: LynvoPluginDefinition[] = [
-  {
-    id: BHADOO_SOURCE_ID,
-    displayName: "Bhadoo’s Google Drive Index",
-    description:
-      "Extracts playable files and unresolved items from Bhadoo Google Drive Index deployments.",
-    homepage: "https://gitlab.com/GoogleDriveIndex/Google-Drive-Index",
-    iconPath: "/icons/sources/bhadoo-cloud.svg",
-    status: "active",
-    version: BHADOO_SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchers: bhadooMatchers,
-    credential: { kind: "http-basic", scope: "domain", required: false },
-    discovery: { confidence: "pattern" },
-    extract: extractBhadooGoogleDriveIndex,
-  },
-  {
-    id: GOOGLE_DRIVE_PUBLIC_FILES_SOURCE_ID,
-    displayName: "Google Drive Public Folders & Files",
-    description:
-      "Extracts public Google Drive files and folders shared with anyone who has the link.",
-    homepage: "https://drive.google.com",
-    iconPath: "/icons/sources/google-drive-public-files.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchers: googleDrivePublicFileMatchers,
-    extract: extractGoogleDrivePublicLink,
-  },
-  {
-    id: DIRECT_MEDIA_SOURCE_ID,
-    displayName: "Direct Media",
-    description: "Validates and opens direct audio and video URLs.",
-    homepage: "https://lynvo.dg02002.workers.dev",
-    iconPath: "/icons/sources/direct-media.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchStrategy: "probe",
-    extract: extractDirectMedia,
-  },
-  {
-    id: ONEDRIVE_SOURCE_ID,
-    displayName: "Spencerwooo’s OneDrive Vercel Index",
-    description:
-      "Extracts playable files and unresolved items from OneDrive Vercel Index deployments.",
-    homepage: "https://github.com/spencerwooo/onedrive-vercel-index",
-    iconPath: "/icons/sources/onedrive-index.webp",
-    status: "active",
-    version: SOURCE_IMPLEMENTATION_VERSION,
-    retry: DEFAULT_SOURCE_RETRY_POLICY,
-    matchStrategy: "probe",
-    credential: { kind: "domain-password", scope: "domain", required: false },
-    extract: extractOneDriveIndex,
-  },
-]
-
-const DOCS_SEED_PROXY_PLUGIN_IDS = new Set([
-  BHADOO_SOURCE_ID,
-  ONEDRIVE_SOURCE_ID,
-])
+export const LYNVO_PLUGIN_CATALOG: ReadonlyArray<LynvoPluginDefinition> =
+  PLUGIN_DETAILS.map(toPluginDefinition)
 
 export const findLynvoPlugin = (
   targetUrl: string,
@@ -131,117 +75,66 @@ export const findLynvoPlugin = (
           matchPluginServerUrl(targetUrl, plugin.matchers)
       ) ?? LYNVO_PLUGIN_CATALOG.find((plugin) => isProbePlugin(plugin)))
 
-export const createLynvoPluginServerManifest = (
-  publicAssetOrigin?: string,
-  options: {
-    readonly docsSeedProxyFixture?: boolean
-    readonly displayName?: string
-  } = {}
-): PluginServerManifest => {
-  const { docsSeedProxyFixture = false, displayName } = options
-  const plugins = LYNVO_PLUGIN_CATALOG.map((plugin): PluginMetadata => {
-    const publishedMatchers = isProbePlugin(plugin)
-      ? undefined
-      : plugin.matchers
-    const base = {
-      id: plugin.id,
-      displayName: plugin.displayName,
-      description: plugin.description,
-      homepage: plugin.homepage,
-      hasIcon: Boolean(publicAssetOrigin && plugin.iconPath),
-      status: plugin.status,
-      version: plugin.version,
-      matchStrategy: plugin.matchStrategy ?? "static",
-      hosts: publishedMatchers?.flatMap((matcher) => matcher.hosts) ?? [],
-    }
-    const withMatchers = publishedMatchers
-      ? { ...base, matchers: publishedMatchers }
-      : base
-    const withIconUrl =
-      publicAssetOrigin && plugin.iconPath
-        ? {
-            ...withMatchers,
-            iconUrl: `${publicAssetOrigin}${plugin.iconPath}`,
-          }
-        : withMatchers
-    const withCredential = plugin.credential
-      ? { ...withIconUrl, credential: plugin.credential }
-      : withIconUrl
-    return docsSeedProxyFixture && DOCS_SEED_PROXY_PLUGIN_IDS.has(plugin.id)
-      ? {
-          ...withCredential,
-          proxyCreditUsage: "Demo estimate: 2 credits per Extraction.",
-        }
-      : withCredential
-  })
-  const lynvoExtension = docsSeedProxyFixture
-    ? { plugins, proxyProvider: "scrape-do" as const }
-    : { plugins }
+const toPluginMetadata = (
+  {
+    iconPath,
+    retry: _retry,
+    extract: _extract,
+    ...plugin
+  }: LynvoPluginDefinition,
+  publicAssetOrigin?: string
+): PluginMetadata =>
+  publicAssetOrigin && iconPath
+    ? { ...plugin, iconUrl: `${publicAssetOrigin}${iconPath}` }
+    : plugin
 
-  return {
-    protocolVersion: "1.0",
-    pluginServerId: PLUGIN_SERVER_ID,
-    displayName: displayName?.trim() || PLUGIN_SERVER_NAME,
-    homepage: "https://lynvo.dg02002.workers.dev",
-    auth: { type: "bearer" },
-    usage: { endpoint: "/usage" },
-    matchers: LYNVO_PLUGIN_CATALOG.filter(
-      (plugin) => !isProbePlugin(plugin)
-    ).flatMap((plugin) => plugin.matchers ?? []),
-    features: {
-      password: true,
-      lazyNodes: true,
-      basicAuth: true,
-      discovery: true,
-    },
-    extensions: { lynvo: lynvoExtension },
-  }
-}
+export const createLynvoPluginServerManifest = (
+  publicAssetOrigin?: string
+): PluginServerManifest => ({
+  protocolVersion: PROTOCOL_VERSION,
+  pluginServerId: PLUGIN_SERVER_ID,
+  displayName: PLUGIN_SERVER_NAME,
+  homepage: "https://lynvo.dg02002.workers.dev",
+  features: { basicAuth: true },
+  plugins: LYNVO_PLUGIN_CATALOG.map((plugin) =>
+    toPluginMetadata(plugin, publicAssetOrigin)
+  ),
+})
 
 export const discoverLynvoPlugin = async (
   targetUrl: string
-): Promise<DiscoverResponse> => {
-  const plugin = LYNVO_PLUGIN_CATALOG.find(
-    (candidate) =>
-      candidate.discovery &&
-      candidate.matchers &&
-      matchPluginServerUrl(targetUrl, candidate.matchers)
-  )
-  if (plugin?.discovery) {
-    return {
-      matched: true,
-      pluginId: plugin.id,
-      confidence: plugin.discovery.confidence,
-    }
-  }
-
+): Promise<string | undefined> => {
   try {
     const response = await fetchValidatedUpstream(targetUrl, {
       headers: { Accept: "text/html" },
     })
     if (!response.ok) {
       await response.body?.cancel()
-      return { matched: false }
+      return undefined
     }
-    const document = load(await readBoundedUpstreamText(response))
-    if (document(`a[href="${ONEDRIVE_INDEX_REPOSITORY_URL}"]`).length > 0) {
-      return {
-        matched: true,
-        pluginId: ONEDRIVE_SOURCE_ID,
-        confidence: "verified",
-      }
-    }
+    const links = new Set<string>()
+    await collectHtml(await readBoundedUpstreamText(response), {
+      "a[href]": {
+        element(anchor) {
+          if (anchor.getAttribute("href") === ONEDRIVE_INDEX_REPOSITORY_URL) {
+            links.add(ONEDRIVE_INDEX_REPOSITORY_URL)
+          }
+        },
+      },
+    })
+    return links.size > 0 ? ONEDRIVE_SOURCE_ID : undefined
   } catch {
-    return { matched: false }
+    return undefined
   }
-
-  return { matched: false }
 }
 
 export const extractWithLynvoPlugin = async (
   request: ExtractRequest,
   target: ExtractTarget,
-  publicAssetOrigin?: string
+  {
+    signal,
+    onFirstPages,
+  }: Pick<SourceRequestContext, "signal" | "onFirstPages"> = {}
 ): Promise<ExtractSuccessResponse> => {
   if (target.kind !== "url") {
     throw new ProtocolError(
@@ -255,15 +148,16 @@ export const extractWithLynvoPlugin = async (
   if (!plugin) {
     throw new ProtocolError("UNSUPPORTED_URL", "No Plugin matches this link.")
   }
-  // One start time makes request retries share the extraction's total budget.
-  return plugin.extract({
+  const result = await plugin.extract({
     request,
     targetUrl,
     plugin,
-    publicAssetOrigin,
     sourceRequestContext: {
       retry: plugin.retry,
       startedAtMs: Date.now(),
+      signal,
+      onFirstPages,
     },
   })
+  return { ...result, pluginId: plugin.id }
 }

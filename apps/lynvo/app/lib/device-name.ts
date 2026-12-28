@@ -1,8 +1,8 @@
 import {
   getCurrentClientProfile,
   TVBRO_ANDROID_TV_PROFILE,
-  type ClientProfile,
 } from "~/lib/client-profile"
+import type { ClientProfile } from "~/lib/client-profile"
 
 const detectBrowser = (userAgent: string) => {
   if (/SamsungBrowser\//i.test(userAgent)) {

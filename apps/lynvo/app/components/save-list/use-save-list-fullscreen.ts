@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useCallback, useEffect, useRef } from "react"
 
 import { savePaths } from "~/lib/paths"
@@ -9,10 +9,19 @@ interface SaveListLocationState {
 }
 
 export const getSaveListScrollPosition = (
-  state: SaveListLocationState | null | undefined
+  state: unknown
 ): number | undefined => {
-  const scrollPosition = state?.lynvoSaveListScrollPosition
-  return Number.isFinite(scrollPosition) ? scrollPosition : undefined
+  if (
+    !state ||
+    typeof state !== "object" ||
+    !("lynvoSaveListScrollPosition" in state)
+  ) {
+    return undefined
+  }
+  const scrollPosition = state.lynvoSaveListScrollPosition
+  return typeof scrollPosition === "number" && Number.isFinite(scrollPosition)
+    ? scrollPosition
+    : undefined
 }
 
 export const createSaveListScrollLocationState = (
@@ -21,16 +30,13 @@ export const createSaveListScrollLocationState = (
   lynvoSaveListScrollPosition: scrollPosition,
 })
 
-/** The saved-list page a folder was opened from, so Back returns there. */
-export const getSaveListReturnTo = (
-  state: SaveListLocationState | null | undefined
-): string | undefined => {
-  // SAFETY: history state is untrusted navigation input, decoded here at its
-  // boundary like every other external value.
-  const decoded = Schema.decodeUnknownResult(Schema.String)(
-    state?.lynvoSaveListReturnTo
+export const getSaveListReturnTo = (state: unknown): string | undefined => {
+  const decoded = text.decode(
+    state && typeof state === "object" && "lynvoSaveListReturnTo" in state
+      ? state.lynvoSaveListReturnTo
+      : undefined
   )
-  if (Result.isFailure(decoded)) {
+  if (!decoded.ok) {
     return undefined
   }
   const returnTo = decoded.success
@@ -43,8 +49,6 @@ export const useSaveListFullscreen = (
 ) => {
   const pageScrollPositionRef = useRef(restoredScrollPosition ?? 0)
 
-  // Keep the last Library position for history navigation and restored routes
-  // that do not pass through the click handlers.
   const rememberScrollPosition = useCallback(() => {
     if (!isFullscreen) {
       pageScrollPositionRef.current = window.scrollY
@@ -73,8 +77,6 @@ export const useSaveListFullscreen = (
 
     return () => {
       document.body.style.overflow = previousBodyOverflow
-      // Runs after React Router's own scroll handling for the exit
-      // navigation, so this restore has the final say.
       window.scrollTo(0, pageScrollPositionRef.current)
     }
   }, [isFullscreen, rememberScrollPosition, restoredScrollPosition])

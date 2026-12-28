@@ -1,17 +1,17 @@
 import { Search01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import type {
+  MediaArtworkCandidate,
+  MediaArtworkIdentity,
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import {
   useCallback,
   useEffect,
   useEffectEvent,
   useReducer,
   useRef,
-  type ReactNode,
 } from "react"
-import type {
-  MediaArtworkCandidate,
-  MediaArtworkIdentity,
-} from "~shared/api-contracts"
+import type { ReactNode } from "react"
 
 import { Spinner } from "~/components/spinner"
 import {
@@ -62,7 +62,7 @@ type ChangeArtworkDialogProps = Omit<ArtworkDialogProps, "onSelect"> & {
 
 interface ChangeArtworkDialogState {
   readonly query: string
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly isSearching: boolean
   readonly didSearch: boolean
   readonly searchFailed: boolean
@@ -80,7 +80,7 @@ interface SearchStartedAction {
 
 interface SearchSucceededAction {
   readonly type: "search-succeeded"
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
 }
 
 interface SearchFailedAction {
@@ -136,7 +136,6 @@ const initialChangeArtworkDialogState: ChangeArtworkDialogState = {
   selectedCandidate: undefined,
 }
 
-// oxlint-disable-next-line typescript/consistent-return -- The switch is exhaustive over ChangeArtworkDialogAction; strictNullChecks (TS2366) proves the fall-through is unreachable, so no path implicitly returns undefined.
 const changeArtworkDialogReducer = (
   state: ChangeArtworkDialogState,
   action: ChangeArtworkDialogAction
@@ -173,6 +172,8 @@ const changeArtworkDialogReducer = (
       return { ...state, selectedCandidate: action.candidate }
     case "candidate-cleared":
       return { ...state, selectedCandidate: undefined }
+    default:
+      throw new Error("Unexpected dialog action")
   }
 }
 
@@ -185,8 +186,6 @@ const getCandidateCaption = (candidate: MediaArtworkCandidate): string =>
     candidate.year === undefined ? "Year unavailable" : String(candidate.year),
   ].join(" · ")
 
-// TMDB matches words literally: "dr dolittle" misses the film listed as
-// "Doctor Dolittle", so the picker also searches the other spelling.
 const TITLE_WORD_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
   ["dr", "doctor"],
   ["mr", "mister"],
@@ -211,7 +210,7 @@ const getOtherSpelling = (word: string): string | undefined => {
   return undefined
 }
 
-const getSearchQueryVariants = (query: string): readonly string[] => {
+const getSearchQueryVariants = (query: string): ReadonlyArray<string> => {
   const words = query.split(/\s+/u)
   const respelledWords = words.map((word) => getOtherSpelling(word) ?? word)
   const respelledQuery = respelledWords.join(" ")
@@ -229,15 +228,11 @@ const normalizeCandidateTitle = (title: string): string =>
 
 type ArtworkMediaKind = "movie" | "tv"
 
-// Exact title matches for any spelling lead, dated releases before undated
-// stubs, and within each tier the kind the card already is (a show's
-// episodes rank the show above same-named movies). TMDB's own relevance
-// order is kept otherwise.
 const rankCandidates = (
-  candidates: readonly MediaArtworkCandidate[],
-  queryVariants: readonly string[],
+  candidates: ReadonlyArray<MediaArtworkCandidate>,
+  queryVariants: ReadonlyArray<string>,
   preferredKind: ArtworkMediaKind | undefined
-): readonly MediaArtworkCandidate[] => {
+): ReadonlyArray<MediaArtworkCandidate> => {
   const exactTitles = new Set(queryVariants.map(normalizeCandidateTitle))
   const isExactMatch = (candidate: MediaArtworkCandidate) =>
     exactTitles.has(normalizeCandidateTitle(candidate.title))
@@ -262,9 +257,6 @@ const getSearchQuery = (searchQuery: string): string | undefined => {
   return trimmedQuery || undefined
 }
 
-// Keep a chosen artwork title verbatim. Otherwise start from the title the
-// Library card shows, which reads extracted filenames: a saved title can be a
-// bare URL segment such as a file id.
 const getPreferredMediaKind = (
   item: LinkViewItem | undefined
 ): ArtworkMediaKind | undefined =>
@@ -311,9 +303,9 @@ const getUniqueCandidates = (
   results: ReadonlyArray<{
     readonly candidates?: ReadonlyArray<MediaArtworkCandidate>
   }>
-): readonly MediaArtworkCandidate[] => {
+): ReadonlyArray<MediaArtworkCandidate> => {
   const seenKeys = new Set<string>()
-  const uniqueCandidates: MediaArtworkCandidate[] = []
+  const uniqueCandidates: Array<MediaArtworkCandidate> = []
   for (const result of results) {
     for (const candidate of result.candidates ?? []) {
       const key = getCandidateKey(candidate)
@@ -330,7 +322,7 @@ const fetchArtworkCandidates = async (
   query: string,
   preferredKind: ArtworkMediaKind | undefined,
   signal: AbortSignal
-): Promise<readonly MediaArtworkCandidate[]> => {
+): Promise<ReadonlyArray<MediaArtworkCandidate>> => {
   const queryVariants = getSearchQueryVariants(query)
   const response = await fetchMediaArtwork(
     queryVariants.flatMap((title) => [
@@ -347,7 +339,7 @@ const fetchArtworkCandidates = async (
 }
 
 interface CandidateGridProps {
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly onSelectCandidate: (candidate: MediaArtworkCandidate) => void
 }
 
@@ -368,7 +360,6 @@ const CandidateGrid = ({
           {candidate.posterPath ? (
             <TmdbImage
               path={candidate.posterPath}
-              variant="card"
               imageType="poster"
               sizes="(min-width: 1024px) 180px, (min-width: 640px) 25vw, 42vw"
               alt=""
@@ -385,7 +376,7 @@ const CandidateGrid = ({
           <span className="line-clamp-2 text-sm font-medium leading-snug text-pretty">
             {candidate.title}
           </span>
-          <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+          <span className="mt-1 block text-xs text-muted-foreground">
             {getCandidateCaption(candidate)}
           </span>
         </span>
@@ -395,7 +386,7 @@ const CandidateGrid = ({
 )
 
 interface ArtworkSearchResultsProps {
-  readonly candidates: readonly MediaArtworkCandidate[]
+  readonly candidates: ReadonlyArray<MediaArtworkCandidate>
   readonly isSearching: boolean
   readonly didSearch: boolean
   readonly searchFailed: boolean
@@ -444,10 +435,8 @@ const ArtworkSearchResults = ({
     searchStatus = ARTWORK_SEARCH_COPY.found(candidates.length)
   }
 
-  let resultsContent: ReactNode = null
+  let resultsContent: ReactNode
   if (candidates.length > 0) {
-    // Earlier results stay while a new search runs so the grid does not
-    // collapse on every keystroke.
     resultsContent = (
       <CandidateGrid
         candidates={candidates}
@@ -487,8 +476,6 @@ const ArtworkSearchResults = ({
       <div className="sr-only" role="status">
         {searchStatus}
       </div>
-      {/* The padding keeps poster rings and focus rings inside the scroll
-          area's clip. */}
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
         {resultsContent}
       </div>
@@ -572,8 +559,6 @@ const ArtworkDialog = ({
     dispatch({ type: "dialog-reset" })
     const prefillQuery = getArtworkPrefillQuery(currentItem)
     if (prefillQuery) {
-      // Prefill and run the search so the picker opens with candidates
-      // for the title Lynvo already parsed.
       dispatch({ type: "query-changed", query: prefillQuery })
       void search(prefillQuery, getPreferredMediaKind(currentItem))
     }
@@ -635,7 +620,6 @@ const ArtworkDialog = ({
                 onChange={(event) => handleQueryChange(event.target.value)}
                 aria-label="Search title"
                 placeholder="Search by title"
-                autoFocus
               />
               {state.isSearching ? (
                 <InputGroupAddon align="inline-end">
@@ -672,10 +656,10 @@ const ArtworkDialog = ({
           </AlertDialogHeader>
           {state.selectedCandidate ? (
             <div className="flex items-center gap-4">
-              <div className="w-24 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
+              <div className="relative w-24 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
                 <TmdbImage
                   path={state.selectedCandidate.posterPath}
-                  variant="card"
+                  sizes="6rem"
                   imageType="poster"
                   alt=""
                   width={185}
@@ -686,7 +670,7 @@ const ArtworkDialog = ({
                 <p className="font-medium text-pretty">
                   {state.selectedCandidate.title}
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {getCandidateCaption(state.selectedCandidate)}
                 </p>
               </div>

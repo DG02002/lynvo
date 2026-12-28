@@ -1,7 +1,6 @@
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Link } from "react-router"
 
-import { useViewTransition } from "~/lib/client-profile"
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
@@ -13,8 +12,6 @@ import type { DocumentationSectionKey } from "./docs-sections"
 export const DocsHome = ({ section }: { section: DocumentationSectionKey }) => {
   const sectionInfo = docsCatalog.getSection(section)
   const groups = docsCatalog.getGroups(section)
-  const viewTransition = useViewTransition()
-
   return (
     <DocsShell section={section}>
       <div className={cn(PAGE_GUTTER_CLASS, "pb-16 pt-10 lg:pt-16")}>
@@ -36,10 +33,6 @@ export const DocsHome = ({ section }: { section: DocumentationSectionKey }) => {
                   <Link
                     key={page.slug}
                     to={page.url}
-                    prefetch="intent"
-                    onFocus={page.preloadContent}
-                    onMouseEnter={page.preloadContent}
-                    viewTransition={viewTransition}
                     className="group flex min-h-44 flex-col justify-between gap-8 rounded-2xl bg-muted/35 p-6 shadow-docs-card transition-card-lift duration-200 hover:bg-muted/60 hover:shadow-docs-card-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring active:scale-[0.96]"
                   >
                     <HugeiconsIcon

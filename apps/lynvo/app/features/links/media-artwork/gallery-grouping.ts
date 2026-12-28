@@ -1,30 +1,14 @@
-import { type MediaArtworkRequest } from "~shared/api-contracts"
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { LinkCard } from "~shared/api-contracts"
 import {
-  collectConfidentDescendantIdentities,
-  getFolderCollectionMembers,
-  getGalleryIdentity,
   getTvDisplayTitle,
-  hasConflictingDescendantIdentity,
   normalizeEpisodeShowTitle,
-  type GalleryIdentity,
 } from "~shared/folder-media-identity"
-import {
-  isNonMediaFilename,
-  parseMediaFilename,
-} from "~shared/media-filename-parser"
+import type { GalleryIdentity } from "~shared/folder-media-identity"
 
-import {
-  getLinkViewItemExtractedLinks,
-  getLinkViewItemMetadata,
-} from "../link-metadata-accessors"
-import { toLinkViewModel } from "../link-view-models"
-import { getSavedLinkInteractionState } from "../saved-link-interaction"
-import type { ExtractedLink, LinkListItem } from "../types"
-import {
-  getCollectionArtworkRequest,
-  isEpisodeFileListing,
-  isShowSeasonListing,
-} from "./media-artwork-identity"
+import { createLinkCard, getGalleryItemLabel } from "../link-card"
+import { getLinkViewItemMetadata } from "../link-metadata-accessors"
+import type { LinkListItem } from "../types"
 import type { GalleryGroup } from "./media-artwork-types"
 
 interface MutableGalleryGroup {
@@ -38,275 +22,47 @@ interface MutableGalleryGroup {
   displayTitle: string
   collectionArtworkRequest?: MediaArtworkRequest
   lastAddedAt: number
-  items: LinkListItem[]
-}
-
-export const getGalleryItemLabel = (item: LinkListItem): string => {
-  const interactionState = getSavedLinkInteractionState(item, Date.now())
-  const directLinkLabel = interactionState.directLink?.label
-  if (directLinkLabel) {
-    return directLinkLabel
-  }
-  return toLinkViewModel(item).title || new URL(item.url).hostname
+  items: Array<LinkListItem>
 }
 
 const getTwoDigitSeasonLabel = (seasonNumber: number): string =>
   String(seasonNumber).padStart(2, "0")
 
-// A show folder named "Title (Year)" whose season folders carry no title of
-// their own. Matches the folder page's show artwork request: the whole show,
-// with no season, and an exact title match.
-const getShowFolderIdentity = (
-  folderLabel: string
-): GalleryIdentity | undefined => {
-  const identity = getGalleryIdentity(folderLabel)
-  if (identity?.mediaKind !== "movie") {
-    return undefined
-  }
-  return {
-    mediaKind: "tv",
-    normalizedTitle: normalizeEpisodeShowTitle(identity.normalizedTitle),
-    requestTitle: identity.requestTitle,
-    displayTitle: getTvDisplayTitle(
-      identity.requestTitle,
-      identity.year,
-      undefined
-    ),
-    requireExactTitleMatch: true,
-    year: identity.year,
-  }
-}
-
-// The show's season is named only when every episode file agrees on one. Files
-// spanning seasons, or with no season (Episode 1.mkv), keep the whole-show poster.
-const getEpisodeFileShowIdentity = (
-  savedTitle: string,
-  extractedLinks: readonly ExtractedLink[]
-): GalleryIdentity | undefined => {
-  const identity = getShowFolderIdentity(savedTitle)
-  if (!identity) {
-    return undefined
-  }
-  const seasonNumber = getSharedSeasonIdentity(
-    extractedLinks.map((link) => link.label),
-    savedTitle,
-    savedTitle
-  )?.seasonNumber
-  return seasonNumber === undefined
-    ? identity
-    : {
-        ...identity,
-        seasonNumber,
-        displayTitle: getTvDisplayTitle(
-          identity.requestTitle,
-          identity.year,
-          seasonNumber
-        ),
-      }
-}
-
-// Season folders and episode files with no title of their own leave the
-// descendant walk empty; the saved show folder is then the only source of the
-// show's identity.
-const getListingShowIdentity = (
-  item: LinkListItem,
-  itemLabel: string,
-  extractedLinks: readonly ExtractedLink[]
-): GalleryIdentity | undefined => {
-  const savedTitle = item.title?.trim() || itemLabel
-  if (isShowSeasonListing(savedTitle, extractedLinks)) {
-    return getShowFolderIdentity(savedTitle)
-  }
-  if (isEpisodeFileListing(savedTitle, extractedLinks)) {
-    return getEpisodeFileShowIdentity(savedTitle, extractedLinks)
-  }
-  return undefined
-}
-
-const getGalleryItemIdentity = (
-  item: LinkListItem,
-  itemLabel: string
-): GalleryIdentity | undefined => {
-  const extractedLinks = getLinkViewItemExtractedLinks(item)
-  if (extractedLinks.length > 0) {
-    const descendantIdentities =
-      collectConfidentDescendantIdentities(extractedLinks)
-    if (hasConflictingDescendantIdentity(descendantIdentities)) {
-      return undefined
-    }
-    const identities = [...descendantIdentities.values()]
-    if (identities.length > 1) {
-      const savedTitle = item.title?.trim() || itemLabel
-      const showContainerIdentity = getMultiSeasonShowContainerIdentity(
-        identities,
-        savedTitle,
-        itemLabel
-      )
-      if (showContainerIdentity) {
-        return showContainerIdentity
-      }
-
-      const seasons = new Set(
-        identities
-          .map((identity) => identity.seasonNumber)
-          .filter((season): season is number => season !== undefined)
-      )
-      if (seasons.size > 1) {
-        return undefined
-      }
-    }
-    const [descendantIdentity] = identities.toSorted(
-      (firstIdentity, secondIdentity) =>
-        Number(secondIdentity.year !== undefined) -
-        Number(firstIdentity.year !== undefined)
-    )
-    if (descendantIdentity) {
-      const savedTitle =
-        descendantIdentity.mediaKind === "tv"
-          ? item.title?.trim() || itemLabel
-          : itemLabel
-      return reconcileSavedTitle(descendantIdentity, savedTitle)
-    }
-  }
-  return (
-    getListingShowIdentity(item, itemLabel, extractedLinks) ??
-    getGalleryIdentity(itemLabel)
-  )
-}
-
-// The selection's title may retain an article omitted by release filenames.
-// Only borrow it when the remaining title and any explicit years agree.
-const withoutArticle = (title: string) => title.replace(/^(?:the|an|a) /, "")
-
-const getMultiSeasonShowContainerIdentity = (
-  identities: readonly GalleryIdentity[],
-  savedTitle: string,
-  displayTitle: string
-): GalleryIdentity | undefined => {
-  const [firstIdentity] = identities
-  if (
-    !firstIdentity ||
-    firstIdentity.mediaKind !== "tv" ||
-    identities.some(
-      (identity) =>
-        identity.mediaKind !== "tv" ||
-        identity.normalizedTitle !== firstIdentity.normalizedTitle
-    )
-  ) {
-    return undefined
-  }
-
-  const seasons = new Set(
-    identities
-      .map((identity) => identity.seasonNumber)
-      .filter((season): season is number => season !== undefined)
-  )
-  const years = new Set(
-    identities
-      .map((identity) => identity.year)
-      .filter((year): year is number => year !== undefined)
-  )
-  const savedIdentity = getGalleryIdentity(savedTitle)
-  if (
-    seasons.size < 2 ||
-    years.size > 1 ||
-    !savedIdentity ||
-    withoutArticle(normalizeEpisodeShowTitle(savedIdentity.normalizedTitle)) !==
-      withoutArticle(firstIdentity.normalizedTitle) ||
-    (savedIdentity.year !== undefined &&
-      [...years].some((year) => year !== savedIdentity.year))
-  ) {
-    return undefined
-  }
-
-  const year = savedIdentity.year ?? [...years][0]
-  return {
-    mediaKind: "tv",
-    normalizedTitle: firstIdentity.normalizedTitle,
-    requestTitle: savedIdentity.requestTitle,
-    displayTitle,
-    requireExactTitleMatch: true,
-    year,
-  }
-}
-
-const reconcileSavedTitle = (
-  identity: GalleryIdentity,
-  savedTitle?: string
-): GalleryIdentity => {
-  const saved = savedTitle ? getGalleryIdentity(savedTitle) : undefined
-  if (!saved) {
-    return identity
-  }
-
-  if (identity.mediaKind === "movie") {
-    if (
-      identity.year !== undefined ||
-      saved.year === undefined ||
-      saved.normalizedTitle !== identity.normalizedTitle
-    ) {
-      return identity
-    }
-    return {
-      ...identity,
-      year: saved.year,
-      displayTitle: `${identity.requestTitle} (${saved.year})`,
-    }
-  }
-
-  if (
-    withoutArticle(normalizeEpisodeShowTitle(saved.normalizedTitle)) !==
-      withoutArticle(identity.normalizedTitle) ||
-    (saved.year !== undefined &&
-      identity.year !== undefined &&
-      saved.year !== identity.year)
-  ) {
-    return identity
-  }
-
-  const year = identity.year ?? saved.year
-  return {
-    ...identity,
-    requestTitle: saved.requestTitle,
-    year,
-    displayTitle:
-      identity.mediaKind === "tv"
-        ? getTvDisplayTitle(saved.requestTitle, year, identity.seasonNumber)
-        : `${saved.requestTitle}${year === undefined ? "" : ` (${year})`}`,
-  }
-}
-
-// A folder of several films has no single title to group under, so it keeps a
-// card of its own and asks for its franchise collection's poster.
 const toUnmatchedGroup = (
   item: LinkListItem,
-  label: string
-): MutableGalleryGroup => {
-  const collectionMembers = getFolderCollectionMembers(
-    getLinkViewItemExtractedLinks(item)
-  )
-  return {
-    key: `item:${item.id ?? item.url}`,
-    mediaKind: "unmatched",
-    displayTitle: label,
-    collectionArtworkRequest: collectionMembers
-      ? getCollectionArtworkRequest(label, collectionMembers)
-      : undefined,
-    lastAddedAt: item.timestamp,
-    items: [item],
-  }
-}
+  collection: MediaArtworkRequest | undefined
+): MutableGalleryGroup => ({
+  key: `item:${item.id ?? item.url}`,
+  mediaKind: "unmatched",
+  displayTitle: getGalleryItemLabel(item),
+  collectionArtworkRequest: collection,
+  lastAddedAt: item.timestamp,
+  items: [item],
+})
 
 const getGalleryGroupKey = (identity: GalleryIdentity): string => {
   const seasonSegment =
     identity.seasonNumber === undefined
       ? ""
       : `:S${getTwoDigitSeasonLabel(identity.seasonNumber)}`
-  return `${identity.mediaKind}:${identity.normalizedTitle}:${identity.year ?? ""}${seasonSegment}`
+  return `${identity.mediaKind}:${identity.normalizedTitle}${seasonSegment}`
+}
+
+const nameGroups = (
+  bucket: ReadonlyArray<MutableGalleryGroup>,
+  bucketKey: string,
+  oldestGroup: MutableGalleryGroup
+): void => {
+  for (const group of bucket) {
+    group.key =
+      group === oldestGroup
+        ? bucketKey
+        : `${bucketKey}:${group.anchorYear ?? ""}`
+  }
 }
 
 const findOrAdoptYearGroup = (
-  bucket: MutableGalleryGroup[],
+  bucket: Array<MutableGalleryGroup>,
   identity: GalleryIdentity
 ): MutableGalleryGroup => {
   if (identity.year === undefined) {
@@ -357,20 +113,16 @@ const getGroupArtworkRequest = (
   if (!group.requestTitle) {
     return undefined
   }
-  // A stored identity is authoritative: resolve by immutable id and skip
-  // title matching entirely.
   const storedArtwork = group.items.find(
     (item) => getLinkViewItemMetadata(item).artwork !== undefined
   )?.metadata.artwork
   if (storedArtwork) {
     return {
-      // The stored pick's kind is authoritative: a movie id and a tv id can
-      // collide numerically, so by-id lookups must not guess from the
-      // filename classification.
       mediaKind: storedArtwork.mediaKind ?? group.mediaKind,
       title: storedArtwork.title,
       providerId: storedArtwork.providerId,
       year: storedArtwork.year,
+      seasonNumber: group.anchorSeason,
     }
   }
   if (group.mediaKind === "tv") {
@@ -392,15 +144,54 @@ const getGroupArtworkRequest = (
   }
 }
 
-const toImmutableGroup = (group: MutableGalleryGroup): GalleryGroup => ({
+const getNamesakes = (
+  groups: ReadonlyArray<MutableGalleryGroup>
+): ReadonlySet<string> => {
+  const years = new Map<string, number>()
+  const namesakes = new Set<string>()
+  for (const { mediaKind, normalizedTitle, anchorYear } of groups) {
+    if (mediaKind !== "tv" || !normalizedTitle || anchorYear === undefined) {
+      continue
+    }
+    const knownYear = years.get(normalizedTitle)
+    if (knownYear !== undefined && knownYear !== anchorYear) {
+      namesakes.add(normalizedTitle)
+    }
+    years.set(normalizedTitle, anchorYear)
+  }
+  return namesakes
+}
+
+const getShowGroupTitle = (
+  { mediaKind, requestTitle, normalizedTitle, ...group }: MutableGalleryGroup,
+  namesakes: ReadonlySet<string>
+): Pick<GalleryGroup, "displayTitle" | "show"> => {
+  if (mediaKind !== "tv" || !requestTitle) {
+    return { displayTitle: group.displayTitle }
+  }
+  const show = {
+    seasonNumber: group.anchorSeason,
+    ...(normalizedTitle &&
+      namesakes.has(normalizedTitle) && { year: group.anchorYear }),
+  }
+  return {
+    displayTitle: getTvDisplayTitle(requestTitle, show.seasonNumber, show.year),
+    show,
+  }
+}
+
+const toImmutableGroup = (
+  group: MutableGalleryGroup,
+  namesakes: ReadonlySet<string>
+): GalleryGroup => ({
   key: group.key,
-  displayTitle: group.displayTitle,
+  ...getShowGroupTitle(group, namesakes),
   artworkRequest: getGroupArtworkRequest(group),
   lastAddedAt: group.lastAddedAt,
   items: group.items,
 })
 
-const sortGroups = (groups: readonly GalleryGroup[]): GalleryGroup[] =>
+const sortGroups = (groups: ReadonlyArray<GalleryGroup>): Array<GalleryGroup> =>
   groups.toSorted((firstGroup, secondGroup) => {
     if (secondGroup.lastAddedAt !== firstGroup.lastAddedAt) {
       return secondGroup.lastAddedAt - firstGroup.lastAddedAt
@@ -408,85 +199,36 @@ const sortGroups = (groups: readonly GalleryGroup[]): GalleryGroup[] =>
     return firstGroup.displayTitle.localeCompare(secondGroup.displayTitle)
   })
 
-export const getSharedSeasonIdentity = (
-  labels: readonly string[],
-  parentFolderName?: string,
-  savedTitle?: string
-): SharedSeasonIdentity | undefined => {
-  const mediaLabels = labels.filter((label) => !isNonMediaFilename(label))
-  if (mediaLabels.length === 0) {
-    return undefined
-  }
+const localCards = new WeakMap<LinkListItem, LinkCard>()
 
-  let sharedIdentity: SharedSeasonIdentity | undefined
-  for (const label of mediaLabels) {
-    const candidate = parseMediaFilename(label, parentFolderName)
-    const isEpisode =
-      candidate.kind === "episode" || candidate.kind === "episode-range"
-    if (
-      !isEpisode ||
-      !candidate.title ||
-      !candidate.normalizedTitle ||
-      candidate.seasonNumber === undefined
-    ) {
-      return undefined
-    }
-    if (sharedIdentity === undefined) {
-      sharedIdentity = {
-        requestTitle: candidate.title,
-        normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
-        year: candidate.year,
-        seasonNumber: candidate.seasonNumber,
-        displayTitle: getTvDisplayTitle(
-          candidate.title,
-          candidate.year,
-          candidate.seasonNumber
-        ),
-      }
-      continue
-    }
-    if (
-      normalizeEpisodeShowTitle(candidate.normalizedTitle) !==
-        sharedIdentity.normalizedTitle ||
-      candidate.seasonNumber !== sharedIdentity.seasonNumber
-    ) {
-      return undefined
-    }
+const readCard = (item: LinkListItem): LinkCard => {
+  const known = item.card ?? localCards.get(item)
+  if (known) {
+    return known
   }
-  if (!sharedIdentity) {
-    return undefined
-  }
-  const reconciled = reconcileSavedTitle(
-    { ...sharedIdentity, mediaKind: "tv" },
-    savedTitle
-  )
-  return {
-    ...sharedIdentity,
-    requestTitle: reconciled.requestTitle,
-    year: reconciled.year,
-    displayTitle: reconciled.displayTitle,
-  }
+  const card = createLinkCard(item)
+  localCards.set(item, card)
+  return card
 }
 
 export const getGalleryGroups = (
-  items: readonly LinkListItem[]
-): readonly GalleryGroup[] => {
-  const titleBuckets = new Map<string, MutableGalleryGroup[]>()
-  const unmatchedGroups: MutableGalleryGroup[] = []
+  items: ReadonlyArray<LinkListItem>
+): ReadonlyArray<GalleryGroup> => {
+  const titleBuckets = new Map<string, Array<MutableGalleryGroup>>()
+  const unmatchedGroups: Array<MutableGalleryGroup> = []
   const sortedItems = items.toSorted(
     (firstItem, secondItem) => secondItem.timestamp - firstItem.timestamp
   )
 
   for (const item of sortedItems) {
-    const itemLabel = getGalleryItemLabel(item)
-    const identity = getGalleryItemIdentity(item, itemLabel)
+    const { identity, collection } = readCard(item)
 
     if (!identity) {
-      unmatchedGroups.push(toUnmatchedGroup(item, itemLabel))
+      unmatchedGroups.push(toUnmatchedGroup(item, collection))
       continue
     }
 
-    const bucketKey = `${identity.mediaKind}:${identity.normalizedTitle}:${identity.seasonNumber ?? ""}`
+    const bucketKey = getGalleryGroupKey(identity)
     const bucket = titleBuckets.get(bucketKey) ?? []
     const targetGroup = findOrAdoptYearGroup(bucket, identity)
     if (
@@ -497,19 +239,14 @@ export const getGalleryGroups = (
         (targetGroup.requestTitle ?? "")
     ) {
       targetGroup.requestTitle = identity.requestTitle
-      targetGroup.displayTitle = getTvDisplayTitle(
-        identity.requestTitle,
-        targetGroup.anchorYear,
-        targetGroup.anchorSeason
-      )
     }
     targetGroup.items.push(item)
     targetGroup.lastAddedAt = Math.max(targetGroup.lastAddedAt, item.timestamp)
     titleBuckets.set(bucketKey, bucket)
+    nameGroups(bucket, bucketKey, targetGroup)
   }
 
-  return sortGroups([
-    ...[...titleBuckets.values()].flat().map(toImmutableGroup),
-    ...unmatchedGroups.map(toImmutableGroup),
-  ])
+  const groups = [...[...titleBuckets.values()].flat(), ...unmatchedGroups]
+  const namesakes = getNamesakes(groups)
+  return sortGroups(groups.map((group) => toImmutableGroup(group, namesakes)))
 }

@@ -35,8 +35,8 @@ describe("retry helpers", () => {
     await expect(
       runWithRetries(execute, {
         maxRetries: 1,
-        decide: ({ _tag, value }, retryNumber) =>
-          _tag === "success" && value.status === 503
+        decide: (outcome, retryNumber) =>
+          outcome._tag === "success" && outcome.value.status === 503
             ? { retry: true, delayMs: retryNumber * 10 }
             : { retry: false },
         sleep: wait,

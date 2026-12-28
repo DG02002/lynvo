@@ -31,7 +31,7 @@ The request envelope supports these fields:
 | `pluginId`  | string | No       | Selects a specific Plugin from the manifest catalog                                                                 |
 | `password`  | string | No       | Content password for the Source; attempt-scoped, never persisted by Lynvo                                           |
 | `basicAuth` | object | No       | `{ "username", "password" }` for source-side HTTP Basic Auth; sent only when the manifest sets `features.basicAuth` |
-| `proxy`     | object | No       | `{ "provider", "token" }` carrying the user's own proxy token for this request's upstream calls                     |
+| `proxy`     | object | No       | `{ "provider", "token" }` carrying the user's own Proxy key for this request's upstream calls                       |
 
 A `source` input carries one field, `sourceUrl`. A `node` input carries `nodeUrl`, `resourceId`, or both; a node input with neither fails with the schema message `Node requires nodeUrl or resourceId`. The protocol package exports `createSourceExtractRequest` and `createNodeExtractRequest` helpers that build these envelopes with the optional fields.
 
@@ -71,7 +71,7 @@ Two separate credentials can ride an Extraction request, and they authenticate d
 
 ## Response nodes
 
-A Media Node is a normalized playable item, folder, group, or unresolved item. Plugins return four product-level node types, which protocol version `1.0` represents with three `kind` values:
+A Media Node is a normalized playable item, folder, group, or unresolved item. Plugins return five product-level node types, which protocol version `2.0` represents with four `kind` values:
 
 | Product item       | Protocol kind | Required fields                         |
 | ------------------ | ------------- | --------------------------------------- |
@@ -79,8 +79,9 @@ A Media Node is a normalized playable item, folder, group, or unresolved item. P
 | Display-only group | `group`       | `label`, `children`                     |
 | Selectable folder  | `group`       | `label`, `selectable: true`, `children` |
 | Unresolved item    | `resolvable`  | `label`, `nodeUrl` or `resourceId`      |
+| Web page           | `page`        | `label`, `url`                          |
 
-Every node also accepts an optional `id` (a stable identifier, recommended), `badge`, `size`, `sourceName`, and a vendor-scoped `extensions` object.
+Every node also accepts an optional `id` (a stable identifier, recommended), `badge`, `size`, and `sourceName`.
 
 ### Return a playable item
 
@@ -103,9 +104,11 @@ const playableItem = {
 
 </CodeBlock>
 
-`status` is `up` only when a bounded probe returned a usable non-HTML response, `down` for failed statuses or HTML responses, and `unknown` when the probe established neither. `expiry` is an optional Unix timestamp in milliseconds, with `expirySource` identifying where it came from: `signed-url`, `cache-control`, or `expires-header`. Response-header-derived expiry is an estimate, not a cryptographic guarantee.
+`status` is `up` only when a bounded probe returned a usable non-HTML response, `down` for failed statuses or HTML responses, and `unknown` when the probe established neither. `expiry` is an optional Unix timestamp in milliseconds that says when the URL stops working. Lynvo resolves the item again after that time.
 
 `rangeRequest` reports whether the media endpoint honored a `Range: bytes=0-0` probe: `supported` when it returned `206` with `Content-Range`, `unsupported` when it returned `200`, and `unknown` otherwise. Cancel the probe's response body after reading headers so a probe never downloads the media file, and omit health metadata entirely when a final endpoint requires credentials the Plugin Server cannot reproduce for a safe probe.
+
+When the list holds several servers for the same file, set `autoPick` to the order in which Lynvo should try them, lowest first. Lynvo checks each server before it plays one, lists servers without `autoPick`, and tries at most 10.
 
 ### Return a display-only group
 
@@ -168,21 +171,33 @@ const unresolvedItem = {
 
 The same Plugin Server must resolve every Node identity it emits, and Lynvo sends that identity back to the same server when someone opens the item. Never include credentials in `nodeUrl`, `resourceId`, labels, or metadata.
 
+### Return a web page
+
+Use `page` for something a person has to open in a browser, such as a server that needs a login or a Telegram link. Lynvo lists it and offers its URL for copying, and never sends it to a player:
+
+<CodeBlock label="Page node">
+
+```ts
+const telegramPage = {
+  kind: "page",
+  id: "telegram",
+  label: "Get file in Telegram",
+  url: "https://telegram.example.com/file/1",
+}
+```
+
+</CodeBlock>
+
 ## Successful responses
 
-A successful response carries Plugin metadata, the array of Media Nodes, and a vendor extensions object:
+A successful response carries the Media Nodes and what the page says about itself:
 
 <CodeBlock label="Successful response">
 
 ```json
 {
-  "plugin": {
-    "pluginServerId": "com.example.my-plugin-server",
-    "displayName": "My Plugin Server",
-    "pluginId": "example-media",
-    "pluginName": "Example Media",
-    "pageTitle": "Example collection"
-  },
+  "pluginId": "example-media",
+  "pageTitle": "Example collection",
   "nodes": [
     {
       "kind": "playable",
@@ -190,26 +205,22 @@ A successful response carries Plugin metadata, the array of Media Nodes, and a v
       "label": "Episode 1",
       "url": "https://cdn.example.com/episode-1.mp4"
     }
-  ],
-  "extensions": {}
+  ]
 }
 ```
 
 </CodeBlock>
 
-The `plugin` object supports:
+| Field          | Required | Purpose                                               |
+| -------------- | -------- | ----------------------------------------------------- |
+| `nodes`        | Yes      | Media Nodes in display order                          |
+| `pluginId`     | No       | The Plugin that produced the answer                   |
+| `pageTitle`    | No       | Extracted page title                                  |
+| `audio`        | No       | Audio-language summary                                |
+| `isIncomplete` | No       | `true` when a folder was too large to read to the end |
+| `pending`      | No       | The Source needs more time; see below                 |
 
-| Field            | Required | Purpose                                         |
-| ---------------- | -------- | ----------------------------------------------- |
-| `pluginServerId` | Yes      | Matches the manifest                            |
-| `displayName`    | Yes      | Plugin Server display name                      |
-| `pluginId`       | No       | Matches a declared Plugin                       |
-| `pluginName`     | No       | Plugin display name                             |
-| `pluginIconUrl`  | No       | Plugin icon; direct HTTPS WebP, PNG, or SVG URL |
-| `pageTitle`      | No       | Extracted page title                            |
-| `audio`          | No       | Audio-language summary                          |
-
-`nodes` is a required array, and `extensions` defaults to an empty object.
+Lynvo takes Plugin names and icons from the [manifest](/developer/manifest), so a response does not repeat them. It shows the nodes of an incomplete folder and marks the folder as incomplete.
 
 When work cannot finish inside one request, return empty `nodes` with a `pending` object instead of holding the request open:
 
@@ -217,12 +228,7 @@ When work cannot finish inside one request, return empty `nodes` with a `pending
 
 ```json
 {
-  "plugin": {
-    "pluginServerId": "com.example.my-plugin-server",
-    "displayName": "My Plugin Server"
-  },
   "nodes": [],
-  "extensions": {},
   "pending": { "retryAfterSeconds": 30, "resumeNodeId": "task-42" }
 }
 ```
@@ -230,8 +236,6 @@ When work cannot finish inside one request, return empty `nodes` with a `pending
 </CodeBlock>
 
 `retryAfterSeconds` is a positive number of seconds after which Lynvo re-issues the same request; keep it under 300. `resumeNodeId` is an optional opaque handle Lynvo echoes back untouched as the node input's `resourceId` on the retry. A pending response is not an error and not an empty success — the server must eventually resolve a retry into nodes or an error.
-
-A response may also carry `usageDelta`: an array of `{ "id", "used", "unit?" }` entries reporting the units this Extraction consumed, with `id` matching a `/usage` metric id. It is advisory; it never replaces the [usage response](/developer/usage-limits).
 
 Lynvo owns layout, opened markers, selected links, and link caching. An opened marker only records that an item was opened; Lynvo does not store playback positions or resume state. Do not return interface instructions.
 

@@ -1,7 +1,12 @@
 import type {
   MediaArtworkCollectionMember,
   MediaArtworkRequest,
-} from "~shared/api-contracts"
+  MediaArtworkResult,
+} from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { normalizeMediaTitle } from "@lynvo/lynvo-plugin-server/media-title"
+import type { SavedArtwork } from "~shared/api-contracts"
+import { getTvDisplayTitle } from "~shared/folder-media-identity"
+import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
   getMediaFilenameMatchingText,
   isNonMediaFilename,
@@ -11,12 +16,23 @@ import {
 import { getMediaNodeInteractionState } from "../media-node-interaction"
 import type { ExtractedLink } from "../types"
 import { getCollectionSearchQueries } from "./collection-search-queries"
+import type { ShowLabel } from "./media-artwork-types"
+
+export interface ListedShow {
+  readonly title?: string
+  readonly year?: number
+  readonly providerId?: number
+  readonly knownShowId?: number
+  readonly savedArtwork?: SavedArtwork
+}
+
+export interface EpisodeArtwork extends SavedArtwork {
+  readonly episodeTitle?: string
+}
 
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean
-  // The show's premiere year from its season listing. Episode filenames rarely
-  // carry it, and without it same-titled shows cannot be told apart.
-  readonly showYear?: number
+  readonly show?: ListedShow
 }
 
 const getTwoDigitLabel = (value: number): string =>
@@ -56,27 +72,205 @@ export const getMediaArtworkRequest = (
     (candidate.kind === "episode" || candidate.kind === "episode-range") &&
     candidate.episodeNumber !== undefined
   ) {
-    const year = candidate.year ?? options.showYear
-    if (candidate.seasonNumber === undefined) {
-      return {
-        mediaKind: "tv",
-        title: candidate.title,
-        year,
-        episodeNumber: candidate.episodeNumber,
-        episodeTitle: candidate.episodeTitle,
-      }
-    }
+    const { show } = options
     return {
       mediaKind: "tv",
-      title: candidate.title,
-      year,
+      title: show?.title ?? candidate.title,
+      year: show?.year ?? candidate.year,
       seasonNumber: candidate.seasonNumber,
       episodeNumber: candidate.episodeNumber,
       episodeTitle: candidate.episodeTitle,
+      providerId: show?.providerId,
+      knownShowId: show?.knownShowId,
     }
   }
 
   return undefined
+}
+
+export const getArtworkTitle = (
+  title: string,
+  artwork: MediaArtworkResult | undefined,
+  show?: ShowLabel
+): string => {
+  if (artwork?.collection) {
+    return artwork.collection.title
+  }
+  return show && artwork?.identity
+    ? getTvDisplayTitle(artwork.identity.title, show.seasonNumber, show.year)
+    : title
+}
+
+const NAME_PUNCTUATION = String.raw`[\s\-–:()\[\]._|]*`
+const SEASON_NAME_PATTERN = /\b(?:season\s*|s)0*(\d{1,3})\b/i
+
+const createShowNamePattern = (title: string): RegExp | undefined => {
+  const words = title.match(/[\p{L}\p{N}]+/gu)
+  if (!words) {
+    return undefined
+  }
+  const start = words.length > 1 ? "" : String.raw`(?<![\p{L}\p{N}])`
+  const name = words.join(String.raw`[^\p{L}\p{N}]*`)
+  const end = String.raw`(?![\p{L}\p{N}])`
+  const year = String.raw`(?:(?:19|20)\d{2}\b)?`
+  return new RegExp(
+    `${NAME_PUNCTUATION}${start}${name}${end}${NAME_PUNCTUATION}${year}${NAME_PUNCTUATION}`,
+    "giu"
+  )
+}
+
+export const getShowFolderName = (
+  label: string,
+  showTitles: ReadonlyArray<string>,
+  parentLabels: ReadonlyArray<string>
+): string => {
+  const parentSeason = SEASON_NAME_PATTERN.exec(parentLabels.join(" "))?.[1]
+  const withoutShow = showTitles.reduce((name, title) => {
+    const pattern = createShowNamePattern(title)
+    return pattern ? name.replaceAll(pattern, " ") : name
+  }, label)
+  const withoutSeason = parentSeason
+    ? withoutShow.replaceAll(
+        new RegExp(String.raw`\b(?:season\s*|s)0*${parentSeason}\b`, "gi"),
+        " "
+      )
+    : withoutShow
+  const words = withoutSeason.split(/\s+/).filter(Boolean)
+  return (
+    words.filter((word, index) => word !== words[index - 1]).join(" ") || label
+  )
+}
+
+const isYearPlausible = (
+  { year, seasonNumber = 1 }: MediaArtworkRequest,
+  foundYear: number | undefined
+): boolean =>
+  year === undefined ||
+  foundYear === undefined ||
+  year === foundYear ||
+  (seasonNumber > 1 && year > foundYear)
+
+export const isArtworkCertain = (
+  request: MediaArtworkRequest | undefined,
+  artwork: MediaArtworkResult | undefined
+): boolean => {
+  if (!request || !(artwork?.posterPath ?? artwork?.stillPath)) {
+    return false
+  }
+  if (artwork?.collection) {
+    return true
+  }
+  const wasChosenByHand = request.providerId !== undefined
+  const isMovieWithoutYear =
+    request.mediaKind !== "tv" && request.year === undefined
+  if (wasChosenByHand || isMovieWithoutYear) {
+    return false
+  }
+  const found = artwork?.identity
+  return (
+    !found ||
+    (isYearPlausible(request, found.year) &&
+      normalizeMediaTitle(found.title) === normalizeMediaTitle(request.title))
+  )
+}
+
+export const pickSavedArtwork = (
+  request: MediaArtworkRequest | undefined,
+  saved: EpisodeArtwork | undefined
+): MediaArtworkResult | undefined => {
+  if (
+    !request ||
+    !saved?.posterPath ||
+    request.collectionMembers !== undefined ||
+    (request.providerId !== undefined &&
+      request.providerId !== saved.providerId)
+  ) {
+    return undefined
+  }
+  const {
+    title,
+    year,
+    providerId,
+    posterPath,
+    stillPath,
+    episodeTitle,
+    genres,
+    contentRating,
+  } = saved
+  return {
+    ...(title &&
+      providerId !== undefined && { identity: { title, year, providerId } }),
+    posterPath,
+    genres,
+    contentRating,
+    ...(request.episodeNumber !== undefined && { stillPath, episodeTitle }),
+  }
+}
+
+export const toListedShow = (
+  request: MediaArtworkRequest | undefined,
+  artwork: MediaArtworkResult | undefined,
+  saved?: SavedArtwork
+): ListedShow | undefined => {
+  if (request?.mediaKind !== "tv") {
+    return undefined
+  }
+  const { title, year, providerId } = request
+  const knownShowId = isArtworkCertain(request, artwork)
+    ? artwork?.identity?.providerId
+    : undefined
+  const showId = providerId ?? knownShowId
+  return {
+    title,
+    year,
+    providerId,
+    knownShowId,
+    savedArtwork:
+      showId !== undefined && saved?.providerId === showId ? saved : undefined,
+  }
+}
+
+export const getEpisodeKey = ({
+  seasonNumber,
+  episodeNumber,
+}: MediaArtworkRequest): string =>
+  `${seasonNumber ?? ""}:${episodeNumber ?? ""}`
+
+export const getSavedEpisodeArtwork = (
+  show: ListedShow | undefined,
+  request: MediaArtworkRequest | undefined
+): EpisodeArtwork | undefined => {
+  const saved = show?.savedArtwork
+  const episode = request && saved?.episodes?.[getEpisodeKey(request)]
+  return saved && episode?.stillPath
+    ? { ...saved, stillPath: episode.stillPath, episodeTitle: episode.title }
+    : undefined
+}
+
+export const getShowArtworkRequest = ({
+  requestTitle,
+  year,
+  seasonNumber,
+  requireExactTitleMatch,
+}: GalleryIdentity): MediaArtworkRequest => ({
+  mediaKind: "tv",
+  title: requestTitle,
+  year,
+  seasonNumber,
+  ...(requireExactTitleMatch && { requireExactTitleMatch }),
+})
+
+export const getListingContextName = (
+  pageName: string,
+  folderLabels: ReadonlyArray<string>,
+  labels: ReadonlyArray<string>
+): string | undefined => {
+  const folderName = folderLabels.join(" ") || undefined
+  const isNamed = labels.every(
+    (label) =>
+      isNonMediaFilename(label) || parseMediaFilename(label, folderName).title
+  )
+  return isNamed ? folderName : [pageName, ...folderLabels].join(" ")
 }
 
 export const getShowFolderArtworkRequest = (
@@ -95,11 +289,9 @@ export const getShowFolderArtworkRequest = (
   }
 }
 
-// A show folder whose listing is only sidecar files and season folders named
-// after the show: the folder is the whole show, not one of its seasons.
 export const isShowSeasonListing = (
   folderLabel: string,
-  links: readonly ExtractedLink[]
+  links: ReadonlyArray<ExtractedLink>
 ): boolean => {
   let hasSeasonFolder = false
   for (const link of links) {
@@ -121,11 +313,9 @@ export const isShowSeasonListing = (
   return hasSeasonFolder
 }
 
-// A collection needs two films to verify, and a folder with no collection name
-// to search for sends nothing: the request would only spend TMDB searches.
 export const getCollectionArtworkRequest = (
   folderLabel: string,
-  collectionMembers: readonly MediaArtworkCollectionMember[]
+  collectionMembers: ReadonlyArray<MediaArtworkCollectionMember>
 ): MediaArtworkRequest | undefined => {
   const collectionQueries = getCollectionSearchQueries(
     folderLabel,
@@ -151,7 +341,7 @@ export const hasEpisodeMarker = (
 }
 
 const getEpisodeOnlyListingLabel = (
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   parentFolderName?: string
 ): string | undefined => {
   const mediaLabels = labels.filter((label) => !isNonMediaFilename(label))
@@ -162,28 +352,24 @@ const getEpisodeOnlyListingLabel = (
 }
 
 export const isEpisodeOnlyListing = (
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   parentFolderName?: string
 ): boolean => getEpisodeOnlyListingLabel(labels, parentFolderName) !== undefined
 
 export const getEpisodeListingLabels = (
-  links: readonly ExtractedLink[],
+  links: ReadonlyArray<ExtractedLink>,
   parentFolderName?: string
-): string[] =>
-  links
-    .filter(
-      (link) =>
-        !getMediaNodeInteractionState(link).isFolder ||
-        hasEpisodeMarker(link.label, parentFolderName)
-    )
-    .map((link) => link.label)
+): Array<string> =>
+  links.flatMap((link) =>
+    !getMediaNodeInteractionState(link).isFolder ||
+    hasEpisodeMarker(link.label, parentFolderName)
+      ? [link.label]
+      : []
+  )
 
-// A show folder holding episode files directly, with no subfolders. The
-// filenames may carry no show title, so the folder names the show. Subfolders
-// disqualify the listing: season folders are handled by isShowSeasonListing.
 export const isEpisodeFileListing = (
   folderLabel: string,
-  links: readonly ExtractedLink[]
+  links: ReadonlyArray<ExtractedLink>
 ): boolean =>
   !links.some((link) => getMediaNodeInteractionState(link).isFolder) &&
   isEpisodeOnlyListing(

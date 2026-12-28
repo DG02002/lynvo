@@ -1,6 +1,8 @@
 packages: []
 
 allowBuilds:
+  cf: true
+  tsrs: true
   esbuild: true
   msgpackr-extract: true
   sharp: true

@@ -2,45 +2,54 @@ import {
   ERROR_CODES,
   runWithRetries,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
+import {
+  choices,
+  flag,
+  list,
+  literal,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { extractedLinkSchema } from "~shared/extracted-link"
 import { parseRetryAfterMs } from "~shared/retry"
 
-import {
-  extractedLinkSchema,
-  metadataSchema,
-} from "~/features/links/storage-schemas"
+import { metadataSchema } from "~/features/links/storage-schemas"
 import type { MetaData } from "~/features/links/types"
 import { ApiClientError, requestJson } from "~/lib/api/client"
+import { showWarningToast } from "~/lib/toast-notifications"
 
 import { ExtractionCommandError } from "./errors"
 import { resolveMetadataIconUrls } from "./metadata-icon-urls"
 
-const extractionResultSchema = Schema.Struct({
-  links: Schema.Array(extractedLinkSchema),
-  meta: Schema.optional(metadataSchema),
+const extractionResultSchema = struct({
+  links: list(extractedLinkSchema),
+  meta: optional(metadataSchema),
+  isIncomplete: optional(flag),
 })
 
-const unauthorizedErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("UnauthorizedError"),
-  message: Schema.String,
+const unauthorizedErrorSchema = struct({
+  _tag: literal("UnauthorizedError"),
+  message: text,
 })
 
-const extractionErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("ExtractionError"),
-  message: Schema.Literals(ERROR_CODES),
+const extractionErrorSchema = struct({
+  _tag: literal("ExtractionError"),
+  message: choices(ERROR_CODES),
 })
 
-const usageLimitErrorSchema = Schema.Struct({
-  _tag: Schema.Literal("UsageLimitError"),
-  message: Schema.String,
-  retryAfterSeconds: Schema.Number,
+const usageLimitErrorSchema = struct({
+  _tag: literal("UsageLimitError"),
+  message: text,
+  retryAfterSeconds: numeric,
 })
 
-const EXTRACTION_REQUEST_TIMEOUT_MS = 20_000
+const EXTRACTION_REQUEST_TIMEOUT_MS = 50_000
 const EXTRACTION_MAX_RETRIES = 2
 const EXTRACTION_RETRY_BASE_DELAY_MS = 250
 const EXTRACTION_RETRY_JITTER_MS = 250
-const EXTRACTION_MAX_RETRY_AFTER_MS = EXTRACTION_REQUEST_TIMEOUT_MS
+const EXTRACTION_MAX_RETRY_AFTER_MS = 20_000
 
 type RetryableExtractionFailure =
   | {
@@ -62,8 +71,8 @@ const getApiResponse = (
 type UsageLimitError = typeof usageLimitErrorSchema.Type
 
 const decodeUsageLimitError = (cause: unknown): UsageLimitError | undefined => {
-  const usageLimit = Schema.decodeUnknownResult(usageLimitErrorSchema)(cause)
-  return Result.isSuccess(usageLimit) ? usageLimit.success : undefined
+  const usageLimit = usageLimitErrorSchema.decode(cause)
+  return usageLimit.ok ? usageLimit.success : undefined
 }
 
 const getRetryAfterMs = (
@@ -142,18 +151,13 @@ const toExtractionCommandError = (
     return new ExtractionCommandError({ failure: { kind: "transient" } })
   }
 
-  const unauthorized = Schema.decodeUnknownResult(unauthorizedErrorSchema)(
-    cause
-  )
-  if (Result.isSuccess(unauthorized)) {
+  const unauthorized = unauthorizedErrorSchema.decode(cause)
+  if (unauthorized.ok) {
     return new ExtractionCommandError({ failure: { kind: "session-expired" } })
   }
 
-  const extraction = Schema.decodeUnknownResult(extractionErrorSchema)(cause)
-  if (
-    Result.isSuccess(extraction) &&
-    extraction.success.message === "TEMPORARY_FAILURE"
-  ) {
+  const extraction = extractionErrorSchema.decode(cause)
+  if (extraction.ok && extraction.success.message === "TEMPORARY_FAILURE") {
     return new ExtractionCommandError({
       failure: { kind: "plugin-server-down" },
     })
@@ -185,15 +189,11 @@ const runWithExtractionResilience = async <Value>(
           : { retry: true, delayMs }
       },
     })
-  } catch (cause) {
-    const retryableFailure = getRetryableFailure(cause)
-    throw toExtractionCommandError(cause, retryableFailure) ?? cause
+  } catch (error) {
+    const retryableFailure = getRetryableFailure(error)
+    throw toExtractionCommandError(error, retryableFailure) ?? error
   }
 }
-
-const createExtractionRequestHeaders = () => ({
-  "x-request-id": crypto.randomUUID(),
-})
 
 const runWithExtractionTimeout = async <Value>(
   execute: (signal: AbortSignal) => Promise<Value>
@@ -216,29 +216,26 @@ const resolveClientMetadataIconUrls = (metadata: MetaData) =>
     : resolveMetadataIconUrls(metadata, window.location.href)
 
 export const defaultExtractionClient: ExtractionTransport = {
-  extract: async (query) => {
-    const headers = createExtractionRequestHeaders()
+  extract: async (payload) => {
     const result = await runWithExtractionResilience(() =>
       runWithExtractionTimeout((signal) =>
         requestJson(
           "/api/extract",
-          { query, headers, signal },
+          { method: "POST", payload, signal },
           extractionResultSchema
         )
       )
     )
-    const links = [...result.links]
-    return result.meta
-      ? { links, meta: resolveClientMetadataIconUrls(result.meta) }
-      : { links }
-  },
-  getMetadata: async (query) => {
-    const headers = createExtractionRequestHeaders()
-    const metadata = await runWithExtractionResilience(() =>
-      runWithExtractionTimeout((signal) =>
-        requestJson("/api/meta", { query, headers, signal }, metadataSchema)
-      )
-    )
-    return resolveClientMetadataIconUrls(metadata)
+    if (result.isIncomplete) {
+      showWarningToast({
+        title: "Only part of this folder loaded",
+        description: "It has more files than could be read in time.",
+      })
+    }
+    return {
+      links: [...result.links],
+      meta: result.meta && resolveClientMetadataIconUrls(result.meta),
+      isIncomplete: result.isIncomplete,
+    }
   },
 }

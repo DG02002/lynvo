@@ -1,16 +1,17 @@
 import {
   AlertCircleIcon,
-  Copy01Icon,
   PackageIcon,
   PackageOpenIcon,
   PackageSearchIcon,
   PlayIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { AnimatedStateIcon } from "~/components/animated-state-icon"
-import { LinkActionsDotMenu } from "~/components/links/link-actions-context-menu"
+import { CopyIcon } from "~/components/links/copy-icon"
+import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
+import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import { getExtractionWaitStatusInput } from "~/components/save-list/extraction-status-utils"
 import {
   EpisodeStillSlot,
@@ -22,43 +23,54 @@ import {
   MediaListRowMeta,
   SaveListRowIcon,
 } from "~/components/save-list/media-list-row"
-import { SAVE_LIST_ROW_ENTER_ANIMATION_CLASS } from "~/components/save-list/media-list-row-constants"
 import { ResolvableLinkMenu } from "~/components/save-list/resolvable-link-menu"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
+import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
+import type { ListedShow } from "~/features/links/media-artwork"
 import {
-  getMediaNodeInteractionState,
   getMediaNodeKey,
   getMediaNodeTarget,
   isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
+import type { ServerPick } from "~/features/links/server-pick"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
-import { copyLinkWithFeedback } from "~/lib/clipboard-events"
-import {
-  openInSpecificPlayerForHandoff,
-  type PlayerDefinition,
-} from "~/lib/player-utils"
+import { copyText } from "~/lib/copy-text"
+import { openInSpecificPlayer } from "~/lib/player-utils"
+import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
-import { getShouldCenterMobileNewBadge } from "./new-badge"
+import { useRowSelection } from "./row-selection"
 import { getResolvableSourceName } from "./save-list-browser-model"
 import {
+  getSinglePlayableMirror,
   isMirrorAvailable,
+  isPlayableHttpLink,
   useResolvableContainerState,
 } from "./use-resolvable-container-state"
 
 interface ResolvedMirrorRowsProps {
-  readonly mirrors: readonly ExtractedLink[]
+  readonly mirrors: ReadonlyArray<ExtractedLink>
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
   readonly actions: LinkItemActions
+  readonly failedPick?: ResolvableContainerState["failedPick"]
+}
+
+type ResolvableContainerState = ReturnType<typeof useResolvableContainerState>
+
+const PICK_NOTES: Readonly<
+  Record<Exclude<ServerPick["kind"], "picked">, string>
+> = {
+  none: "Lynvo tried the servers it can play, and none of them is working. Try one yourself or copy another link.",
+  unchecked: "Lynvo couldn’t check the servers. Choose one yourself.",
 }
 
 interface ResolvableContainerEpisodeStill {
   readonly parentFolderName?: string
-  readonly showYear?: number
+  readonly show?: ListedShow
   readonly titleDisplay: "episode" | "filename"
   readonly stackOnMobile: boolean
 }
@@ -69,17 +81,13 @@ interface ResolvableContainerRowProps {
   readonly actions: LinkItemActions
   readonly isResolving: boolean
   readonly onRemove: () => void
+  readonly rowKey?: string
   readonly episodeStill?: ResolvableContainerEpisodeStill
   readonly displayTitle?: string
 }
 
 const MIRROR_RESOLUTION_FAILED_MESSAGE =
   "Playable links couldn’t be loaded. Try again."
-
-const isPlayableHttpLink = (link: ExtractedLink): boolean =>
-  getMediaNodeInteractionState(link).kind === "playable" &&
-  link.url !== undefined &&
-  /^https?:\/\//i.test(link.url)
 
 const resolvePlayableMirrorUrl = async (
   actions: LinkItemActions,
@@ -100,22 +108,18 @@ const resolveUnresolvedMirror = async (
   actions: LinkItemActions,
   itemUrl: string,
   mirrorTarget: string
-): Promise<ExtractedLink[]> => {
+): Promise<Array<ExtractedLink>> => {
   const links = await actions.expandMirror(itemUrl, mirrorTarget, {
     throwOnError: true,
   })
-  const availableLinks = links?.filter(isMirrorAvailable) ?? []
-  if (availableLinks.length === 0) {
+  const loadedLinks = links?.filter((link) => isPlayableLinkFresh(link)) ?? []
+  if (loadedLinks.length === 0) {
     throw new Error(MIRROR_RESOLUTION_FAILED_MESSAGE)
   }
-  return availableLinks
+  return loadedLinks
 }
 
 const getResolvedMirrorIcon = (mirror: ExtractedLink) => {
-  if (mirror.copyOnly) {
-    return Copy01Icon
-  }
-
   if (isMirrorResolvableMediaNode(mirror)) {
     return PackageSearchIcon
   }
@@ -128,6 +132,7 @@ interface ResolvedMirrorRowProps {
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
   readonly actions: LinkItemActions
+  readonly isNotWorking: boolean
 }
 
 const ResolvedMirrorRow = ({
@@ -135,63 +140,62 @@ const ResolvedMirrorRow = ({
   sourceLink,
   itemUrl,
   actions,
+  isNotWorking,
 }: ResolvedMirrorRowProps) => {
   const mirrorTarget = getMediaNodeTarget(mirror)
   const isUnresolved = isMirrorResolvableMediaNode(mirror)
-  const [nestedMirrors, setNestedMirrors] = useState<
-    readonly ExtractedLink[] | null
-  >(null)
+  const [nestedMirrors, setNestedMirrors] =
+    useState<ReadonlyArray<ExtractedLink> | null>(null)
   const [isResolving, setIsResolving] = useState(false)
   const isResolvingRef = useRef(false)
+  const copyFeedback = useCopyFeedback(() => copyText(mirrorTarget))
 
-  const resolveMirrorLinks = async (): Promise<
-    readonly ExtractedLink[] | null
-  > => {
-    if (isResolvingRef.current) {
-      return null
+  const resolveMirrorLinks =
+    async (): Promise<ReadonlyArray<ExtractedLink> | null> => {
+      if (isResolvingRef.current) {
+        return null
+      }
+      isResolvingRef.current = true
+      setIsResolving(true)
+      try {
+        return await resolveUnresolvedMirror(actions, itemUrl, mirrorTarget)
+      } catch (error) {
+        showErrorToast({
+          title: "Couldn’t open the link",
+          description: error instanceof Error ? error.message : undefined,
+        })
+        return null
+      } finally {
+        isResolvingRef.current = false
+        setIsResolving(false)
+      }
     }
-    isResolvingRef.current = true
-    setIsResolving(true)
-    try {
-      return await resolveUnresolvedMirror(actions, itemUrl, mirrorTarget)
-    } catch (error) {
-      showErrorToast({
-        title: "Couldn’t open the link",
-        description: error instanceof Error ? error.message : undefined,
-      })
-      return null
-    } finally {
-      isResolvingRef.current = false
-      setIsResolving(false)
-    }
-  }
-
-  // A single playable result is opened directly. Any other result set is shown
-  // as child rows so the user chooses which link to open.
   const openResolvedMirror = async (
-    open: (playable: ExtractedLink) => Promise<PlaybackHandoffResult>
+    open: (
+      playable: ExtractedLink
+    ) => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
   ) => {
-    const availableLinks = await resolveMirrorLinks()
-    if (availableLinks === null) {
+    const loadedLinks = await resolveMirrorLinks()
+    if (loadedLinks === null) {
       return
     }
-    const [firstLink] = availableLinks
-    if (availableLinks.length === 1 && isPlayableHttpLink(firstLink)) {
+    const singleLink = getSinglePlayableMirror(loadedLinks)
+    if (singleLink) {
       void openPlayableAndMarkOpened({
         actions,
         itemUrl,
-        playableLink: firstLink,
+        playableLink: singleLink,
         markOpenedLink: sourceLink,
-        open: () => open(firstLink),
+        open: () => open(singleLink),
       })
       return
     }
-    setNestedMirrors(availableLinks)
+    setNestedMirrors(loadedLinks)
   }
 
   const handleActivate = () => {
     if (mirror.copyOnly) {
-      void copyLinkWithFeedback(mirrorTarget)
+      void copyFeedback.copyLink()
       return
     }
     if (!isUnresolved) {
@@ -200,7 +204,7 @@ const ResolvedMirrorRow = ({
         itemUrl,
         playableLink: mirror,
         markOpenedLink: sourceLink,
-        open: () => actions.play(mirror),
+        open: () => actions.play({ ...mirror, label: sourceLink.label }),
       })
       return
     }
@@ -208,13 +212,18 @@ const ResolvedMirrorRow = ({
       setNestedMirrors(null)
       return
     }
-    void openResolvedMirror((playable) => actions.play(playable))
+    void openResolvedMirror((playable) =>
+      actions.play({ ...playable, label: sourceLink.label })
+    )
   }
 
   const handleOpenInPlayer = (player: PlayerDefinition) => {
     if (isUnresolved) {
       void openResolvedMirror((playable) =>
-        openInSpecificPlayerForHandoff(getMediaNodeTarget(playable), player)
+        openInSpecificPlayer(
+          { url: getMediaNodeTarget(playable), title: sourceLink.label },
+          player
+        )
       )
       return
     }
@@ -223,10 +232,19 @@ const ResolvedMirrorRow = ({
       itemUrl,
       playableLink: mirror,
       markOpenedLink: sourceLink,
-      open: () => openInSpecificPlayerForHandoff(mirrorTarget, player),
+      open: () =>
+        openInSpecificPlayer(
+          { url: mirrorTarget, title: sourceLink.label },
+          player
+        ),
     })
   }
 
+  const idleIcon = mirror.copyOnly ? (
+    <CopyIcon isCopied={copyFeedback.isCopied} className="size-6" />
+  ) : (
+    <HugeiconsIcon icon={getResolvedMirrorIcon(mirror)} className="size-6" />
+  )
   const mirrorIcon = isResolving ? (
     <span
       aria-label={`Loading playable links for ${mirror.label}…`}
@@ -236,7 +254,7 @@ const ResolvedMirrorRow = ({
       <HugeiconsIcon icon={PackageSearchIcon} className="size-6" />
     </span>
   ) : (
-    <HugeiconsIcon icon={getResolvedMirrorIcon(mirror)} className="size-6" />
+    idleIcon
   )
 
   return (
@@ -254,11 +272,17 @@ const ResolvedMirrorRow = ({
         icon={<SaveListRowIcon>{mirrorIcon}</SaveListRowIcon>}
         titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
         title={{ value: mirror.label }}
-        overlay={
+        meta={
+          isNotWorking ? (
+            <span className="text-xs text-destructive">Not working</span>
+          ) : undefined
+        }
+        renderMenu={(menu) => (
           <LinkActionsDotMenu
+            menu={menu}
             itemLabel={mirror.label}
             isPlayable={!mirror.copyOnly}
-            onCopyLink={() => navigator.clipboard.writeText(mirrorTarget)}
+            onCopyLink={() => copyText(mirrorTarget)}
             resolveCopyLink={
               isUnresolved
                 ? () => resolvePlayableMirrorUrl(actions, itemUrl, mirrorTarget)
@@ -266,7 +290,7 @@ const ResolvedMirrorRow = ({
             }
             onOpenInPlayer={handleOpenInPlayer}
           />
-        }
+        )}
         onActivate={handleActivate}
       />
       {nestedMirrors && (
@@ -286,10 +310,14 @@ const ResolvedMirrorRows = ({
   sourceLink,
   itemUrl,
   actions,
+  failedPick,
 }: ResolvedMirrorRowsProps) => {
+  const hasServerOrder = mirrors.some(({ autoPick }) => autoPick !== undefined)
+  const triedUrls =
+    failedPick?.kind === "none" ? failedPick.triedUrls : undefined
   return (
     <div
-      className="stagger-children relative flex flex-col divide-y divide-border/50 border-t border-border/70 bg-muted/60 ps-12 md:ps-14"
+      className="relative flex flex-col divide-y divide-border/50 border-t border-border/70 bg-muted/60 ps-12 md:ps-14"
       data-container-children
     >
       <span
@@ -297,17 +325,44 @@ const ResolvedMirrorRows = ({
         className="pointer-events-none absolute inset-y-0 start-9 z-10 w-0.5 bg-link md:start-11"
         data-container-connector
       />
-      {sortMediaNodes(mirrors).map((mirror) => (
+      {failedPick && (
+        <p role="status" className="px-4 py-4 text-sm text-pretty">
+          {PICK_NOTES[failedPick.kind]}
+        </p>
+      )}
+      {(hasServerOrder ? mirrors : sortMediaNodes(mirrors)).map((mirror) => (
         <ResolvedMirrorRow
           key={getMediaNodeKey(mirror)}
           mirror={mirror}
           sourceLink={sourceLink}
           itemUrl={itemUrl}
           actions={actions}
+          isNotWorking={
+            mirror.status === "down" ||
+            (mirror.url !== undefined && triedUrls?.has(mirror.url) === true)
+          }
         />
       ))}
     </div>
   )
+}
+
+const PREFETCH_DELAY_MS = 200
+
+const useMirrorPrefetch = (prefetch: () => void) => {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancel = () => clearTimeout(timer.current)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const schedule = () => {
+    cancel()
+    timer.current = setTimeout(prefetch, PREFETCH_DELAY_MS)
+  }
+  return {
+    onFocus: schedule,
+    onBlur: cancel,
+    onPointerEnter: schedule,
+    onPointerLeave: cancel,
+  }
 }
 
 const RESOLUTION_FAILED_LABEL = "Couldn’t resolve — retry"
@@ -338,15 +393,17 @@ export const ResolvableContainerRow = ({
   actions,
   isResolving,
   onRemove,
+  rowKey = getMediaNodeKey(link),
   episodeStill,
   displayTitle,
 }: ResolvableContainerRowProps) => {
+  const isSelecting = useRowSelection()?.selectedKeys !== undefined
   const episodePresentation = useFinderEpisodeStill(
     link.label,
     episodeStill?.parentFolderName,
     {
       isEnabled: episodeStill !== undefined,
-      showYear: episodeStill?.showYear,
+      show: episodeStill?.show,
     }
   )
   const rowDisplayTitle =
@@ -354,15 +411,12 @@ export const ResolvableContainerRow = ({
       ? episodePresentation.episodeDisplayTitle
       : (displayTitle ?? link.label)
   const shouldStackIconOnMobile = episodeStill?.stackOnMobile === true
-  const shouldCenterMobileNewBadge = getShouldCenterMobileNewBadge(
-    shouldStackIconOnMobile,
-    episodeStill?.titleDisplay
-  )
   const linkTarget = getMediaNodeTarget(link)
   const {
     mirrors,
     isExpanded,
     didResolutionFail,
+    failedPick,
     displaySize,
     resolutionState: resolvedState,
     isResolving: isStateResolving,
@@ -373,7 +427,19 @@ export const ResolvableContainerRow = ({
     link,
     actions,
     isResolving,
+    onPlay: (mirror, onProblem) =>
+      void openPlayableAndMarkOpened({
+        actions,
+        itemUrl: item.url,
+        playableLink: mirror,
+        markOpenedLink: link,
+        open: () => actions.play({ ...mirror, label: link.label }),
+        onProblem,
+      }),
   })
+  const prefetchHandlers = useMirrorPrefetch(() =>
+    actions.prefetchMirror?.(item.url, linkTarget)
+  )
   const shouldShowResolving = isResolving || isStateResolving
   const resolutionState = shouldShowResolving ? "resolving" : resolvedState
   const { stateKey: containerIconStateKey, icon: containerIconDefinition } =
@@ -397,12 +463,11 @@ export const ResolvableContainerRow = ({
   )
   return (
     <div
-      className={cn(
-        "flex flex-col border-b last:border-b-0",
-        SAVE_LIST_ROW_ENTER_ANIMATION_CLASS
-      )}
+      {...prefetchHandlers}
+      className="flex flex-col border-b last:border-b-0"
     >
       <MediaListRow
+        navKey={rowKey}
         wrapperClassName="border-b-0"
         shouldStackIconOnMobile={shouldStackIconOnMobile}
         isOpened={link.opened === true}
@@ -442,7 +507,10 @@ export const ResolvableContainerRow = ({
             <SaveListRowIcon>{containerIcon}</SaveListRowIcon>
           )
         }
-        title={{ value: rowDisplayTitle }}
+        title={{
+          value: rowDisplayTitle,
+          isEpisodeName: episodeStill?.titleDisplay === "episode",
+        }}
         titleExtractionStatus={{
           status: getExtractionWaitStatusInput(
             shouldShowResolving,
@@ -459,31 +527,25 @@ export const ResolvableContainerRow = ({
             size={displaySize}
           />
         }
-        newBadge={
-          !link.opened
-            ? {
-                mobilePlacement: shouldCenterMobileNewBadge
-                  ? "centered"
-                  : "metadata",
-              }
-            : undefined
-        }
-        overlay={
+        isNew={!link.opened}
+        renderMenu={(menu) => (
           <ResolvableLinkMenu
+            menu={menu}
             itemLabel={link.label}
-            onCopyLink={() => navigator.clipboard.writeText(linkTarget)}
+            onCopyLink={() => copyText(linkTarget)}
             onRefresh={refreshLink}
             onRemove={onRemove}
           />
-        }
+        )}
         onActivate={openLink}
       />
-      {mirrors.length > 0 && isExpanded && (
+      {mirrors.length > 0 && isExpanded && !isSelecting && (
         <ResolvedMirrorRows
           mirrors={mirrors}
           sourceLink={link}
           itemUrl={item.url}
           actions={actions}
+          failedPick={failedPick}
         />
       )}
     </div>

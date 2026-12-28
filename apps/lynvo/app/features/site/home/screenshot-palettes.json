@@ -236,5 +236,19 @@
     "baseStart": "#050D28",
     "baseMiddle": "#0E2254",
     "baseEnd": "#1D4685"
+  },
+  "aurora-066": {
+    "upperRight": "#7C6CF2",
+    "lowerLeft": "#3E8BF5",
+    "baseStart": "#0A0A2A",
+    "baseMiddle": "#17184A",
+    "baseEnd": "#2A2A6B"
+  },
+  "aurora-067": {
+    "upperRight": "#4FD8C4",
+    "lowerLeft": "#1E7FD6",
+    "baseStart": "#02161C",
+    "baseMiddle": "#06303A",
+    "baseEnd": "#0B4A56"
   }
 }

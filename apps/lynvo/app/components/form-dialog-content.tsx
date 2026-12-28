@@ -1,4 +1,4 @@
-import type { ComponentProps, FormEventHandler, ReactNode } from "react"
+import type { ComponentProps, FormEvent, ReactNode } from "react"
 
 import { DialogActionButton } from "~/components/dialog-action-button"
 import { DialogHeroHeader } from "~/components/dialog-hero-header"
@@ -13,7 +13,7 @@ interface FormDialogContentProps {
   children: ReactNode
   error?: ReactNode
   submitLabel: ReactNode
-  onSubmit: FormEventHandler<HTMLFormElement>
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>
   submitVariant?: ComponentProps<typeof Button>["variant"]
   submitDisabled?: boolean
   submitPending?: boolean
@@ -40,7 +40,10 @@ export const FormDialogContent = ({
   <DialogContent size="hero" showCloseButton={false}>
     {media}
     <DialogHeroHeader title={title} description={description} />
-    <form onSubmit={onSubmit} className="flex min-w-0 flex-col gap-6">
+    <form
+      onSubmit={(event) => void onSubmit(event)}
+      className="flex min-w-0 flex-col gap-6"
+    >
       {children}
       {error}
       <div className="flex w-full flex-col gap-3">

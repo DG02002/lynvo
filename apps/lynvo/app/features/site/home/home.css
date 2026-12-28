@@ -1,0 +1,305 @@
+.home-demo-cursor {
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transform: var(--home-demo-cursor-transform, none);
+  transition:
+    transform 900ms var(--ease-in-out-strong),
+    opacity 180ms var(--ease-out-strong);
+  will-change: transform, opacity;
+}
+
+.home-demo-cursor__shape {
+  transform: scale(0.94);
+  transform-origin: center;
+  transition:
+    transform 140ms var(--ease-out-strong),
+    filter 140ms var(--ease-out-strong);
+}
+
+.home-demo-cursor[data-visible="true"] {
+  opacity: 1;
+}
+
+.home-demo-cursor[data-pressed="true"] .home-demo-cursor__shape {
+  transform: scale(0.82);
+  filter: drop-shadow(0 1px 1px var(--shadow-icon-ink));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-demo-cursor {
+    display: none;
+  }
+}
+
+.player-showcase {
+  position: relative;
+  overflow: hidden;
+}
+
+.player-showcase__copy {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  padding-inline: 1.5rem;
+}
+
+.player-showcase__visual {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .player-showcase__copy {
+    padding-inline: 3rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .player-showcase {
+    min-height: 46rem;
+  }
+
+  .player-showcase__copy {
+    min-height: 46rem;
+    width: 38%;
+    padding: 4rem 3.5rem;
+  }
+
+  .player-showcase__visual {
+    position: absolute;
+    display: block;
+    inset: 0 0 0 36%;
+  }
+}
+
+.player-card-swap {
+  position: absolute;
+  right: 0;
+  bottom: 3rem;
+  width: min(72vw, 52rem);
+  aspect-ratio: 52 / 33;
+  isolation: isolate;
+  perspective: 900px;
+  transform: translate(5%, 0);
+  transform-origin: bottom right;
+}
+
+.player-card-swap__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-preview);
+  background: var(--background);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 2px 6px -3px var(--shadow-card-near),
+    0 18px 40px -28px var(--shadow-card-far);
+  transform: var(--card-transform);
+  opacity: var(--card-opacity);
+  z-index: var(--card-z-index);
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.player-card-swap__preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.player-card-swap__depth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: blur(4.5px) saturate(0.76);
+  transform: scale(1.04);
+  opacity: var(--card-depth-opacity, 0);
+  pointer-events: none;
+}
+
+.player-card-swap__footer {
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.125rem;
+  background: var(--player-background);
+  box-shadow: inset 0 1px var(--player-highlight);
+}
+
+.player-edge-carousel {
+  --player-carousel-bottom-room: clamp(7rem, 12vw, 11rem);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow: hidden;
+  padding-top: clamp(3rem, 6vw, 6rem);
+  padding-bottom: var(--player-carousel-bottom-room);
+  margin-bottom: calc(-1 * var(--player-carousel-bottom-room));
+  background: var(--background);
+}
+
+.player-edge-carousel::before {
+  position: absolute;
+  z-index: -1;
+  inset: -3rem;
+  background: var(--background);
+  content: "";
+}
+
+.player-edge-carousel__motion {
+  --player-carousel-card-width: min(72vw, 70rem);
+  --player-carousel-gap: clamp(2.5rem, 5vw, 7rem);
+  width: max-content;
+  animation: player-carousel-scroll 36s linear infinite;
+  animation-delay: var(--player-carousel-start-delay, 0ms);
+  animation-play-state: paused;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  will-change: transform;
+}
+
+.player-edge-carousel__motion:active {
+  cursor: grabbing;
+}
+
+.player-edge-carousel__track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: var(--player-carousel-gap);
+  padding-left: calc((100vw - var(--player-carousel-card-width)) / 2);
+}
+
+.player-edge-carousel__motion[data-ready][data-animation-active] {
+  animation-play-state: running;
+}
+
+.player-edge-carousel:hover .player-edge-carousel__motion,
+.player-edge-carousel:focus-within .player-edge-carousel__motion {
+  animation-play-state: paused;
+}
+
+.player-edge-carousel__item {
+  width: min(78vw, 76rem);
+  flex: 0 0 var(--player-carousel-card-width);
+}
+
+.player-edge-carousel__card {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-player);
+  background: var(--player-background);
+  color: white;
+  text-align: left;
+  box-shadow:
+    0 0 0 1px var(--player-outline),
+    0 28px 60px -36px var(--player-shadow);
+}
+
+.player-edge-carousel__preview {
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.player-edge-carousel__footer {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  box-shadow: inset 0 1px var(--player-highlight);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@media (max-width: 40rem) {
+  .player-edge-carousel__motion {
+    --player-carousel-card-width: 88vw;
+    --player-carousel-gap: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-edge-carousel__motion {
+    animation: none;
+  }
+}
+
+@keyframes player-carousel-scroll {
+  from {
+    transform: translateX(
+      calc(
+        -4 * (var(--player-carousel-card-width) + var(--player-carousel-gap))
+      )
+    );
+  }
+
+  to {
+    transform: translateX(
+      calc(
+        -8 * (var(--player-carousel-card-width) + var(--player-carousel-gap))
+      )
+    );
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .player-edge-carousel::before {
+    background: var(--background);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card-swap__card {
+    transition-duration: 0.01ms;
+  }
+}
+
+.home-theme-image--dark {
+  display: none;
+}
+
+.dark .home-theme-image--light {
+  display: none;
+}
+
+.dark .home-theme-image--dark {
+  display: block;
+}
+
+.home-sources-visual {
+  mask-image: linear-gradient(to bottom, var(--mask-opaque) 78%, transparent);
+}
+
+.home-changelog-row {
+  scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .home-changelog-row {
+    mask-image: linear-gradient(
+      to right,
+      var(--mask-opaque) calc(100% - 6rem),
+      transparent
+    );
+  }
+}
+
+.home-changelog-row::-webkit-scrollbar {
+  display: none;
+}

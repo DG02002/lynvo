@@ -1,7 +1,8 @@
 "use client"
 
-import { cva, type VariantProps } from "class-variance-authority"
-import * as React from "react"
+import { cva } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
+import React from "react"
 
 import { Label } from "~/components/ui/label"
 import { cn } from "~/lib/utils"
@@ -73,7 +74,6 @@ function Field({
     "data-invalid"?: boolean
   }) {
   const errorId = `field-error-${React.useId()}`
-  // Keep omitted data-invalid distinct from an explicit false for consumers.
   const isInvalid =
     "data-invalid" in props ? props["data-invalid"] === true : undefined
   const contextValue = React.useMemo(

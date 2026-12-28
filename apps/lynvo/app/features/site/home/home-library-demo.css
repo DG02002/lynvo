@@ -1,16 +1,3 @@
-/* Scripted Library demo on the home page. Motion uses transform and opacity
-   only. Cards sit in one grid cell and move by a transform translation to the
-   column and row their slot takes in the Gallery grid, so a new card reflows
-   the Library the way the real grid does without animating layout. Cursor
-   targets are measured in the step they appear, so nothing they sit inside
-   may animate its own transform at that moment.
-
-   The column counts and gaps mirror GALLERY_GRID_CLASS in
-   app/components/save-list/save-list-layout-constants.ts. Keep them in sync.
-
-   Selectors use data attributes so the markup carries no class names that
-   the design system's class checks would have to know about. */
-
 [data-library-demo] {
   --library-demo-columns: 2;
   --library-demo-gap: 1.5rem;
@@ -40,8 +27,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A card's width is one grid column, so the translate percentages below
-   resolve against the card itself: one column step is 100% plus one gap. */
 [data-library-demo-card] {
   --library-demo-column: mod(
     var(--library-demo-slot),

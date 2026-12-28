@@ -1,9 +1,11 @@
-import { useNavigation } from "react-router"
+import { useRouterState } from "@tanstack/react-router"
 
 export const NavigationProgress = () => {
-  const navigation = useNavigation()
+  const isLoading = useRouterState({
+    select: (state) => state.status === "pending",
+  })
 
-  if (navigation.state !== "loading") {
+  if (!isLoading) {
     return null
   }
 

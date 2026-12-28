@@ -33,7 +33,7 @@ export const formatPlayableExpiry = (
     (remainingMinutes % DAY_IN_MINUTES) / HOUR_IN_MINUTES
   )
   const minutes = remainingMinutes % HOUR_IN_MINUTES
-  const parts: string[] = []
+  const parts: Array<string> = []
 
   if (days > 0) {
     parts.push(formatUnit(days, "day"))
@@ -69,7 +69,7 @@ export const formatPlayableValidity = (
     (remainingMinutes % DAY_IN_MINUTES) / HOUR_IN_MINUTES
   )
   const minutes = remainingMinutes % HOUR_IN_MINUTES
-  const parts: string[] = []
+  const parts: Array<string> = []
 
   if (days > 0) {
     parts.push(`${days}d`)

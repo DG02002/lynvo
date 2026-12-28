@@ -1,12 +1,15 @@
+import type { Menu } from "@base-ui/react/menu"
 import {
   Alert01Icon,
   Delete02Icon,
   MoreHorizontalIcon,
   Refresh01Icon,
+  Tick02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
+import { AnimatedStateIcon } from "~/components/animated-state-icon"
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { PluginIcon, PluginServerAvatar } from "~/components/plugin-icon"
 import { Badge } from "~/components/ui/badge"
@@ -19,14 +22,15 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Switch } from "~/components/ui/switch"
-import {
-  isPluginServerUsable,
-  PLUGIN_SERVER_VERIFICATION_STATUS,
-} from "~/lib/effect/services/plugin-server-verification-status"
 import { sourceStatusVariant } from "~/lib/source-status-variant"
+import { useDoneFeedback } from "~/lib/use-done-feedback"
+import { cn } from "~/lib/utils"
 
 import { PluginInfoPopover } from "./plugin-info-popover"
-import { getPluginServerManifestView } from "./plugin-server-manifest"
+import {
+  getPluginProjectUrl,
+  getPluginServerManifestView,
+} from "./plugin-server-manifest"
 import type { CustomPluginServer } from "./plugin-settings-interaction"
 import {
   SettingsHeadingText,
@@ -36,15 +40,49 @@ import {
 } from "./settings-layout"
 import { settingsRowIconClass } from "./settings-layout-classes"
 
-interface CustomPluginServerRowProps {
-  pluginServer: CustomPluginServer
+interface CustomPluginServerActions {
   requestOrigin: string
   onDeletePluginServer: (pluginServerId: string) => Promise<void>
-  onRefreshPluginServer: (pluginServerId: string) => void
+  onRefreshPluginServer: (pluginServerId: string) => Promise<boolean>
   onTogglePluginServer: (
     pluginServerId: string,
     currentEnabled: boolean
   ) => void
+}
+
+interface CustomPluginServerRowProps extends CustomPluginServerActions {
+  pluginServer: CustomPluginServer
+}
+
+const REFRESH_LABELS = {
+  idle: "Refresh",
+  running: "Refreshing",
+  done: "Refreshed",
+}
+
+const RefreshMenuItem = ({
+  onRefresh,
+  menuRef,
+}: {
+  readonly onRefresh: () => Promise<boolean>
+  readonly menuRef: React.RefObject<Menu.Root.Actions | null>
+}) => {
+  const { status, run } = useDoneFeedback(onRefresh, () =>
+    menuRef.current?.close()
+  )
+  return (
+    <DropdownMenuItem closeOnClick={false} onClick={() => void run()}>
+      <AnimatedStateIcon stateKey={status === "done" ? "done" : "refresh"}>
+        <HugeiconsIcon
+          icon={status === "done" ? Tick02Icon : Refresh01Icon}
+          className={cn(
+            status === "running" && "animate-spin motion-reduce:animate-none"
+          )}
+        />
+      </AnimatedStateIcon>
+      <span aria-live="polite">{REFRESH_LABELS[status]}</span>
+    </DropdownMenuItem>
+  )
 }
 
 const CustomPluginServerRow = ({
@@ -56,14 +94,15 @@ const CustomPluginServerRow = ({
 }: CustomPluginServerRowProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const menuRef = React.useRef<Menu.Root.Actions>(null)
   const manifest = getPluginServerManifestView(
     pluginServer.manifest,
     requestOrigin
   )
   const sourceListId = `custom-plugin-server-sources-${pluginServer.id}`
-  const isDown =
-    pluginServer.verificationStatus === PLUGIN_SERVER_VERIFICATION_STATUS.down
-  const isUsable = isPluginServerUsable(pluginServer)
+  const isDown = pluginServer.verificationStatus === "down"
+  const isUsable =
+    pluginServer.enabled && pluginServer.verificationStatus === "verified"
 
   return (
     <>
@@ -111,7 +150,7 @@ const CustomPluginServerRow = ({
                 }
               />
 
-              <DropdownMenu>
+              <DropdownMenu actionsRef={menuRef}>
                 <DropdownMenuTrigger
                   render={
                     <Button
@@ -129,12 +168,10 @@ const CustomPluginServerRow = ({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-max min-w-max">
                   <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onClick={() => onRefreshPluginServer(pluginServer.id)}
-                    >
-                      <HugeiconsIcon icon={Refresh01Icon} />
-                      Refresh
-                    </DropdownMenuItem>
+                    <RefreshMenuItem
+                      onRefresh={() => onRefreshPluginServer(pluginServer.id)}
+                      menuRef={menuRef}
+                    />
                     <DropdownMenuItem
                       variant="destructive"
                       onClick={() => setIsDeleteDialogOpen(true)}
@@ -150,40 +187,34 @@ const CustomPluginServerRow = ({
           </SettingsRow>
         )}
       >
-        {manifest.plugins.map((source) => {
-          const projectUrl = source.homepage ?? source.hosts.at(0)
-          return (
-            <SettingsRow key={source.id} className="gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <PluginIcon iconUrl={source.iconUrl} className="size-10" />
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm text-foreground">
-                    {source.displayName}
-                  </span>
-                  <PluginInfoPopover
-                    pluginName={source.displayName}
-                    description={source.description}
-                    version={source.version}
-                    usageMultiplier={source.usageMultiplier}
-                    proxyCreditUsage={source.proxyCreditUsage}
-                    projectUrl={
-                      projectUrl &&
-                      (source.homepage ? projectUrl : `https://${projectUrl}`)
-                    }
-                  />
-                </div>
+        {manifest.plugins.map((source) => (
+          <SettingsRow key={source.id} className="gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <PluginIcon iconUrl={source.iconUrl} className="size-10" />
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm text-foreground">
+                  {source.displayName}
+                </span>
+                <PluginInfoPopover
+                  pluginName={source.displayName}
+                  description={source.description}
+                  version={source.version}
+                  usageMultiplier={source.usageMultiplier}
+                  proxyCreditUsage={source.proxyCreditUsage}
+                  projectUrl={getPluginProjectUrl(source)}
+                />
               </div>
-              <div className="flex shrink-0 items-center gap-2 pr-1">
-                {(source.status === "down" ||
-                  source.status === "maintenance") && (
-                  <Badge variant={sourceStatusVariant(source.status)}>
-                    {source.status === "down" ? "Unavailable" : "Maintenance"}
-                  </Badge>
-                )}
-              </div>
-            </SettingsRow>
-          )
-        })}
+            </div>
+            <div className="flex shrink-0 items-center gap-2 pr-1">
+              {(source.status === "down" ||
+                source.status === "maintenance") && (
+                <Badge variant={sourceStatusVariant(source.status)}>
+                  {source.status === "down" ? "Unavailable" : "Maintenance"}
+                </Badge>
+              )}
+            </div>
+          </SettingsRow>
+        ))}
       </SettingsDisclosure>
       <ConfirmationAlertDialog
         open={isDeleteDialogOpen}
@@ -213,29 +244,16 @@ const CustomPluginServerRow = ({
 
 export const CustomPluginServerTable = ({
   pluginServers,
-  requestOrigin,
-  onDeletePluginServer,
-  onRefreshPluginServer,
-  onTogglePluginServer,
-}: {
-  pluginServers: readonly CustomPluginServer[]
-  requestOrigin: string
-  onDeletePluginServer: (pluginServerId: string) => Promise<void>
-  onRefreshPluginServer: (pluginServerId: string) => void
-  onTogglePluginServer: (
-    pluginServerId: string,
-    currentEnabled: boolean
-  ) => void
+  ...actions
+}: CustomPluginServerActions & {
+  pluginServers: ReadonlyArray<CustomPluginServer>
 }) => (
   <SettingsList>
     {pluginServers.map((pluginServer) => (
       <CustomPluginServerRow
         key={pluginServer.id}
         pluginServer={pluginServer}
-        requestOrigin={requestOrigin}
-        onDeletePluginServer={onDeletePluginServer}
-        onRefreshPluginServer={onRefreshPluginServer}
-        onTogglePluginServer={onTogglePluginServer}
+        {...actions}
       />
     ))}
   </SettingsList>

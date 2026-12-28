@@ -1,21 +1,19 @@
-import { Result, Schema } from "effect"
+import {
+  choices,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { parse as parseYaml } from "yaml"
 
-const documentationFrontmatterSchema = Schema.Struct({
-  title: Schema.String,
-  description: Schema.String,
-  navLabel: Schema.String,
-  contentType: Schema.Literals([
-    "Tutorial",
-    "How-to",
-    "Reference",
-    "Conceptual",
-  ]),
+const documentationFrontmatterSchema = struct({
+  title: text,
+  description: text,
+  navLabel: text,
+  contentType: choices(["Tutorial", "How-to", "Reference", "Conceptual"]),
 })
 
-export type DocumentationFrontmatter = Schema.Schema.Type<
-  typeof documentationFrontmatterSchema
->
+export type DocumentationFrontmatter =
+  typeof documentationFrontmatterSchema.Type
 
 const documentationFrontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
 
@@ -41,16 +39,14 @@ export const parseDocumentationFrontmatter = (
   let parsedFrontmatter: unknown
   try {
     parsedFrontmatter = parseYaml(frontmatter.serialized)
-  } catch (cause) {
+  } catch (error) {
     throw new Error(`Documentation frontmatter is invalid: ${sourcePath}`, {
-      cause,
+      cause: error,
     })
   }
 
-  const result = Schema.decodeUnknownResult(documentationFrontmatterSchema)(
-    parsedFrontmatter
-  )
-  if (Result.isFailure(result)) {
+  const result = documentationFrontmatterSchema.decode(parsedFrontmatter)
+  if (!result.ok) {
     throw new Error(`Documentation frontmatter is invalid: ${sourcePath}`)
   }
 

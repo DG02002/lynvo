@@ -1,12 +1,8 @@
-import { Result, Schema, SchemaIssue } from "effect"
-
-import { getLynvoManifestExtension } from "./matching.js"
+import type { Decoder } from "./decoder.js"
 import type {
   ContractIssue,
   ContractParseResult,
   ContractValidationResult,
-  ExtractSuccessResponse,
-  PluginServerManifest,
   UsageResponse,
 } from "./models.js"
 import {
@@ -21,216 +17,48 @@ const issue = (path: string, message: string): ContractIssue => ({
   message,
 })
 
-/**
- * Render a Standard Schema issue path segment. A wrapped `PathSegment` renders
- * its `key`; bare property keys render through their own string conversion,
- * never the "[object Object]" default stringification.
- */
-const formatPathSegment = (
-  segment: PropertyKey | { readonly key: PropertyKey }
-): string =>
-  segment instanceof Object ? segment.key.toString() : segment.toString()
+const mapSchemaIssues = (failure: ContractIssue, fallback: string) => [
+  issue(failure.path || fallback, failure.message),
+]
 
-const isSupportedIconUrl = (url: string): boolean =>
-  url.endsWith(".webp") || url.endsWith(".svg") || url.endsWith(".png")
-
-const formatStandardIssues = SchemaIssue.makeFormatterStandardSchemaV1()
-
-const mapSchemaIssues = (
-  schemaIssue: SchemaIssue.Issue,
-  fallbackPath: string
-): ContractIssue[] => {
-  const result = formatStandardIssues(schemaIssue)
-  return result.issues.map((standardIssue) =>
-    issue(
-      standardIssue.path
-        ? standardIssue.path.map(formatPathSegment).join(".") || fallbackPath
-        : fallbackPath,
-      standardIssue.message
-    )
-  )
-}
-
-const validateParsedPluginServerManifestContract = (
-  didDeclareUsage: boolean,
-  manifest: PluginServerManifest
-): ContractValidationResult => {
-  const issues: ContractIssue[] = []
-  const pluginIds = new Set<string>()
-  const extension = getLynvoManifestExtension(manifest)
-
-  if (!didDeclareUsage) {
-    issues.push(
-      issue("usage", "Declare the mandatory authenticated /usage endpoint.")
-    )
+const parseWith =
+  <Value>(schema: Decoder<Value>, fallback: string) =>
+  (value: unknown): ContractParseResult<Value> => {
+    const result = schema.decode(value)
+    return result.ok
+      ? { ok: true, issues: [], value: result.success }
+      : { ok: false, issues: mapSchemaIssues(result.issue, fallback) }
   }
 
-  if (!manifest.pluginServerId.includes(".")) {
-    issues.push(
-      issue(
-        "pluginServerId",
-        "Use a stable namespaced id such as com.example.plugin-server to avoid collisions."
-      )
-    )
-  }
+const toValidation = ({
+  ok,
+  issues,
+}: ContractParseResult<unknown>): ContractValidationResult => ({ ok, issues })
 
-  if (!extension) {
-    return { ok: issues.length === 0, issues }
-  }
+export const parsePluginServerManifestContract = parseWith(
+  pluginServerManifestSchema,
+  "manifest"
+)
 
-  extension.plugins?.forEach((source, index) => {
-    const basePath = `extensions.lynvo.plugins.${index}`
-    if (pluginIds.has(source.id)) {
-      issues.push(issue(`${basePath}.id`, `Duplicate source id: ${source.id}`))
-    }
-    pluginIds.add(source.id)
+export const validatePluginServerManifestContract = (
+  value: unknown
+): ContractValidationResult =>
+  toValidation(parsePluginServerManifestContract(value))
 
-    if (source.iconUrl && !isSupportedIconUrl(source.iconUrl)) {
-      issues.push(
-        issue(
-          `${basePath}.iconUrl`,
-          "Use a direct HTTPS WebP, PNG, or SVG URL."
-        )
-      )
-    }
-    if (source.hasIcon === true && !source.iconUrl) {
-      issues.push(
-        issue(`${basePath}.iconUrl`, "Provide iconUrl when hasIcon is true.")
-      )
-    }
-    if (source.hasIcon === false && source.iconUrl) {
-      issues.push(
-        issue(
-          `${basePath}.hasIcon`,
-          "Set hasIcon to true when iconUrl is present."
-        )
-      )
-    }
-    if (!source.status) {
-      issues.push(
-        issue(
-          `${basePath}.status`,
-          "Declare active, maintenance, degraded, or down."
-        )
-      )
-    }
-    if (!source.version) {
-      issues.push(issue(`${basePath}.version`, "Declare a Plugin version."))
-    }
-    const hasStaticMatchers =
-      source.hosts.length > 0 || Boolean(source.matchers?.length)
-    if (source.matchStrategy === "probe" && hasStaticMatchers) {
-      issues.push(
-        issue(
-          `${basePath}.matchers`,
-          "Probe-matched Plugins cannot declare hosts or matchers."
-        )
-      )
-    }
-    if (source.matchStrategy !== "probe" && !hasStaticMatchers) {
-      issues.push(
-        issue(
-          `${basePath}.matchers`,
-          "Declare hosts or matchers for this source."
-        )
-      )
-    }
-  })
+export const parseExtractSuccessContract = parseWith(
+  extractSuccessSchema,
+  "extract"
+)
 
-  return {
-    ok: issues.length === 0,
-    issues,
-  }
-}
-
-const usageDeclarationSchema = Schema.Struct({
-  usage: Schema.Unknown,
-})
-
-// Contract entry points accept arbitrary wire values. Their generic input is
-// required because anti-slop/no-unknown-parameters rejects unknown parameters.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
-export const parsePluginServerManifestContract = <Value>(
-  value: Value
-): ContractParseResult<PluginServerManifest> => {
-  const didDeclareUsage = Result.isSuccess(
-    Schema.decodeUnknownResult(usageDeclarationSchema)(value)
-  )
-  const result = Schema.decodeUnknownResult(pluginServerManifestSchema)(value)
-  if (Result.isFailure(result)) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "manifest"),
-    }
-  }
-  const manifestData = result.success
-  const validation = validateParsedPluginServerManifestContract(
-    didDeclareUsage,
-    manifestData
-  )
-  return validation.ok ? { ...validation, value: manifestData } : validation
-}
-
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validatePluginServerManifestContract = <Value>(
-  value: Value
-): ContractValidationResult => {
-  const parsed = parsePluginServerManifestContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
-}
-
-const validateParsedExtractSuccessContract = (
-  result: ExtractSuccessResponse
-): ContractValidationResult => {
-  const issues: ContractIssue[] = []
-
-  if (
-    result.plugin.pluginIconUrl &&
-    !isSupportedIconUrl(result.plugin.pluginIconUrl)
-  ) {
-    issues.push(
-      issue(
-        "plugin.pluginIconUrl",
-        "Use a direct HTTPS WebP, PNG, or SVG URL for Plugin icons."
-      )
-    )
-  }
-
-  return {
-    ok: issues.length === 0,
-    issues,
-  }
-}
-
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const parseExtractSuccessContract = <Value>(
-  value: Value
-): ContractParseResult<ExtractSuccessResponse> => {
-  const result = Schema.decodeUnknownResult(extractSuccessSchema)(value)
-  if (Result.isFailure(result)) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "extract"),
-    }
-  }
-  const extractData = result.success
-  const validation = validateParsedExtractSuccessContract(extractData)
-  return validation.ok ? { ...validation, value: extractData } : validation
-}
-
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateExtractSuccessContract = <Value>(
-  value: Value
-): ContractValidationResult => {
-  const parsed = parseExtractSuccessContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
-}
+export const validateExtractSuccessContract = (
+  value: unknown
+): ContractValidationResult => toValidation(parseExtractSuccessContract(value))
 
 const validateParsedUsageContract = (
   usage: UsageResponse
 ): ContractValidationResult => {
   const metricIds = new Set<string>()
-  const issues: ContractIssue[] = []
+  const issues: Array<ContractIssue> = []
   usage.metrics.forEach((metric, index) => {
     if (metric.used > metric.limit) {
       issues.push(
@@ -248,39 +76,63 @@ const validateParsedUsageContract = (
   return { ok: issues.length === 0, issues }
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const parseUsageResponseContract = <Value>(
-  value: Value
+const parseUsageResponse = parseWith(usageResponseSchema, "usage")
+
+export const parseUsageResponseContract = (
+  value: unknown
 ): ContractParseResult<UsageResponse> => {
-  const result = Schema.decodeUnknownResult(usageResponseSchema)(value)
-  if (Result.isFailure(result)) {
-    return {
-      ok: false,
-      issues: mapSchemaIssues(result.failure.issue, "usage"),
-    }
+  const parsed = parseUsageResponse(value)
+  if (!parsed.value) {
+    return parsed
   }
-  const usageData = result.success
-  const validation = validateParsedUsageContract(usageData)
-  return validation.ok ? { ...validation, value: usageData } : validation
+  const validation = validateParsedUsageContract(parsed.value)
+  return validation.ok ? parsed : validation
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateUsageContract = <Value>(
-  value: Value
-): ContractValidationResult => {
-  const parsed = parseUsageResponseContract(value)
-  return { ok: parsed.ok, issues: parsed.issues }
+export const validateUsageContract = (
+  value: unknown
+): ContractValidationResult => toValidation(parseUsageResponseContract(value))
+
+export const validateVerifyErrorContract = (
+  value: unknown
+): ContractValidationResult =>
+  toValidation(parseWith(verifyErrorSchema, "verifyError")(value))
+
+export const OPERATION_ID_HEADER = "x-operation-id"
+
+let lastManifest: { body: string; etag: string } | undefined
+const manifestTag = async (body: string) => {
+  if (lastManifest?.body === body) {
+    return lastManifest.etag
+  }
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(body)
+  )
+  const etag = '"' + new Uint8Array(digest).toHex() + '"'
+  lastManifest = { body, etag }
+  return etag
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- See the file-level rationale above.
-export const validateVerifyErrorContract = <Value>(
-  value: Value
-): ContractValidationResult => {
-  const result = Schema.decodeUnknownResult(verifyErrorSchema)(value)
-  return Result.isSuccess(result)
-    ? { ok: true, issues: [] }
-    : {
-        ok: false,
-        issues: mapSchemaIssues(result.failure.issue, "verifyError"),
-      }
+export async function manifestResponse(
+  request: Request,
+  manifest: object
+): Promise<Response> {
+  const body = JSON.stringify(manifest)
+  const etag = await manifestTag(body)
+  const headers = {
+    etag,
+    "content-type": "application/json",
+    "cache-control": "public, max-age=0, must-revalidate",
+  }
+  const matches = request.headers
+    .get("if-none-match")
+    ?.split(",")
+    .some(
+      (value) =>
+        value.trim() === "*" || value.trim().replace(/^W\//u, "") === etag
+    )
+  return matches
+    ? new Response(null, { status: 304, headers })
+    : new Response(body, { headers })
 }

@@ -1,150 +1,78 @@
-import { describe, expect, it } from "vitest"
+import { expect, it } from "vitest"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
-import {
-  buildGitHubIssueUrl,
-  buildIssueReport,
-  buildTelegramReportUrl,
-} from "~/features/links/report-issue"
+import { buildIssueReport } from "~/features/links/report-issue"
 import type { LinkViewItem } from "~/features/links/types"
 
-const createItem = (
-  debugLog: LinkViewItem["metadata"]["debugLog"]
-): LinkViewItem => ({
-  kind: "saved",
-  id: "report-item",
-  url: "https://media.example/report-item",
-  timestamp: Date.now(),
-  title: "Report item",
+const item: LinkViewItem = {
+  id: "link-1",
+  url: "https://films.example/film?part=1",
+  timestamp: 0,
   metadata: {
     schemaVersion: 3,
     source: {
-      pluginName: "Example Source",
-      pluginServerId: "ui-test-plugin-server",
+      pluginId: "films",
+      sourceName: "Films",
+      sourceVersion: "1.2.0",
+      pluginName: "Example Server",
     },
     extraction: { extractedLinks: [] },
     playback: { openedUrls: [] },
-    debugLog,
   },
-})
+}
 
-describe("buildIssueReport", () => {
-  it("features the newest failed debug log entry", () => {
-    const item = createItem([
-      {
-        at: 1_700_000_000_000,
-        outcome: "complete",
-        requestId: "request-complete",
-      },
-      {
-        at: 1_700_000_001_000,
-        outcome: "failed",
-        requestId: "request-failed-1",
-        errorCode: "SOURCE_TIMEOUT",
-        httpStatus: 504,
-        attempt: 1,
-        detail: "The Source did not respond in time.",
-      },
-      {
-        at: 1_700_000_002_000,
-        outcome: "failed",
-        requestId: "request-failed-2",
-        errorCode: "PLUGIN_SERVER_TIMEOUT",
-        httpStatus: 504,
-        pluginServerId: "server-2",
-        attempt: 2,
-        detail: "The Plugin Server rejected the request.",
-      },
-    ])
+const loaded: LinkDebugLogEntry = {
+  at: Date.UTC(2026, 11, 28, 10),
+  outcome: "complete",
+  nodeCount: 6,
+  requestId: "request-1",
+}
 
-    const report = buildIssueReport(item)
-
-    expect(report.title).toBe("Extraction failed: PLUGIN_SERVER_TIMEOUT")
-    expect(report.message).toContain("Request ID: request-failed-2")
-    expect(report.message).toContain("Error code: PLUGIN_SERVER_TIMEOUT")
-    expect(report.message).toContain("HTTP status: 504")
-    expect(report.message).toContain("Plugin Server: server-2")
-    expect(report.message).toContain("Attempt: 2")
-    expect(report.message).toContain("The Plugin Server rejected the request.")
-    expect(report.message).toContain(
-      "Source: https://media.example/report-item"
-    )
-    expect(report.message).not.toContain("Reported from:")
-    expect(report.message).not.toContain("request-failed-1")
-  })
-
-  it("reports not-recorded fields when nothing has failed", () => {
-    const item = createItem([
-      { at: 1_700_000_000_000, outcome: "complete", requestId: "request-1" },
-    ])
-
-    const report = buildIssueReport(item)
-
-    expect(report.title).toBe("Extraction failed")
-    expect(report.message).toContain("Request ID: (not recorded)")
-    expect(report.message).not.toContain("Occurred:")
-  })
-
-  it("states when no request id was recorded", () => {
-    const item = createItem([
-      { at: 1_700_000_000_000, outcome: "failed", errorCode: "EMPTY_RESULT" },
-    ])
-
-    const report = buildIssueReport(item)
-
-    expect(report.message).toContain("Request ID: (not recorded)")
-    expect(report.message).toContain("Error code: EMPTY_RESULT")
-  })
-
-  it("uses the item Plugin Server when the entry recorded none", () => {
-    const item = createItem([
-      { at: 1_700_000_000_000, outcome: "failed", errorCode: "SOURCE_DOWN" },
-    ])
-
-    const report = buildIssueReport(item)
-
-    expect(report.message).toContain("Plugin Server: ui-test-plugin-server")
-  })
-
-  it("features nothing when the debug log is empty", () => {
-    const item = createItem(undefined)
-
-    const report = buildIssueReport(item)
-    expect(report.title).toBe("Extraction failed")
-    expect(report.message).toContain("Request ID: (not recorded)")
-    expect(report.message).not.toContain("Occurred:")
-  })
-})
-
-describe("report target URLs", () => {
-  const report = buildIssueReport(
-    createItem([
-      {
-        at: 1_700_000_000_000,
-        outcome: "failed",
-        requestId: "request id &?",
-        errorCode: "SOURCE_TIMEOUT",
-      },
-    ])
+const report = (attempts: ReadonlyArray<LinkDebugLogEntry>) => {
+  const { title, details, message } = buildIssueReport(item, attempts)
+  const values = Object.fromEntries(
+    details.map(({ label, value }) => [label, value])
   )
+  return { title, message, values }
+}
 
-  it("builds a prefilled GitHub issue URL", () => {
-    const url = new URL(buildGitHubIssueUrl(report))
-
-    expect(url.origin + url.pathname).toBe(
-      "https://github.com/DG02002/lynvo/issues/new"
-    )
-    expect(url.searchParams.get("title")).toBe(
-      "Extraction failed: SOURCE_TIMEOUT"
-    )
-    expect(url.searchParams.get("body")).toContain("Request ID: request id &?")
-    expect(url.searchParams.get("body")).toContain("## What happened?")
+it("reports the file that failed, why, and the ID to search for", () => {
+  const { title, message, values } = report([
+    loaded,
+    {
+      at: Date.UTC(2026, 11, 28, 11),
+      outcome: "failed",
+      url: "https://films.example/file-2",
+      errorCode: "SOURCE_NOT_FOUND",
+      detail: "The file is gone.",
+      durationMs: 1240,
+      requestId: "request-2",
+    },
+  ])
+  expect(title).toBe("films.example: SOURCE_NOT_FOUND")
+  expect(values).toMatchObject({
+    Source: item.url,
+    File: "https://films.example/file-2",
+    Result: "The file is gone. (SOURCE_NOT_FOUND)",
+    Time: "2026-12-28 11:00:00 UTC, took 1.2s",
+    Plugin: "Films 1.2.0 · Example Server",
+    "Request ID": "request-2",
+    "Lynvo version": "1.2.3",
   })
+  expect(message).toContain(`Source: ${item.url}`)
+})
 
-  it("builds a prefilled Telegram share URL", () => {
-    const url = new URL(buildTelegramReportUrl(report))
+it("does not claim a failure when the link loaded", () => {
+  const { title, values } = report([loaded])
+  expect(title).toBe("Problem with films.example")
+  expect(values.Result).toBe("Loaded 6 items")
+})
 
-    expect(url.origin + url.pathname).toBe("https://t.me/share/url")
-    expect(url.searchParams.has("url")).toBe(false)
-    expect(url.searchParams.get("text")).toContain("Request ID: request id &?")
-  })
+it("leaves out what it does not know", () => {
+  expect(Object.keys(report([]).values)).toEqual([
+    "Source",
+    "Plugin",
+    "Device",
+    "Lynvo version",
+  ])
 })

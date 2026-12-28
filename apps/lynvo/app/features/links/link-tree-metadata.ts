@@ -5,8 +5,8 @@ import {
 import type { ExtractedLink } from "./types"
 
 export const stripOpenedFlags = (
-  links: ExtractedLink[] = []
-): ExtractedLink[] =>
+  links: Array<ExtractedLink> = []
+): Array<ExtractedLink> =>
   links.map(({ opened: _opened, children, ...link }) => {
     if (!children) {
       return link
@@ -14,22 +14,22 @@ export const stripOpenedFlags = (
     return { ...link, children: stripOpenedFlags(children) }
   })
 
-export const removeLinkFromTree = (
-  links: ExtractedLink[],
-  linkKey: string
-): ExtractedLink[] =>
-  links.reduce<ExtractedLink[]>((remainingLinks, link) => {
-    if (getMediaNodeKey(link) === linkKey) {
-      return remainingLinks
+export const removeLinksFromTree = (
+  links: ReadonlyArray<ExtractedLink>,
+  linkKeys: ReadonlySet<string>
+): Array<ExtractedLink> => {
+  const remainingLinks: Array<ExtractedLink> = []
+  for (const link of links) {
+    if (!linkKeys.has(getMediaNodeKey(link))) {
+      remainingLinks.push(
+        link.children
+          ? { ...link, children: removeLinksFromTree(link.children, linkKeys) }
+          : link
+      )
     }
-
-    remainingLinks.push(
-      link.children
-        ? { ...link, children: removeLinkFromTree(link.children, linkKey) }
-        : link
-    )
-    return remainingLinks
-  }, [])
+  }
+  return remainingLinks
+}
 
 export const attachResolvedChildren = ({
   links,
@@ -37,11 +37,11 @@ export const attachResolvedChildren = ({
   linkUrl,
   resolvedChildren,
 }: {
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   linkId: string
   linkUrl: string
-  resolvedChildren: ExtractedLink[]
-}): ExtractedLink[] =>
+  resolvedChildren: Array<ExtractedLink>
+}): Array<ExtractedLink> =>
   links.map((link) => {
     if (
       getMediaNodeKey(link) === linkId &&

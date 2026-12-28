@@ -1,11 +1,11 @@
 import { useId, useState } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
 import { FREE_PLAN } from "../pricing/pricing-content"
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
 const FOCUS_RING_CLASS =
   "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -16,9 +16,7 @@ interface HomeFaqEntry {
   link: { to: string; label: string }
 }
 
-// Each answer is checked against the in-app docs (app/features/site/docs) or
-// the plan data in pricing-content.ts. Keep them in step with those sources.
-const HOME_FAQ_ENTRIES: readonly HomeFaqEntry[] = [
+const HOME_FAQ_ENTRIES: ReadonlyArray<HomeFaqEntry> = [
   {
     question: "What is Lynvo?",
     answer:
@@ -120,8 +118,6 @@ const HomeFaqItem = ({ question, answer, link }: HomeFaqEntry) => {
           </span>
         </button>
       </h3>
-      {/* inert keeps the link inside a collapsed answer out of the Tab and
-          D-pad order, and out of the accessibility tree. */}
       <div
         id={panelId}
         aria-labelledby={triggerId}
@@ -138,7 +134,6 @@ const HomeFaqItem = ({ question, answer, link }: HomeFaqEntry) => {
             </p>
             <Link
               to={link.to}
-              prefetch="intent"
               className={cn(
                 "inline-flex min-h-11 items-center text-base text-link underline-offset-4 hover:underline",
                 FOCUS_RING_CLASS

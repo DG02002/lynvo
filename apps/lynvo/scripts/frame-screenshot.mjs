@@ -92,9 +92,6 @@ const getFrameLayout = (metadata, viewport) => {
   }
 }
 
-// Documentation screenshots share one fixed canvas so every image in a page
-// renders at the same size. The capture is contain-fit and centered; the
-// aurora background fills whatever space the capture cannot occupy.
 const getDocsCanvasLayout = (metadata, viewport) => {
   const pixelRatio = getViewportCaptureMetadata(metadata, viewport)
   const canvasWidth = Math.round(docsCanvas.widthCssPixels * pixelRatio)

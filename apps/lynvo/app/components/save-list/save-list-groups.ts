@@ -7,13 +7,13 @@ import {
 export interface SaveListDateGroup {
   key: string
   label: string
-  items: LinkListItem[]
+  items: Array<LinkListItem>
 }
 
 export const groupSaveListItems = (
-  items: LinkListItem[],
+  items: Array<LinkListItem>,
   currentTimeMs = Date.now()
-): SaveListDateGroup[] => {
+): Array<SaveListDateGroup> => {
   const groups = new Map<string, SaveListDateGroup>()
   const sortedItems = items.toSorted(
     (firstItem, secondItem) => secondItem.timestamp - firstItem.timestamp

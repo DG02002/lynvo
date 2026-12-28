@@ -1,221 +1,285 @@
-import { Result, Schema } from "effect"
+import {
+  nonempty,
+  numeric,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { DAY_MS, STAY_ON_PAGE_PATH } from "~shared/constants"
+import {
+  playerIdSchema,
+  playerPreferencesSchema,
+} from "~shared/player-preferences"
+import type { PlayerId, PlayerPreferences } from "~shared/player-preferences"
 
-import { PlayerIdSchema, type PlayerId } from "~/lib/api-contracts"
+import {
+  readStorageJson,
+  removeStorageItem,
+  writeStorageItem,
+} from "~/lib/browser-storage"
+import { createExternalStore } from "~/lib/external-store"
 import { showPlayerLaunchError } from "~/lib/player-launch-events"
 
-export type { PlayerId } from "~/lib/api-contracts"
+export type { PlayerId } from "~shared/player-preferences"
+import type { VideoQuality } from "~shared/video-quality"
 export type RangeRequestCapability = "supported" | "unsupported" | "unknown"
 
 export interface PlayerDefinition {
-  id: PlayerId
-  name: string
-  packageName: string
-  iconUrl: string
+  readonly id: PlayerId
+  readonly name: string
+  readonly packageNames: ReadonlyArray<string>
+  readonly iconUrl: string
 }
 
-export const PLAYER_DEFINITIONS: readonly PlayerDefinition[] = [
+export const PLAYER_DEFINITIONS: ReadonlyArray<PlayerDefinition> = [
   {
     id: "just",
     name: "Just (Video) Player",
-    packageName: "com.brouken.player",
+    packageNames: ["com.brouken.player"],
     iconUrl: "/icons/players/just.webp",
   },
   {
     id: "vlc",
     name: "VLC",
-    packageName: "org.videolan.vlc",
+    packageNames: ["org.videolan.vlc"],
     iconUrl: "/icons/players/vlc.webp",
   },
   {
     id: "mpv",
     name: "mpv",
-    packageName: "is.xyz.mpv",
+    packageNames: ["is.xyz.mpv"],
     iconUrl: "/icons/players/mpv.webp",
   },
   {
     id: "mx",
-    name: "MX Player",
-    packageName: "com.mxtech.videoplayer.ad",
+    name: "MX Player / PRO",
+    packageNames: ["com.mxtech.videoplayer.pro", "com.mxtech.videoplayer.ad"],
     iconUrl: "/icons/players/mx.webp",
   },
 ]
 
-const DEFAULT_RANGE_PLAYER_ID: PlayerId = "just"
-const DEFAULT_NON_RANGE_PLAYER_ID: PlayerId = "vlc"
-
-const RANGE_PLAYER_STORAGE_KEY = "lynvo:player:range-supported:v1"
-const NON_RANGE_PLAYER_STORAGE_KEY = "lynvo:player:range-unsupported:v1"
-
-const scopedPlayerKey = (key: string, userId?: string) =>
-  userId ? `${key}:${userId}` : undefined
-
-const playerById = new Map(
-  PLAYER_DEFINITIONS.map((player) => [player.id, player])
-)
-
-const isPlayerId = <Value>(value: Value): value is Value & PlayerId =>
-  Result.isSuccess(Schema.decodeUnknownResult(PlayerIdSchema)(value))
-
-const getStoredPlayerId = (
-  key: string,
-  fallback: PlayerId,
-  userId?: string
-): PlayerId => {
-  if (globalThis.localStorage === undefined) {
-    return fallback
-  }
-
-  const scopedKey = scopedPlayerKey(key, userId)
-  if (!scopedKey) {
-    return fallback
-  }
-  const stored = localStorage.getItem(scopedKey)
-  return isPlayerId(stored) ? stored : fallback
+export interface ResolvedPlayerPreferences {
+  readonly rangeSupportedPlayerId: PlayerId
+  readonly rangeUnsupportedPlayerId: PlayerId
+  readonly autoPickServer: boolean
+  readonly videoQualities: Array<VideoQuality>
 }
 
-const setStoredPlayerId = (
-  key: string,
-  playerId: PlayerId,
-  userId?: string
-) => {
-  if (globalThis.localStorage === undefined) {
+const PLAYER_PREFERENCES_STORAGE_KEY = "lynvo:player-preferences:v1"
+const INSTALLED_PACKAGE_STORAGE_KEY = "lynvo:installed-player-package:v1"
+const INSTALLED_PACKAGE_TTL_MS = 30 * DAY_MS
+const LAUNCH_CHECK_DELAY_MS = 2000
+const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
+  rangeSupportedPlayerId: "just",
+  rangeUnsupportedPlayerId: "vlc",
+  autoPickServer: false,
+  videoQualities: [],
+}
+
+const playerPreferencesStore = createExternalStore<ResolvedPlayerPreferences>({
+  ...DEFAULT_PLAYER_PREFERENCES,
+  ...readStorageJson(PLAYER_PREFERENCES_STORAGE_KEY, playerPreferencesSchema),
+})
+
+export const getPlayerPreferences = playerPreferencesStore.getSnapshot
+export const subscribeToPlayerPreferences = playerPreferencesStore.subscribe
+export const getDefaultPlayerPreferences = (): ResolvedPlayerPreferences =>
+  DEFAULT_PLAYER_PREFERENCES
+
+export const setPlayerPreferences = (preferences: PlayerPreferences): void => {
+  const current = playerPreferencesStore.getSnapshot()
+  const next: ResolvedPlayerPreferences = {
+    rangeSupportedPlayerId:
+      preferences.rangeSupportedPlayerId ?? current.rangeSupportedPlayerId,
+    rangeUnsupportedPlayerId:
+      preferences.rangeUnsupportedPlayerId ?? current.rangeUnsupportedPlayerId,
+    autoPickServer: preferences.autoPickServer ?? current.autoPickServer,
+    videoQualities: preferences.videoQualities ?? current.videoQualities,
+  }
+  if (
+    next.rangeSupportedPlayerId === current.rangeSupportedPlayerId &&
+    next.rangeUnsupportedPlayerId === current.rangeUnsupportedPlayerId &&
+    next.autoPickServer === current.autoPickServer &&
+    next.videoQualities.join() === current.videoQualities.join()
+  ) {
     return
   }
-
-  const scopedKey = scopedPlayerKey(key, userId)
-  if (scopedKey) {
-    localStorage.setItem(scopedKey, playerId)
-  }
+  playerPreferencesStore.set(next)
+  writeStorageItem(PLAYER_PREFERENCES_STORAGE_KEY, JSON.stringify(next))
 }
 
-export const getPlayerPreferences = (userId?: string) => ({
-  rangeSupportedPlayerId: getStoredPlayerId(
-    RANGE_PLAYER_STORAGE_KEY,
-    DEFAULT_RANGE_PLAYER_ID,
-    userId
-  ),
-  rangeUnsupportedPlayerId: getStoredPlayerId(
-    NON_RANGE_PLAYER_STORAGE_KEY,
-    DEFAULT_NON_RANGE_PLAYER_ID,
-    userId
-  ),
-})
-
-export const normalizePlayerPreferences = (preferences: {
-  rangeSupportedPlayerId?: unknown
-  rangeUnsupportedPlayerId?: unknown
-}) => ({
-  rangeSupportedPlayerId: isPlayerId(preferences.rangeSupportedPlayerId)
-    ? preferences.rangeSupportedPlayerId
-    : DEFAULT_RANGE_PLAYER_ID,
-  rangeUnsupportedPlayerId: isPlayerId(preferences.rangeUnsupportedPlayerId)
-    ? preferences.rangeUnsupportedPlayerId
-    : DEFAULT_NON_RANGE_PLAYER_ID,
-})
-
-export const setRangeSupportedPlayer = (userId: string, playerId: PlayerId) => {
-  setStoredPlayerId(RANGE_PLAYER_STORAGE_KEY, playerId, userId)
-}
-
-export const setRangeUnsupportedPlayer = (
-  userId: string,
-  playerId: PlayerId
-) => {
-  setStoredPlayerId(NON_RANGE_PLAYER_STORAGE_KEY, playerId, userId)
+export const parsePlayerId = (value: string | null): PlayerId | undefined => {
+  const parsed = playerIdSchema.decode(value)
+  return parsed.ok ? parsed.success : undefined
 }
 
 export const selectPlayerForRangeCapability = (
-  rangeRequest: RangeRequestCapability = "unknown",
-  userId?: string
+  rangeRequest: RangeRequestCapability = "unknown"
 ): PlayerDefinition => {
-  const preferences = getPlayerPreferences(userId)
+  const { rangeSupportedPlayerId, rangeUnsupportedPlayerId } =
+    playerPreferencesStore.getSnapshot()
   const playerId =
     rangeRequest === "unsupported"
-      ? preferences.rangeUnsupportedPlayerId
-      : preferences.rangeSupportedPlayerId
-
-  const player =
-    playerById.get(playerId) ?? playerById.get(DEFAULT_RANGE_PLAYER_ID)
-  if (!player) {
-    throw new Error("Default player configuration is missing")
-  }
-  return player
-}
-
-export const buildIntentUrl = (mediaUrl: string, player: PlayerDefinition) => {
-  try {
-    const { protocol, host, pathname, search } = new URL(mediaUrl)
-    const scheme = protocol.replace(":", "")
-    const path = pathname || "/"
-    const query = search || ""
-    return (
-      "intent://" +
-      host +
-      path +
-      query +
-      "#Intent;scheme=" +
-      scheme +
-      ";action=android.intent.action.VIEW;type=video/*;package=" +
-      player.packageName +
-      ";end"
-    )
-  } catch {
-    return (
-      "intent:" +
-      mediaUrl +
-      "#Intent;action=android.intent.action.VIEW;type=video/*;package=" +
-      player.packageName +
-      ";end"
-    )
-  }
-}
-
-export const openInPlayer = async (
-  targetUrl: string,
-  options: { rangeRequest?: RangeRequestCapability; userId?: string } = {}
-) => {
-  const player = selectPlayerForRangeCapability(
-    options.rangeRequest,
-    options.userId
+      ? rangeUnsupportedPlayerId
+      : rangeSupportedPlayerId
+  return (
+    PLAYER_DEFINITIONS.find((player) => player.id === playerId) ??
+    PLAYER_DEFINITIONS[0]
   )
-  return openInSpecificPlayer(targetUrl, player)
 }
 
-const launchIntentViaAnchor = (intentUrl: string): boolean => {
-  try {
-    const anchor = document.createElement("a")
-    anchor.href = intentUrl
-    anchor.style.display = "none"
-    document.body.appendChild(anchor)
-    anchor.click()
-    document.body.removeChild(anchor)
-  } catch {
+export interface PlayableMedia {
+  readonly url: string
+  readonly title?: string
+}
+
+const getStayOnPageUrl = (): string =>
+  new URL(STAY_ON_PAGE_PATH, window.location.origin).href
+
+interface LaunchTarget {
+  readonly packageName: string
+  readonly isOneOfMany: boolean
+}
+
+const buildIntentUrl = (
+  { url, title }: PlayableMedia,
+  target?: LaunchTarget
+): string => {
+  const extras = [
+    "action=android.intent.action.VIEW",
+    "type=video/*",
+    ...(target ? [`package=${target.packageName}`] : []),
+    ...(target?.isOneOfMany
+      ? [`S.browser_fallback_url=${encodeURIComponent(getStayOnPageUrl())}`]
+      : []),
+    ...(title ? [`S.title=${encodeURIComponent(title)}`] : []),
+    "end",
+  ].join(";")
+  const media = URL.canParse(url) ? new URL(url) : undefined
+  if (!media?.host) {
+    return `intent:${url}#Intent;${extras}`
+  }
+  const scheme = media.protocol.slice(0, -1)
+  return `intent${media.href.slice(scheme.length)}#Intent;scheme=${scheme};${extras}`
+}
+
+const launchIntent = (intentUrl: string): boolean => {
+  if (!/android/i.test(navigator.userAgent)) {
     return false
   }
+  const anchor = document.createElement("a")
+  anchor.href = intentUrl
+  anchor.style.display = "none"
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
   return true
 }
 
-const openInSpecificPlayer = async (
-  targetUrl: string,
-  player: PlayerDefinition
-) => {
-  const intent = buildIntentUrl(targetUrl, player)
-
-  const isAndroid =
-    globalThis.navigator !== undefined && /android/i.test(navigator.userAgent)
-
-  if (!isAndroid || !launchIntentViaAnchor(intent)) {
-    showPlayerLaunchError(player.name, player.iconUrl)
-    return { expectsNavigation: false, player }
+const watchLaunch = ({
+  onLeft,
+  onStayed,
+}: {
+  readonly onLeft?: () => void
+  readonly onStayed: () => void
+}): void => {
+  const controller = new AbortController()
+  const cancel = () => {
+    window.clearTimeout(timer)
+    controller.abort()
+    onLeft?.()
   }
-
-  return { expectsNavigation: true, player }
+  const timer = window.setTimeout(() => {
+    controller.abort()
+    if (document.visibilityState === "visible" && document.hasFocus()) {
+      onStayed()
+    }
+  }, LAUNCH_CHECK_DELAY_MS)
+  const { signal } = controller
+  window.addEventListener("blur", cancel, { signal })
+  window.addEventListener("pagehide", cancel, { signal })
+  document.addEventListener("visibilitychange", cancel, { signal })
 }
 
-export const openInSpecificPlayerForHandoff = async (
-  targetUrl: string,
+export const openInAnyPlayer = (media: PlayableMedia): boolean =>
+  launchIntent(buildIntentUrl(media))
+
+const installedPackageSchema = struct({
+  packageName: nonempty,
+  expiresAt: numeric,
+})
+
+const orderPackages = ({
+  packageNames,
+}: PlayerDefinition): ReadonlyArray<string> => {
+  const installed = readStorageJson(
+    INSTALLED_PACKAGE_STORAGE_KEY,
+    installedPackageSchema
+  )
+  return installed &&
+    installed.expiresAt > Date.now() &&
+    packageNames.includes(installed.packageName)
+    ? [
+        installed.packageName,
+        ...packageNames.filter((name) => name !== installed.packageName),
+      ]
+    : packageNames
+}
+
+const rememberInstalledPackage = (packageName: string): void => {
+  writeStorageItem(
+    INSTALLED_PACKAGE_STORAGE_KEY,
+    JSON.stringify({
+      packageName,
+      expiresAt: Date.now() + INSTALLED_PACKAGE_TTL_MS,
+    })
+  )
+}
+
+const launchFirstInstalled = (
+  media: PlayableMedia,
+  packageNames: ReadonlyArray<string>,
+  onNoneInstalled: () => void
+): boolean => {
+  const isOneOfMany = packageNames.length > 1
+  const launch = (index: number): boolean => {
+    const packageName = packageNames[index]
+    if (!launchIntent(buildIntentUrl(media, { packageName, isOneOfMany }))) {
+      return false
+    }
+    watchLaunch({
+      onLeft: isOneOfMany
+        ? () => rememberInstalledPackage(packageName)
+        : undefined,
+      onStayed: () => {
+        if (index + 1 < packageNames.length) {
+          launch(index + 1)
+          return
+        }
+        if (isOneOfMany) {
+          removeStorageItem(INSTALLED_PACKAGE_STORAGE_KEY)
+        }
+        onNoneInstalled()
+      },
+    })
+    return true
+  }
+  return launch(0)
+}
+
+export const openInSpecificPlayer = (
+  media: PlayableMedia,
   player: PlayerDefinition
-) => {
-  const result = await openInSpecificPlayer(targetUrl, player)
-  return { accepted: result.expectsNavigation }
+): { readonly accepted: boolean } => {
+  const reportFailure = (isAndroid: boolean) =>
+    showPlayerLaunchError({
+      playerName: player.name,
+      playerIconUrl: player.iconUrl,
+      media: isAndroid ? media : undefined,
+    })
+  const accepted = launchFirstInstalled(media, orderPackages(player), () =>
+    reportFailure(true)
+  )
+  if (!accepted) {
+    reportFailure(false)
+  }
+  return { accepted }
 }

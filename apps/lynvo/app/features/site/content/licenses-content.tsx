@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { SupportChannelLinks } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -16,6 +15,8 @@ const TMDB_LOGOS_ATTRIBUTION_URL =
   "https://www.themoviedb.org/about/logos-attribution"
 const TMDB_LOGO_URL =
   "https://www.themoviedb.org/assets/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg"
+const TVMAZE_WEBSITE_URL = "https://www.tvmaze.com"
+const TVMAZE_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 const TMDB_ATTRIBUTION_NOTICE =
   "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
 
@@ -37,12 +38,12 @@ const ExternalLink = ({
 )
 
 export const LicensesContent = () => (
-  <PolicyLayout title="Open-source licenses" updatedAt="August 25, 2026">
+  <PolicyLayout title="Open-source licenses" updatedAt="December 28, 2026">
     <p>
       Lynvo includes open-source software. This page identifies the licenses for
       the Lynvo core project, the independently licensed packages in the
-      repository, and the attribution required for TMDB content used by the
-      library.
+      repository, and the attribution required for TMDB and TVmaze content used
+      by the library.
     </p>
 
     <PolicySection title="Lynvo core">
@@ -87,7 +88,6 @@ export const LicensesContent = () => (
         service, account data, privacy practices, service availability, Lynvo
         trademarks, and third-party services. See the{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.termsOfUse}
           className="underline underline-offset-4"
         >
@@ -95,7 +95,6 @@ export const LicensesContent = () => (
         </Link>{" "}
         and{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
           className="underline underline-offset-4"
         >
@@ -155,9 +154,8 @@ export const LicensesContent = () => (
         TMDB through Lynvo.
       </p>
       <p>
-        The current Lynvo implementation resolves TMDB artwork on demand and
-        keeps returned image paths in browser memory while the page is open.
-        Lynvo does not store TMDB metadata or image files in account records.
+        Lynvo stores the matched title, year, genres, content rating, and image
+        paths with your saved link. It does not store the image files.
       </p>
       <p>
         Read the{" "}
@@ -166,6 +164,17 @@ export const LicensesContent = () => (
         </ExternalLink>
         . The TMDB logo shown here is linked to TMDB and is displayed in an
         approved form that is less prominent than Lynvo branding.
+      </p>
+    </PolicySection>
+
+    <PolicySection title="TVmaze attribution">
+      <p>
+        When TMDB has no picture for an episode, Lynvo looks for one on{" "}
+        <ExternalLink href={TVMAZE_WEBSITE_URL}>TVmaze</ExternalLink>. TVmaze
+        data is licensed under{" "}
+        <ExternalLink href={TVMAZE_LICENSE_URL}>CC BY-SA 4.0</ExternalLink>.
+        Lynvo stores the address of the picture with your saved link, not the
+        picture itself. TVmaze does not endorse Lynvo.
       </p>
     </PolicySection>
 

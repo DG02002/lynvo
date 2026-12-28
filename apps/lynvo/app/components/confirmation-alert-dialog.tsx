@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from "react"
+import { useRef } from "react"
+import type { ReactNode } from "react"
 
 import { AlertDialogHeroHeader } from "~/components/dialog-hero-header"
 import { Spinner } from "~/components/spinner"
@@ -16,7 +17,6 @@ interface ConfirmationAlertDialogProps {
   title: ReactNode
   description: ReactNode
   media?: ReactNode
-  /** Extra content, such as form fields, between the text and the actions. */
   children?: ReactNode
   confirmLabel: ReactNode
   onConfirm: () => void

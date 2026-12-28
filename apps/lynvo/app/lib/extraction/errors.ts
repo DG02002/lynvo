@@ -1,25 +1,24 @@
-import { Schema } from "effect"
-
 import { sessionExpiredCopy } from "~/lib/session-copy"
 
-export const extractionCommandFailureSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("session-expired") }),
-  Schema.Struct({ kind: Schema.Literal("transient") }),
-  Schema.Struct({
-    kind: Schema.Literal("rate-limited"),
-  }),
-  Schema.Struct({ kind: Schema.Literal("plugin-server-down") }),
-])
+export interface ExtractionCommandFailure {
+  readonly kind:
+    | "session-expired"
+    | "transient"
+    | "rate-limited"
+    | "plugin-server-down"
+}
 
-export type ExtractionCommandFailure =
-  typeof extractionCommandFailureSchema.Type
+export class ExtractionCommandError extends Error {
+  readonly _tag = "ExtractionCommandError"
+  readonly failure: ExtractionCommandFailure
 
-export class ExtractionCommandError extends Schema.TaggedError<ExtractionCommandError>()(
-  "ExtractionCommandError",
-  { failure: extractionCommandFailureSchema }
-) {}
+  constructor({ failure }: { readonly failure: ExtractionCommandFailure }) {
+    super(failure.kind)
+    this.name = this._tag
+    this.failure = failure
+  }
+}
 
-// oxlint-disable-next-line typescript/consistent-return -- The switch is exhaustive over ExtractionCommandFailure; strictNullChecks (TS2366) proves the fall-through is unreachable, so no path implicitly returns undefined.
 export const presentExtractionFailure = (
   failure: ExtractionCommandFailure
 ): string => {
@@ -32,5 +31,7 @@ export const presentExtractionFailure = (
       return "Extraction is rate-limited. Wait a moment, then try again."
     case "plugin-server-down":
       return "The Plugin Server is unavailable. Try again later or choose another Plugin Server."
+    default:
+      throw new Error("Unexpected extraction failure")
   }
 }

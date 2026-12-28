@@ -1,7 +1,6 @@
 import {
   canPluginServerAttemptUrl,
   createSourceExtractRequest,
-  getLynvoManifestExtension,
   validatePluginServerManifestContract,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -22,9 +21,8 @@ describe("Lynvo plugin catalog", () => {
 
   it("generates manifest plugin metadata and dispatch from one catalog", () => {
     const manifest = createLynvoPluginServerManifest("https://lynvo.example")
-    const extension = getLynvoManifestExtension(manifest)
 
-    expect(extension.plugins?.map((plugin) => plugin.id)).toEqual(
+    expect(manifest.plugins.map((plugin) => plugin.id)).toEqual(
       LYNVO_PLUGIN_CATALOG.map((plugin) => plugin.id)
     )
     expect(
@@ -54,32 +52,17 @@ describe("Lynvo plugin catalog", () => {
     ).toBe("direct-media")
   })
 
-  it("publishes Direct Media as the fallback probe Plugin", () => {
+  it("publishes the probe Plugins without matchers", () => {
     const manifest = createLynvoPluginServerManifest("https://lynvo.example")
-    const directMedia = getLynvoManifestExtension(manifest).plugins?.find(
-      (plugin) => plugin.id === "direct-media"
+    const probes = manifest.plugins.filter(
+      ({ matchStrategy }) => matchStrategy === "probe"
     )
 
-    expect(directMedia).toMatchObject({
-      id: "direct-media",
-      displayName: "Direct Media",
-      matchStrategy: "probe",
-      hosts: [],
-    })
-    expect(directMedia?.matchers).toBeUndefined()
-    expect(
-      getLynvoManifestExtension(manifest).plugins?.find(
-        (plugin) => plugin.id === "onedrive-index"
-      )
-    ).toMatchObject({
-      matchStrategy: "probe",
-      hosts: [],
-    })
-    expect(
-      getLynvoManifestExtension(manifest).plugins?.find(
-        (plugin) => plugin.id === "onedrive-index"
-      )?.matchers
-    ).toBeUndefined()
+    expect(probes.map(({ id }) => id)).toEqual([
+      "direct-media",
+      "onedrive-index",
+    ])
+    expect(probes.every(({ matchers }) => matchers === undefined)).toBe(true)
     expect(validatePluginServerManifestContract(manifest)).toEqual({
       ok: true,
       issues: [],
@@ -104,7 +87,9 @@ describe("Lynvo plugin catalog", () => {
   it("publishes exactly the static plugin matchers with no catch-all", () => {
     const manifest = createLynvoPluginServerManifest("https://lynvo.example")
 
-    expect(manifest.matchers).toEqual([
+    const matchers = manifest.plugins.flatMap((plugin) => plugin.matchers ?? [])
+
+    expect(matchers).toEqual([
       {
         hosts: ["drive.example.invalid"],
         hostPatterns: ["*"],
@@ -118,7 +103,7 @@ describe("Lynvo plugin catalog", () => {
       },
     ])
 
-    for (const matcher of manifest.matchers) {
+    for (const matcher of matchers) {
       const isCatchAll =
         (matcher.hostPatterns?.includes("*") ?? false) &&
         (matcher.pathPatterns ?? ["/**"]).includes("/**")
@@ -138,60 +123,11 @@ describe("Lynvo plugin catalog", () => {
   })
 
   it("omits source icons when no public asset origin is configured", () => {
-    const extension = getLynvoManifestExtension(
-      createLynvoPluginServerManifest()
-    )
-
     expect(
-      extension.plugins?.every(
-        (plugin) => plugin.hasIcon === false && plugin.iconUrl === undefined
+      createLynvoPluginServerManifest().plugins.every(
+        ({ iconUrl }) => iconUrl === undefined
       )
     ).toBe(true)
-  })
-
-  it("exposes seeded proxy details only in the development manifest", () => {
-    const productionExtension = getLynvoManifestExtension(
-      createLynvoPluginServerManifest("https://lynvo.example")
-    )
-    const developmentManifest = createLynvoPluginServerManifest(
-      "https://lynvo.example",
-      { docsSeedProxyFixture: true }
-    )
-    const developmentExtension = getLynvoManifestExtension(developmentManifest)
-
-    expect(productionExtension.proxyProvider).toBeUndefined()
-    expect(
-      productionExtension.plugins?.every(
-        (plugin) => plugin.proxyCreditUsage === undefined
-      )
-    ).toBe(true)
-    expect(developmentExtension.proxyProvider).toBe("scrape-do")
-    expect(
-      developmentExtension.plugins
-        ?.filter((plugin) => plugin.proxyCreditUsage)
-        .map((plugin) => plugin.id)
-        .toSorted()
-    ).toEqual(["bhadoo-google-drive-index", "onedrive-index"])
-    expect(validatePluginServerManifestContract(developmentManifest)).toEqual({
-      ok: true,
-      issues: [],
-    })
-  })
-
-  it("uses the fixture display name and falls back to the default", () => {
-    expect(
-      createLynvoPluginServerManifest("https://lynvo.example", {
-        displayName: "  Home Drive Index  ",
-      }).displayName
-    ).toBe("Home Drive Index")
-    expect(
-      createLynvoPluginServerManifest("https://lynvo.example", {
-        displayName: "   ",
-      }).displayName
-    ).toBe("Lynvo Plugin Server")
-    expect(
-      createLynvoPluginServerManifest("https://lynvo.example").displayName
-    ).toBe("Lynvo Plugin Server")
   })
 
   it("discovers a OneDrive index from its upstream repository link", async () => {
@@ -209,11 +145,7 @@ describe("Lynvo plugin catalog", () => {
 
     await expect(
       discoverLynvoPlugin("https://unknown.example/MEDIA/TV/Sample-Show/")
-    ).resolves.toEqual({
-      matched: true,
-      pluginId: "onedrive-index",
-      confidence: "verified",
-    })
+    ).resolves.toBe("onedrive-index")
   })
 
   it("does not import application implementation modules", () => {

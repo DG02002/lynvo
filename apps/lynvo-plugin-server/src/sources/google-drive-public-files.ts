@@ -1,22 +1,24 @@
 import {
+  collectHtml,
+  createSourceError,
+  decodeHtmlEntities,
   ProtocolError,
-  type MediaNode,
-  type ExtractSuccessResponse,
-  type RangeRequestCapability,
+  readSourceError,
 } from "@dg02002/lynvo-plugin-server-protocol"
-import { load } from "cheerio"
-import { Result, Schema } from "effect"
+import type {
+  MediaNode,
+  ExtractSuccessResponse,
+  RangeRequestCapability,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   GOOGLE_DRIVE_FOLDER_MIME_TYPE,
   GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES,
-  GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-  type PluginAdapterOptions,
-  type SourceRequestContext,
+import { getSourceRequestContext } from "../plugin-adapter"
+import type {
+  PluginAdapterOptions,
+  SourceRequestContext,
 } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
@@ -33,26 +35,38 @@ import {
   createSourceFolderNodes,
   createSourcePlayableNode,
   readRangeRequestCapability,
-  type SourceFolderNodeInput,
 } from "./media-node"
+import type { SourceFolderNodeInput } from "./media-node"
 import { isVideoFile } from "./video-file"
 
 const GOOGLE_DRIVE_FILE_PATH_PATTERN = /^\/file\/d\/([^/]+)(?:\/|$)/
 const GOOGLE_DRIVE_FOLDER_PATH_PATTERN = /^\/drive\/folders\/([^/]+)(?:\/|$)/
-const GOOGLE_DRIVE_FOLDER_PAYLOAD_PATTERN =
-  /window\['_DRIVE_ivd'\]\s*=\s*'((?:\\.|[^'\\])*)'/
-
-const googleDrivePublicFolderItemSchema = Schema.TupleWithRest(
-  Schema.Tuple([Schema.String, Schema.Unknown, Schema.String, Schema.String]),
-  [Schema.Unknown]
-)
-const googleDrivePublicFolderPayloadSchema = Schema.TupleWithRest(
-  Schema.Tuple([Schema.Array(googleDrivePublicFolderItemSchema)]),
-  [Schema.Unknown]
-)
+const readPayload = (html: string) => {
+  const marker = "window['_DRIVE_ivd']"
+  const first = html.indexOf(marker)
+  const position = first < 0 ? html.indexOf('window["_DRIVE_ivd"]') : first
+  if (position < 0) {
+    return undefined
+  }
+  const assignment = /\s*=\s*(["'])/uy
+  assignment.lastIndex = position + marker.length
+  const match = assignment.exec(html)
+  if (!match) {
+    return undefined
+  }
+  const start = assignment.lastIndex
+  for (let index = start; index < html.length; index += 1) {
+    if (html[index] === "\\") {
+      index += 1
+    } else if (html[index] === match[1]) {
+      return html.slice(start, index)
+    }
+  }
+  return undefined
+}
 
 export const extractGoogleDriveFileId = (value: string | URL): string => {
-  const url = value instanceof URL ? value : new URL(value)
+  const url = typeof value === "string" ? new URL(value) : value
   if (url.protocol !== "https:" || url.hostname !== "drive.google.com") {
     throw new ProtocolError(
       "UNSUPPORTED_URL",
@@ -85,7 +99,7 @@ export const createGoogleDriveDownloadUrl = (
 }
 
 export const extractGoogleDriveFolderId = (value: string | URL): string => {
-  const url = value instanceof URL ? value : new URL(value)
+  const url = typeof value === "string" ? new URL(value) : value
   if (url.protocol !== "https:" || url.hostname !== "drive.google.com") {
     throw new ProtocolError(
       "UNSUPPORTED_URL",
@@ -121,13 +135,17 @@ export const fetchGoogleDrivePublicFileMetadata = async (
     { headers: { Range: "bytes=0-0" } },
     sourceRequestContext
   )
-  if (isHtmlResponse(response)) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive file is rate-limited. Try again in 24 hours.")
-  }
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive file is not publicly accessible.")
+    throw (
+      (await readSourceError(response)) ??
+      new Error("Google Drive file could not be loaded.")
+    )
+  }
+  if (isHtmlResponse(response)) {
+    throw (
+      createSourceError(403, await readBoundedUpstreamText(response)) ??
+      new Error("Google Drive file could not be loaded.")
+    )
   }
   try {
     const filename =
@@ -135,8 +153,6 @@ export const fetchGoogleDrivePublicFileMetadata = async (
         response.headers.get("content-disposition")
       ) ?? "Google Drive file"
     const size = getResponseFileSize(response)
-    // The probe above already asked for one byte, so its response decides the
-    // range capability instead of a second request at handoff time.
     const rangeRequest: RangeRequestCapability =
       readRangeRequestCapability(response)
     return { filename, size, rangeRequest }
@@ -152,78 +168,76 @@ export interface GoogleDrivePublicFolderItem {
   size?: number
 }
 
-const decodeGoogleDriveFolderPayload = (payload: string): string => {
-  const bytes: number[] = []
-  let decoded = ""
-  let index = 0
-  const decoder = new TextDecoder()
-
-  const flushBytes = (): void => {
-    if (bytes.length === 0) {
-      return
-    }
-    decoded += decoder.decode(Uint8Array.from(bytes))
-    bytes.length = 0
+const decoder = new TextDecoder()
+const hex = (byte: number) => {
+  if (byte >= 48 && byte <= 57) {
+    return byte - 48
   }
-
-  while (index < payload.length) {
-    const hexadecimalByte =
-      payload[index] === "\\" &&
-      (payload[index + 1] === "x" || payload[index + 1] === "X")
-        ? payload.slice(index + 2, index + 4)
-        : ""
-    if (/^[0-9a-f]{2}$/i.test(hexadecimalByte)) {
-      bytes.push(Number.parseInt(hexadecimalByte, 16))
-      index += 4
-      continue
-    }
-
-    flushBytes()
-    if (payload.startsWith("\\'", index)) {
-      decoded += "'"
-      index += 2
-    } else {
-      decoded += payload[index]
-      index += 1
-    }
-  }
-  flushBytes()
-  return decoded
+  const lower = byte | 32
+  return lower >= 97 && lower <= 102 ? lower - 87 : -1
 }
-
+const decodeGoogleDriveFolderPayload = (payload: string) => {
+  const bytes = new TextEncoder().encode(payload)
+  let written = 0
+  for (let index = 0; index < bytes.length; index += 1) {
+    if (bytes[index] === 92 && bytes[index + 1] === 39) {
+      index += 1
+    } else if (
+      bytes[index] === 92 &&
+      (bytes[index + 1] | 32) === 120 &&
+      index + 3 < bytes.length
+    ) {
+      const high = hex(bytes[index + 2])
+      const low = hex(bytes[index + 3])
+      if (high >= 0 && low >= 0) {
+        bytes[written++] = (high << 4) | low
+        index += 3
+        continue
+      }
+    }
+    bytes[written++] = bytes[index]
+  }
+  return decoder.decode(bytes.subarray(0, written))
+}
 export const parseGoogleDrivePublicFolderItems = (
   html: string
-): GoogleDrivePublicFolderItem[] => {
-  const encodedPayload = GOOGLE_DRIVE_FOLDER_PAYLOAD_PATTERN.exec(html)?.[1]
+): Array<GoogleDrivePublicFolderItem> => {
+  const encodedPayload = readPayload(html)
   if (!encodedPayload) {
     throw new Error("Google Drive folder is not publicly accessible.")
   }
-  const parsedPayload = Schema.decodeUnknownResult(
-    googleDrivePublicFolderPayloadSchema
-  )(JSON.parse(decodeGoogleDriveFolderPayload(encodedPayload)))
-  if (Result.isFailure(parsedPayload)) {
+  const payload: unknown = JSON.parse(
+    decodeGoogleDriveFolderPayload(encodedPayload)
+  )
+  if (!Array.isArray(payload) || !Array.isArray(payload[0])) {
     throw new Error("Google Drive returned a malformed public folder.")
   }
-  if (parsedPayload.success[0].length > GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_ITEMS) {
-    throw new Error("Google Drive public folder contains too many items.")
-  }
-  return parsedPayload.success[0].map<GoogleDrivePublicFolderItem>((item) => {
+  const items: Array<unknown> = payload[0]
+  return items.map((item) => {
+    if (
+      !Array.isArray(item) ||
+      typeof item[0] !== "string" ||
+      typeof item[2] !== "string" ||
+      typeof item[3] !== "string"
+    ) {
+      throw new Error("Google Drive returned a malformed public folder.")
+    }
     const result: GoogleDrivePublicFolderItem = {
       id: item[0],
       name: item[2],
       mimeType: item[3],
     }
-    const size = Schema.decodeUnknownResult(Schema.Number)(item[13])
-    if (Result.isSuccess(size)) {
-      result.size = size.success
+    const size: unknown = item.at(13)
+    if (typeof size === "number") {
+      result.size = size
     }
     return result
   })
 }
 
 export const createGoogleDrivePublicFolderNodes = (
-  items: readonly GoogleDrivePublicFolderItem[]
-): MediaNode[] =>
+  items: ReadonlyArray<GoogleDrivePublicFolderItem>
+): Array<MediaNode> =>
   createSourceFolderNodes(
     items.flatMap<SourceFolderNodeInput>((item) => {
       if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME_TYPE) {
@@ -254,7 +268,6 @@ export const createGoogleDrivePublicFolderNodes = (
 export const extractGoogleDrivePublicFolder = async ({
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -268,8 +281,10 @@ export const extractGoogleDrivePublicFolder = async ({
     sourceRequestContext
   )
   if (!response.ok) {
-    await cancelUpstreamResponseBody(response)
-    throw new Error("Google Drive folder is not publicly accessible.")
+    throw (
+      (await readSourceError(response)) ??
+      new Error("Google Drive folder is not publicly accessible.")
+    )
   }
   const declaredSize = Number(response.headers.get("content-length"))
   if (
@@ -279,39 +294,41 @@ export const extractGoogleDrivePublicFolder = async ({
     await cancelUpstreamResponseBody(response)
     throw new Error("Google Drive public folder response is too large.")
   }
-  const html = await readBoundedUpstreamText(response).catch((error) => {
-    if (
-      error instanceof Error &&
-      error.message === "Upstream response exceeded its byte limit."
-    ) {
-      throw new Error("Google Drive public folder response is too large.")
+  const html = await readBoundedUpstreamText(response).catch(
+    (error: unknown) => {
+      if (
+        error instanceof Error &&
+        error.message === "Upstream response exceeded its byte limit."
+      ) {
+        throw new Error("Google Drive public folder response is too large.")
+      }
+      throw error
     }
-    throw error
+  )
+  const fragments: Array<string> = []
+  await collectHtml(html, {
+    title: {
+      text(chunk) {
+        fragments.push(chunk.text)
+      },
+    },
   })
-  if (
-    new TextEncoder().encode(html).byteLength >
-    GOOGLE_DRIVE_PUBLIC_FOLDER_MAX_HTML_BYTES
-  ) {
-    throw new Error("Google Drive public folder response is too large.")
-  }
   const title =
-    load(html)("title")
-      .first()
-      .text()
-      .replace(/\s+[–-]\s+Google Drive$/, "") || "Google Drive folder"
+    decodeHtmlEntities(fragments.join("")).replace(
+      /\s+[–-]\s+Google Drive$/u,
+      ""
+    ) || "Google Drive folder"
   return {
-    plugin: createPluginResponseMetadata(plugin, publicAssetOrigin, title),
+    pageTitle: title,
     nodes: createGoogleDrivePublicFolderNodes(
       parseGoogleDrivePublicFolderItems(html)
     ),
-    extensions: {},
   }
 }
 
 export const extractGoogleDrivePublicFile = async ({
   targetUrl,
   plugin,
-  publicAssetOrigin,
   sourceRequestContext: providedSourceRequestContext,
 }: PluginAdapterOptions): Promise<ExtractSuccessResponse> => {
   const sourceRequestContext = getSourceRequestContext(
@@ -334,13 +351,8 @@ export const extractGoogleDrivePublicFile = async ({
     rangeRequest: metadata.rangeRequest,
   })
   return {
-    plugin: createPluginResponseMetadata(
-      plugin,
-      publicAssetOrigin,
-      metadata.filename
-    ),
+    pageTitle: metadata.filename,
     nodes: [node],
-    extensions: {},
   }
 }
 

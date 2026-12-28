@@ -1,6 +1,6 @@
 {
   "name": "@dg02002/lynvo-plugin-server-protocol",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Lynvo Custom Plugin Server protocol schemas, runtime helpers, and metadata utilities.",
   "keywords": [
     "cloudflare-workers",
@@ -35,6 +35,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./wide-event": {
+      "types": "./dist/wide-event.d.ts",
+      "import": "./dist/wide-event.js",
+      "default": "./dist/wide-event.js"
+    },
+    "./dev-logs": {
+      "types": "./dist/dev-logs.d.ts",
+      "import": "./dist/dev-logs.js",
+      "default": "./dist/dev-logs.js"
+    },
+    "./decoder": {
+      "types": "./dist/decoder.d.ts",
+      "import": "./dist/decoder.js",
+      "default": "./dist/decoder.js"
     }
   },
   "publishConfig": {
@@ -42,19 +57,18 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
     "lint": "oxlint src tests scripts",
-    "prepack": "pnpm run release:check",
-    "release:check": "pnpm run build && node scripts/release-check.mjs",
+    "prepack": "pnpm release:check",
+    "release:check": "node --input-type=module -e \"import {rmSync} from 'node:fs'; rmSync('dist',{force:true,recursive:true})\" && pnpm build && node scripts/release-check.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsrs --fast --noEmit",
     "fmt": "oxfmt src tests scripts package.json",
     "fmt:check": "oxfmt src tests scripts package.json --check"
   },
-  "dependencies": {
-    "effect": "catalog:"
-  },
   "devDependencies": {
+    "@types/node": "catalog:",
+    "fast-check": "5.0.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

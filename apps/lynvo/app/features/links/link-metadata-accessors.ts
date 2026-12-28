@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { DIRECT_MEDIA_PLUGIN_ID } from "~/lib/constants"
 
@@ -13,14 +13,10 @@ export const getLinkViewItemSourceId = (item: LinkViewItem | undefined) => {
   if (!item) {
     return undefined
   }
-  const pluginId = Schema.decodeUnknownResult(Schema.String)(
-    getLinkViewItemMetadata(item).source.pluginId
-  )
-  return Result.isSuccess(pluginId) ? pluginId.success : undefined
+  const pluginId = text.decode(getLinkViewItemMetadata(item).source.pluginId)
+  return pluginId.ok ? pluginId.success : undefined
 }
 
-// Direct Media items are the playable URL itself: re-extraction would probe
-// the same URL again, so they offer no refresh.
 export const isDirectMediaItem = (item: LinkViewItem | undefined): boolean =>
   getLinkViewItemSourceId(item) === DIRECT_MEDIA_PLUGIN_ID
 
@@ -32,3 +28,11 @@ export const getLinkViewItemFlatMeta = (item: LinkViewItem): MetaData =>
 
 export const getLinkViewItemExtractedLinks = (item: LinkViewItem) =>
   getLinkViewItemMetadata(item).extraction.extractedLinks
+
+export const isLinkIncomplete = (item: LinkViewItem): boolean =>
+  getLinkViewItemMetadata(item).extraction.isIncomplete === true
+
+export const getLinkFileCount = (item: LinkViewItem): number =>
+  item.isMissingFiles
+    ? (item.card?.fileCount ?? 0)
+    : getLinkViewItemExtractedLinks(item).length

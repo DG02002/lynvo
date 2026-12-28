@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { SupportChannelLinks } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -18,7 +17,6 @@ export const UsagePolicyContent = () => (
       Responsible use is shared. You are responsible for the links, content,
       credentials, and Plugin Servers you use. These rules supplement the{" "}
       <Link
-        prefetch="intent"
         to={policyPaths.termsOfUse}
         className="underline underline-offset-4"
       >
@@ -103,10 +101,10 @@ export const UsagePolicyContent = () => (
 
     <PolicySection title="5. Follow account and request limits">
       <p>
-        Each account can store up to 1,000 saved links within 3 MB of
-        account-record storage. A single saved link can use up to 256 KB. Lynvo
-        Plugin Server extraction requests, including Direct Media, share an
-        allowance of 30 requests per day and 200 requests per month.
+        Each account can store any number of saved links within 3 MB of
+        account-record storage. Lynvo Plugin Server extraction requests share an
+        allowance of 30 requests per day and 200 requests per month. Direct
+        Media links do not count toward it.
       </p>
       <p>
         Custom Plugin Servers report and enforce their own finite limits. Do not
@@ -159,7 +157,6 @@ export const UsagePolicyContent = () => (
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.privacyPolicy}
           className="underline underline-offset-4"
         >

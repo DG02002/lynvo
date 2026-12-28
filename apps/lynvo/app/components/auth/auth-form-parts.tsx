@@ -1,7 +1,5 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { Alert, AlertDescription } from "~/components/ui/alert"
-import { useViewTransition } from "~/lib/client-profile"
 import { policyPaths } from "~/lib/paths"
 import { cn } from "~/lib/utils"
 
@@ -36,26 +34,20 @@ export const AuthDivider = ({ className }: AuthDividerProps) => (
 )
 
 export const AuthPolicyLinks = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <div
       data-auth-form-policies
       className="mt-3 space-x-1 text-center text-xs text-muted-foreground"
     >
       <Link
-        prefetch="intent"
         to={policyPaths.termsOfUse}
-        viewTransition={viewTransition}
         className="underline underline-offset-4"
       >
         Terms of use
       </Link>
       <span> | </span>
       <Link
-        prefetch="intent"
         to={policyPaths.privacyPolicy}
-        viewTransition={viewTransition}
         className="underline underline-offset-4"
       >
         Privacy policy
@@ -67,7 +59,7 @@ export const AuthPolicyLinks = () => {
 export const DeviceVerificationCode = ({ code }: { code: string }) => (
   <p
     aria-label="Sign-in verification code"
-    className="my-8 text-3xl font-normal tracking-code text-foreground tabular-nums sm:text-4xl"
+    className="my-8 text-3xl font-normal tracking-code text-foreground sm:text-4xl"
   >
     {code}
   </p>

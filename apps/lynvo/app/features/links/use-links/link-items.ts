@@ -1,13 +1,4 @@
-import { appendLinkDebugLog } from "~shared/link-debug-log"
-
-import {
-  getLinkViewItemFlatMeta,
-  getLinkViewItemMetadata,
-} from "~/features/links/link-metadata-accessors"
-import { createLinkMetadata } from "~/features/links/link-metadata-normalization"
 import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
   LinkExtractionStatus,
   LinkMetadata,
   LinkViewItem,
@@ -18,13 +9,6 @@ export interface CreateLinkViewItemOptions {
   title: string
   metadata: LinkMetadata
   extractionStatus?: LinkExtractionStatus
-}
-
-export interface CreateLinkUpdateOptions {
-  item: LinkViewItem
-  links: ExtractedLink[]
-  debugLogEntry?: LinkDebugLogEntry
-  selectionFinalized?: boolean
 }
 
 export const createLinkViewItem = ({
@@ -41,46 +25,4 @@ export const createLinkViewItem = ({
     metadata,
     extractionStatus: extractionStatus ?? { state: "complete" },
   }
-}
-
-export const createUpdatedItemFromMetadata = (
-  item: LinkViewItem,
-  metadata: LinkMetadata
-): LinkViewItem => ({
-  ...item,
-  metadata,
-})
-
-export const createUpdatedItemWithLinks = ({
-  item,
-  links,
-  debugLogEntry,
-  selectionFinalized,
-}: CreateLinkUpdateOptions): LinkViewItem => {
-  const previous = getLinkViewItemMetadata(item)
-  const metadata = createLinkMetadata({
-    meta: getLinkViewItemFlatMeta(item),
-    extractedLinks: links,
-    previous,
-    debugLog: debugLogEntry
-      ? appendLinkDebugLog(previous.debugLog, debugLogEntry)
-      : undefined,
-    selectionFinalized,
-  })
-
-  return {
-    ...createUpdatedItemFromMetadata(item, metadata),
-    extractionStatus: { state: "complete" },
-  }
-}
-
-export const createUpdatedItemWithDebugLog = (
-  item: LinkViewItem,
-  entry: LinkDebugLogEntry
-): LinkViewItem => {
-  const metadata = getLinkViewItemMetadata(item)
-  return createUpdatedItemFromMetadata(item, {
-    ...metadata,
-    debugLog: appendLinkDebugLog(metadata.debugLog, entry),
-  })
 }

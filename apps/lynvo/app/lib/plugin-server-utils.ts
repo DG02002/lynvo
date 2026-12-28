@@ -1,23 +1,13 @@
-import {
-  matchPluginServerUrl,
-  type MediaNode,
-  type PluginServerMatcher,
-} from "@dg02002/lynvo-plugin-server-protocol"
-import { Schema } from "effect"
+import type { MediaNode } from "@dg02002/lynvo-plugin-server-protocol"
 
 import type { ExtractedLink } from "~/features/links/types"
-
-export const matchUrl = (
-  targetUrl: string,
-  matchers: ReadonlyArray<PluginServerMatcher>
-): boolean => matchPluginServerUrl(targetUrl, matchers)
 
 const getNodeIdentityValue = (node: MediaNode) => {
   if (node.id !== undefined && node.id !== null) {
     return node.id
   }
 
-  if (node.kind === "playable") {
+  if (node.kind === "playable" || node.kind === "page") {
     return node.url
   }
 
@@ -45,7 +35,6 @@ interface ResolvableNodeFields extends CommonNodeFields {
 
 interface PlayableNodeFields extends CommonNodeFields {
   expiry?: ExtractedLink["expiry"]
-  expirySource?: ExtractedLink["expirySource"]
   status?: ExtractedLink["status"]
   rangeRequest?: ExtractedLink["rangeRequest"]
 }
@@ -87,9 +76,6 @@ const getPlayableNodeFields = (
   if (node.expiry) {
     fields.expiry = node.expiry
   }
-  if (node.expirySource) {
-    fields.expirySource = node.expirySource
-  }
   if (node.status && node.status !== "unknown") {
     fields.status = node.status
   }
@@ -114,25 +100,29 @@ const mapGroupNode = (
   ),
 })
 
-const hasFlatCopyOnlyExtension = Schema.is(
-  Schema.Struct({ "lynvo.copyOnly": Schema.Literal(true) })
-)
-const hasNestedCopyOnlyExtension = Schema.is(
-  Schema.Struct({ lynvo: Schema.Struct({ copyOnly: Schema.Literal(true) }) })
-)
-
 const mapResolvableNode = (
   node: Extract<MediaNode, { kind: "resolvable" }>,
   treePath: string
 ): ExtractedLink => ({
   ...getResolvableNodeFields(node),
-  ...((hasNestedCopyOnlyExtension(node.extensions) ||
-    hasFlatCopyOnlyExtension(node.extensions)) &&
-    node.nodeUrl && { copyOnly: true }),
   nodeKey: getNodeIdentity(node, treePath),
   label: node.label,
   type: "folder",
   selectable: true,
+  mediaNodeKind: "resolvable",
+})
+
+const mapPageNode = (
+  node: Extract<MediaNode, { kind: "page" }>,
+  treePath: string
+): ExtractedLink => ({
+  ...getCommonNodeFields(node),
+  nodeKey: getNodeIdentity(node, treePath),
+  label: node.label,
+  nodeUrl: node.url,
+  type: "folder",
+  selectable: true,
+  copyOnly: true,
   mediaNodeKind: "resolvable",
 })
 
@@ -145,23 +135,24 @@ const mapPlayableNode = (
   label: node.label,
   url: node.url,
   type: "file",
+  autoPick: node.autoPick,
   mediaNodeKind: "playable",
 })
 
 const mapNode = (node: MediaNode, treePath: string): ExtractedLink => {
-  if (node.kind === "group") {
-    return mapGroupNode(node, treePath)
+  switch (node.kind) {
+    case "group":
+      return mapGroupNode(node, treePath)
+    case "resolvable":
+      return mapResolvableNode(node, treePath)
+    case "page":
+      return mapPageNode(node, treePath)
+    default:
+      return mapPlayableNode(node, treePath)
   }
-  if (node.kind === "resolvable") {
-    return mapResolvableNode(node, treePath)
-  }
-  return mapPlayableNode(node, treePath)
 }
-
-export const mapNodeToExtractedLink = (node: MediaNode): ExtractedLink =>
-  mapNode(node, "0")
 
 export const mapNodesToExtractedLinks = (
   nodes: ReadonlyArray<MediaNode>
-): ExtractedLink[] =>
+): Array<ExtractedLink> =>
   nodes.map((node, nodeIndex) => mapNode(node, String(nodeIndex)))

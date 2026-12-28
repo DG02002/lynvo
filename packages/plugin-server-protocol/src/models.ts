@@ -1,13 +1,13 @@
 export interface PluginServerMatcher {
-  readonly hosts: readonly string[]
-  readonly hostPatterns?: readonly string[]
-  readonly pathPatterns?: readonly string[]
-  readonly schemes?: readonly string[]
+  readonly hosts: ReadonlyArray<string>
+  readonly hostPatterns?: ReadonlyArray<string>
+  readonly pathPatterns?: ReadonlyArray<string>
+  readonly schemes?: ReadonlyArray<string>
 }
 
 export type JsonPrimitive = boolean | null | number | string
 
-export type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject
+export type JsonValue = JsonPrimitive | ReadonlyArray<JsonValue> | JsonObject
 
 export interface JsonObject {
   readonly [property: string]: JsonValue
@@ -18,20 +18,11 @@ export interface PluginServerManifest {
   readonly pluginServerId: string
   readonly displayName: string
   readonly homepage?: string
-  readonly auth: {
-    readonly type: "bearer"
-  }
-  readonly usage: {
-    readonly endpoint: "/usage"
-  }
-  readonly matchers: readonly PluginServerMatcher[]
-  readonly features: {
-    readonly password: boolean
-    readonly lazyNodes: boolean
+  readonly features?: {
     readonly basicAuth?: boolean
-    readonly discovery?: boolean
   }
-  readonly extensions: object
+  readonly proxyProvider?: "scrape-do"
+  readonly plugins: ReadonlyArray<PluginMetadata>
 }
 
 export interface UsageMetric {
@@ -46,23 +37,20 @@ export interface UsageMetric {
 }
 
 export interface UsageResponse {
-  readonly metrics: readonly UsageMetric[]
+  readonly metrics: ReadonlyArray<UsageMetric>
 }
 
 export type RangeRequestCapability = "supported" | "unsupported" | "unknown"
 
-export type ExpirySource = "signed-url" | "expires-header" | "cache-control"
-
 export interface GroupNode {
   readonly kind: "group"
-  readonly extensions?: object
   readonly id?: string
   readonly label: string
   readonly badge?: string
   readonly size?: string
   readonly sourceName?: string
   readonly selectable?: boolean
-  readonly children: readonly MediaNode[]
+  readonly children: ReadonlyArray<MediaNode>
 }
 
 export interface NodeIdentity {
@@ -99,7 +87,6 @@ export const requireNodeIdentity = (
 
 export type ResolvableNode = NodeIdentity & {
   readonly kind: "resolvable"
-  readonly extensions?: object
   readonly id?: string
   readonly label: string
   readonly resolutionKind?: "folder" | "mirrors"
@@ -110,7 +97,6 @@ export type ResolvableNode = NodeIdentity & {
 
 export interface PlayableNode {
   readonly kind: "playable"
-  readonly extensions?: object
   readonly id?: string
   readonly label: string
   readonly url: string
@@ -118,12 +104,22 @@ export interface PlayableNode {
   readonly size?: string
   readonly sourceName?: string
   readonly expiry?: number
-  readonly expirySource?: ExpirySource
   readonly status?: "up" | "down" | "unknown"
   readonly rangeRequest?: RangeRequestCapability
+  readonly autoPick?: number
 }
 
-export type MediaNode = GroupNode | ResolvableNode | PlayableNode
+export interface PageNode {
+  readonly kind: "page"
+  readonly id?: string
+  readonly label: string
+  readonly url: string
+  readonly badge?: string
+  readonly size?: string
+  readonly sourceName?: string
+}
+
+export type MediaNode = GroupNode | ResolvableNode | PlayableNode | PageNode
 
 export interface SourceInput {
   readonly kind: "source"
@@ -158,7 +154,6 @@ export interface ExtractRequest {
 }
 
 export interface ProxyCredential {
-  /** Opaque provider identifier the manifest declared support for. */
   readonly provider: string
   readonly token: string
 }
@@ -168,48 +163,18 @@ export interface HttpBasicAuth {
   readonly password: string
 }
 
-export interface ExtractUsageDelta {
-  /** Metric id matching the server's /usage metric ids. */
-  readonly id: string
-  /** Units consumed by this specific extraction. */
-  readonly used: number
-  readonly unit?: string
-}
-
 export interface ExtractPending {
-  /** Seconds until the client should re-issue the same extract request. */
   readonly retryAfterSeconds: number
-  /**
-   * Optional opaque handle the server can use to correlate the retry with
-   * the deferred work; clients send it back untouched on the retry's node
-   * input `resourceId`.
-   */
   readonly resumeNodeId?: string
 }
 
 export interface ExtractSuccessResponse {
-  readonly plugin: {
-    readonly pluginServerId: string
-    readonly displayName: string
-    readonly pluginId?: string
-    readonly pluginName?: string
-    readonly pluginIconUrl?: string
-    readonly pageTitle?: string
-    readonly audio?: string
-  }
-  readonly nodes: readonly MediaNode[]
-  readonly extensions: object
-  /**
-   * Present when extraction was accepted but cannot finish within this
-   * request. `nodes` are empty and the client must retry after the given
-   * interval instead of treating the response as an empty success.
-   */
+  readonly pluginId?: string
+  readonly pageTitle?: string
+  readonly audio?: string
+  readonly nodes: ReadonlyArray<MediaNode>
+  readonly isIncomplete?: boolean
   readonly pending?: ExtractPending
-  /**
-   * Optional per-extraction usage accounting, so clients can show current
-   * allowance without polling /usage. Ids match the /usage metric ids.
-   */
-  readonly usageDelta?: readonly ExtractUsageDelta[]
 }
 
 export interface ExtractProtocolError {
@@ -219,7 +184,6 @@ export interface ExtractProtocolError {
     readonly message: string
     readonly retryAfterSeconds?: number
   }
-  readonly extensions: object
 }
 
 export interface VerifySuccessResponse {
@@ -234,34 +198,18 @@ export interface VerifyErrorResponse {
   }
 }
 
-export interface DiscoverRequest {
-  readonly url: string
-  readonly basicAuth?: HttpBasicAuth
-}
-
-export type DiscoverResponse =
-  | { readonly matched: false }
-  | {
-      readonly matched: true
-      readonly pluginId: string
-      readonly confidence: "pattern" | "verified"
-    }
-
 export interface PluginMetadata {
   readonly id: string
   readonly displayName: string
   readonly description?: string
   readonly homepage?: string
-  readonly hasIcon?: boolean
   readonly iconUrl?: string
-  readonly status?: "active" | "maintenance" | "degraded" | "down"
-  readonly version?: string
-  readonly routesToPluginId?: string
+  readonly status: "active" | "maintenance" | "degraded" | "down"
+  readonly version: string
   readonly matchStrategy?: "static" | "probe"
   readonly usageMultiplier?: number
   readonly proxyCreditUsage?: string
-  readonly hosts: readonly string[]
-  readonly matchers?: readonly PluginServerMatcher[]
+  readonly matchers?: ReadonlyArray<PluginServerMatcher>
   readonly credential?: PluginCredential
 }
 
@@ -271,11 +219,6 @@ export interface PluginCredential {
   readonly required: boolean
 }
 
-export interface LynvoManifestExtension {
-  readonly plugins?: readonly PluginMetadata[]
-  readonly proxyProvider?: "scrape-do"
-}
-
 export interface ContractIssue {
   readonly path: string
   readonly message: string
@@ -283,7 +226,7 @@ export interface ContractIssue {
 
 export interface ContractValidationResult {
   readonly ok: boolean
-  readonly issues: readonly ContractIssue[]
+  readonly issues: ReadonlyArray<ContractIssue>
 }
 
 export interface ContractParseResult<Value> extends ContractValidationResult {
@@ -304,12 +247,6 @@ export interface PluginServerRuntimeAuth<Env> {
 export interface PluginServerRuntimeExtractOptions<Env> {
   readonly request: ExtractRequest
   readonly target: ExtractTarget
-  readonly env: Env
-}
-
-export interface PluginServerRuntimeDiscoverOptions<Env> {
-  readonly request: DiscoverRequest
-  readonly targetUrl: string
   readonly env: Env
 }
 
@@ -343,9 +280,6 @@ export interface PluginServerRuntimeOptions<Env> {
   readonly extract: (
     options: PluginServerRuntimeExtractOptions<Env>
   ) => Promise<ExtractSuccessResponse> | ExtractSuccessResponse
-  readonly discover?: (
-    options: PluginServerRuntimeDiscoverOptions<Env>
-  ) => Promise<DiscoverResponse> | DiscoverResponse
   readonly usage: (
     context: PluginServerRuntimeContext<Env>
   ) => Promise<UsageResponse> | UsageResponse
@@ -353,12 +287,6 @@ export interface PluginServerRuntimeOptions<Env> {
     cause: unknown,
     context: PluginServerRuntimeContext<Env>
   ) => void
-  /**
-   * Observability hooks. They observe values the runtime already decoded
-   * (request, matched plugin, result) so servers can log and meter without
-   * re-parsing bodies or re-running matchers. Hook failures never fail the
-   * request; they are routed to onError.
-   */
   readonly onExtractAccepted?: (
     context: PluginServerRuntimeAcceptedContext<Env>
   ) => void | Promise<void>
@@ -371,11 +299,10 @@ export interface PluginServerRuntime<Env> {
   handleManifest: (request: Request, env: Env) => Promise<Response>
   handleVerify: (request: Request, env: Env) => Promise<Response>
   handleUsage: (request: Request, env: Env) => Promise<Response>
-  handleDiscover: (request: Request, env: Env) => Promise<Response>
   handleExtract: (request: Request, env: Env) => Promise<Response>
 }
 
-export const PROTOCOL_VERSION = "1.0" as const
+export const PROTOCOL_VERSION = "2.0" as const
 
 export const UNSUPPORTED_URL_CODE = "UNSUPPORTED_URL" as const
 
@@ -390,20 +317,12 @@ export const ERROR_CODES = [
   "PASSWORD_REQUIRED",
   "INVALID_PASSWORD",
   "NODE_EXPIRED",
+  "SOURCE_NOT_FOUND",
+  "SOURCE_QUOTA_EXCEEDED",
+  "SOURCE_DENIED",
+  "SOURCE_UNAVAILABLE",
   "PROTOCOL_MISMATCH",
   "BAD_REQUEST",
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
-
-/**
- * A manifest version is wire-compatible when its major version matches the
- * protocol major version: minor versions are additive by contract, so a
- * server on a newer minor within the same major must still satisfy an older
- * client. Unknown fields are ignored; custom data rides `extensions`.
- */
-export const isCompatibleProtocolVersion = (version: string): boolean => {
-  const parsed = /^(\d+)\.(\d+)$/.exec(version)
-  const current = /^(\d+)\.(\d+)$/.exec(PROTOCOL_VERSION)
-  return parsed !== null && current !== null && parsed[1] === current[1]
-}

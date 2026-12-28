@@ -1,17 +1,10 @@
-import { Schema } from "effect"
-
 import { getLinkSourceFields } from "./link-source-fields"
 import { stripOpenedFlags } from "./link-tree-metadata"
 import { linkMetadataSchema } from "./storage-schemas"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkMetadata,
-  MetaData,
-} from "./types"
+import type { ExtractedLink, LinkMetadata, MetaData } from "./types"
 
 export const parseLinkMetadata = (metadata: string): LinkMetadata =>
-  Schema.decodeUnknownSync(linkMetadataSchema)(JSON.parse(metadata))
+  linkMetadataSchema.parse(JSON.parse(metadata))
 
 export const toFlatMeta = (metadata: LinkMetadata): MetaData => {
   const source = getLinkSourceFields(metadata)
@@ -50,10 +43,9 @@ export const mergeDefinedMeta = (
 
 export const createLinkMetadata = (input: {
   meta?: MetaData
-  extractedLinks?: ExtractedLink[]
+  extractedLinks?: Array<ExtractedLink>
   previous?: LinkMetadata
-  debugLog?: LinkDebugLogEntry[]
-  selectionFinalized?: boolean
+  isIncomplete?: boolean
 }): LinkMetadata => {
   const metadata: LinkMetadata = {
     schemaVersion: 3,
@@ -68,19 +60,15 @@ export const createLinkMetadata = (input: {
     extraction: {
       extractedLinks: stripOpenedFlags(input.extractedLinks ?? []),
       extractedAt: Date.now(),
-      // Selection state belongs to the Saved link, so refreshes and later
-      // server extraction results keep the confirmed choice.
-      selectionFinalized:
-        input.selectionFinalized ??
-        input.previous?.extraction.selectionFinalized,
+      ...(input.isIncomplete && { isIncomplete: true }),
     },
     playback: input.previous?.playback ?? {
       openedUrls: [],
       resolvedMirrors: {},
     },
   }
-  if (input.debugLog ?? input.previous?.debugLog) {
-    metadata.debugLog = input.debugLog ?? input.previous?.debugLog
+  if (input.previous?.artwork) {
+    metadata.artwork = input.previous.artwork
   }
   return metadata
 }

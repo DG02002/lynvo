@@ -1,52 +1,49 @@
-import { Result, Schema } from "effect"
+import type { JsonValue } from "@dg02002/lynvo-plugin-server-protocol"
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import {
-  DeleteSavedLinksByIdsResponseSchema,
-  type DeleteSavedLinksByIdsPayload,
-  type DeleteSavedLinksByIdsResponse,
+  numeric,
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { DeleteSavedLinksByIdsResponseSchema } from "~shared/api-contracts"
+import type {
+  DeleteSavedLinksByIdsPayload,
+  DeleteSavedLinksByIdsResponse,
 } from "~shared/api-contracts"
+import { playerPreferencesSchema } from "~shared/player-preferences"
+import type { PlayerPreferences } from "~shared/player-preferences"
+import type { RemotePlayRequest } from "~shared/realtime-messages"
 
 import {
   MutationResultSchema,
   PluginDomainListSchema,
   PluginServerListSchema,
   PluginServerUsageListSchema,
-  PlayerPreferencesSchema,
   ProxyProviderStateSchema,
   RefreshProxyBalanceResponseSchema,
-  RemotePollResponseSchema,
   SetProxyKeyResponseSchema,
   UserSessionListSchema,
   VersionedMutationBodySchema,
-  type ActivityPayload,
-  type CreatePluginDomainPayload,
-  type CreatePluginServerPayload,
-  type DeleteAccountPayload,
-  type ExtractQuery,
-  type MetadataQuery,
-  type MutationResult,
-  type PlayerPreferences,
-  type PluginDomainList,
-  type PluginServerList,
-  type PluginServerUsageList,
-  type ProxyProviderState,
-  type RefreshProxyBalanceResponse,
-  type RemotePollResponse,
-  type RemotePollQuery,
-  type RemoteResultPayload,
-  type RemoteSendPayload,
-  type SetCredentialPayload,
-  type SetProxyKeyPayload,
-  type SetProxyKeyResponse,
-  type TogglePluginServerPayload,
-  type UserSessionList,
-  type VersionedMutationBody,
 } from "../api-contracts"
-import {
-  bindSessionIdentityToUrl,
-  sessionIdentityHeaders,
-  type SessionIdentity,
-} from "../session-identity"
-import { getCsrfToken } from "../utils"
+import type {
+  CreatePluginDomainPayload,
+  CreatePluginServerPayload,
+  DeleteAccountPayload,
+  MutationResult,
+  PluginDomainList,
+  PluginServerList,
+  PluginServerUsageList,
+  ProxyProviderState,
+  RefreshProxyBalanceResponse,
+  SetCredentialPayload,
+  SetProxyKeyPayload,
+  SetProxyKeyResponse,
+  TogglePluginServerPayload,
+  UserSessionList,
+  VersionedMutationBody,
+} from "../api-contracts"
+import { sessionIdentityHeaders } from "../session-identity"
 
 interface ApiRequestOptions {
   readonly cache?: RequestCache
@@ -55,7 +52,7 @@ interface ApiRequestOptions {
   readonly timeoutMs?: number
 }
 
-type RequestQuery = ExtractQuery | MetadataQuery | RemotePollQuery
+type RequestQuery = Readonly<Record<string, string | undefined>>
 
 export type RequestOptions<Payload = undefined> = ApiRequestOptions & {
   readonly method?: "DELETE" | "GET" | "PATCH" | "POST"
@@ -72,22 +69,22 @@ type PluginServerParams = RequestParams<"pluginServerId">
 type PluginDomainParams = RequestParams<"domainId">
 type SessionParams = RequestParams<"sessionId">
 
-const apiErrorBodySchema = Schema.Struct({
-  _tag: Schema.optional(Schema.String),
-  message: Schema.optional(Schema.String),
-  retryAfterSeconds: Schema.optional(Schema.Number),
+const remotePlayResponseSchema = struct({ status: text })
+
+const apiErrorBodySchema = struct({
+  _tag: optional(text),
+  message: optional(text),
+  retryAfterSeconds: optional(numeric),
 })
 
 type ApiErrorBody = typeof apiErrorBodySchema.Type
 
-type JsonResponse = typeof Schema.Json.Type
-
-const decodeApiErrorBody = (value: JsonResponse | undefined) => {
+const decodeApiErrorBody = (value: JsonValue | undefined) => {
   if (value === undefined) {
     return undefined
   }
-  const decoded = Schema.decodeUnknownResult(apiErrorBodySchema)(value)
-  return Result.isSuccess(decoded) ? decoded.success : undefined
+  const decoded = apiErrorBodySchema.decode(value)
+  return decoded.ok ? decoded.success : undefined
 }
 
 const readErrorMessage = (
@@ -138,18 +135,15 @@ const resolveRequestUrl = (path: string): string =>
     ? path
     : new URL(path, globalThis.location.href).toString()
 
-const readJson = async (
-  response: Response
-): Promise<JsonResponse | undefined> => {
+const readJson = async (response: Response): Promise<JsonValue | undefined> => {
   const value = await response.json().catch(() => undefined)
-  // SAFETY: the same-origin API contract returns JSON values in every response body.
-  return value as JsonResponse | undefined
+  return value as JsonValue | undefined
 }
 
 export const requestJson = async <ResponseBody, Payload = undefined>(
   path: string,
   options: RequestOptions<Payload>,
-  schema: Schema.ConstraintDecoder<ResponseBody>
+  schema: Decoder<ResponseBody>
 ): Promise<ResponseBody> => {
   const { method = "GET", headers, query, ...requestOptions } = options
   const requestHeaders = { ...headers }
@@ -157,9 +151,6 @@ export const requestJson = async <ResponseBody, Payload = undefined>(
     !Object.keys(requestHeaders).some((key) => key.toLowerCase() === "accept")
   ) {
     requestHeaders.Accept = "application/json"
-  }
-  if (method !== "GET") {
-    requestHeaders["X-CSRF-Token"] = getCsrfToken() || ""
   }
   const response = await requestSameOrigin(
     resolveRequestUrl(appendQuery(path, query)),
@@ -169,7 +160,7 @@ export const requestJson = async <ResponseBody, Payload = undefined>(
   if (!response.ok) {
     throw new ApiClientError({ body: decodeApiErrorBody(body), response })
   }
-  return Schema.decodeUnknownSync(schema)(body)
+  return schema.parse(body)
 }
 
 export const requestSameOrigin = async <Payload = undefined>(
@@ -221,34 +212,9 @@ export const requestSameOrigin = async <Payload = undefined>(
   return await fetch(requestPath, requestInit)
 }
 
-type NoStoreSessionIdentityRequestOptions<Payload = undefined> = Omit<
-  RequestOptions<Payload>,
-  "cache" | "includeSessionIdentityHeaders" | "query"
-> & {
-  readonly identity?: SessionIdentity
-}
-
-export const requestNoStoreSameOriginWithSessionIdentity = <
-  Payload = undefined,
->(
-  path: string,
-  { identity, ...options }: NoStoreSessionIdentityRequestOptions<Payload> = {}
-): Promise<Response> => {
-  const resolvedPath = resolveRequestUrl(path)
-  const requestPath =
-    globalThis.location === undefined
-      ? resolvedPath
-      : bindSessionIdentityToUrl(new URL(resolvedPath), identity).toString()
-  return requestSameOrigin(requestPath, {
-    ...options,
-    cache: "no-store",
-    includeSessionIdentityHeaders: false,
-  })
-}
-
 type MutationOptions<ResponseBody, Payload> = {
   readonly payload?: Payload
-  readonly schema: Schema.ConstraintDecoder<ResponseBody>
+  readonly schema: Decoder<ResponseBody>
 }
 
 const mutation = <ResponseBody, Payload = undefined>(
@@ -264,7 +230,7 @@ type PluginServerToggleInput = PluginServerParams & {
 const togglePluginServer = <ResponseBody>(
   suffix: string,
   input: PluginServerToggleInput,
-  schema: Schema.ConstraintDecoder<ResponseBody>
+  schema: Decoder<ResponseBody>
 ): Promise<ResponseBody> =>
   mutation<ResponseBody, TogglePluginServerPayload>(
     `/api/plugin-servers/${encodeURIComponent(input.params.pluginServerId)}/${suffix}`,
@@ -371,33 +337,11 @@ export const client = {
       ),
   },
   remote: {
-    send: (input: {
-      readonly payload: RemoteSendPayload
-    }): Promise<VersionedMutationBody> =>
-      mutation<VersionedMutationBody, RemoteSendPayload>(
-        "/api/remote/send",
-        "POST",
-        {
-          payload: input.payload,
-          schema: VersionedMutationBodySchema,
-        }
-      ),
-    pollInbox: (input: {
-      readonly query: RemotePollQuery
-    }): Promise<RemotePollResponse> =>
-      requestJson<RemotePollResponse>(
-        "/api/remote/inbox",
-        { query: input.query },
-        RemotePollResponseSchema
-      ),
-    reportResult: (input: {
-      readonly payload: RemoteResultPayload
-    }): Promise<VersionedMutationBody> =>
-      mutation<VersionedMutationBody, RemoteResultPayload>(
-        "/api/remote/result",
-        "POST",
-        { payload: input.payload, schema: VersionedMutationBodySchema }
-      ),
+    play: (input: { readonly payload: RemotePlayRequest }) =>
+      mutation("/api/remote/play", "POST", {
+        payload: input.payload,
+        schema: remotePlayResponseSchema,
+      }),
   },
   savedLinks: {
     deleteMany: (input: {
@@ -415,19 +359,11 @@ export const client = {
       ),
   },
   settings: {
-    touchActivity: (input: {
-      readonly payload: ActivityPayload
-    }): Promise<MutationResult> =>
-      mutation<MutationResult, ActivityPayload>(
-        "/api/settings/activity",
-        "POST",
-        { payload: input.payload, schema: MutationResultSchema }
-      ),
     getPlayerPreferences: (): Promise<PlayerPreferences> =>
       requestJson<PlayerPreferences>(
         "/api/settings/player",
         {},
-        PlayerPreferencesSchema
+        playerPreferencesSchema
       ),
     updatePlayerPreferences: (input: {
       readonly payload: PlayerPreferences

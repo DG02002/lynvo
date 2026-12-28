@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.cloudflare.json",
+  "compilerOptions": {
+    "composite": false,
+    "types": [
+      "../.cloudflare/types/index.d.ts",
+      "@cloudflare/vitest-plugin/types",
+      "vite/client",
+      "node",
+      "mdx"
+    ]
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../app/**/*.d.ts", "../shared/**/*.d.ts"]
+}

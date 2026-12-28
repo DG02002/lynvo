@@ -9,7 +9,7 @@ const getContentDispositionParameter = (
   contentDisposition: string,
   parameterName: "filename" | "filename*"
 ): string | undefined => {
-  const escapedParameterName = parameterName.replaceAll("*", "\\*")
+  const escapedParameterName = parameterName.replaceAll("*", String.raw`\*`)
   const pattern = new RegExp(
     `(?:^|;)\\s*${escapedParameterName}\\s*=\\s*(?:"((?:\\\\.|[^"\\\\])*)"|([^;]*))`,
     "i"
@@ -31,11 +31,10 @@ const decodeExtendedFilename = (
   if (!charset || !encodedFilename) {
     return undefined
   }
-  if (charset === "utf-8") {
+  if (charset.replace("-", "") === "utf8") {
     try {
       return decodeUrlComponent(encodedFilename)
     } catch {
-      // A malformed extended value should not hide a usable plain filename.
       return undefined
     }
   }

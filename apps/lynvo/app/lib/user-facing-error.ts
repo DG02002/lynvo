@@ -1,5 +1,10 @@
 import { UNSUPPORTED_URL_CODE } from "@dg02002/lynvo-plugin-server-protocol"
-import { Result, Schema } from "effect"
+import {
+  optional,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { describeSourceFailure } from "~shared/extraction-error-codes"
 
 import { ApiResponseError } from "./api-errors"
 import {
@@ -12,11 +17,9 @@ const unreachable = (value: never): never => {
   throw new Error(`Unhandled user-facing error case: ${String(value)}`)
 }
 
-export const csrfExpiredMessage =
-  "The security session expired. Refresh the page, then try again."
-export const extractionErrorMessage =
+const extractionErrorMessage =
   "Links couldn’t be loaded from this address. Check the link, then try again."
-export const unsupportedLinkMessage = "The link is not supported."
+const unsupportedLinkMessage = "The link is not supported."
 
 export type SaveIntentErrorKind =
   | "missing-url"
@@ -41,22 +44,20 @@ export const getSaveIntentErrorMessage = (
   }
 }
 
-const taggedErrorSchema = Schema.Struct({
-  _tag: Schema.String,
-  message: Schema.optional(Schema.String),
+const taggedErrorSchema = struct({
+  _tag: text,
+  message: optional(text),
 })
 
 const taggedErrorMessage = (cause: unknown): string | undefined => {
-  const parsed = Schema.decodeUnknownResult(taggedErrorSchema)(cause)
-  if (Result.isFailure(parsed)) {
+  const parsed = taggedErrorSchema.decode(cause)
+  if (!parsed.ok) {
     return undefined
   }
 
   switch (parsed.success._tag) {
     case "UnauthorizedError":
       return sessionExpiredCopy.retry
-    case "CsrfError":
-      return csrfExpiredMessage
     case "ValidationError":
     case "NotFoundError":
     case "UsageLimitError":
@@ -69,7 +70,8 @@ const taggedErrorMessage = (cause: unknown): string | undefined => {
     case "ExtractionError":
       return parsed.success.message === UNSUPPORTED_URL_CODE
         ? unsupportedLinkMessage
-        : extractionErrorMessage
+        : (describeSourceFailure(parsed.success.message ?? "") ??
+            extractionErrorMessage)
     default:
       return undefined
   }

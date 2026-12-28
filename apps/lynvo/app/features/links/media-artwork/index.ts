@@ -1,24 +1,31 @@
-// Keep the media classification and season identity globals available to
-// feature modules that still use those internal UI-only types.
 import "./media-artwork-types"
 
 export type { GalleryGroup } from "./media-artwork-types"
 export { getFolderCollectionMembers } from "~shared/folder-media-identity"
+export { getGalleryGroups } from "./gallery-grouping"
 export {
-  getGalleryGroups,
   getGalleryItemLabel,
-  getSharedSeasonIdentity,
-} from "./gallery-grouping"
+  getItemPageShow,
+  getSingleMovieIdentity,
+} from "../link-card"
 export {
+  getArtworkTitle,
   getCollectionArtworkRequest,
-  getEpisodeListingLabels,
   getMediaArtworkRequest,
+  getSavedEpisodeArtwork,
   getMediaDisplayTitle,
   getMediaEpisodeDisplayTitle,
+  getShowArtworkRequest,
   getShowFolderArtworkRequest,
+  getShowFolderName,
   hasEpisodeMarker,
-  isEpisodeOnlyListing,
   isShowSeasonListing,
+  toListedShow,
 } from "./media-artwork-identity"
-export { fetchMediaArtwork } from "./media-artwork-client"
-export { useMediaArtwork, useMediaArtworkLookup } from "./use-media-artwork"
+export type { ListedShow } from "./media-artwork-identity"
+export { fetchMediaArtwork, preloadMediaArtwork } from "./media-artwork-client"
+export {
+  getKnownMediaArtwork,
+  useCanChangeArtwork,
+  useMediaArtworkLookup,
+} from "./use-media-artwork"

@@ -1,5 +1,4 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { PolicyLayout, PolicySection } from "~/components/policy-layout"
 import { TelegramSupportLink } from "~/components/support-channel-links"
 import { policyPaths } from "~/lib/paths"
@@ -10,6 +9,8 @@ const GOOGLE_USER_DATA_POLICY_URL =
   "https://developers.google.com/terms/api-services-user-data-policy"
 const TMDB_API_TERMS_URL = "https://www.themoviedb.org/api-terms-of-use"
 const TMDB_PRIVACY_URL = "https://www.themoviedb.org/privacy-policy"
+const TVMAZE_PRIVACY_URL = "https://www.tvmaze.com/site/privacy"
+const TVMAZE_TERMS_URL = "https://www.tvmaze.com/site/tos"
 
 const ProviderPolicyLink = ({
   href,
@@ -29,7 +30,7 @@ const ProviderPolicyLink = ({
 )
 
 export const PrivacyPolicyContent = () => (
-  <PolicyLayout title="Privacy policy" updatedAt="August 25, 2026">
+  <PolicyLayout title="Privacy policy" updatedAt="December 28, 2026">
     <p className="max-w-3xl text-left text-base leading-7 text-foreground">
       This Privacy Policy describes how Lynvo collects, uses, shares, and
       retains data when you create an account, save a link, use your library,
@@ -64,7 +65,6 @@ export const PrivacyPolicyContent = () => (
         services that you choose to use with Lynvo. Those services have their
         own policies. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.cookiePolicy}
           className="underline underline-offset-4"
         >
@@ -114,8 +114,9 @@ export const PrivacyPolicyContent = () => (
         <li>
           <strong className="text-foreground">Optional artwork lookups:</strong>{" "}
           when enabled, parsed media titles, years, and episode details are sent
-          to TMDB; returned image paths are kept in memory for the current page
-          and are not added to account records
+          to TMDB, and show details are sent to TVmaze when TMDB has no picture
+          for an episode; the matched title details and image addresses are
+          stored with the saved link
         </li>
         <li>
           <strong className="text-foreground">Session data:</strong> session
@@ -147,13 +148,14 @@ export const PrivacyPolicyContent = () => (
 
     <PolicySection title="3. Cookies and browser storage">
       <p>
-        Lynvo uses cookies required for sign-in, request security, and your
-        theme choice. Your browser may also store the following items:
+        Lynvo uses cookies required for sign-in and request security. Your
+        browser may also store the following items:
       </p>
       <ul className="list-disc pl-6">
         <li>Theme and player preferences</li>
         <li>A local cache of synchronized saved-link records</li>
-        <li>Remote Play session and paired-device details</li>
+        <li>Your account name and email address, until you sign out</li>
+        <li>The selected Remote Play device</li>
       </ul>
       <p>
         These items support the current browser session, preserve local
@@ -170,7 +172,7 @@ export const PrivacyPolicyContent = () => (
       <ul className="list-disc pl-6">
         <li>Authenticate your account and keep sessions active</li>
         <li>Save, organize, extract, and synchronize your links</li>
-        <li>Fetch optional title metadata and artwork from TMDB</li>
+        <li>Fetch optional title metadata and artwork from TMDB and TVmaze</li>
         <li>Open a playable link in the player you select</li>
         <li>Pair devices and deliver Remote Play commands</li>
         <li>Run Plugins and Custom Plugin Servers you configure</li>
@@ -194,7 +196,7 @@ export const PrivacyPolicyContent = () => (
       <ul className="list-disc pl-6">
         <li>
           <strong className="text-foreground">Cloudflare:</strong> website
-          hosting and delivery through Workers, the D1 database that stores
+          hosting and delivery through Workers, the databases that store
           accounts, settings, and saved links, request security, rate limiting,
           and real-time connections. Cloudflare may process IP addresses,
           traffic-routing data, system-configuration information, request data,
@@ -234,6 +236,22 @@ export const PrivacyPolicyContent = () => (
             Privacy Policy
           </ProviderPolicyLink>{" "}
           govern TMDB&apos;s services.
+        </li>
+        <li>
+          <strong className="text-foreground">TVmaze:</strong> when TMDB has no
+          picture for an episode, the Lynvo Plugin Server sends the show&apos;s
+          TheTVDB or IMDb ID, and sometimes its title, to the TVmaze API. The
+          browser loads TVmaze pictures from <code>static.tvmaze.com</code>.
+          Lynvo does not send your Google identity or Lynvo session cookie to
+          TVmaze. TVmaze&apos;s{" "}
+          <ProviderPolicyLink href={TVMAZE_TERMS_URL}>
+            Terms of Service
+          </ProviderPolicyLink>{" "}
+          and{" "}
+          <ProviderPolicyLink href={TVMAZE_PRIVACY_URL}>
+            Privacy Policy
+          </ProviderPolicyLink>{" "}
+          govern TVmaze&apos;s services.
         </li>
         <li>
           <strong className="text-foreground">
@@ -297,13 +315,12 @@ export const PrivacyPolicyContent = () => (
         Saved links use a 30-day retention window by default. You can change the
         window to 7, 15, or 30 days in Settings. Lynvo checks daily for saved
         links older than the selected window and deletes them. An account can
-        contain up to 1,000 saved links within 3 MB of account-record storage;
-        each saved link can use up to 256 KB.
+        hold any number of saved links within 3 MB of account-record storage.
       </p>
       <p>
-        When TMDB artwork is enabled, Lynvo resolves artwork on demand for the
-        current page. Returned image paths are held in browser memory for that
-        page and are not stored in account records.
+        When artwork is enabled, Lynvo stores the matched title details and
+        image addresses from TMDB or TVmaze with the saved link. They are
+        deleted when that saved link is deleted.
       </p>
       <ul className="list-disc pl-6">
         <li>
@@ -369,8 +386,8 @@ export const PrivacyPolicyContent = () => (
         information in the United States and European Economic Area and may
         transfer or access information globally with appropriate safeguards.
         Google also processes account identity data when you sign in, under the
-        safeguards described in its privacy policy. TMDB may process API and
-        image requests under its own terms and privacy policy.
+        safeguards described in its privacy policy. TMDB and TVmaze may process
+        API and image requests under their own terms and privacy policies.
       </p>
     </PolicySection>
 
@@ -396,7 +413,6 @@ export const PrivacyPolicyContent = () => (
       <p>
         The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.termsOfUse}
           className="underline underline-offset-4"
         >
@@ -404,7 +420,6 @@ export const PrivacyPolicyContent = () => (
         </Link>{" "}
         explain the agreement for using Lynvo. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.usagePolicy}
           className="underline underline-offset-4"
         >
@@ -412,13 +427,13 @@ export const PrivacyPolicyContent = () => (
         </Link>{" "}
         explains prohibited and restricted uses. The{" "}
         <Link
-          prefetch="intent"
           to={policyPaths.licenses}
           className="underline underline-offset-4"
         >
           Open-source licenses
         </Link>{" "}
-        page lists Lynvo&apos;s software licenses and TMDB attribution.
+        page lists Lynvo&apos;s software licenses and the TMDB and TVmaze
+        attribution.
       </p>
     </PolicySection>
   </PolicyLayout>

@@ -27,27 +27,27 @@ const isBlockedIpv4Hostname = (hostname: string): boolean => {
 }
 
 interface Ipv6Prefix {
-  readonly groups: readonly number[]
+  readonly groups: ReadonlyArray<number>
   readonly bits: number
 }
 
-const BLOCKED_IPV6_PREFIXES: readonly Ipv6Prefix[] = [
+const BLOCKED_IPV6_PREFIXES: ReadonlyArray<Ipv6Prefix> = [
   { groups: [0, 0, 0, 0, 0, 0, 0, 0], bits: 128 },
   { groups: [0, 0, 0, 0, 0, 0, 0, 1], bits: 128 },
   { groups: [0, 0, 0, 0, 0, 0], bits: 96 },
-  { groups: [0, 0, 0, 0, 0, 0xffff], bits: 96 },
-  { groups: [0x64, 0xff9b, 0, 0, 0, 0], bits: 96 },
-  { groups: [0x64, 0xff9b, 1], bits: 48 },
-  { groups: [0xfc00], bits: 7 },
-  { groups: [0xfe80], bits: 10 },
-  { groups: [0xfec0], bits: 10 },
-  { groups: [0xff00], bits: 8 },
-  { groups: [0x2001, 0], bits: 32 },
-  { groups: [0x2001, 0xdb8], bits: 32 },
-  { groups: [0x2002], bits: 16 },
+  { groups: [0, 0, 0, 0, 0, 0xff_ff], bits: 96 },
+  { groups: [0x64, 0xff_9b, 0, 0, 0, 0], bits: 96 },
+  { groups: [0x64, 0xff_9b, 1], bits: 48 },
+  { groups: [0xfc_00], bits: 7 },
+  { groups: [0xfe_80], bits: 10 },
+  { groups: [0xfe_c0], bits: 10 },
+  { groups: [0xff_00], bits: 8 },
+  { groups: [0x20_01, 0], bits: 32 },
+  { groups: [0x20_01, 0xd_b8], bits: 32 },
+  { groups: [0x20_02], bits: 16 },
 ]
 
-const parseIpv6GroupsPart = (value: string): number[] | undefined => {
+const parseIpv6GroupsPart = (value: string): Array<number> | undefined => {
   if (!value) {
     return []
   }
@@ -60,7 +60,9 @@ const parseIpv6GroupsPart = (value: string): number[] | undefined => {
   return groups.map((group) => Number.parseInt(group, 16))
 }
 
-const parseIpv6Groups = (address: string): readonly number[] | undefined => {
+const parseIpv6Groups = (
+  address: string
+): ReadonlyArray<number> | undefined => {
   const compressionIndex = address.indexOf("::")
   if (compressionIndex !== -1) {
     if (address.indexOf("::", compressionIndex + 2) !== -1) {
@@ -90,7 +92,7 @@ const parseIpv6Groups = (address: string): readonly number[] | undefined => {
 }
 
 const matchesIpv6Prefix = (
-  groups: readonly number[],
+  groups: ReadonlyArray<number>,
   prefix: Ipv6Prefix
 ): boolean => {
   const fullGroupCount = Math.floor(prefix.bits / 16)
@@ -105,7 +107,7 @@ const matchesIpv6Prefix = (
     return true
   }
 
-  const mask = 0xffff & (0xffff << (16 - remainingBits))
+  const mask = 0xff_ff & (0xff_ff << (16 - remainingBits))
   return (
     (groups[fullGroupCount] & mask) === (prefix.groups[fullGroupCount] & mask)
   )
@@ -124,21 +126,12 @@ const isBlockedIpv6Hostname = (hostname: string): boolean => {
   )
 }
 
-/**
- * Returns whether a URL's IP literal should not be used as a public outbound
- * destination.
- *
- * Taking a URL rather than a raw hostname makes the URL parser responsible for
- * normalizing IPv4 spellings and IPv6 hextets. DNS names are intentionally
- * ignored, including names that begin with an IPv6 range prefix.
- */
 export const isBlockedIpUrl = (url: URL): boolean => {
   const hostname = url.hostname.toLowerCase()
   return isBlockedIpv4Hostname(hostname) || isBlockedIpv6Hostname(hostname)
 }
 
-/** Returns whether a URL has a localhost or localhost-subdomain hostname. */
 export const isLocalUrl = (url: URL): boolean => {
-  const hostname = url.hostname.toLowerCase()
+  const hostname = url.hostname.toLowerCase().replace(/\.$/u, "")
   return hostname === "localhost" || hostname.endsWith(".localhost")
 }

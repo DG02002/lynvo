@@ -1,15 +1,8 @@
 {
-  // Markdown hygiene for repo-owned docs. The VS Code extension
-  // (DavidAnson.vscode-markdownlint) reads this same file, so editor,
-  // pre-commit, and CI all enforce one config.
   "config": {
-    // Line length is not enforced; prose wrapping stays manual.
-    "MD013": false
+    "MD013": false,
   },
-  "globs": [
-    "**/*.md",
-    "**/*.mdx"
-  ],
+  "globs": ["**/*.md", "**/*.mdx"],
   "ignores": [
     "**/node_modules/**",
     ".plans/**",
@@ -17,40 +10,34 @@
     ".repos/**",
     ".claude/**",
     ".zcode/**",
-    ".wrangler/**",
-    ".react-router/**",
+    "**/.cache/**",
     ".cache/**",
     "build/**",
     "**/build/**",
-    "temp/**"
+    "temp/**",
   ],
   "overrides": [
     {
       "filter": ["**/*.mdx"],
       "config": {
-        // MDX component tags are JSX, not inline HTML.
         "MD033": false,
-        // In-app docs are embedded under composed section titles, so their
-        // starting heading level is a composition decision.
-        "MD001": false
+        "MD001": false,
       },
-      "combine": "merge"
+      "combine": "merge",
     },
     {
       "filter": [".github/**/*.md"],
       "config": {
-        // PR and issue templates start with sections, not a title.
-        "MD041": false
+        "MD041": false,
       },
-      "combine": "merge"
+      "combine": "merge",
     },
     {
       "filter": ["**/CHANGELOG.md"],
       "config": {
-        // Keep a Changelog repeats Added/Fixed per release.
-        "MD024": false
+        "MD024": false,
       },
-      "combine": "merge"
-    }
-  ]
+      "combine": "merge",
+    },
+  ],
 }

@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import { fileURLToPath } from "node:url"
 
-const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+const packageRoot = dirname(import.meta.dirname)
 const packageJson = JSON.parse(
   readFileSync(join(packageRoot, "package.json"), "utf8")
 )
@@ -39,9 +38,25 @@ assert(
   "lynvo.protocolPackageVersion must match @dg02002/lynvo-plugin-server-protocol"
 )
 
+assert(
+  packageJson.version === protocolPackageJson.version,
+  "Creator and protocol versions must match"
+)
+const buildPolicy = readFileSync(
+  join(packageRoot, "template/pnpm-workspace.yaml"),
+  "utf8"
+)
+for (const name of ["cf", "tsrs", "workerd"]) {
+  assert(
+    buildPolicy.split("\n").includes("  " + name + ": true"),
+    "Template must allow builds for " + name
+  )
+}
 const requiredFiles = [
   "bin/create-lynvo-plugin-server.mjs",
   "template/package.json",
+  "template/cloudflare.config.ts",
+  "template/vite.config.ts",
   "template/scripts/optimize-images.mjs",
   "template/src/index.ts",
   "template/tests/contract.test.ts",

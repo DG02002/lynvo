@@ -1,12 +1,11 @@
-import {
-  MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT,
-  type MediaArtworkCollectionMember,
-} from "./api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { MediaArtworkCollectionMember } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+
 import { parseMediaFilename } from "./media-filename-parser"
 
 export interface DescendantMediaNode {
   readonly label?: string
-  readonly children?: readonly DescendantMediaNode[]
+  readonly children?: ReadonlyArray<DescendantMediaNode>
 }
 
 export interface GalleryIdentity {
@@ -30,8 +29,8 @@ export const normalizeEpisodeShowTitle = (title: string): string =>
 
 export const getTvDisplayTitle = (
   title: string,
-  year: number | undefined,
-  seasonNumber: number | undefined
+  seasonNumber: number | undefined,
+  year?: number
 ) => {
   const yearLabel = year === undefined ? "" : ` (${year})`
   const seasonLabel =
@@ -75,11 +74,7 @@ export const getGalleryIdentity = (
       mediaKind: "tv",
       normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
       requestTitle: candidate.title,
-      displayTitle: getTvDisplayTitle(
-        candidate.title,
-        candidate.year,
-        candidate.seasonNumber
-      ),
+      displayTitle: getTvDisplayTitle(candidate.title, candidate.seasonNumber),
       year: candidate.year,
       seasonNumber: candidate.seasonNumber,
     }
@@ -100,23 +95,82 @@ export const hasConflictingDescendantIdentity = (
     )
   )
   const years = new Set(
-    [...identities.values()]
-      .map((identity) => identity.year)
-      .filter((year): year is number => year !== undefined)
+    [...identities.values()].flatMap(({ year }) =>
+      year === undefined ? [] : [year]
+    )
   )
   return titleIdentities.size > 1 || years.size > 1
 }
 
-// Every confidently parsed descendant, in listing order. Callers decide what a
-// conflict means: a wrapper may only borrow an identity when all descendants
-// agree, while a folder of several films of one franchise is a collection.
+const getComparableShowTitle = (normalizedTitle: string): string =>
+  normalizeEpisodeShowTitle(normalizedTitle).replace(/^(?:the|an|a) /, "")
+
+const isNamedByPage = (
+  page: GalleryIdentity,
+  identities: ReadonlyArray<GalleryIdentity>,
+  matchCount: number
+): boolean => {
+  if (page.year === undefined) {
+    return matchCount > identities.length / 2
+  }
+  const titles = new Set(
+    identities.map(({ normalizedTitle }) => normalizedTitle)
+  )
+  return (
+    matchCount > 0 ||
+    (titles.size > 1 && identities.every(({ mediaKind }) => mediaKind === "tv"))
+  )
+}
+
+export const getPageShowIdentity = (
+  pageName: string | undefined,
+  identities: ReadonlyArray<GalleryIdentity>
+): GalleryIdentity | undefined => {
+  const page = pageName ? getGalleryIdentity(pageName) : undefined
+  if (!page || identities.length === 0) {
+    return undefined
+  }
+  const pageTitle = getComparableShowTitle(page.normalizedTitle)
+  const matches = identities.filter(
+    (identity) =>
+      identity.mediaKind === "tv" &&
+      getComparableShowTitle(identity.normalizedTitle) === pageTitle
+  )
+  if (!isNamedByPage(page, identities, matches.length)) {
+    return undefined
+  }
+  const named = matches.length > 0 ? matches : identities
+  const years = named.flatMap(({ year }) => (year === undefined ? [] : [year]))
+  const { year: pageYear } = page
+  if (pageYear !== undefined && years.some((year) => year < pageYear)) {
+    return undefined
+  }
+  const seasons = new Set(named.map(({ seasonNumber }) => seasonNumber))
+  const [onlySeason] = seasons
+  const seasonNumber = seasons.size === 1 ? onlySeason : undefined
+  const year = pageYear ?? (years.length > 0 ? Math.min(...years) : undefined)
+  return {
+    mediaKind: "tv",
+    normalizedTitle:
+      matches[0]?.normalizedTitle ??
+      normalizeEpisodeShowTitle(page.normalizedTitle),
+    requestTitle: page.requestTitle,
+    displayTitle: getTvDisplayTitle(page.requestTitle, seasonNumber),
+    ...((seasons.size > 1 || matches.length === 0) && {
+      requireExactTitleMatch: true,
+    }),
+    year,
+    seasonNumber,
+  }
+}
+
 export const collectConfidentDescendantIdentities = (
-  nodes: readonly DescendantMediaNode[],
+  nodes: ReadonlyArray<DescendantMediaNode>,
   parentFolderName?: string
 ): Map<string, GalleryIdentity> => {
   const identitiesByKey = new Map<string, GalleryIdentity>()
   const visitNodes = (
-    childNodes: readonly DescendantMediaNode[],
+    childNodes: ReadonlyArray<DescendantMediaNode>,
     childParentFolderName?: string
   ) => {
     for (const node of childNodes) {
@@ -146,13 +200,9 @@ export const collectConfidentDescendantIdentities = (
   return identitiesByKey
 }
 
-// A folder whose confidently parsed contents are all movies of two or more
-// titles is a franchise collection candidate. Every distinct film is a member:
-// the Worker verifies each one, so a folder cut short could hide a stray film.
-// A folder too large for one request is therefore not a candidate.
 export const getFolderCollectionMembers = (
-  extractedLinks: readonly DescendantMediaNode[]
-): readonly MediaArtworkCollectionMember[] | undefined => {
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
+): ReadonlyArray<MediaArtworkCollectionMember> | undefined => {
   const identities = [
     ...collectConfidentDescendantIdentities(extractedLinks).values(),
   ]
@@ -172,10 +222,8 @@ export const getFolderCollectionMembers = (
   }))
 }
 
-// Names a folder Saved link after the show or movie its confidently parsed
-// contents agree on, appending the season only when every file shares one.
 export const getFolderTitleFromContents = (
-  extractedLinks: readonly DescendantMediaNode[]
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): string | undefined => {
   const descendantIdentities =
     collectConfidentDescendantIdentities(extractedLinks)

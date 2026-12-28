@@ -1,4 +1,4 @@
-# __PROJECT_DISPLAY_NAME__
+# {{PROJECT_DISPLAY_NAME}}
 
 A standalone Cloudflare Worker for a Lynvo-compatible Custom Plugin Server.
 
@@ -9,17 +9,10 @@ link launching.
 
 ## Start locally
 
-Install dependencies and create a local secret file:
+Install dependencies, run the quality gates, and start the Worker:
 
 ```sh
 pnpm install
-cp .dev.vars.example .dev.vars
-```
-
-Set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars` to a local-only value, then
-run the quality gates:
-
-```sh
 pnpm check
 pnpm test
 pnpm build
@@ -30,32 +23,38 @@ Register `http://localhost:8787` when Lynvo runs on the same machine. Use the
 origin only, without `/manifest`. Lynvo permits local HTTP only for the exact
 `localhost` hostname.
 
-For a remote Lynvo instance, start an HTTPS tunnel from Wrangler's interactive
-development server with the `t` shortcut, then verify its public origin:
+Leave the API key empty: a development Worker accepts requests to `localhost`
+without one. To test with a key, copy `.dev.vars.example` to `.dev.vars` and set
+`LYNVO_PLUGIN_SERVER_API_KEY`. Deployed Workers and tunnels always need the key.
+
+To test with the deployed Lynvo app, set the key in `.dev.vars`, then run:
 
 ```sh
-curl https://your-tunnel.example/manifest
+pnpm dev:tunnel
 ```
 
-Keep the tunnel running while testing. If you later generate absolute manifest
-URLs from the incoming request, account for TLS termination by honoring a
-trusted `X-Forwarded-Proto: https` header or by configuring the public origin
-explicitly. Do not hardcode a temporary tunnel hostname.
+This builds the Worker and prints a temporary public HTTPS address. Add that
+address and the key in Lynvo, and keep the command running while you test. Run it
+again after changing code; the address changes each time. Anyone who has the
+address can reach the Worker, so its key is always required.
 
-Deploy after configuring your Cloudflare account:
+To deploy, put the production `LYNVO_PLUGIN_SERVER_API_KEY` in
+`.dev.vars.production`, then run:
 
 ```sh
-pnpm wrangler login
-pnpm deploy
+pnpm cf auth login
+pnpm run deploy --secrets-file .dev.vars.production
 ```
+
+Cloudflare keeps the secret, so later deployments need only `pnpm run deploy`.
 
 Register the deployed Worker URL and the same bearer secret in Lynvo. Never
-send the secret to a browser or commit `.dev.vars`.
+send the secret to a browser or commit a `.dev.vars` file.
 
 ## Optimize Plugin icons
 
 Place PNG or WebP Plugin icons in `public/icons/sources/`. The `pnpm build` and
-`pnpm deploy` commands optimize them to WebP at up to 256 pixels per side. Run
+`pnpm run deploy` commands optimize them to WebP at up to 256 pixels per side. Run
 `pnpm images:optimize` directly when you want to update the assets without a
 deployment.
 
@@ -66,10 +65,10 @@ Replace the example matcher in `src/index.ts` and the implementation in
 Use the shared runtime for `/manifest`, `/verify`, `/usage`, and `/extract`
 instead of copying protocol validation into local route handlers.
 
-Keep `matchStrategy: "static"` when the Plugin has known hosts or matchers. A
-Plugin that can only identify support through a bounded capability probe may
-use `matchStrategy: "probe"`, an empty `hosts` array, and no `matchers`. Probe
-Plugins run as routing fallbacks and must not use wildcard matchers.
+Give each Plugin `matchers` for the URLs it handles. Use
+`matchStrategy: "probe"` without `matchers` only when a URL cannot tell whether
+the Plugin supports it. Lynvo then uses the Plugin for the domains that a person
+assigns to it.
 
 ## Protocol references
 
@@ -78,8 +77,8 @@ Plugins run as routing fallbacks and must not use wildcard matchers.
 - [Compatibility checklist](https://github.com/DG02002/lynvo/blob/main/packages/plugin-server-protocol/docs/compatibility-checklist.md)
 
 The generated project uses `@dg02002/lynvo-plugin-server-protocol` version
-`__LYNVO_PROTOCOL_VERSION__`. Keep it on a compatible protocol version when
-upgrading the Worker.
+`__LYNVO_PROTOCOL_VERSION__`. Lynvo accepts only the current protocol
+version, so upgrade this package when Lynvo changes it.
 
 ## License
 

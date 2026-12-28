@@ -31,7 +31,8 @@ export const getLinkSelectionState = (
       (selectedIds.has(linkId) ||
         (isFolder &&
           hasChildren &&
-          link.children!.every((child) =>
+          link.children !== undefined &&
+          link.children.every((child) =>
             isAllChildrenSelected(child, selectedIds)
           ))),
   }

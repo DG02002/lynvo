@@ -18,8 +18,8 @@
     ".roo/**",
     ".windsurf/**",
     "apps/lynvo/app/components/ui/**",
-    "tools/oxlint/anti-slop/**",
-    "**/worker-configuration.d.ts"
+    "apps/lynvo/app/lib/cn-tables.ts",
+    "apps/lynvo/app/routeTree.gen.ts"
   ],
   "tailwindStylesheet": "app/app.css",
   "tailwindFunctions": ["cn", "cva"],

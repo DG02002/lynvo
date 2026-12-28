@@ -1,19 +1,11 @@
 import { useEffect, useRef } from "react"
 
-import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import { AvifPicture } from "~/components/avif-picture"
 import type { CSSVariableStyle } from "~/lib/style"
 
+import { HOME_PLAYERS, PLAYER_PREVIEW_SIZES } from "./home-players"
 import { useAnimationActivity } from "./use-animation-activity"
 
-const PLAYER_PREVIEWS = {
-  just: "/images/player-previews/just-player.webp",
-  vlc: "/images/player-previews/vlc-player.webp",
-  mpv: "/images/player-previews/mpv-player.webp",
-  mx: "/images/player-previews/mx-player.webp",
-} satisfies Record<(typeof PLAYER_DEFINITIONS)[number]["id"], string>
-
-// The initial slot placement travels through custom properties so the
-// .player-card-swap__card class owns the real declarations.
 type PlayerCardSlotStyle = CSSVariableStyle<
   | "--card-transform"
   | "--card-opacity"
@@ -21,7 +13,7 @@ type PlayerCardSlotStyle = CSSVariableStyle<
   | "--card-depth-opacity"
 >
 
-const INITIAL_PLAYER_ORDER = PLAYER_DEFINITIONS.map((_, index) => index)
+const INITIAL_PLAYER_ORDER = HOME_PLAYERS.map((_, index) => index)
 
 type Slot = {
   depth: number
@@ -69,14 +61,12 @@ const getLayout = (viewportWidth: number): CardLayout => {
 
 const SWAP_DELAY = 4400
 
-// Cards fly between slots while their DOM order stays fixed, so paint depth
-// during the swap can only come from z-index.
 const makeSlot = (index: number, layout: CardLayout): Slot => ({
   depth: index,
   x: index * layout.cardDistance,
   y: index * -layout.verticalDistance,
   z: index * layout.cardDistance * -1.5,
-  zIndex: PLAYER_DEFINITIONS.length - index,
+  zIndex: HOME_PLAYERS.length - index,
 })
 
 const transformForSlot = (slot: Slot, layout: CardLayout) =>
@@ -85,25 +75,21 @@ const transformForSlot = (slot: Slot, layout: CardLayout) =>
 const transformForDrop = (slot: Slot, layout: CardLayout) =>
   `translate(-50%, -50%) translate3d(${slot.x}px, ${slot.y + layout.dropDistance}px, ${slot.z}px) skewY(${layout.skew}deg)`
 
-const DEPTH_OPACITY = [1, 0.9, 0.78, 0.66]
+const DEPTH_OPACITY = [1, 0.9, 0.78, 0.66] as const
 
 const opacityForSlot = (slot: Slot) =>
-  DEPTH_OPACITY[slot.depth] ?? DEPTH_OPACITY.at(-1)!
+  DEPTH_OPACITY[slot.depth] ?? DEPTH_OPACITY[3]
 
-// Back cards fade in a blurred copy of their preview (.player-card-swap__depth).
-// The blur is static CSS rendered once; animating CSS filter repaints every
-// frame and stutters on mid-range Android TVs, so only this layer's opacity
-// animates.
-const DEPTH_BLUR_LAYER_OPACITY = [0, 0.35, 0.7, 1]
+const DEPTH_BLUR_LAYER_OPACITY = [0, 0.35, 0.7, 1] as const
 
 const depthOpacityForSlot = (slot: Slot) =>
-  DEPTH_BLUR_LAYER_OPACITY[slot.depth] ?? DEPTH_BLUR_LAYER_OPACITY.at(-1)!
+  DEPTH_BLUR_LAYER_OPACITY[slot.depth] ?? DEPTH_BLUR_LAYER_OPACITY[3]
 
 const depthLayerOf = (card: HTMLElement) =>
   card.querySelector<HTMLElement>(".player-card-swap__depth")
 
 interface FrontCardDropAnimation {
-  animations: Animation[]
+  animations: Array<Animation>
   backSlot: Slot
 }
 
@@ -112,7 +98,7 @@ const createFrontCardDropAnimation = (
   layout: CardLayout
 ): FrontCardDropAnimation => {
   const frontSlot = makeSlot(0, layout)
-  const backSlot = makeSlot(PLAYER_DEFINITIONS.length - 1, layout)
+  const backSlot = makeSlot(HOME_PLAYERS.length - 1, layout)
   const timing: KeyframeAnimationOptions = { duration: 1900, fill: "forwards" }
   const animations = [
     frontCard.animate(
@@ -166,9 +152,9 @@ const createFrontCardDropAnimation = (
 
 const createCardPromotionAnimations = (
   cards: Array<HTMLElement | null>,
-  cardOrder: readonly number[],
+  cardOrder: ReadonlyArray<number>,
   layout: CardLayout
-): Animation[] =>
+): Array<Animation> =>
   cardOrder.flatMap((cardIndex, index) => {
     const card = cards[cardIndex]
     if (!card) {
@@ -225,7 +211,7 @@ export const PlayerCardSwap = () => {
   const runningRef = useRef(false)
   const pausedRef = useRef(false)
   const reducedMotionRef = useRef(false)
-  const animationsRef = useRef<Animation[]>([])
+  const animationsRef = useRef<Array<Animation>>([])
   const scheduleRef = useRef<(delay?: number) => void>(() => {})
   const layoutRef = useRef(DEFAULT_LAYOUT)
   const zIndexTimerRef = useRef<number | undefined>(undefined)
@@ -263,11 +249,11 @@ export const PlayerCardSwap = () => {
       if (pausedRef.current || reducedMotionRef.current) {
         return
       }
-      timerRef.current = window.setTimeout(swap, delay)
+      timerRef.current = window.setTimeout(() => void swap(), delay)
     }
     scheduleRef.current = scheduleSwap
 
-    const completeSwap = (nextOrder: number[], frontIndex: number) => {
+    const completeSwap = (nextOrder: Array<number>, frontIndex: number) => {
       orderRef.current = [...nextOrder, frontIndex]
       animationsRef.current.forEach((animation) => animation.cancel())
       animationsRef.current = []
@@ -365,13 +351,10 @@ export const PlayerCardSwap = () => {
       ref={animationContainerRef}
       className="player-card-swap"
       aria-label="Android player previews"
-      onMouseEnter={pause}
-      onMouseLeave={resume}
-      onFocus={pause}
-      onBlur={resume}
+      onPointerEnter={pause}
+      onPointerLeave={resume}
     >
-      {PLAYER_DEFINITIONS.map((player, index) => {
-        const preview = PLAYER_PREVIEWS[player.id]
+      {HOME_PLAYERS.map((player, index) => {
         const initialSlot = makeSlot(index, DEFAULT_LAYOUT)
         const slotStyle: PlayerCardSlotStyle = {
           "--card-transform": transformForSlot(initialSlot, DEFAULT_LAYOUT),
@@ -390,13 +373,18 @@ export const PlayerCardSwap = () => {
             style={slotStyle}
           >
             <div className="player-card-swap__preview">
-              <img
-                src={preview}
+              <AvifPicture
+                avifSrcSet={player.previewAvif}
+                sizes={PLAYER_PREVIEW_SIZES}
+                src={player.preview}
+                loading="lazy"
                 alt={`${player.name} interface preview`}
                 className="size-full bg-black object-contain"
               />
-              <img
-                src={preview}
+              <AvifPicture
+                avifSrcSet={player.previewAvif}
+                sizes={PLAYER_PREVIEW_SIZES}
+                src={player.preview}
                 alt=""
                 aria-hidden="true"
                 loading="lazy"

@@ -1,6 +1,7 @@
-import * as React from "react"
+import React from "react"
 
-import { encodeQrCode, type QrCodeModules } from "~/lib/qr-code"
+import { encodeQrCode } from "~/lib/qr-code"
+import type { QrCodeModules } from "~/lib/qr-code"
 
 type QrCodeProps = Omit<React.SVGProps<SVGSVGElement>, "title"> & {
   readonly value: string
@@ -12,7 +13,7 @@ type QrCodeProps = Omit<React.SVGProps<SVGSVGElement>, "title"> & {
 }
 
 const buildQrCodePath = (modules: QrCodeModules, margin: number) => {
-  const path: string[] = []
+  const path: Array<string> = []
 
   modules.forEach((row, y) => {
     let x = 0
@@ -67,15 +68,9 @@ export const QrCode = ({
       <path
         fill={bgColor}
         d={`M0 0h${moduleCount}v${moduleCount}H0z`}
-        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- This is the SVG presentation attribute that keeps QR modules crisp.
         shapeRendering="crispEdges"
       />
-      <path
-        fill={fgColor}
-        d={foregroundPath}
-        // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- This is the SVG presentation attribute that keeps QR modules crisp.
-        shapeRendering="crispEdges"
-      />
+      <path fill={fgColor} d={foregroundPath} shapeRendering="crispEdges" />
     </svg>
   )
 }

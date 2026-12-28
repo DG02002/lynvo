@@ -22,28 +22,23 @@ export const LinkSelectionFooter = ({
   <div className="z-10 flex flex-col gap-3 border-t bg-popover px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8 md:py-6">
     {selectableCount > 0 && (
       <div className="flex min-h-11 w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
-        <label
-          className="grid cursor-pointer grid-cols-[1.25rem_auto] items-center gap-x-3 pl-2"
-          onClick={(event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest('[data-slot="checkbox"]')
-            ) {
-              return
-            }
-            event.preventDefault()
-            onToggleSelectAll()
-          }}
-        >
+        <div className="grid grid-cols-[1.25rem_auto] items-center gap-x-3 pl-2">
           <span className="flex size-5 items-center justify-center">
             <Checkbox
+              aria-label="Select all"
               checked={isAllSelected}
               onCheckedChange={onToggleSelectAll}
             />
           </span>
-          <span className="text-sm font-medium">Select all</span>
-        </label>
-        <span className="text-sm tabular-nums text-muted-foreground">
+          <button
+            type="button"
+            className="cursor-pointer text-sm font-medium"
+            onClick={onToggleSelectAll}
+          >
+            Select all
+          </button>
+        </div>
+        <span className="text-sm text-muted-foreground">
           {selectedCount} selected
         </span>
       </div>

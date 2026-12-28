@@ -17,12 +17,12 @@ A Plugin for a self-hosted file index shows the shape of the job. It matches the
 - Host and path matchers
 - Source-specific credentials
 - Upstream requests and response parsing
-- Playable item, folder, group, and unresolved item creation
+- Playable item, folder, group, unresolved item, and web page creation
 - Source-specific errors and test fixtures
 
 What it does not own is just as important. A Plugin implements no bearer authentication, no protocol routes, no global usage enforcement, and no Lynvo interface behavior. Keep those in the runtime.
 
-Register every user-visible Plugin under `extensions.lynvo.plugins` in the [manifest](/developer/manifest). Lynvo reads this catalog to show the Plugin in [Settings](/settings/plugins) and route supported URLs to the Plugin Server.
+List every user-visible Plugin under `plugins` in the [manifest](/developer/manifest). Lynvo reads this catalog to show the Plugin in [Settings](/settings/plugins) and route supported URLs to the Plugin Server.
 
 ## How an Extraction flows
 

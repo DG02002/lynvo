@@ -1,7 +1,5 @@
-import {
-  getFolderTitleFromContents,
-  type DescendantMediaNode,
-} from "./folder-media-identity"
+import { getFolderTitleFromContents } from "./folder-media-identity"
+import type { DescendantMediaNode } from "./folder-media-identity"
 
 interface LinkTitleMetadata {
   readonly title?: string
@@ -45,6 +43,11 @@ export const getFilenameFromUrl = (url: string): string => {
 const getSourceTitle = (meta: LinkTitleMetadata): string | undefined =>
   meta.title || meta.pageTitle || meta.filename || undefined
 
+export const hasTemporaryTitle = (
+  targetUrl: string,
+  title: string | null | undefined
+): boolean => !title || title === getFilenameFromUrl(targetUrl)
+
 const GENERIC_FOLDER_ENDPOINT_PATTERN = /^(?:\d+:)?fallback$/i
 
 const urlNamesFolder = (targetUrl: string): boolean => {
@@ -65,8 +68,6 @@ const urlNamesFolder = (targetUrl: string): boolean => {
     }
     return true
   } catch {
-    // Malformed URLs cannot be inspected for query-based folder ids; fall back
-    // to getFilenameFromUrl so the raw URL is preserved instead of "Folder".
     return true
   }
 }
@@ -74,7 +75,7 @@ const urlNamesFolder = (targetUrl: string): boolean => {
 export const isUntitledFolder = (
   targetUrl: string,
   meta: LinkTitleMetadata,
-  extractedLinks: readonly DescendantMediaNode[]
+  extractedLinks: ReadonlyArray<DescendantMediaNode>
 ): boolean =>
   getSourceTitle(meta) === undefined &&
   extractedLinks.length > 0 &&
@@ -83,9 +84,11 @@ export const isUntitledFolder = (
 export const getLinkTitle = (
   targetUrl: string,
   meta: LinkTitleMetadata,
-  extractedLinks: readonly DescendantMediaNode[] = []
+  extractedLinks: ReadonlyArray<DescendantMediaNode> = []
 ): string => {
-  const sourceTitle = getSourceTitle(meta)
+  const sourceTitle = hasTemporaryTitle(targetUrl, meta.title)
+    ? meta.pageTitle || meta.filename || meta.title
+    : meta.title
   if (sourceTitle) {
     return sourceTitle
   }

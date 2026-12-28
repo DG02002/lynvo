@@ -1,9 +1,20 @@
 import { spawnSync } from "node:child_process"
 import { readFile, rm } from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
-import { Schema } from "effect"
+import {
+  choices,
+  flag,
+  list,
+  literal,
+  nonempty,
+  numeric,
+  optional,
+  record,
+  struct,
+  text,
+  union,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { chromium } from "playwright"
 import sharp from "sharp"
 
@@ -15,12 +26,9 @@ import {
   saveScreenshot,
   validatePalette,
 } from "./frame-screenshot.mjs"
-import { readSeedAppOrigin } from "./local-origin.mjs"
+import { readLocalAppOrigin } from "./local-origin.ts"
 
-const APP_DIRECTORY = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  ".."
-)
+const APP_DIRECTORY = path.resolve(import.meta.dirname, "..")
 const WORKSPACE_DIRECTORY = path.resolve(APP_DIRECTORY, "../..")
 const MANIFEST_PATH = path.join(
   APP_DIRECTORY,
@@ -44,105 +52,99 @@ const CONTEXT_VIEWPORTS = {
   phone: { height: 924, width: 412 },
   tv: { height: 540, width: 960 },
 }
+const PIXEL_RATIOS = { desktop: [2], phone: [2, 3], tv: [2] }
 const STEP_TIMEOUT_MS = 15_000
 const IMAGE_TIMEOUT_MS = 45_000
 const SEED_TIMEOUT_MS = 120_000
 
-const LocatorDescriptorSchema = Schema.Struct({
-  exact: Schema.optional(Schema.Boolean),
-  index: Schema.optional(Schema.Number),
-  label: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  placeholder: Schema.optional(Schema.String),
-  role: Schema.optional(Schema.String),
-  selector: Schema.optional(Schema.String),
-  text: Schema.optional(Schema.String),
+const LocatorDescriptorSchema = struct({
+  exact: optional(flag),
+  index: optional(numeric),
+  label: optional(text),
+  name: optional(text),
+  placeholder: optional(text),
+  role: optional(text),
+  selector: optional(text),
+  text: optional(text),
 })
-const StepSchema = Schema.Union([
-  Schema.Struct({
-    action: Schema.Literal("navigate"),
-    captureAs: Schema.optional(Schema.NonEmptyString),
+const StepSchema = union([
+  struct({
+    action: literal("navigate"),
+    captureAs: optional(nonempty),
     expectVisible: LocatorDescriptorSchema,
-    path: Schema.NonEmptyString,
+    path: nonempty,
   }),
-  Schema.Struct({
-    action: Schema.Literal("click"),
+  struct({
+    action: literal("click"),
     expectVisible: LocatorDescriptorSchema,
     target: LocatorDescriptorSchema,
   }),
-  Schema.Struct({
-    action: Schema.Literal("scrollIntoView"),
+  struct({
+    action: literal("scrollIntoView"),
     expectVisible: LocatorDescriptorSchema,
     target: LocatorDescriptorSchema,
   }),
-  Schema.Struct({
-    action: Schema.Literal("fill"),
+  struct({
+    action: literal("fill"),
     expectVisible: LocatorDescriptorSchema,
     target: LocatorDescriptorSchema,
-    value: Schema.String,
+    value: text,
   }),
 ])
-const ShotSchema = Schema.Struct({
-  blockedReason: Schema.optional(Schema.NonEmptyString),
-  captureTarget: Schema.optional(LocatorDescriptorSchema),
-  captureStyles: Schema.optional(Schema.NonEmptyString),
-  // A second signed-in page whose realtime socket registers as a Remote
-  // Play receiver, for shots that need another device in the device list.
-  companionReceiver: Schema.optional(
-    Schema.Struct({
+const ShotSchema = struct({
+  blockedReason: optional(nonempty),
+  captureTarget: optional(LocatorDescriptorSchema),
+  captureStyles: optional(nonempty),
+  companionReceiver: optional(
+    struct({
       expectVisible: LocatorDescriptorSchema,
-      route: Schema.NonEmptyString,
+      route: nonempty,
     })
   ),
-  context: Schema.Literals(["desktop", "tv", "phone"]),
-  framing: Schema.Union([
-    Schema.Literal(false),
-    Schema.Struct({
-      mode: Schema.Literal("css"),
+  context: choices(["desktop", "tv", "phone"]),
+  framing: union([
+    literal(false),
+    struct({
+      mode: literal("css"),
     }),
-    Schema.Struct({
-      mode: Schema.Literal("postprocess"),
-      theme: Schema.NonEmptyString,
+    struct({
+      mode: literal("postprocess"),
+      theme: nonempty,
     }),
   ]),
-  holdExtractionUntilCapture: Schema.optional(Schema.Boolean),
-  name: Schema.NonEmptyString,
-  output: Schema.NonEmptyString,
-  preserveScrollPosition: Schema.optional(Schema.Boolean),
-  requiredTmdbImageCount: Schema.optional(Schema.Number),
-  requiredImages: Schema.optional(Schema.Array(Schema.NonEmptyString)),
-  route: Schema.NonEmptyString,
-  seedScenario: Schema.Literals(["docs", "none"]),
-  setup: Schema.optional(Schema.Array(Schema.NonEmptyString)),
-  steps: Schema.Array(StepSchema),
-  // The app's own light or dark choice, stored in localStorage for next-themes.
-  theme: Schema.optional(Schema.Literals(["light", "dark"])),
-  userAgent: Schema.NonEmptyString,
-  viewport: Schema.Struct({
-    deviceScaleFactor: Schema.Number,
-    height: Schema.Number,
-    width: Schema.Number,
+  holdExtractionUntilCapture: optional(flag),
+  name: nonempty,
+  output: nonempty,
+  preserveScrollPosition: optional(flag),
+  requiredTmdbImageCount: optional(numeric),
+  requiredImages: optional(list(nonempty)),
+  route: nonempty,
+  seedScenario: choices(["docs", "none"]),
+  setup: optional(list(nonempty)),
+  steps: list(StepSchema),
+  theme: optional(choices(["light", "dark"])),
+  userAgent: nonempty,
+  viewport: struct({
+    deviceScaleFactor: numeric,
+    height: numeric,
+    width: numeric,
   }),
 })
-const ManifestSchema = Schema.Struct({
-  setups: Schema.Record(Schema.String, Schema.Array(StepSchema)),
-  shots: Schema.Array(ShotSchema),
-  version: Schema.Number,
+const ManifestSchema = struct({
+  setups: record(list(StepSchema)),
+  shots: list(ShotSchema),
+  version: numeric,
 })
 const ScreenshotPaletteFields = {
-  upperRight: Schema.NonEmptyString,
-  lowerLeft: Schema.NonEmptyString,
-  baseStart: Schema.NonEmptyString,
-  baseMiddle: Schema.NonEmptyString,
-  baseEnd: Schema.NonEmptyString,
+  upperRight: nonempty,
+  lowerLeft: nonempty,
+  baseStart: nonempty,
+  baseMiddle: nonempty,
+  baseEnd: nonempty,
 }
-const ScreenshotPaletteSchema = Schema.Struct(ScreenshotPaletteFields)
-const ScreenshotPalettesSchema = Schema.Record(
-  Schema.String,
-  ScreenshotPaletteSchema
-)
+const ScreenshotPaletteSchema = struct(ScreenshotPaletteFields)
+const ScreenshotPalettesSchema = record(ScreenshotPaletteSchema)
 const PALETTE_COLOR_KEYS = Object.keys(ScreenshotPaletteFields)
-// Keep large background fields from reading as repeats across the five stops.
 const MINIMUM_PALETTE_DISTANCE = 3.5
 
 const paletteSignature = (palette) =>
@@ -209,7 +211,7 @@ const expandShotSetup = (shot, setups) => {
 const validateViewport = (shot) => {
   const expectedViewport = CONTEXT_VIEWPORTS[shot.context]
   if (
-    shot.viewport.deviceScaleFactor !== 2 ||
+    !PIXEL_RATIOS[shot.context].includes(shot.viewport.deviceScaleFactor) ||
     shot.viewport.width !== expectedViewport.width ||
     shot.viewport.height !== expectedViewport.height ||
     shot.steps.length === 0
@@ -271,9 +273,6 @@ const validateOutput = (shot, state) => {
   }
   state.outputs.add(outputPath)
 }
-
-// A dark twin (`<name>-dark`) of a light shot shares its framing palette, so
-// both theme variants of one image sit on the same backdrop.
 const isLightDarkPair = (light, dark) =>
   light.theme !== "dark" &&
   dark.theme === "dark" &&
@@ -348,9 +347,7 @@ const readScreenshotPalettes = async () => {
     "screenshot-palettes.json"
   )
   const serialized = await readFile(palettesPath, "utf8")
-  const palettes = Schema.decodeUnknownSync(ScreenshotPalettesSchema)(
-    JSON.parse(serialized)
-  )
+  const palettes = ScreenshotPalettesSchema.parse(JSON.parse(serialized))
   const signatures = new Set()
   const checkedPalettes = []
   for (const [theme, palette] of Object.entries(palettes)) {
@@ -374,9 +371,7 @@ const readScreenshotPalettes = async () => {
 
 const readManifest = async () => {
   const serialized = await readFile(MANIFEST_PATH, "utf8")
-  const manifest = Schema.decodeUnknownSync(ManifestSchema)(
-    JSON.parse(serialized)
-  )
+  const manifest = ManifestSchema.parse(JSON.parse(serialized))
   if (manifest.shots.length === 0) {
     throw new Error("The screenshot manifest must contain at least one shot.")
   }
@@ -451,8 +446,8 @@ const runSeedScenario = (scenario, origin) => {
     return
   }
   const result = spawnSync(
-    "pnpm",
-    ["--filter", "@lynvo/app", "seed", scenario],
+    process.execPath,
+    [path.join(import.meta.dirname, "seed.ts"), scenario],
     {
       cwd: WORKSPACE_DIRECTORY,
       env: { ...process.env, LYNVO_SEED_ORIGIN: origin.origin },
@@ -530,33 +525,6 @@ const expectVisible = async (page, descriptor, shotName) => {
   }
 }
 
-const waitForHydrationActivityResponse = async (page, origin, shotName) => {
-  let response
-  try {
-    response = await page.waitForResponse(
-      (candidate) => {
-        const responseUrl = new URL(candidate.url())
-        return (
-          responseUrl.origin === origin.origin &&
-          responseUrl.pathname === "/api/settings/activity" &&
-          candidate.request().method() === "POST"
-        )
-      },
-      { timeout: STEP_TIMEOUT_MS }
-    )
-  } catch (cause) {
-    throw new Error(
-      `${shotName} did not receive its hydration activity response (POST /api/settings/activity).`,
-      { cause }
-    )
-  }
-  if (!response.ok()) {
-    throw new Error(
-      `${shotName} received HTTP ${response.status()} from its hydration activity response (POST /api/settings/activity).`
-    )
-  }
-}
-
 const runStep = async ({ page, step, shot, origin, variables }) => {
   if (step.action === "navigate") {
     const pathTemplate = step.path.replaceAll(
@@ -573,11 +541,7 @@ const runStep = async ({ page, step, shot, origin, variables }) => {
     if (target.origin !== origin.origin) {
       throw new Error(`${shot.name} contains a non-local navigation step.`)
     }
-    // The root client effect emits this response after hydration.
-    await Promise.all([
-      waitForHydrationActivityResponse(page, origin, shot.name),
-      page.goto(target.href, { waitUntil: "domcontentloaded" }),
-    ])
+    await page.goto(target.href, { waitUntil: "networkidle" })
     await page.evaluate(() => {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" })
     })
@@ -604,10 +568,6 @@ const resetScrollForCapture = async (page, shot) => {
   await getLocator(page, finalStep.expectVisible).scrollIntoViewIfNeeded()
   await expectVisible(page, finalStep.expectVisible, shot.name)
 }
-
-// waitForFunction in this Playwright version resolves an async predicate on
-// its Promise object instead of its value, so these gates must stay
-// synchronous; the decode pass runs in a plain evaluate afterwards.
 const installRequiredImagesReadyGate = (page) =>
   page.evaluate(() => {
     window.lynvoRequiredImagesReady = (expectedAlts) => {
@@ -647,9 +607,6 @@ const waitForRequiredImages = async (page, shot) => {
     errorMessage: `${shot.name} did not load its required images ${JSON.stringify(requiredImageAlts)}.`,
   })
 }
-
-// Installs the shared TMDB readiness check in the page, where both the wait
-// predicate and the decode pass can call it.
 const installTmdbImagesReadyGate = (page) =>
   page.evaluate(() => {
     window.lynvoTmdbImagesReady = (requiredImageCount) => {
@@ -694,7 +651,6 @@ const waitForImageGate = async ({
 }) => {
   try {
     await installReadyGate(page)
-    // Playwright serializes these callbacks into the page; keep them self-contained.
     await page.waitForFunction(isReady, gateArgument, {
       timeout: IMAGE_TIMEOUT_MS,
     })
@@ -724,11 +680,9 @@ const waitForTmdbImages = async (page, shot) => {
 }
 
 const runShotSteps = async ({ page, shot, origin, variables }) => {
-  for (const step of shot.steps) {
-    // SAFETY: A later screenshot state depends on each prior visible condition.
-    // oxlint-disable-next-line eslint/no-await-in-loop
+  await Array.fromAsync(shot.steps, async (step) => {
     await runStep({ page, step, shot, origin, variables })
-  }
+  })
 }
 
 const preparePageForCapture = async ({ page, shot }) => {
@@ -753,9 +707,7 @@ const preparePageForCapture = async ({ page, shot }) => {
       () => {
         const image = document.querySelector(".home-screenshot-frame__image")
         return (
-          image instanceof HTMLImageElement &&
-          image.complete &&
-          image.naturalWidth > 0
+          image?.tagName === "IMG" && image.complete && image.naturalWidth > 0
         )
       },
       null,
@@ -763,9 +715,6 @@ const preparePageForCapture = async ({ page, shot }) => {
     )
   }
 }
-
-// Responsive variants must be narrower than their source, so narrow element
-// crops emit only the widths they can produce, or none.
 const saveCaptureResponsiveVariants = async (capture, outputPath) => {
   const { width } = await sharp(capture).metadata()
   const widths = screenshotFrameSpec.responsiveImageWidths.filter(
@@ -788,9 +737,10 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
     : await page.screenshot({ ...screenshotOptions, fullPage: false })
   const isFramed = shot.framing !== false && shot.framing.mode === "postprocess"
   if (isFramed) {
-    // Documentation images share the fixed docs canvas; marketing captures
-    // keep the viewport-proportional frame.
-    const frameCapture = outputPath.startsWith(DOCS_IMAGES_DIRECTORY)
+    const frameCapture = [
+      DOCS_IMAGES_DIRECTORY,
+      CHANGELOG_IMAGES_DIRECTORY,
+    ].some((directory) => outputPath.startsWith(directory))
       ? frameDocsScreenshot
       : frameScreenshot
     await frameCapture(capture, palettes[shot.framing.theme], {
@@ -800,8 +750,6 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
   } else {
     await saveScreenshot(capture, outputPath)
   }
-  // Framed homepage images need their responsive variants from the framed
-  // output; the raw capture would drop the backdrop and frame.
   const responsiveOutputs = outputPath.startsWith(
     path.join(APP_DIRECTORY, "public", "images", "homepage") + path.sep
   )
@@ -811,7 +759,6 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
       )
     : []
   if (outputPath.startsWith(DOCS_IMAGES_DIRECTORY)) {
-    // DocsScreenshot prefers PNG, so remove a stale alternate after the new output exists.
     const extension = path.extname(outputPath)
     const alternateExtension = extension === ".png" ? ".webp" : ".png"
     const alternatePath = `${outputPath.slice(0, -extension.length)}${alternateExtension}`
@@ -861,23 +808,6 @@ const createExtractionCaptureGate = () => {
 
   return { holdRoute, releaseAndWait, routePattern }
 }
-
-const installScreenshotActivityTouchStub = async (context) => {
-  // Fresh dev pages repeat this non-visual write and exhaust the shared local
-  // mutation limit before the full screenshot manifest can finish.
-  await context.route("**/api/settings/activity", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ success: true }),
-    })
-  })
-}
-
-// A companion receiver is a second signed-in desktop page whose realtime
-// socket registers as a Remote Play receiver, so the captured page can list
-// it in the Connect Remote Play device list. It stays open until the shot
-// finishes.
 const openCompanionReceiver = async (browser, shot, origin) => {
   const receiverViewport = CONTEXT_VIEWPORTS.desktop
   const receiverContext = await browser.newContext({
@@ -892,7 +822,6 @@ const openCompanionReceiver = async (browser, shot, origin) => {
     colorScheme: "dark",
     reducedMotion: "reduce",
   })
-  await installScreenshotActivityTouchStub(receiverContext)
   const receiverPage = await receiverContext.newPage()
   receiverPage.setDefaultTimeout(STEP_TIMEOUT_MS)
   receiverPage.setDefaultNavigationTimeout(STEP_TIMEOUT_MS)
@@ -931,16 +860,9 @@ const openShotPage = async (context, shot) => {
   }
   return { page, pageErrors, releaseHeldExtraction }
 }
-
-// next-themes reads the stored "theme" key on the client while the server
-// renders from the lynvo-theme cookie, so both must agree to avoid a
-// hydration mismatch on the first page load.
-const installStoredTheme = async (context, theme, origin) => {
-  await context.addCookies([
-    { name: "lynvo-theme", value: theme, url: String(origin) },
-  ])
+const installStoredTheme = async (context, theme) => {
   await context.addInitScript((storedTheme) => {
-    window.localStorage.setItem("theme", storedTheme)
+    window.localStorage.setItem("lynvo-theme", storedTheme)
   }, theme)
 }
 
@@ -956,9 +878,8 @@ const captureShot = async ({ browser, shot, origin, palettes }) => {
     isMobile: shot.context === "phone",
     hasTouch: shot.context === "phone",
   })
-  await installScreenshotActivityTouchStub(context)
   if (shot.theme) {
-    await installStoredTheme(context, shot.theme, origin)
+    await installStoredTheme(context, shot.theme)
   }
   let companionReceiver
   let releaseHeldExtraction
@@ -1010,11 +931,9 @@ const printShotDryRun = (shots) => {
 const captureShots = async (shots, origin, palettes) => {
   const browser = await chromium.launch({ headless: true })
   try {
-    for (const shot of shots) {
-      // SAFETY: Browser contexts are isolated and captures are written in manifest order.
-      // oxlint-disable-next-line eslint/no-await-in-loop
+    await Array.fromAsync(shots, async (shot) => {
       await captureShot({ browser, shot, origin, palettes })
-    }
+    })
   } finally {
     await browser.close()
   }
@@ -1057,10 +976,7 @@ const main = async () => {
     return
   }
 
-  const origin = readSeedAppOrigin(
-    process.env,
-    "Screenshot capture only connects to a local HTTP dev server. Set LYNVO_SEED_ORIGIN to a localhost origin."
-  )
+  const origin = readLocalAppOrigin()
   seedScenariosForShots(runnableShots, origin)
   await captureShots(runnableShots, origin, palettes)
   if (blockedShots.length > 0) {
@@ -1070,7 +986,9 @@ const main = async () => {
   }
 }
 
-main().catch((error) => {
+try {
+  await main()
+} catch (error) {
   console.error(error)
   process.exitCode = 1
-})
+}

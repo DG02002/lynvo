@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { LoadErrorRetry } from "~/components/load-error-retry"
 import {
@@ -6,16 +6,12 @@ import {
   PluginIcon,
   PluginServerAvatar,
 } from "~/components/plugin-icon"
-import { Button } from "~/components/ui/button"
-import { useAsyncResource } from "~/hooks/use-async-resource"
 import { DIRECT_MEDIA_ICON } from "~/lib/plugin-icons"
+import { useResource } from "~/lib/resource"
 import { clampPercentage } from "~/lib/usage/usage-read"
-import { readUsageSnapshot } from "~/lib/usage/usage-read-adapters"
-import { useDailyTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
-import type { LynvoPlugin } from "./plugin-settings-data"
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { usageResource } from "./settings-data"
 import {
   SectionHeading,
   SettingsLoadingBars,
@@ -104,15 +100,15 @@ const UsageItem = ({
       )}
       <span className="truncate text-sm text-foreground">{name}</span>
     </div>
-    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+    <span className="shrink-0 text-sm text-muted-foreground">
       {formatCompactCount(used)}/{formatCount(limit)}
     </span>
   </SettingsRow>
 )
 
-const partitionUsageEntries = (entries: readonly UsageReadEntry[]) => {
-  const systemEntries: UsageReadEntry[] = []
-  const pluginEntries: UsageReadEntry[] = []
+const partitionUsageEntries = (entries: ReadonlyArray<UsageReadEntry>) => {
+  const systemEntries: Array<UsageReadEntry> = []
+  const pluginEntries: Array<UsageReadEntry> = []
 
   for (const entry of entries) {
     if (entry.iconKind === "hidden") {
@@ -184,30 +180,8 @@ const UsageLoadError = ({
   </SettingsList>
 )
 
-export const UsageSettings = ({
-  lynvoPlugins,
-  userId,
-}: {
-  lynvoPlugins: LynvoPlugin[] | null
-  userId?: string
-}) => {
-  const timeBucket = useDailyTimeBucket()
-  const availablePlugins = lynvoPlugins ?? []
-  const pluginCacheKey = availablePlugins.map((plugin) => plugin.id).join(",")
-  const {
-    data: snapshot,
-    error,
-    isLoading,
-    retry,
-  } = useAsyncResource(
-    () => readUsageSnapshot({ lynvoPlugins: availablePlugins }),
-    [timeBucket, pluginCacheKey],
-    {
-      cacheKey: userId
-        ? getSettingsDataCacheKey("usage", userId, pluginCacheKey)
-        : undefined,
-    }
-  )
+export const UsageSettings = () => {
+  const { data: snapshot, error, isLoading } = useResource(usageResource)
 
   if (!snapshot) {
     return (
@@ -216,7 +190,7 @@ export const UsageSettings = ({
           <UsageLoadError
             error={error}
             isRetrying={isLoading}
-            onRetry={retry}
+            onRetry={() => void usageResource.retry()}
           />
         ) : (
           <UsageLoading />
@@ -248,25 +222,6 @@ export const UsageSettings = ({
               />
             }
           >
-            {lynvoPlugins === null && (
-              <SettingsList>
-                <SettingsRow>
-                  <div className="flex flex-col items-start gap-2">
-                    <p className="text-sm text-muted-foreground">
-                      Lynvo Plugin Server details couldn’t be loaded. Plugin
-                      names and icons may be unavailable.
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.location.reload()}
-                    >
-                      Reload settings
-                    </Button>
-                  </div>
-                </SettingsRow>
-              </SettingsList>
-            )}
             <UsageSummary
               label="Lynvo Plugin Server"
               usedPercent={usedPercentOfTotal(snapshot.lynvo.total)}
@@ -371,7 +326,11 @@ export const UsageSettings = ({
       )}
 
       {error !== undefined && (
-        <UsageLoadError error={error} isRetrying={isLoading} onRetry={retry} />
+        <UsageLoadError
+          error={error}
+          isRetrying={isLoading}
+          onRetry={() => void usageResource.retry()}
+        />
       )}
     </div>
   )

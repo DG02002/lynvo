@@ -19,9 +19,6 @@ export const PlayableExpiryBadge = ({
 
   const label = formatPlayableExpiry(expiresAt)
   const isExpired = expiresAt <= currentTimeMs
-  // Every expiry Lynvo records is an estimate from the source, not a verified
-  // deadline: hosts routinely keep serving past a signed URL's nominal
-  // expiry, so the badge never claims the link is dead.
   const displayLabel = formatPlayableValidity(expiresAt, currentTimeMs, true)
   const accessibleLabel = `Estimated: ${label}`
 
@@ -30,7 +27,7 @@ export const PlayableExpiryBadge = ({
       aria-label={accessibleLabel}
       title="Estimated expiry for this playable link from the source. The link may still work after it — refresh the saved link if playback fails. The saved item itself does not expire."
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 tabular-nums",
+        "inline-flex shrink-0 items-center gap-1",
         isExpired && "text-destructive"
       )}
     >

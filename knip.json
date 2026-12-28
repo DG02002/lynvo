@@ -1,29 +1,44 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignoreDependencies": ["@cloudflare/workers-types", "sharp"],
+  "ignoreDependencies": ["@cloudflare/workers-types", "cf", "sharp"],
   "workspaces": {
     ".": {
       "entry": ["scripts/**/*.{ts,mjs}"],
       "project": ["scripts/**/*.{ts,mjs}"]
     },
     "apps/lynvo": {
-      "entry": ["app/features/**/routes/_*.{ts,tsx}", "scripts/*.{mjs,ts}"],
+      "entry": [
+        "app/entry.client.ts!",
+        "app/entry.prerender.tsx!",
+        "app/routes/**/*.tsx!",
+        "workers/index.ts!",
+        "cloudflare.config.ts",
+        "vite.prerender.config.ts",
+        "scripts/*.{mjs,ts}",
+        "playwright.config.ts",
+        "tests/**/*.test.{ts,tsx}",
+        "tests/e2e/*.e2e.ts",
+        "tests/support/managed-plugin-server.ts"
+      ],
       "project": [
         "app/**/*.{ts,tsx,mdx}!",
         "app/**/*.css!",
-        "!app/features/links/testing/**!",
         "!app/features/site/settings/development-settings.tsx!",
         "shared/**/*.ts!",
         "workers/**/*.ts!",
+        "tests/**/*.{ts,tsx}",
         "*.ts"
       ],
+      "ignoreDependencies": ["@fontsource-variable/inter"],
       "ignoreIssues": {
-        "app/components/ui/**/*.tsx": ["exports"]
+        "app/components/ui/**/*.tsx": ["exports"],
+        "app/routeTree.gen.ts": ["types"],
+        "app/global.ts": ["files"]
       }
     },
     "apps/lynvo-plugin-server": {
-      "entry": ["scripts/*.mjs"],
+      "entry": ["src/index.ts!", "scripts/*.mjs", "cloudflare.config.ts"],
       "project": ["src/**/*.ts!", "*.ts"]
     },
     "packages/plugin-server-protocol": {
@@ -32,13 +47,18 @@
     },
     "packages/create-lynvo-plugin-server": {
       "entry": ["bin/*.mjs", "scripts/*.mjs", "tests/*.mjs"],
-      "project": ["bin/**"]
+      "project": ["bin/**"],
+      "ignoreDependencies": [
+        "@dg02002/lynvo-plugin-server-protocol",
+        "hono",
+        "@cloudflare/vite-plugin",
+        "vite",
+        "vitest"
+      ]
     },
     "packages/create-lynvo-plugin-server/template": {
-      "entry": ["scripts/*.mjs"],
-      "project": ["src/**/*.{ts,tsx}!", "*.ts"],
-      "ignoreBinaries": ["vitest", "wrangler"],
-      "ignoreDependencies": ["wrangler"]
+      "entry": ["scripts/*.mjs", "cloudflare.config.ts", "src/index.ts!"],
+      "project": ["src/**/*.{ts,tsx}!", "*.ts"]
     }
   }
 }

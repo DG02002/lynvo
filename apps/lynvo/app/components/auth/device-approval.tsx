@@ -1,15 +1,14 @@
-import * as React from "react"
-import { Link } from "react-router"
+import React from "react"
 
+import { Link } from "~/components/app-link"
 import { FieldSet } from "~/components/field"
 import { LoadErrorRetry } from "~/components/load-error-retry"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Spinner } from "~/components/spinner"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
-import { useAsyncResource } from "~/hooks/use-async-resource"
-import { useViewTransition } from "~/lib/client-profile"
 import { authPaths } from "~/lib/paths"
+import { createResource, useResource } from "~/lib/resource"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
@@ -108,23 +107,24 @@ const DeviceApprovalStatusMessage = ({
   )
 }
 
-const DeviceApproval = () => {
-  const viewTransition = useViewTransition()
+export const DeviceApproval = () => {
   const params = new URLSearchParams(
     globalThis.window !== undefined ? window.location.search : ""
   )
   const code = params.get("user_code") ?? ""
   const hasValidCode = /^[A-Z]{4}-[A-Z]{4}$/.test(code)
+  const codeResource = React.useMemo(
+    () =>
+      createResource(async () =>
+        hasValidCode ? await readDeviceCodeApproval(code) : undefined
+      ),
+    [code, hasValidCode]
+  )
   const {
     data: codeRecord,
     isLoading: isCodeQueryPending,
     error: codeQueryError,
-    retry: retryCodeQuery,
-  } = useAsyncResource(
-    () =>
-      hasValidCode ? readDeviceCodeApproval(code) : Promise.resolve(undefined),
-    [code, hasValidCode]
-  )
+  } = useResource(codeResource)
   const isCheckingCode = hasValidCode && isCodeQueryPending
   const didCodeCheckFail =
     hasValidCode && codeRecord === undefined && codeQueryError !== undefined
@@ -158,7 +158,7 @@ const DeviceApproval = () => {
                   codeQueryError,
                   deviceAuthCopy.codeCheckFailure
                 )}
-                onRetry={retryCodeQuery}
+                onRetry={() => void codeResource.retry()}
               />
             ) : (
               <DeviceApprovalStatusMessage
@@ -175,15 +175,7 @@ const DeviceApproval = () => {
               <Button
                 className="h-13.5 w-full"
                 nativeButton={false}
-                render={
-                  <Link
-                    prefetch="intent"
-                    to="/"
-                    viewTransition={viewTransition}
-                  >
-                    Go home
-                  </Link>
-                }
+                render={<Link to="/">Go home</Link>}
               />
             ) : (
               <>
@@ -204,15 +196,7 @@ const DeviceApproval = () => {
                   variant="secondary"
                   className="h-13.5 w-full"
                   nativeButton={false}
-                  render={
-                    <Link
-                      prefetch="intent"
-                      to={authPaths.signIn}
-                      viewTransition={viewTransition}
-                    >
-                      Back to sign in
-                    </Link>
-                  }
+                  render={<Link to={authPaths.signIn}>Back to sign in</Link>}
                 />
               </>
             )}
@@ -224,5 +208,3 @@ const DeviceApproval = () => {
     </div>
   )
 }
-
-export default DeviceApproval

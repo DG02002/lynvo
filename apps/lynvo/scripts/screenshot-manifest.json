@@ -111,7 +111,7 @@
     },
     {
       "name": "settings-general",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/general",
       "context": "desktop",
       "viewport": {
@@ -138,7 +138,7 @@
     },
     {
       "name": "settings-general-view-cards",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/general",
       "context": "desktop",
       "viewport": {
@@ -382,7 +382,7 @@
     },
     {
       "name": "settings-player",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/player",
       "context": "desktop",
       "viewport": {
@@ -720,8 +720,18 @@
           "action": "click",
           "target": {
             "role": "button",
-            "name": "Report issue",
-            "index": 0
+            "name": "Open menu for The Sopranos"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Report issue"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Report issue"
           },
           "expectVisible": {
             "text": "Report an issue",
@@ -1228,7 +1238,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "desktop",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1253,12 +1263,12 @@
       "output": "public/images/homepage/library-view-gallery.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Chernobyl (2019) S01",
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
         "Artwork for The Dark Knight (2008)",
-        "Artwork for The Green Mile (1999)"
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Green Mile (1999)",
+        "Artwork for Hunter x Hunter (2011) S01"
       ]
     },
     {
@@ -1266,7 +1276,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "desktop",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1291,12 +1301,12 @@
       "output": "public/images/homepage/library-view-gallery-dark.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Chernobyl (2019) S01",
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
         "Artwork for The Dark Knight (2008)",
-        "Artwork for The Green Mile (1999)"
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Green Mile (1999)",
+        "Artwork for Hunter x Hunter (2011) S01"
       ]
     },
     {
@@ -1311,7 +1321,7 @@
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -1341,7 +1351,7 @@
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -1364,14 +1374,14 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "phone",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -1389,10 +1399,10 @@
       "output": "public/images/homepage/library-view-gallery-phone.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
-        "Artwork for The Dark Knight (2008)"
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)"
       ]
     },
     {
@@ -1400,14 +1410,14 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "phone",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -1425,10 +1435,10 @@
       "output": "public/images/homepage/library-view-gallery-phone-dark.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
-        "Artwork for The Dark Knight (2008)"
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)"
       ]
     },
     {
@@ -1511,7 +1521,7 @@
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -1547,7 +1557,7 @@
       "viewport": {
         "width": 412,
         "height": 924,
-        "deviceScaleFactor": 2
+        "deviceScaleFactor": 3
       },
       "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Mobile Safari/537.36",
       "steps": [
@@ -2139,6 +2149,148 @@
         }
       ],
       "output": "app/features/site/changelog/images/2026-08-31-plugin-usage-details.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-12-28-folder-select",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "View Downloads"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "View Downloads"
+          },
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for Everything Everywhere All at Once (2022) - 2160p Blu-ray HEVC HDR10.mkv"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Open menu for Everything Everywhere All at Once (2022) - 2160p Blu-ray HEVC HDR10.mkv"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Select"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Select"
+          },
+          "expectVisible": {
+            "text": "1 selected"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "checkbox",
+            "name": "Whiplash (2014) - 1080p Blu-ray AVC.mkv"
+          },
+          "expectVisible": {
+            "text": "2 selected"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/framed/2026-12-28-folder-select.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-066"
+      }
+    },
+    {
+      "name": "changelog-2026-12-28-source-error",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open actions for The Sopranos"
+          }
+        },
+        {
+          "action": "scrollIntoView",
+          "target": {
+            "role": "button",
+            "name": "Open actions for The Sopranos"
+          },
+          "expectVisible": {
+            "text": "This link no longer exists on the source site."
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/framed/2026-12-28-source-error.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-067"
+      },
+      "preserveScrollPosition": true
+    },
+    {
+      "name": "changelog-2026-12-28-video-quality",
+      "seedScenario": "none",
+      "route": "/settings/general",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/general",
+          "expectVisible": {
+            "role": "combobox",
+            "name": "Video quality"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "combobox",
+            "name": "Video quality"
+          },
+          "expectVisible": {
+            "role": "option",
+            "name": "1080p"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-12-28-video-quality.webp",
       "framing": false
     },
     {

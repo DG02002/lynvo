@@ -1,19 +1,14 @@
-import { Result, Schema } from "effect"
+import { list, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 
 import { getLinkViewItemMetadata } from "./link-metadata-accessors"
 import { toLinkViewModel } from "./link-view-models"
 import {
-  getMediaNodeInteractionState,
+  getDirectLink,
   isMirrorResolvableMediaNode,
 } from "./media-node-interaction"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkViewItem,
-  MetaData,
-} from "./types"
+import type { ExtractedLink, LinkViewItem, MetaData } from "./types"
 
 export interface SavedLinkInteractionState {
   directLink?: ExtractedLink
@@ -30,22 +25,9 @@ export type SavedLinkInteractionError =
   | { kind: "unsupported"; message: string }
   | { kind: "generic"; message: string }
 
-interface SavedLinkClearErrorOutcome {
-  kind: "clear-error"
-}
-
 interface SavedLinkErrorOutcome {
   kind: "error"
   error: SavedLinkInteractionError
-}
-
-interface SavedLinkClearPreviewOutcome {
-  kind: "clear-preview"
-}
-
-interface SavedLinkPreviewOutcome {
-  kind: "preview"
-  meta: MetaData
 }
 
 interface SavedLinkSelectionRequiredOutcome {
@@ -53,32 +35,19 @@ interface SavedLinkSelectionRequiredOutcome {
   selection: SavedLinkSelection
 }
 
-interface SavedLinkSelectionClosedOutcome {
-  kind: "selection-closed"
-}
-
-interface SavedLinkFocusedOutcome {
-  kind: "link-focused"
-  linkId: string
-}
-
-interface SavedLinkViewResetOutcome {
-  kind: "view-reset"
-}
-
 interface SavedLinksUpdatedOutcome {
   kind: "links-updated"
   itemUrl: string
-  links: ExtractedLink[]
-  debugLogEntry?: LinkDebugLogEntry
-  /** True when the links came from a confirmed selection-dialog choice. */
-  selectionFinalized?: boolean
+  links: Array<ExtractedLink>
+  isIncomplete?: boolean
 }
 
-interface SavedLinkRefreshAttemptOutcome {
-  kind: "refresh-attempt"
+interface SavedLinkFolderExpandedOutcome {
+  kind: "folder-expanded"
   itemUrl: string
-  debugLogEntry: LinkDebugLogEntry
+  linkKey: string
+  linkUrl: string
+  children: Array<ExtractedLink>
 }
 
 interface SavedLinkRefreshSucceededOutcome {
@@ -86,21 +55,15 @@ interface SavedLinkRefreshSucceededOutcome {
 }
 
 type SavedLinkInteractionOutcome =
-  | SavedLinkClearErrorOutcome
   | SavedLinkErrorOutcome
-  | SavedLinkClearPreviewOutcome
-  | SavedLinkPreviewOutcome
   | SavedLinkSelectionRequiredOutcome
-  | SavedLinkSelectionClosedOutcome
-  | SavedLinkFocusedOutcome
-  | SavedLinkViewResetOutcome
   | SavedLinksUpdatedOutcome
-  | SavedLinkRefreshAttemptOutcome
+  | SavedLinkFolderExpandedOutcome
   | SavedLinkRefreshSucceededOutcome
 
-export interface SavedLinkSelection {
+interface SavedLinkSelection {
   originalUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   meta: MetaData
   existingItemId?: string
   pluginDomainSuggestion?: PluginDomainSuggestion
@@ -140,7 +103,7 @@ export interface PluginDomainIdentity {
 
 const PLUGIN_DOMAIN_SUGGESTION_DISMISSALS_STORAGE_KEY =
   "lynvo:plugin-domain-suggestion-dismissals"
-const pluginDomainSuggestionDismissalsSchema = Schema.Array(Schema.String)
+const pluginDomainSuggestionDismissalsSchema = list(text)
 
 const getPluginDomainSuggestionKey = (
   suggestion: PluginDomainIdentity
@@ -159,13 +122,11 @@ const readDismissedPluginDomainSuggestions = (): Set<string> => {
     if (!stored) {
       return new Set()
     }
-    const parsed = Schema.decodeUnknownResult(
-      pluginDomainSuggestionDismissalsSchema
-    )(JSON.parse(stored))
-    return Result.isFailure(parsed) ? new Set() : new Set(parsed.success)
+    const parsed = pluginDomainSuggestionDismissalsSchema.decode(
+      JSON.parse(stored)
+    )
+    return !parsed.ok ? new Set() : new Set(parsed.success)
   } catch {
-    // SAFETY: Private browsing and server rendering can make sessionStorage
-    // unavailable; an in-memory offer remains safe in those environments.
     return new Set()
   }
 }
@@ -183,7 +144,7 @@ const updateDismissedPluginDomainSuggestions = (
       JSON.stringify([...dismissed])
     )
   } catch {
-    // SAFETY: Session storage is best effort; dismissal state must not break the UI.
+    return
   }
 }
 
@@ -205,7 +166,7 @@ export const clearDismissedPluginDomainSuggestion = (
 
 export const shouldOfferPluginDomainSuggestion = async (
   suggestion: PluginDomainSuggestion | undefined,
-  listDomains: () => Promise<readonly PluginDomainIdentity[]>
+  listDomains: () => Promise<ReadonlyArray<PluginDomainIdentity>>
 ) => {
   if (
     !suggestion ||
@@ -230,12 +191,7 @@ export const getSavedLinkInteractionState = (
   currentTimeMs: number
 ): SavedLinkInteractionState => {
   const view = toLinkViewModel(item)
-  const directLink =
-    view.extractedLinks.length === 1 &&
-    (!getMediaNodeInteractionState(view.extractedLinks[0]).isFolder ||
-      isMirrorResolvableMediaNode(view.extractedLinks[0]))
-      ? view.extractedLinks[0]
-      : undefined
+  const directLink = getDirectLink(view.extractedLinks)
   const isDirectLinkExpired =
     directLink?.expiry !== undefined && directLink.expiry <= currentTimeMs
   const openedUrls = new Set(getLinkViewItemMetadata(item).playback.openedUrls)

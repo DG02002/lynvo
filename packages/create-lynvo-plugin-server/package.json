@@ -1,6 +1,6 @@
 {
   "name": "create-lynvo-plugin-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Create a standalone Lynvo-compatible Plugin Server Worker.",
   "keywords": [
     "cloudflare-workers",
@@ -33,21 +33,26 @@
     "access": "public"
   },
   "scripts": {
-    "check": "pnpm run fmt:check && pnpm run check:package && pnpm run lint && pnpm test",
+    "check": "pnpm fmt:check && pnpm check:package && pnpm lint && pnpm test",
     "check:package": "node scripts/check-package.mjs",
     "lint": "oxlint scripts tests template/src template/tests template/scripts template/vitest.config.ts",
-    "prepack": "pnpm run check:package",
+    "prepack": "pnpm check:package",
     "test": "node --test tests/*.test.mjs",
     "fmt": "oxfmt bin scripts tests package.json template/package.json",
     "fmt:check": "oxfmt bin scripts tests package.json template/package.json --check"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "catalog:"
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "catalog:",
+    "@dg02002/lynvo-plugin-server-protocol": "workspace:*",
+    "hono": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=26.12.0"
   },
   "lynvo": {
-    "protocolPackageVersion": "0.2.0"
+    "protocolPackageVersion": "0.3.0"
   }
 }

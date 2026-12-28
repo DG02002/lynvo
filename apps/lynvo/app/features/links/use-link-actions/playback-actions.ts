@@ -1,51 +1,53 @@
-import { useCallback } from "react"
+import type { RemotePlaybackIntent } from "~shared/realtime-messages"
 
-import { usePlayerPreferenceIdentity } from "~/context/player-preference-context"
-import { useRemoteControl } from "~/context/remote-control-context"
-import { playableLinkHandoff } from "~/features/links/playable-link-handoff"
+import {
+  openPlaybackHere,
+  toPlaybackIntent,
+} from "~/features/links/playable-link-handoff"
 import type { ExtractedLink } from "~/features/links/types"
+import { remotePlay } from "~/lib/remote-play"
 
-export const usePlaybackActions = ({
-  isOpeningRef,
-  setIsOpening,
-  resetOpeningWhenReady,
-}: {
-  isOpeningRef: React.RefObject<boolean>
-  setIsOpening: (value: boolean) => void
-  resetOpeningWhenReady: () => void
-}) => {
-  const { activeSessionId, sendRemotePlayback } = useRemoteControl()
-  const playerPreferenceUserId = usePlayerPreferenceIdentity()
+import { createPlaybackLock } from "./playback-lock"
+import type { PlaybackLock } from "./playback-lock"
 
-  const handleLinkClick = useCallback(
-    async (target: string | ExtractedLink) => {
-      if (isOpeningRef.current) {
-        return { accepted: false }
-      }
-      setIsOpening(true)
-
-      try {
-        return await playableLinkHandoff.handoff({
-          target,
-          activeSessionId,
-          sendRemotePlayback,
-          playerPreferenceUserId,
-        })
-      } finally {
-        resetOpeningWhenReady()
-      }
-    },
-    [
-      activeSessionId,
-      isOpeningRef,
-      playerPreferenceUserId,
-      // The callback invokes the current reset handler after each handoff.
-      // oxlint-disable-next-line react/memo-dependencies
-      resetOpeningWhenReady,
-      sendRemotePlayback,
-      setIsOpening,
-    ]
-  )
-
-  return { handleLinkClick }
+export interface PlaybackTargets {
+  readonly lock: PlaybackLock
+  readonly isRemote: () => boolean
+  readonly playRemotely: (intent: RemotePlaybackIntent) => Promise<void>
+  readonly playHere: (intent: RemotePlaybackIntent) => PlaybackHandoffResult
 }
+
+const createPlayLink =
+  ({ lock, isRemote, playRemotely, playHere }: PlaybackTargets) =>
+  async (target: string | ExtractedLink): Promise<PlaybackHandoffResult> => {
+    if (!lock.tryLock()) {
+      return { accepted: false }
+    }
+    try {
+      const intent = toPlaybackIntent(target)
+      if (isRemote()) {
+        await playRemotely(intent)
+        lock.release()
+        return { accepted: true }
+      }
+      const result = playHere(intent)
+      if (result.accepted) {
+        lock.holdBriefly()
+      } else {
+        lock.release()
+      }
+      return result
+    } catch (error) {
+      lock.release()
+      throw error
+    }
+  }
+
+const lock = createPlaybackLock({ now: () => performance.now() })
+
+export const playLink = createPlayLink({
+  lock,
+  isRemote: () => remotePlay.getState().target !== null,
+  playRemotely: remotePlay.play,
+  playHere: openPlaybackHere,
+})

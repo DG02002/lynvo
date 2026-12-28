@@ -1,22 +1,21 @@
 import { ArrowRight01Icon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { ReactNode } from "react"
-import { Link } from "react-router"
 
+import { Link } from "~/components/app-link"
 import { MobilePageOutline } from "~/components/mobile-page-outline"
 import { PageTableOfContents } from "~/components/page-table-of-contents"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
 
-import { useDocsBreadcrumb } from "./docs-breadcrumb"
+import "~/typeset.css"
+
 import { docsCatalog } from "./docs-catalog"
 import { DocsPageActions } from "./docs-page-actions"
 import type { DocumentationSectionKey } from "./docs-sections"
 import { DocsSidebarContents } from "./docs-sidebar-contents"
 
-// The outline column is fixed at the container's right edge and the article
-// centers in the remaining column through its own max-w-3xl mx-auto wrapper,
-// so slack spreads around the article instead of pooling beside the outline.
 const docsContentGridClassName =
   "mx-auto grid w-full max-w-[80rem] gap-0 lg:grid-cols-[minmax(0,1fr)_15rem]"
 
@@ -27,11 +26,6 @@ const lastModifiedDateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 })
 
-/**
- * Shared documentation shell: the section sidebar sits flush with the left
- * edge, and the content column fills the remaining width without an outer
- * max-width wrapper.
- */
 export const DocsShell = ({
   section,
   currentSlug,
@@ -64,9 +58,7 @@ const PageNavigation = ({
 }) => (
   <Link
     to={page.url}
-    prefetch="intent"
-    onFocus={page.preloadContent}
-    onMouseEnter={page.preloadContent}
+    preload={getLinkPreload()}
     className={`group flex min-w-0 flex-col gap-1 text-sm tracking-tight transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
       direction === "next" ? "items-end text-right" : "items-start"
     }`}
@@ -100,11 +92,9 @@ export const DocsDocumentLayout = ({
 }: {
   context: DocumentationPageContext
   children: ReactNode
-  headings: readonly DocumentationHeading[]
+  headings: ReadonlyArray<DocumentationHeading>
   lastModified?: string
 }) => {
-  const breadcrumb = useDocsBreadcrumb()
-
   return (
     <DocsShell section={context.section} currentSlug={context.page.slug}>
       <MobilePageOutline
@@ -114,37 +104,32 @@ export const DocsDocumentLayout = ({
         className="-mb-10 lg:hidden"
       />
 
-      {/* One grid holds the introduction, the article, and the outline; the
-       outline cell spans both rows so "On this page" starts beside the page
-       title instead of below the introduction separator. */}
       <div className={docsContentGridClassName}>
         <div className={cn(PAGE_GUTTER_CLASS, "min-w-0 pb-4 pt-8 lg:pt-12")}>
           <header
             id="docs-page-introduction"
             className="mx-auto flex max-w-3xl flex-col gap-5"
           >
-            {breadcrumb && (
-              <nav
-                aria-label="Breadcrumb"
-                className="flex min-w-0 items-center gap-2 text-sm"
+            <nav
+              aria-label="Breadcrumb"
+              className="flex min-w-0 items-center gap-2 text-sm"
+            >
+              <span className="shrink-0 text-muted-foreground">
+                {context.group}
+              </span>
+              <HugeiconsIcon
+                icon={ChevronRightIcon}
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+                strokeWidth={1.5}
+              />
+              <span
+                aria-current="page"
+                className="truncate font-medium text-foreground"
               >
-                <span className="shrink-0 text-muted-foreground">
-                  {breadcrumb.group}
-                </span>
-                <HugeiconsIcon
-                  icon={ChevronRightIcon}
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <span
-                  aria-current="page"
-                  className="truncate font-medium text-foreground"
-                >
-                  {breadcrumb.pageLabel}
-                </span>
-              </nav>
-            )}
+                {context.page.navLabel}
+              </span>
+            </nav>
             <h1 className="min-w-0 text-docs-title font-semibold text-balance md:text-docs-title-lg">
               {context.page.title}
             </h1>

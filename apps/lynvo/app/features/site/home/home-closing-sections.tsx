@@ -1,34 +1,27 @@
-import { Link, useRouteLoaderData } from "react-router"
-
+import { Link } from "~/components/app-link"
 import { buttonVariants } from "~/components/ui/button"
-import {
-  changelogEntries,
-  getChangelogEntryPath,
-} from "~/features/site/content/changelog-entries"
+import { allChangelogPosts } from "~/features/site/content/changelog-releases"
 import {
   FREE_PLAN,
   formatPlanCount,
 } from "~/features/site/pricing/pricing-content"
-import { useViewTransition } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { authPaths, savePaths, sitePaths } from "~/lib/paths"
+import { useSignedInHint } from "~/lib/signed-in-hint"
 import { cn } from "~/lib/utils"
 
-import { HOME_SECTION_PY_CLASS } from "./home-sections"
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 
-const HOME_CHANGELOG_ENTRY_COUNT = 3
+const HOME_CHANGELOG_POST_COUNT = 3
 
 const quietLinkClassName =
   "rounded-sm text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
-// The row keeps the page gutter at both edges. Below md it scrolls and snaps;
-// from md it is a static row with all cards visible.
 const CHANGELOG_ROW_CLASS =
-  "home-changelog-row overflow-x-auto pl-6 pr-6 scroll-pl-6 lg:pl-8 lg:pr-8 lg:scroll-pl-8 xl:pl-10 xl:pr-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
+  "home-changelog-row overflow-x-auto pl-6 scroll-pl-6 lg:pl-8 lg:scroll-pl-8 xl:pl-10 xl:scroll-pl-10 max-md:snap-x max-md:snap-mandatory md:overflow-hidden"
 
 export const HomeChangelogSection = () => {
-  const viewTransition = useViewTransition()
-  const latestEntries = changelogEntries.slice(0, HOME_CHANGELOG_ENTRY_COUNT)
+  const latestPosts = allChangelogPosts.slice(0, HOME_CHANGELOG_POST_COUNT)
 
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
@@ -42,47 +35,40 @@ export const HomeChangelogSection = () => {
           <h2 className="text-4xl font-normal text-foreground md:text-5xl">
             Changelog
           </h2>
-          <Link
-            to={sitePaths.changelog}
-            prefetch="intent"
-            viewTransition={viewTransition}
-            className={quietLinkClassName}
-          >
+          <Link to={sitePaths.changelog} className={quietLinkClassName}>
             View all →
           </Link>
         </div>
 
         <div className={CHANGELOG_ROW_CLASS}>
-          <ol className="relative flex w-max gap-8 before:absolute before:inset-x-0 before:top-1 before:h-px before:bg-border before:content-['']">
-            {latestEntries.map((entry, entryIndex) => (
+          <ol className="relative flex w-max min-w-full gap-8 pr-6 lg:pr-8 xl:pr-10 before:absolute before:inset-x-0 before:top-1 before:h-px before:bg-border before:content-['']">
+            {latestPosts.map((post, postIndex) => (
               <li
-                key={entry.slug}
+                key={post.path}
                 className="relative w-[72vw] shrink-0 snap-start pt-7 md:w-[28vw] md:max-w-96"
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     "absolute top-0 left-0 size-2.5 rounded-full",
-                    entryIndex === 0 ? "bg-warning" : "bg-foreground"
+                    postIndex === 0 ? "bg-warning" : "bg-foreground"
                   )}
                 />
                 <Link
-                  to={getChangelogEntryPath(entry)}
-                  prefetch="intent"
-                  viewTransition={viewTransition}
+                  to={post.path}
                   className="group flex flex-col gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <time
-                    dateTime={entry.dateTime}
+                    dateTime={post.dateTime}
                     className="font-mono text-xs tracking-wider text-muted-foreground uppercase"
                   >
-                    {entry.date}
+                    {post.date}
                   </time>
                   <span className="text-lg text-foreground underline-offset-4 group-hover:underline">
-                    {entry.title}
+                    {post.title}
                   </span>
                   <span className="line-clamp-1 text-sm text-muted-foreground">
-                    {entry.description[0]}
+                    {post.description}
                   </span>
                 </Link>
               </li>
@@ -100,8 +86,8 @@ const freePlanFacts = [
     label: "Storage",
   },
   {
-    value: formatPlanCount(FREE_PLAN.savedLinks),
-    label: "Saved links",
+    value: `${FREE_PLAN.savedLinkRetentionDays} days`,
+    label: "Saved links kept",
   },
   {
     value: formatPlanCount(FREE_PLAN.pluginServerMonthlyRequests),
@@ -114,8 +100,6 @@ const freePlanFacts = [
 ]
 
 export const HomePricingSection = () => {
-  const viewTransition = useViewTransition()
-
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
       <div className={cn(PAGE_GUTTER_CLASS, "flex w-full flex-col gap-12")}>
@@ -136,8 +120,6 @@ export const HomePricingSection = () => {
 
         <Link
           to={sitePaths.pricing}
-          prefetch="intent"
-          viewTransition={viewTransition}
           className={cn(quietLinkClassName, "w-fit")}
         >
           Compare plans →
@@ -148,11 +130,7 @@ export const HomePricingSection = () => {
 }
 
 export const HomeClosingSection = () => {
-  const viewTransition = useViewTransition()
-  const rootData = useRouteLoaderData<{ user: { email: string } | null }>(
-    "root"
-  )
-  const isSignedIn = Boolean(rootData?.user)
+  const isSignedIn = useSignedInHint()
 
   return (
     <section className={cn("bg-background", HOME_SECTION_PY_CLASS)}>
@@ -166,19 +144,12 @@ export const HomeClosingSection = () => {
           Open your links on your TV.
         </h2>
         {isSignedIn ? (
-          <Link
-            to={savePaths.root}
-            prefetch="intent"
-            viewTransition={viewTransition}
-            className={buttonVariants({ size: "lg" })}
-          >
+          <Link to={savePaths.root} className={buttonVariants({ size: "lg" })}>
             Open your Library
           </Link>
         ) : (
           <Link
             to={authPaths.signIn}
-            prefetch="intent"
-            viewTransition={viewTransition}
             className={buttonVariants({ size: "lg" })}
           >
             Continue with Google

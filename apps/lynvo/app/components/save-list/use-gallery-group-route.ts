@@ -1,99 +1,74 @@
-import { useEffect, useMemo } from "react"
-import { useLocation, useSearchParams } from "react-router"
+import { useCallback, useEffect } from "react"
 
-import {
-  getGalleryGroups,
-  type GalleryGroup,
-} from "~/features/links/media-artwork"
+import { getGalleryGroups } from "~/features/links/media-artwork"
 import type { SavedLinkListItem } from "~/features/links/types"
+import { highlightLink } from "~/features/links/use-link-actions"
 import { useMediaView } from "~/features/site/settings/media-view-preference"
-import { SAVE_GROUP_SEARCH_PARAM } from "~/lib/paths"
+import { useAppLocation, useAppNavigate } from "~/lib/navigation"
+import { SAVE_GROUP_SEARCH_PARAM, savePaths } from "~/lib/paths"
+import { stringifySearchValues } from "~/lib/search-params"
 
 import {
   createSaveListScrollLocationState,
   getSaveListScrollPosition,
 } from "./use-save-list-fullscreen"
 
-interface UseGalleryGroupRouteOptions {
-  links: SavedLinkListItem[]
-  isFolderRoute: boolean
-  isPending: boolean
-}
-
-interface GalleryGroupRouteState {
-  isGalleryMediaView: boolean
-  galleryGroups: readonly GalleryGroup[] | undefined
-  openGalleryGroup: GalleryGroup | undefined
-  isGroupRoute: boolean
-  isImmersiveRoute: boolean
-  exitGroup: () => void
-  openGroup: (groupKey: string, scrollPosition: number) => void
-}
-
-export const useGalleryGroupRoute = ({
-  links,
-  isFolderRoute,
-  isPending,
-}: UseGalleryGroupRouteOptions): GalleryGroupRouteState => {
-  const mediaView = useMediaView()
-  const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const isGalleryMediaView = mediaView === "gallery"
-  const requestedGroupKey = searchParams.get(SAVE_GROUP_SEARCH_PARAM)
-  const galleryGroupKey = isGalleryMediaView ? requestedGroupKey : null
-  const galleryGroups = useMemo(
-    () =>
-      isGalleryMediaView && !isFolderRoute
-        ? getGalleryGroups(links)
-        : undefined,
-    [isGalleryMediaView, isFolderRoute, links]
+export const useGalleryGroupRoute = () => {
+  const location = useAppLocation()
+  const navigate = useAppNavigate()
+  const isGalleryMediaView = useMediaView() === "gallery"
+  const requestedGroupKey = new URLSearchParams(location.search).get(
+    SAVE_GROUP_SEARCH_PARAM
   )
-  const openGalleryGroup = galleryGroups?.find(
-    (group) => group.key === galleryGroupKey
-  )
-  const isGroupRoute = galleryGroupKey !== null
-  const isImmersiveRoute = isFolderRoute || isGroupRoute
+  const openGroupKey = isGalleryMediaView ? requestedGroupKey : null
+  const isIgnoredGroupParam = Boolean(requestedGroupKey) && !isGalleryMediaView
 
-  // A group param the page cannot render (list view selected, unknown
-  // group) is cleared instead of lingering: the site layout drops chrome
-  // for /save?group=… and must never do that for an ignored param.
+  const clearGroupParam = useCallback(
+    () => void navigate(savePaths.root, { replace: true }),
+    [navigate]
+  )
   useEffect(() => {
-    if (
-      requestedGroupKey &&
-      (!isGalleryMediaView || (!isPending && !openGalleryGroup))
-    ) {
-      setSearchParams({}, { replace: true })
+    if (isIgnoredGroupParam) {
+      clearGroupParam()
     }
-  }, [
-    isGalleryMediaView,
-    isPending,
-    openGalleryGroup,
-    requestedGroupKey,
-    setSearchParams,
-  ])
+  }, [isIgnoredGroupParam, clearGroupParam])
 
   const savedScrollPosition = getSaveListScrollPosition(location.state) ?? 0
   const exitGroup = () =>
-    setSearchParams(
-      {},
-      {
-        replace: true,
-        state: createSaveListScrollLocationState(savedScrollPosition),
-      }
-    )
+    void navigate(savePaths.root, {
+      replace: true,
+      state: createSaveListScrollLocationState(savedScrollPosition),
+    })
   const openGroup = (groupKey: string, scrollPosition: number) =>
-    setSearchParams(
-      { [SAVE_GROUP_SEARCH_PARAM]: groupKey },
+    void navigate(
+      `${savePaths.root}${stringifySearchValues({ [SAVE_GROUP_SEARCH_PARAM]: groupKey })}`,
       { state: createSaveListScrollLocationState(scrollPosition) }
     )
 
+  const showInLibrary = (
+    { id, url }: SavedLinkListItem,
+    links: ReadonlyArray<SavedLinkListItem>,
+    scrollPosition: number
+  ) => {
+    if (!isGalleryMediaView) {
+      clearGroupParam()
+      highlightLink(id ?? url)
+      return
+    }
+    const group = getGalleryGroups(links).find(({ items }) =>
+      items.some((item) => item.url === url)
+    )
+    if (group && group.key !== openGroupKey) {
+      openGroup(group.key, scrollPosition)
+    }
+  }
+
   return {
     isGalleryMediaView,
-    galleryGroups,
-    openGalleryGroup,
-    isGroupRoute,
-    isImmersiveRoute,
+    openGroupKey,
     exitGroup,
     openGroup,
+    clearGroupParam,
+    showInLibrary,
   }
 }

@@ -1,4 +1,7 @@
-import { ProtocolError } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  ProtocolError,
+  readSourceError,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   DIRECT_MEDIA_BLOCKED_EXTENSIONS,
@@ -7,17 +10,11 @@ import {
   MILLISECONDS_EPOCH_THRESHOLD,
   MILLISECONDS_PER_SECOND,
 } from "../constants"
-import {
-  createPluginResponseMetadata,
-  getSourceRequestContext,
-  type PluginAdapterOptions,
-} from "../plugin-adapter"
+import { getSourceRequestContext } from "../plugin-adapter"
+import type { PluginAdapterOptions } from "../plugin-adapter"
 import { cancelUpstreamResponseBody } from "../upstream-response"
 import { decodeUrlComponent } from "../url-policy"
-import {
-  fetchWithSourceRetries,
-  isRetryableSourceStatus,
-} from "./fetch-with-retries"
+import { fetchWithSourceRetries } from "./fetch-with-retries"
 import {
   getResponseFileSize,
   parseContentDispositionFilename,
@@ -53,7 +50,35 @@ const getFilename = (targetUrl: string, headers: Headers): string => {
 }
 
 const getSignedUrlExpiry = (targetUrl: string, now: number) => {
-  const value = new URL(targetUrl).searchParams.get("Expires")
+  const params = new URL(targetUrl).searchParams
+  const se = params.get("se")
+  if (se) {
+    const expiry = Date.parse(se)
+    return expiry > now ? { expiry } : {}
+  }
+  for (const provider of ["X-Amz", "X-Goog"]) {
+    const seconds = Number(params.get(provider + "-Expires"))
+    if (!(seconds > 0 && seconds <= MAX_SIGNED_URL_DURATION_SECONDS)) {
+      continue
+    }
+    const date = params.get(provider + "-Date")
+    const start = date
+      ? Date.parse(
+          date.replace(
+            /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+            "$1-$2-$3T$4:$5:$6Z"
+          )
+        )
+      : now
+    const expiry = start + seconds * MILLISECONDS_PER_SECOND
+    return expiry > now ? { expiry } : {}
+  }
+  const value =
+    params.get("Expires") ?? params.get("expires") ?? params.get("exp")
+  return epochExpiry(value, now)
+}
+
+const epochExpiry = (value: string | null, now: number) => {
   const timestamp = Number(value)
   if (!value || !Number.isFinite(timestamp) || timestamp <= 0) {
     return {}
@@ -62,10 +87,6 @@ const getSignedUrlExpiry = (targetUrl: string, now: number) => {
     timestamp < MILLISECONDS_EPOCH_THRESHOLD
       ? timestamp * MILLISECONDS_PER_SECOND
       : timestamp
-  // A successful probe proves the URL works now. Some hosts put a short
-  // relative duration in Expires; preserve it as an estimate instead of
-  // interpreting it as a 1970 timestamp. Older values stay unknown because
-  // they could be stale absolute timestamps rather than useful durations.
   const isShortRelativeDuration =
     timestamp < MILLISECONDS_EPOCH_THRESHOLD &&
     timestamp <= MAX_SIGNED_URL_DURATION_SECONDS
@@ -76,10 +97,7 @@ const getSignedUrlExpiry = (targetUrl: string, now: number) => {
   if (expiry <= now) {
     return {}
   }
-  return {
-    expiry,
-    expirySource: "signed-url" as const,
-  }
+  return { expiry }
 }
 
 export const extractDirectMedia = async (options: PluginAdapterOptions) => {
@@ -98,11 +116,9 @@ export const extractDirectMedia = async (options: PluginAdapterOptions) => {
     sourceRequestContext
   )
   try {
-    if (isRetryableSourceStatus(response)) {
-      throw new ProtocolError(
-        "TEMPORARY_FAILURE",
-        `Direct Media upstream request failed (${response.status}).`
-      )
+    const sourceError = await readSourceError(response)
+    if (sourceError) {
+      throw sourceError
     }
     const contentType =
       response.headers.get("Content-Type")?.toLowerCase() ?? ""
@@ -133,14 +149,7 @@ export const extractDirectMedia = async (options: PluginAdapterOptions) => {
       size: getResponseFileSize(response),
       ...getSignedUrlExpiry(options.targetUrl, Date.now()),
     }
-    return {
-      plugin: createPluginResponseMetadata(
-        options.plugin,
-        options.publicAssetOrigin
-      ),
-      nodes: [node],
-      extensions: {},
-    }
+    return { nodes: [node] }
   } finally {
     await cancelUpstreamResponseBody(response)
   }

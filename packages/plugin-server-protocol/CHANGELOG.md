@@ -4,12 +4,51 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
 adheres to [Semantic Versioning](https://semver.org/).
 
-Wire compatibility is tracked separately from package semver. Each entry below
-states the highest Plugin Server Protocol wire version it supports.
-Minor wire versions (`1.x`) are additive by contract; a major wire version
-bump is a breaking change that requires a new major of this package.
+The wire protocol has its own version. Each entry below states the version it
+uses. From 0.3.0, Lynvo accepts only the current wire version.
 
 ## [Unreleased]
+
+### 0.3.0
+
+The wire protocol is now `2.0`, and the JavaScript API has changed. Lynvo
+rejects every other wire version, so update each Plugin Server to this package
+and deploy it again.
+
+- Remove `isCompatibleProtocolVersion`. Set `protocolVersion` in the manifest
+  from `PROTOCOL_VERSION`.
+- Every `extensions` object is gone. What Lynvo read from it is now a normal
+  field that the schemas check:
+  - `extensions.lynvo.plugins` is `plugins` in the manifest, and it is required.
+  - `extensions.lynvo.proxyProvider` is `proxyProvider` in the manifest.
+  - `extensions.lynvo.isIncomplete` is `isIncomplete` in the response.
+  - `extensions.lynvo.autoPick` is `autoPick` on a playable node. It sets the
+    order in which Lynvo tries servers for the same file.
+  - `extensions.lynvo.copyOnly` is the new node kind `page`, with a `url`. Build
+    it with `createPageNode`.
+- The response has `pluginId`, `pageTitle`, and `audio` at the top level. Names
+  and icons come from the manifest, so the `plugin` object is gone.
+- Each Plugin declares its URLs once, in `matchers`. Remove the `matchers` of the
+  manifest and the `hosts` of a Plugin. Lynvo skips a Plugin that is `down`.
+- Remove fields that had no effect: `auth`, `usage`, `features.password`,
+  `features.lazyNodes`, `hasIcon`, `routesToPluginId`, `expirySource`,
+  `usageDelta`, and the `x-lynvo-protocol-version` header.
+- Remove `POST /discover`, `features.discovery`, and `handleDiscover`.
+- Remove `getLynvoManifestExtension`. Read `manifest.plugins`.
+- Replace Effect schema calls with `schema.decode(value)` for a result or
+  `schema.parse(value)` for a throwing decoder. Await `validateBearerCredential`.
+- Use `collectHtml` in Workers and `decodeHtmlEntities` in any runtime.
+- Import request logging from the separate `./wide-event` entry point.
+- Show request logs as short lines in a terminal with `createDevLogger` from the
+  `./dev-logs` entry point. Agents and piped output still get JSON.
+- Build your own validators with the small `./decoder` entry point.
+- Use `isKeylessLocalRequest` to accept `localhost` requests without a key
+  while a Plugin Server runs in development.
+- Report `SOURCE_NOT_FOUND`, `SOURCE_QUOTA_EXCEEDED`, `SOURCE_DENIED`, or
+  `SOURCE_UNAVAILABLE` when the Source is the reason for a failure. Use
+  `readSourceError` or `createSourceError` to pick the code.
+- Redirects share one deadline. Private endpoints return `no-store` and
+  reject request bodies larger than 64 KiB before decoding.
 
 ## [0.2.0] (2026-12-08)
 

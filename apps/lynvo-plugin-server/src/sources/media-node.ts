@@ -1,8 +1,8 @@
-import {
-  createPlayableNode,
-  type PlayableNode,
-  type MediaNode,
-  type RangeRequestCapability,
+import { createPlayableNode } from "@dg02002/lynvo-plugin-server-protocol"
+import type {
+  PlayableNode,
+  MediaNode,
+  RangeRequestCapability,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
 interface SourcePlayableNodeOptions {
@@ -55,8 +55,6 @@ export const createSourcePlayableNode = ({
     ...input,
     status: "unknown",
   })
-  // Absent fields stay off the node instead of writing explicit undefined
-  // values the protocol serializer would still carry.
   const extras: SourcePlayableNodeExtras = {}
   if (size !== undefined) {
     extras.size = size
@@ -68,8 +66,8 @@ export const createSourcePlayableNode = ({
 }
 
 export const createSourceFolderNodes = (
-  items: readonly SourceFolderNodeInput[]
-): MediaNode[] =>
+  items: ReadonlyArray<SourceFolderNodeInput>
+): Array<MediaNode> =>
   items.map((item): MediaNode => {
     if (item.kind === "folder") {
       return {

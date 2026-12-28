@@ -1,4 +1,4 @@
-import * as React from "react"
+import React from "react"
 
 import { Dialog, DialogContent } from "~/components/ui/dialog"
 import { getMediaNodeKey } from "~/features/links/media-node-interaction"
@@ -14,27 +14,27 @@ import {
   isAllChildrenSelected,
 } from "./link-selection-utils"
 
-const EMPTY_PRE_SELECTED_IDS: string[] = []
+const EMPTY_PRE_SELECTED_IDS: Array<string> = []
 
 interface LinkSelectionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  links: ExtractedLink[]
-  onConfirm: (selectedLinks: ExtractedLink[]) => void
+  links: Array<ExtractedLink>
+  onConfirm: (selectedLinks: Array<ExtractedLink>) => void
   onExpandFolder?: (
     linkId: string,
     linkUrl: string
-  ) => Promise<ExtractedLink[] | null>
-  onClose?: (selectedIds: string[]) => void
+  ) => Promise<Array<ExtractedLink> | null>
+  onClose?: (selectedIds: Array<string>) => void
   pluginIcon?: string
   pluginName?: string
   pageTitle?: string
   audioInfo?: string
-  preSelectedIds?: string[]
+  preSelectedIds?: Array<string>
 }
 
 const findLink = (
-  items: ExtractedLink[],
+  items: Array<ExtractedLink>,
   targetId: string
 ): ExtractedLink | undefined => {
   for (const item of items) {
@@ -108,7 +108,7 @@ export function LinkSelectionDialog({
           descendantIds.forEach((dId) => next.delete(dId))
 
           const deselectParents = (
-            items: ExtractedLink[],
+            items: Array<ExtractedLink>,
             targetId: string
           ): boolean => {
             for (const item of items) {

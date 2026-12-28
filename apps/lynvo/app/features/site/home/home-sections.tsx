@@ -1,24 +1,17 @@
-import { Link } from "react-router"
-
+import { Link } from "~/components/app-link"
+import { AvifPicture } from "~/components/avif-picture"
 import { PluginIcon } from "~/components/plugin-icon"
+import { getAvifSrcSet } from "~/lib/avif"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
 import { PlayerCardSwap } from "./player-card-swap"
 import { PlayerEdgeCarousel } from "./player-edge-carousel"
 
 const FOCUS_RING_CLASS =
   "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
 
-// The vertical rhythm for home content sections. Each section pads both
-// edges with it, so the gap between two sections is the bottom padding of the
-// upper one plus the top padding of the lower one. The hero is the exception:
-// its top clears the fixed header, so it takes only the bottom half.
-export const HOME_SECTION_PB_CLASS = "pb-16 md:pb-24"
-export const HOME_SECTION_PY_CLASS = cn("pt-16 md:pt-24", HOME_SECTION_PB_CLASS)
-
-// Two columns from lg: the intro and Plugins visual on the left, the feature
-// list on the right. Below lg the columns stack in DOM order.
 const SECTION_CONTAINER_CLASS = cn(
   PAGE_GUTTER_CLASS,
   "flex w-full flex-col gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16"
@@ -26,9 +19,6 @@ const SECTION_CONTAINER_CLASS = cn(
 
 const HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS = [480, 640, 960] as const
 
-// Pixel sizes of the cropped captures in public/images/homepage. The capture
-// script only writes responsive widths smaller than the source, so the srcset
-// is derived from these sizes.
 const HOMEPAGE_IMAGE_SIZES = {
   "sources-proxy-key": { width: 896, height: 1020 },
   "sources-plugins": { width: 992, height: 1148 },
@@ -39,14 +29,14 @@ type HomepageImageName = keyof typeof HOMEPAGE_IMAGE_SIZES
 
 const getHomepageImageSrcSet = (fileName: string, sourceWidth: number) =>
   [
-    ...HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS.filter(
-      (width) => width < sourceWidth
-    ).map((width) => `/images/homepage/${fileName}-${width}.webp ${width}w`),
+    ...HOMEPAGE_IMAGE_RESPONSIVE_WIDTHS.flatMap((width) =>
+      width < sourceWidth
+        ? [`/images/homepage/${fileName}-${width}.webp ${width}w`]
+        : []
+    ),
     `/images/homepage/${fileName}.webp ${sourceWidth}w`,
   ].join(", ")
 
-// Both themes stay in the DOM; app.css hides the inactive one under `.dark`,
-// so the light/dark choice never reaches React.
 const HomeThemeImage = ({
   imageName,
   alt,
@@ -61,7 +51,8 @@ const HomeThemeImage = ({
   const { width, height } = HOMEPAGE_IMAGE_SIZES[imageName]
   return (
     <>
-      <img
+      <AvifPicture
+        avifSrcSet={getAvifSrcSet(`/images/homepage/${imageName}`, width)}
         src={`/images/homepage/${imageName}.webp`}
         srcSet={getHomepageImageSrcSet(imageName, width)}
         sizes={sizes}
@@ -71,7 +62,8 @@ const HomeThemeImage = ({
         loading="lazy"
         className={cn("home-theme-image--light", className)}
       />
-      <img
+      <AvifPicture
+        avifSrcSet={getAvifSrcSet(`/images/homepage/${imageName}-dark`, width)}
         src={`/images/homepage/${imageName}-dark.webp`}
         srcSet={getHomepageImageSrcSet(`${imageName}-dark`, width)}
         sizes={sizes}
@@ -87,7 +79,6 @@ const HomeThemeImage = ({
 
 export const LearnMoreLink = ({ to, label }: { to: string; label: string }) => (
   <Link
-    prefetch="intent"
     to={to}
     className={cn(
       "inline-flex min-h-11 w-fit items-center text-base text-foreground underline-offset-4 hover:underline",
@@ -227,9 +218,6 @@ export const HomeSourcesSection = () => (
   </section>
 )
 
-// Mirrors the active entries of LYNVO_PLUGIN_CATALOG. The app bundle cannot
-// import the Plugin Server, so tests/home-plugin-showcase.test.ts fails when
-// these ids, names, or logo paths drift from the catalog.
 export const HOME_PLUGIN_SHOWCASE = [
   {
     id: "bhadoo-google-drive-index",

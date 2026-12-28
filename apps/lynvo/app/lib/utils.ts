@@ -1,11 +1,5 @@
-export { cn } from "cn"
+import { createCn } from "cn/engine"
 
-export function getCsrfToken() {
-  if (globalThis.document !== undefined) {
-    const meta = document.querySelector('meta[name="csrf-token"]')
-    if (meta) {
-      return meta.getAttribute("content") || ""
-    }
-  }
-  return ""
-}
+import tables from "./cn-tables"
+
+export const cn = createCn(tables)

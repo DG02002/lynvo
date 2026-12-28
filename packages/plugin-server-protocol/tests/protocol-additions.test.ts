@@ -1,16 +1,15 @@
-import { Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
   ProtocolError,
-  PROTOCOL_ERROR_STATUS,
   createGroupNode,
+  createPageNode,
   createPlayableNode,
   createResolvableNode,
   extractSuccessSchema,
-  isCompatibleProtocolVersion,
   isProtocolError,
   mediaNodeSchema,
+  parsePluginServerManifestContract,
   toProtocolErrorResponse,
   usageResponseSchema,
   validExtractPendingFixture,
@@ -20,24 +19,12 @@ import {
   describeExtractTarget,
 } from "../src/index"
 
-const createRuntime = (
-  options: {
-    discover?: (options: { targetUrl: string }) => never
-  } = {}
-) =>
+const createRuntime = () =>
   createPluginServerRuntime({
     manifest: validPluginServerManifestFixture,
     auth: { validate: () => true },
     usage: () => validUsageResponseFixture,
-    extract: () => ({
-      plugin: {
-        pluginServerId: "example-media",
-        displayName: "Example Media",
-      },
-      nodes: [],
-      extensions: {},
-    }),
-    ...options,
+    extract: () => ({ nodes: [] }),
   })
 
 describe("protocol errors", () => {
@@ -49,8 +36,6 @@ describe("protocol errors", () => {
     const response = toProtocolErrorResponse(error)
     expect(response.status).toBe(429)
     expect(response.headers.get("retry-after")).toBe("900")
-    // SAFETY: the response body is serialized by toProtocolErrorResponse,
-    // whose envelope is exactly this error shape.
     const body = (await response.json()) as {
       error: { code: string; retryAfterSeconds?: number }
     }
@@ -77,11 +62,9 @@ describe("node factories", () => {
       url: "https://media.example/file.mp4",
       label: "File",
       expiry: Date.now() + 60_000,
-      expirySource: "signed-url",
+      autoPick: 1,
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 
   it("produces schema-conforming resolvable nodes", () => {
@@ -90,9 +73,7 @@ describe("node factories", () => {
       nodeUrl: "https://media.example/folder",
       resolutionKind: "folder",
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 
   it("produces schema-conforming group nodes with nested children", () => {
@@ -105,9 +86,7 @@ describe("node factories", () => {
         }),
       ],
     })
-    expect(
-      Result.isSuccess(Schema.decodeUnknownResult(mediaNodeSchema)(node))
-    ).toBe(true)
+    expect(mediaNodeSchema.decode(node).ok).toBe(true)
   })
 })
 
@@ -122,67 +101,48 @@ describe("usage resetsAt validation", () => {
       period: "daily",
       resetsAt: new Date(Date.UTC(2026, 7, 28)).toISOString(),
     }
+    expect(usageResponseSchema.decode({ metrics: [metric] }).ok).toBe(true)
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(usageResponseSchema)({ metrics: [metric] })
-      )
-    ).toBe(true)
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(usageResponseSchema)({
-          metrics: [{ ...metric, resetsAt: "tomorrow" }],
-        })
-      )
+      usageResponseSchema.decode({
+        metrics: [{ ...metric, resetsAt: "tomorrow" }],
+      }).ok
     ).toBe(false)
   })
 })
 
 describe("deferred extraction", () => {
   it("accepts a pending response with retry guidance", () => {
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(
-          validExtractPendingFixture
-        )
-      )
-    ).toBe(true)
+    expect(extractSuccessSchema.decode(validExtractPendingFixture).ok).toBe(
+      true
+    )
     expect(validExtractPendingFixture.pending?.retryAfterSeconds).toBe(30)
   })
 
   it("rejects pending responses without a positive retry interval", () => {
     expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)({
-          ...validExtractPendingFixture,
-          pending: { retryAfterSeconds: 0 },
-        })
-      )
+      extractSuccessSchema.decode({
+        ...validExtractPendingFixture,
+        pending: { retryAfterSeconds: 0 },
+      }).ok
     ).toBe(false)
   })
 })
 
 describe("runtime lifecycle hooks", () => {
   it("observes accepted requests and decoded results without re-parsing", async () => {
-    const accepted: string[] = []
-    const results: string[] = []
+    const accepted: Array<string> = []
+    const results: Array<string> = []
     const runtime = createPluginServerRuntime({
       manifest: validPluginServerManifestFixture,
       auth: { validate: () => true },
       usage: () => ({ metrics: validUsageResponseFixture.metrics }),
-      extract: () => ({
-        plugin: {
-          pluginServerId: "example-media",
-          displayName: "Example Media",
-        },
-        nodes: [],
-        extensions: {},
-      }),
+      extract: () => ({ nodes: [] }),
       onExtractAccepted: (context) => {
         accepted.push(describeExtractTarget(context.target))
       },
       onExtractResult: (context) => {
         results.push(
-          context.result.ok === false ? context.result.error.code : "success"
+          "error" in context.result ? context.result.error.code : "success"
         )
       },
     })
@@ -199,89 +159,92 @@ describe("runtime lifecycle hooks", () => {
   })
 })
 
-describe("HTTP status mapping", () => {
-  it("uses the documented status for unsupported discovery", async () => {
-    const response = await createRuntime().handleDiscover(
-      new Request("https://server.example/discover"),
-      {}
-    )
-
-    expect(response.status).toBe(PROTOCOL_ERROR_STATUS.UNSUPPORTED_URL)
-    expect(await response.json()).toMatchObject({
-      error: { code: "UNSUPPORTED_URL" },
+describe("page nodes", () => {
+  it("lists a web page that Lynvo offers for copying", () => {
+    const page = createPageNode({
+      label: "Get file in Telegram",
+      url: "https://t.example/file",
     })
+    expect(
+      extractSuccessSchema.parse({ nodes: [page], isIncomplete: true })
+    ).toEqual({ nodes: [page], isIncomplete: true })
+    expect(mediaNodeSchema.decode({ ...page, url: "file" }).ok).toBe(false)
   })
+})
 
-  it("uses the documented status for temporary discovery failures", async () => {
-    const response = await createRuntime({
-      discover: () => {
-        throw new Error("upstream unavailable")
+describe("protocol version", () => {
+  it("accepts only the current version", () => {
+    const accepts = (protocolVersion: string) =>
+      parsePluginServerManifestContract({
+        ...validPluginServerManifestFixture,
+        protocolVersion,
+      }).ok
+    expect(accepts("2.0")).toBe(true)
+    expect(["1.0", "1.4", "2.1", "2", "2.x"].filter(accepts)).toEqual([])
+  })
+})
+
+describe("private runtime responses", () => {
+  const request = (padding = 0) =>
+    new Request("https://server.example/extract", {
+      method: "POST",
+      body:
+        JSON.stringify({
+          input: {
+            kind: "source",
+            sourceUrl: "https://media.example.com/video",
+          },
+        }) + " ".repeat(padding),
+    })
+  it("reports authentication outages without rejecting the key", async () => {
+    const outage = new Error("unavailable")
+    const errors: Array<unknown> = []
+    const runtime = createPluginServerRuntime({
+      manifest: validPluginServerManifestFixture,
+      auth: { validate: () => Promise.reject(outage) },
+      usage: () => validUsageResponseFixture,
+      extract: () => ({ nodes: [] }),
+      onError: (error) => {
+        errors.push(error)
       },
-    }).handleDiscover(
-      new Request("https://server.example/discover", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: "https://example.com/source" }),
-      }),
-      {}
-    )
-
-    expect(response.status).toBe(PROTOCOL_ERROR_STATUS.TEMPORARY_FAILURE)
+    })
+    const response = await runtime.handleVerify(request(), {})
+    expect(response.status).toBe(500)
+    expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.json()).toMatchObject({
       error: { code: "TEMPORARY_FAILURE" },
     })
+    expect(errors).toEqual([outage])
   })
-})
-
-describe("usage deltas and node extensions", () => {
-  it("accepts usage deltas and node extensions on extract success", () => {
-    const response = {
-      plugin: {
-        pluginServerId: "dev.lynvo.example-plugin-server",
-        displayName: "Example Plugin Server",
+  it("rejects oversized valid JSON before extraction", async () => {
+    const response = await createRuntime().handleExtract(request(65_536), {})
+    expect(response.status).toBe(413)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+  it("reports a typed failure once with its retry guidance", async () => {
+    const outcomes: Array<object> = []
+    const runtime = createPluginServerRuntime({
+      manifest: validPluginServerManifestFixture,
+      auth: { validate: () => true },
+      usage: () => validUsageResponseFixture,
+      extract: () => {
+        throw new ProtocolError("RATE_LIMITED", "Busy", {
+          retryAfterSeconds: 5,
+        })
       },
-      nodes: [
-        {
-          kind: "playable",
-          label: "Video",
-          url: "https://media.example.com/v.mp4",
-          extensions: { vendor: { subtitle: "en" } },
-        },
-      ],
-      extensions: {},
-      usageDelta: [{ id: "proxy-credits", used: 2, unit: "credits" }],
-    }
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(response)
-      )
-    ).toBe(true)
-  })
-
-  it("rejects negative usage deltas", () => {
-    const response = {
-      plugin: {
-        pluginServerId: "dev.lynvo.example-plugin-server",
-        displayName: "Example Plugin Server",
+      onExtractResult: ({ result }) => {
+        outcomes.push(result)
       },
-      nodes: [],
-      extensions: {},
-      usageDelta: [{ id: "proxy-credits", used: -1 }],
+    })
+    const response = await runtime.handleExtract(request(), {})
+    expect(response.status).toBe(429)
+    expect(outcomes).toEqual([await response.json()])
+    for (const result of [
+      response,
+      await runtime.handleVerify(request(), {}),
+      await runtime.handleUsage(request(), {}),
+    ]) {
+      expect(result.headers.get("cache-control")).toBe("no-store")
     }
-    expect(
-      Result.isSuccess(
-        Schema.decodeUnknownResult(extractSuccessSchema)(response)
-      )
-    ).toBe(false)
-  })
-})
-
-describe("protocol version compatibility", () => {
-  it("accepts any minor within the current major", () => {
-    expect(isCompatibleProtocolVersion("1.0")).toBe(true)
-    expect(isCompatibleProtocolVersion("1.4")).toBe(true)
-    expect(isCompatibleProtocolVersion("2.0")).toBe(false)
-    expect(isCompatibleProtocolVersion("1")).toBe(false)
-    expect(isCompatibleProtocolVersion("1.x")).toBe(false)
   })
 })

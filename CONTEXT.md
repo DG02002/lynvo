@@ -176,8 +176,8 @@ The Plugin Server managed by Lynvo for Lynvo Plugins.
 
 ### Lynvo Plugin Server binding
 
-The private connection Lynvo uses to call the Lynvo Plugin Server. Its
-implementation is `ServiceBindingPluginServerTransport`.
+The private connection Lynvo uses to call the Lynvo Plugin Server. Lynvo uses
+Worker RPC through `apps/lynvo/workers/managed-plugin-server.ts`.
 
 ### Plugin Domain
 

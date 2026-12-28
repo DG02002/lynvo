@@ -1,0 +1,109 @@
+import type { LinkFiles } from "~shared/api-contracts"
+import type { LinkOperation } from "~shared/link-operations"
+
+import { keepFreshMirrors } from "./link-playback-metadata"
+import {
+  attachResolvedChildren,
+  mergeUnique,
+  removeLinksFromTree,
+  stripOpenedFlags,
+} from "./link-tree-metadata"
+import type { ExtractedLink, LinkMetadata } from "./types"
+
+export const pruneExpiredMirrors = (
+  mirrors: Readonly<Record<string, ReadonlyArray<ExtractedLink>>>,
+  now: number
+): Record<string, Array<ExtractedLink>> => {
+  const fresh: Record<string, Array<ExtractedLink>> = {}
+  for (const [target, links] of Object.entries(mirrors)) {
+    const usable = keepFreshMirrors(links, now)
+    if (usable.length > 0) {
+      fresh[target] = usable
+    }
+  }
+  return fresh
+}
+
+export const withLinkFiles = (
+  metadata: LinkMetadata,
+  files: Pick<LinkFiles, "extractedLinks" | "openedUrls" | "resolvedMirrors">
+): LinkMetadata => ({
+  ...metadata,
+  extraction: { ...metadata.extraction, extractedLinks: files.extractedLinks },
+  playback: {
+    openedUrls: mergeUnique(metadata.playback.openedUrls, files.openedUrls),
+    resolvedMirrors: files.resolvedMirrors,
+  },
+})
+
+const withLinks = (
+  metadata: LinkMetadata,
+  extractedLinks: Array<ExtractedLink>
+): LinkMetadata => ({
+  ...metadata,
+  extraction: { ...metadata.extraction, extractedLinks },
+})
+
+export const applyLinkOperation = (
+  metadata: LinkMetadata,
+  operation: LinkOperation,
+  now: number
+): LinkMetadata => {
+  const { extraction, playback } = metadata
+  switch (operation.kind) {
+    case "markOpened":
+      return {
+        ...metadata,
+        playback: {
+          ...playback,
+          openedUrls: mergeUnique(playback.openedUrls, [operation.linkUrl]),
+        },
+      }
+    case "setArtwork": {
+      const { kind: _kind, ...artwork } = operation
+      return { ...metadata, artwork }
+    }
+    case "cacheMirrors":
+      return {
+        ...metadata,
+        playback: {
+          ...playback,
+          resolvedMirrors: pruneExpiredMirrors(
+            {
+              ...playback.resolvedMirrors,
+              [operation.lazyItemUrl]: operation.mirrors,
+            },
+            now
+          ),
+        },
+      }
+    case "attachFolder":
+      return withLinks(
+        metadata,
+        attachResolvedChildren({
+          links: extraction.extractedLinks,
+          linkId: operation.linkKey,
+          linkUrl: operation.linkUrl,
+          resolvedChildren: stripOpenedFlags(operation.children),
+        })
+      )
+    case "removeExtractedLinks":
+      return withLinks(
+        metadata,
+        removeLinksFromTree(
+          extraction.extractedLinks,
+          new Set(operation.linkKeys)
+        )
+      )
+    default:
+      return {
+        ...metadata,
+        extraction: {
+          extractedLinks: stripOpenedFlags(operation.extractedLinks),
+          extractedAt: now,
+          ...(operation.isIncomplete && { isIncomplete: true }),
+        },
+        playback: { ...playback, resolvedMirrors: {} },
+      }
+  }
+}

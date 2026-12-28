@@ -6,9 +6,9 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
-import { Link } from "react-router"
+import React from "react"
 
+import { Link } from "~/components/app-link"
 import { ScrapeDoMark } from "~/components/brand-marks"
 import { FormDialogContent } from "~/components/form-dialog-content"
 import { FormDialogInput } from "~/components/form-dialog-input"
@@ -24,11 +24,11 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Switch } from "~/components/ui/switch"
 import type { ProxyProviderState } from "~/lib/api-contracts"
-import { PLUGIN_SERVER_VERIFICATION_STATUS } from "~/lib/effect/services/plugin-server-verification-status"
 import { isSupportedProxyProvider } from "~/lib/plugin-server-proxy"
 
 import { getPluginServerManifestView } from "./plugin-server-manifest"
 import type { CustomPluginServer } from "./plugin-settings-interaction"
+import { pluginServersResource, proxyProviderResource } from "./settings-data"
 import {
   SectionHeading,
   SettingsDisclosure,
@@ -39,6 +39,7 @@ import {
   SettingsUsageMeter,
 } from "./settings-layout"
 import { settingsRowIconClass } from "./settings-layout-classes"
+import { SettingsLoadState } from "./settings-load-state"
 import { useProxySettings } from "./use-proxy-settings"
 
 const BALANCE_FORMATTER = new Intl.NumberFormat()
@@ -58,7 +59,7 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
   } = useProxySettings()
   const proxyServers = React.useMemo(
     () =>
-      pluginServers.flatMap((pluginServer) => {
+      pluginServers?.flatMap((pluginServer) => {
         const manifest = getPluginServerManifestView(
           pluginServer.manifest,
           requestOrigin
@@ -78,6 +79,10 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
           description="Save one API token per provider. Lynvo encrypts it and sends it only to servers whose proxy switch is on."
           size="base"
           descriptionSize="sm"
+        />
+        <SettingsLoadState
+          resource={proxyProviderResource}
+          failure="Your saved proxy key couldn’t be checked. Check the connection, then try again."
         />
         <SettingsList>
           <ProxyProviderRow
@@ -103,7 +108,12 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
           size="base"
           descriptionSize="sm"
         />
-        {proxyServers.length === 0 ? (
+        <SettingsLoadState
+          resource={pluginServersResource}
+          loadingLabel="Loading servers"
+          failure="Custom Plugin Servers couldn’t be loaded. Check the connection, then try again."
+        />
+        {proxyServers?.length === 0 && (
           <SettingsRow className="items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="text-base text-foreground">
@@ -118,12 +128,13 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link prefetch="intent" to="/settings/plugins" />}
+              render={<Link to="/settings/plugins" />}
             >
               Open Plugins
             </Button>
           </SettingsRow>
-        ) : (
+        )}
+        {proxyServers !== undefined && proxyServers.length > 0 && (
           <SettingsList>
             {proxyServers.map(({ manifest, pluginServer }) => (
               <ProxyServerRow
@@ -135,7 +146,9 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
                   serverOperations[`proxy-toggle:${pluginServer.id}`]
                     ?.status === "pending"
                 }
-                onToggleProxy={handleTogglePluginServerProxy}
+                onToggleProxy={(id, enabled) =>
+                  void handleTogglePluginServerProxy(id, enabled)
+                }
               />
             ))}
           </SettingsList>
@@ -143,7 +156,6 @@ export function ProxySettings({ requestOrigin }: ProxySettingsProps) {
       </div>
       <p className="text-xs leading-normal text-muted-foreground">
         <Link
-          prefetch="intent"
           to="/docs/proxy-keys"
           className="text-foreground underline underline-offset-4"
         >
@@ -173,8 +185,7 @@ const ProxyServerRow = ({
   isToggling,
   onToggleProxy,
 }: ProxyServerRowProps) => {
-  const isDown =
-    pluginServer.verificationStatus === PLUGIN_SERVER_VERIFICATION_STATUS.down
+  const isDown = pluginServer.verificationStatus === "down"
   const isProxyEnabled = hasProxyKey && pluginServer.proxyEnabled
 
   return (
@@ -385,8 +396,6 @@ const RefreshCreditsButton = ({
     type="button"
     variant="quiet"
     size="icon"
-    // The negative margin keeps the 32px tap target from making the text row
-    // taller than its neighbours.
     className="-my-1.5 size-8"
     disabled={isRefreshing}
     onClick={onRefresh}
@@ -463,7 +472,6 @@ const ProxyKeyDialog = ({
           autoCorrect="off"
           autoComplete="new-password"
           required
-          autoFocus
         />
       </FormDialogContent>
     </Dialog>

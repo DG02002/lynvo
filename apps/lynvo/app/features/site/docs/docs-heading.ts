@@ -1,4 +1,4 @@
-export const removeHtmlLikeTags = (heading: string) => {
+const removeHtmlLikeTags = (heading: string) => {
   let isInsideTag = false
   let tagContent = ""
   let textWithoutTags = ""
@@ -31,7 +31,7 @@ export const removeHtmlLikeTags = (heading: string) => {
   return isInsideTag ? textWithoutTags + tagContent : textWithoutTags
 }
 
-export const createHeadingId = (heading: string) =>
+const createHeadingId = (heading: string) =>
   removeHtmlLikeTags(
     heading
       .toLowerCase()
@@ -43,8 +43,8 @@ export const createHeadingId = (heading: string) =>
 
 export const getDocumentationHeadings = (
   content: string
-): readonly DocumentationHeading[] => {
-  const headings: DocumentationHeading[] = []
+): ReadonlyArray<DocumentationHeading> => {
+  const headings: Array<DocumentationHeading> = []
 
   for (const line of content.split("\n")) {
     const match = /^(##|###) (.+)$/.exec(line)

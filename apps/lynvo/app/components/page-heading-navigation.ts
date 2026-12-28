@@ -1,11 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type Dispatch,
-  type MouseEvent,
-  type SetStateAction,
-} from "react"
+import { useCallback, useEffect, useState } from "react"
+import type { Dispatch, MouseEvent, SetStateAction } from "react"
 
 import { DOCS_SCROLL_END_TOLERANCE_PX } from "~/lib/constants"
 
@@ -16,11 +10,11 @@ export interface PageHeading {
 }
 
 export const useDocumentHeadings = (
-  providedHeadings: readonly PageHeading[] | undefined,
+  providedHeadings: ReadonlyArray<PageHeading> | undefined,
   targetId: string | undefined
-): readonly PageHeading[] => {
+): ReadonlyArray<PageHeading> => {
   const [discoveredHeadings, setDiscoveredHeadings] = useState<
-    readonly PageHeading[]
+    ReadonlyArray<PageHeading>
   >([])
 
   useEffect(() => {
@@ -56,7 +50,7 @@ export const useDocumentHeadings = (
 }
 
 export const useActiveHeadingTracker = (
-  headings: readonly PageHeading[],
+  headings: ReadonlyArray<PageHeading>,
   getScrollOffset: () => number
 ): readonly [
   activeHeadingId: string,
@@ -124,7 +118,6 @@ export const useActiveHeadingTracker = (
     }
   }, [getScrollOffset, headings])
 
-  // An id that no longer exists in the headings falls back to the first one.
   const trackedActiveHeadingId = headings.some(
     (heading) => heading.id === activeHeadingId
   )

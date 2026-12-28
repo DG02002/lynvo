@@ -1,5 +1,6 @@
 import { GridViewIcon, ListViewIcon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
 
 import { cn } from "~/lib/utils"
 
@@ -21,7 +22,7 @@ interface MediaViewPreviewProps {
   view: MediaView
 }
 
-const mediaViewOptions: readonly MediaViewOption[] = [
+const mediaViewOptions: ReadonlyArray<MediaViewOption> = [
   {
     value: "list",
     label: "List view",

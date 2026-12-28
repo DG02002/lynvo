@@ -1,15 +1,19 @@
-import { useMemo, type ReactNode } from "react"
-import type { MediaArtworkRequest } from "~shared/api-contracts"
+import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { useMemo } from "react"
+import type { ReactNode } from "react"
 
 import {
   getCollectionArtworkRequest,
   getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
+  getSavedEpisodeArtwork,
+  getSingleMovieIdentity,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
+import type { ListedShow } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
-import type { ExtractedLink } from "~/features/links/types"
+import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { cn } from "~/lib/utils"
 
 import {
@@ -21,7 +25,7 @@ import {
 
 interface FinderCollectionArtworkRequestOptions {
   readonly currentFolderLabel: string
-  readonly currentLinks: readonly ExtractedLink[]
+  readonly currentLinks: ReadonlyArray<ExtractedLink>
   readonly isEnabled: boolean
 }
 
@@ -41,6 +45,37 @@ export const useFinderCollectionArtworkRequest = ({
   }, [currentFolderLabel, currentLinks, isEnabled])
   const lookup = useMediaArtworkLookup(collectionArtworkRequest)
   return lookup.artwork?.posterPath ? collectionArtworkRequest : undefined
+}
+
+interface FinderMovieArtworkOptions {
+  readonly item: LinkViewItem
+  readonly isEnabled: boolean
+}
+
+export const useFinderMovieArtwork = ({
+  item,
+  isEnabled,
+}: FinderMovieArtworkOptions) => {
+  const movie = useMemo(() => {
+    const identity = isEnabled ? getSingleMovieIdentity(item) : undefined
+    const { artwork } = item.metadata
+    return (
+      identity && {
+        displayTitle: identity.displayTitle,
+        artworkRequest: {
+          mediaKind: "movie" as const,
+          title: artwork?.title ?? identity.requestTitle,
+          year: artwork?.year ?? identity.year,
+          providerId: artwork?.providerId,
+        },
+      }
+    )
+  }, [isEnabled, item])
+  const { imagePath } = useMediaArtworkLookup(
+    movie?.artworkRequest,
+    item.artwork
+  )
+  return imagePath ? movie : undefined
 }
 
 interface FinderArtworkImageProps {
@@ -88,21 +123,17 @@ const FinderArtworkImage = ({
   hasNoEpisodeStill,
   fallbackIcon,
 }: FinderArtworkImageProps) => {
-  if (imagePath) {
+  if (imagePath || isLookupPending) {
     return (
       <TmdbImage
         path={imagePath}
-        variant="wide-card"
+        pendingLabel="Loading artwork…"
         imageType={imageType}
         sizes={MEDIA_LIST_EPISODE_STILL_SIZES}
         alt=""
+        width={780}
+        height={439}
       />
-    )
-  }
-
-  if (isLookupPending) {
-    return (
-      <span className="loading-skeleton-pulse absolute inset-0 size-full rounded-xl bg-muted" />
     )
   }
 
@@ -120,29 +151,19 @@ const FinderArtworkImage = ({
 
   return fallbackIcon
 }
-
-// A still never falls back to the show or season poster: the same poster
-// repeated down an episode list reads as a broken still.
 export const useFinderArtwork = (
   artworkRequest: MediaArtworkRequest | undefined,
-  preferredImageType: "poster" | "still"
+  preferredImageType: "poster" | "still",
+  saved?: ReturnType<typeof getSavedEpisodeArtwork>
 ): FinderArtworkLookupState => {
-  const lookup = useMediaArtworkLookup(artworkRequest)
-  const artwork = lookup.artwork ?? undefined
+  const { artwork, isPending } = useMediaArtworkLookup(artworkRequest, saved)
   const imagePath =
     preferredImageType === "poster" ? artwork?.posterPath : artwork?.stillPath
-  // A failed or settled-empty lookup is no longer loading: the row shows its
-  // fallback instead of a skeleton that would never resolve.
-  const isLookupPending =
-    artworkRequest !== undefined &&
-    lookup.artwork === undefined &&
-    !lookup.isFailed
 
   return {
     imagePath,
     imageType: preferredImageType,
-    isLookupPending,
-    // Candidates-only and failed results carry no identity; a resolved show does.
+    isLookupPending: isPending,
     isResolved: artwork?.identity !== undefined,
     episodeTitle: artwork?.episodeTitle,
   }
@@ -150,46 +171,48 @@ export const useFinderArtwork = (
 
 interface FinderEpisodeStillOptions {
   readonly isEnabled?: boolean
-  readonly showYear?: number
+  readonly show?: ListedShow
 }
 
 export const useFinderEpisodeStill = (
   label: string,
   parentFolderName?: string,
-  { isEnabled = true, showYear }: FinderEpisodeStillOptions = {}
+  { isEnabled = true, show }: FinderEpisodeStillOptions = {}
 ): FinderEpisodeStillLookupState => {
+  const { title, year, providerId, knownShowId } = show ?? {}
   const artworkRequest = useMemo(
     () =>
       isEnabled
-        ? getMediaArtworkRequest(label, parentFolderName, { showYear })
+        ? getMediaArtworkRequest(label, parentFolderName, {
+            show: { title, year, providerId, knownShowId },
+          })
         : undefined,
-    [isEnabled, label, parentFolderName, showYear]
+    [isEnabled, knownShowId, label, parentFolderName, providerId, title, year]
   )
-  const artwork = useFinderArtwork(artworkRequest, "still")
+  const artwork = useFinderArtwork(
+    artworkRequest,
+    "still",
+    getSavedEpisodeArtwork(show, artworkRequest)
+  )
 
   return {
     imagePath: artwork.imagePath,
     imageType: artwork.imageType,
     isLookupPending: artwork.isLookupPending,
-    // Only a request with a season and an episode makes the server look up
-    // this episode. The server reports an episode title only when it found the
-    // episode, so a resolved show whose episode is missing keeps the fallback
-    // icon instead of claiming the episode has no image.
     hasNoEpisodeStill:
       artworkRequest?.seasonNumber !== undefined &&
       artworkRequest.episodeNumber !== undefined &&
       artwork.isResolved &&
       artwork.episodeTitle !== undefined &&
       artwork.imagePath === undefined,
-    // The cleaned-up name is a guess for when TMDB has no episode title; until
-    // TMDB answers, the real filename is the honest label.
-    episodeDisplayTitle: artwork.isLookupPending
-      ? label
-      : getMediaEpisodeDisplayTitle(
-          label,
-          artwork.episodeTitle,
-          parentFolderName
-        ),
+    episodeDisplayTitle:
+      artwork.isLookupPending && artwork.episodeTitle === undefined
+        ? label
+        : getMediaEpisodeDisplayTitle(
+            label,
+            artwork.episodeTitle,
+            parentFolderName
+          ),
   }
 }
 
@@ -240,8 +263,6 @@ export const FinderArtworkDisplay = ({
         />
       </span>
       {isResolving && (
-        // The scrim freezes the stale still while the row re-resolves; the
-        // row's shimmering title carries the "working" signal.
         <span
           aria-label={`Loading ${label}…`}
           className="absolute inset-0 rounded-xl bg-background/60"
@@ -251,8 +272,6 @@ export const FinderArtworkDisplay = ({
     </span>
   )
 }
-
-// Resolution changes the action, not the episode's responsive presentation.
 export const EpisodeStillSlot = ({
   stackOnMobile,
   children,

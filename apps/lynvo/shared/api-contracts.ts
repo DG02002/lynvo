@@ -1,39 +1,114 @@
-import { Schema } from "effect"
+import {
+  choices,
+  flag,
+  integer,
+  list,
+  nonempty,
+  nullable,
+  numeric,
+  optional,
+  record,
+  struct,
+  text,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { MediaArtworkRequestSchema } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 
-const SavedLinkApiRecordSchema = Schema.Struct({
-  id: Schema.String,
-  url: Schema.String,
-  title: Schema.NullOr(Schema.String),
-  metaJson: Schema.String,
-  createdAt: Schema.Number,
-  updatedAt: Schema.Number,
-  extractionState: Schema.optional(
-    Schema.Literals(["queued", "running", "complete", "failed"])
+import { extractedLinkSchema } from "./extracted-link"
+import type { GalleryIdentity } from "./folder-media-identity"
+
+const savedEpisodeSchema = struct({
+  title: optional(text),
+  stillPath: optional(text),
+})
+
+export type SavedEpisodes = Readonly<
+  Record<string, typeof savedEpisodeSchema.Type>
+>
+
+const savedArtworkSchema = struct({
+  title: optional(text),
+  year: optional(numeric),
+  providerId: optional(numeric),
+  mediaKind: optional(choices(["movie", "tv"])),
+  posterPath: optional(text),
+  stillPath: optional(text),
+  backdropPath: optional(text),
+  genres: optional(list(text)),
+  contentRating: optional(text),
+  episodes: optional(record(savedEpisodeSchema)),
+  artworkSource: choices(["tmdb", "tvmaze", "none"]),
+})
+
+export type SavedArtwork = typeof savedArtworkSchema.Type
+
+const galleryIdentitySchema: Decoder<GalleryIdentity> = struct({
+  mediaKind: choices(["movie", "tv"]),
+  normalizedTitle: text,
+  requestTitle: text,
+  displayTitle: text,
+  requireExactTitleMatch: optional(flag),
+  year: optional(numeric),
+  seasonNumber: optional(numeric),
+})
+
+const linkCardSchema = struct({
+  fileCount: integer,
+  identity: optional(galleryIdentitySchema),
+  collection: optional(MediaArtworkRequestSchema),
+})
+
+export type LinkCard = typeof linkCardSchema.Type
+
+export const linkFilesSchema = struct({
+  id: nonempty,
+  version: integer,
+  extractedLinks: list(extractedLinkSchema),
+  openedUrls: list(text),
+  resolvedMirrors: record(list(extractedLinkSchema)),
+})
+
+export type LinkFiles = typeof linkFilesSchema.Type
+
+export const linkFilesResponseSchema = struct({ files: list(linkFilesSchema) })
+
+export const LINK_FILES_REQUEST_LIMIT = 24
+
+export const SavedLinkApiRecordSchema = struct({
+  id: text,
+  url: text,
+  title: nullable(text),
+  metaJson: text,
+  createdAt: numeric,
+  updatedAt: numeric,
+  extractionState: optional(
+    choices(["queued", "running", "complete", "failed"])
   ),
-  extractionError: Schema.optional(Schema.NullOr(Schema.String)),
+  extractionError: optional(nullable(text)),
+  artwork: optional(savedArtworkSchema),
+  card: optional(linkCardSchema),
+  filesVersion: optional(integer),
 })
 
-export const SavedLinkListResponseSchema = Schema.Struct({
-  links: Schema.Array(SavedLinkApiRecordSchema),
+export const SavedLinkListResponseSchema = struct({
+  links: list(SavedLinkApiRecordSchema),
 })
 
-// Each id binds two D1 parameters in the owned-row delete, and D1 allows 100
-// bound parameters per statement.
 export const SAVED_LINK_BULK_DELETE_LIMIT = 50
 
-export const DeleteSavedLinksByIdsPayloadSchema = Schema.Struct({
-  operationId: Schema.NonEmptyString,
-  ids: Schema.Array(Schema.NonEmptyString).pipe(
-    Schema.check(Schema.isMinLength(1)),
-    Schema.check(Schema.isMaxLength(SAVED_LINK_BULK_DELETE_LIMIT))
+export const DeleteSavedLinksByIdsPayloadSchema = struct({
+  operationId: nonempty,
+  ids: list(nonempty).refine(
+    (ids) => ids.length > 0 && ids.length <= SAVED_LINK_BULK_DELETE_LIMIT,
+    "Select between 1 and 50 links"
   ),
 })
 
-export const DeleteSavedLinksByIdsResponseSchema = Schema.Struct({
-  success: Schema.Boolean,
-  replayed: Schema.Boolean,
-  deletedLinks: Schema.Number,
-  dataVersion: Schema.Number,
+export const DeleteSavedLinksByIdsResponseSchema = struct({
+  success: flag,
+  replayed: flag,
+  deletedLinks: numeric,
+  dataVersion: numeric,
 })
 
 export type DeleteSavedLinksByIdsPayload =
@@ -46,103 +121,6 @@ type SavedLinkListResponseBody = typeof SavedLinkListResponseSchema.Type
 export type SavedLinkListResponse = SavedLinkListResponseBody & {
   readonly dataVersion: number
 }
-
-const MediaArtworkKindSchema = Schema.Literals(["movie", "tv"])
-
-const MediaArtworkIdentitySchema = Schema.Struct({
-  providerId: Schema.Number,
-  title: Schema.String,
-  year: Schema.optional(Schema.Number),
-  // Picks the provider namespace for by-id lookups.
-  mediaKind: Schema.optional(MediaArtworkKindSchema),
-})
-
-const MediaArtworkCandidateSchema = Schema.Struct({
-  providerId: Schema.Number,
-  title: Schema.String,
-  year: Schema.optional(Schema.Number),
-  mediaKind: Schema.optional(MediaArtworkKindSchema),
-  posterPath: Schema.optional(Schema.String),
-})
-
-// The films of a folder whose contents are all movies of several titles.
-export const MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT = 20
-// Each query costs one collection search and at most one collection read.
-export const MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT = 2
-
-const MediaArtworkCollectionMemberSchema = Schema.Struct({
-  title: Schema.NonEmptyString,
-  year: Schema.optional(Schema.Number),
-})
-
-export const MediaArtworkRequestSchema = Schema.Struct({
-  title: Schema.NonEmptyString,
-  mediaKind: Schema.optional(MediaArtworkKindSchema),
-  year: Schema.optional(Schema.Number),
-  seasonNumber: Schema.optional(Schema.Number),
-  episodeNumber: Schema.optional(Schema.Number),
-  // The filename's episode title. TMDB may file the episode under other numbers.
-  episodeTitle: Schema.optional(Schema.NonEmptyString),
-  // Container titles should resolve only when TMDB returns the same title.
-  requireExactTitleMatch: Schema.optional(Schema.Boolean),
-  // When set, artwork resolves by immutable id; title matching is skipped.
-  providerId: Schema.optional(Schema.Number),
-  // A collection request, for a folder of several films: its artwork is a TMDB
-  // collection that contains every member, and `title` is only the folder's
-  // label. Members are every distinct film in the folder.
-  collectionMembers: Schema.optional(
-    Schema.Array(MediaArtworkCollectionMemberSchema).pipe(
-      Schema.check(Schema.isMinLength(2)),
-      Schema.check(Schema.isMaxLength(MEDIA_ARTWORK_COLLECTION_MEMBER_LIMIT))
-    )
-  ),
-  // Collection names to search, in the order the client wants them tried. The
-  // Worker searches at most two.
-  collectionQueries: Schema.optional(
-    Schema.Array(Schema.NonEmptyString).pipe(
-      Schema.check(Schema.isMaxLength(MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT))
-    )
-  ),
-})
-
-const MediaArtworkResultSchema = Schema.Struct({
-  posterPath: Schema.optional(Schema.String),
-  stillPath: Schema.optional(Schema.String),
-  // The TMDB collection a collection request resolved to; posterPath is its poster.
-  collection: Schema.optional(
-    Schema.Struct({
-      providerId: Schema.Number,
-      title: Schema.String,
-    })
-  ),
-  episodeTitle: Schema.optional(Schema.String),
-  // Canonical TMDB numbering, reported when an episode was found by its title.
-  seasonNumber: Schema.optional(Schema.Number),
-  episodeNumber: Schema.optional(Schema.Number),
-  identity: Schema.optional(MediaArtworkIdentitySchema),
-  candidates: Schema.optional(Schema.Array(MediaArtworkCandidateSchema)),
-  // Work-level genre names and content certification for detail surfaces.
-  genres: Schema.optional(Schema.Array(Schema.String)),
-  contentRating: Schema.optional(Schema.String),
-  // Transient provider failure; callers must not negative-cache it.
-  failed: Schema.optional(Schema.Boolean),
-})
-
-export const MediaArtworkResponseSchema = Schema.Struct({
-  results: Schema.Array(MediaArtworkResultSchema),
-})
-
-export type MediaArtworkIdentity = typeof MediaArtworkIdentitySchema.Type
-export type MediaArtworkCandidate = typeof MediaArtworkCandidateSchema.Type
-export type MediaArtworkCollectionMember =
-  typeof MediaArtworkCollectionMemberSchema.Type
-
-/** The optional provider id selects an immutable artwork identity. */
-export type MediaArtworkRequest = typeof MediaArtworkRequestSchema.Type
-
-/** Failed provider attempts must not be negative-cached by callers. */
-export type MediaArtworkResult = typeof MediaArtworkResultSchema.Type
-export type MediaArtworkResponse = typeof MediaArtworkResponseSchema.Type
 
 export const canonicalizeMediaArtworkTitle = (title: string): string =>
   title.normalize("NFKC").trim().toLowerCase()

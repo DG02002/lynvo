@@ -1,16 +1,14 @@
 import { isLynvoPluginServerId } from "~shared/constants"
 import { isCredentialRequiredErrorCode } from "~shared/extraction-error-codes"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
-import {
-  parsePluginDomainCandidate,
-  type PluginDomainCandidate,
-  type PluginDomainSuggestion,
+import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
+import type {
+  PluginDomainCandidate,
+  PluginDomainSuggestion,
 } from "~/lib/plugin-domain"
 
-import {
-  getLinkViewItemFlatMeta,
-  getLinkViewItemMetadata,
-} from "./link-metadata-accessors"
+import { getLinkViewItemFlatMeta } from "./link-metadata-accessors"
 import type { LinkViewItem, MetaData } from "./types"
 
 export const createPluginDomainSuggestion = (
@@ -38,14 +36,10 @@ export const createPluginDomainSuggestion = (
   }
 }
 
-/**
- * A Saved link whose latest Extraction failed because its Plugin needs
- * credentials becomes a suggestion that asks for them and retries the link.
- */
 export const createCredentialRequiredSuggestion = (
-  item: LinkViewItem
+  item: LinkViewItem,
+  latestAttempt: LinkDebugLogEntry | undefined
 ): PluginDomainSuggestion | undefined => {
-  const latestAttempt = getLinkViewItemMetadata(item).debugLog?.at(-1)
   if (
     latestAttempt?.outcome !== "failed" ||
     !isCredentialRequiredErrorCode(latestAttempt.errorCode)

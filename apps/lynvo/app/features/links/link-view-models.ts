@@ -25,7 +25,7 @@ export interface LinkViewModel {
   sourceIconUrl?: string
   sourceStatus?: "active" | "maintenance" | "degraded" | "down"
   sourceVersion?: string
-  extractedLinks: ExtractedLink[]
+  extractedLinks: Array<ExtractedLink>
 }
 
 export const toLinkViewItem = (dto: SavedLink): LinkViewItem => ({
@@ -46,7 +46,7 @@ const toSavedLinkFromLinkViewItem = (item: LinkViewItem): SavedLink => ({
   metadata: item.metadata,
 })
 
-export const toLinkViewModel = (item: LinkViewItem): LinkViewModel => {
+const createLinkViewModel = (item: LinkViewItem): LinkViewModel => {
   const dto = toSavedLinkFromLinkViewItem(item)
   const openedUrls = new Set(dto.metadata.playback.openedUrls)
   const source = getLinkSourceFields(dto.metadata)
@@ -70,4 +70,16 @@ export const toLinkViewModel = (item: LinkViewItem): LinkViewModel => {
       openedUrls
     ),
   }
+}
+
+const viewModels = new WeakMap<LinkViewItem, LinkViewModel>()
+
+export const toLinkViewModel = (item: LinkViewItem): LinkViewModel => {
+  const known = viewModels.get(item)
+  if (known) {
+    return known
+  }
+  const viewModel = createLinkViewModel(item)
+  viewModels.set(item, viewModel)
+  return viewModel
 }

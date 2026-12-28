@@ -1,9 +1,7 @@
-import {
-  MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT,
-  type MediaArtworkCollectionMember,
-} from "~shared/api-contracts"
+import { MEDIA_ARTWORK_COLLECTION_QUERY_LIMIT } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { MediaArtworkCollectionMember } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { normalizeMediaTitle } from "@lynvo/lynvo-plugin-server/media-title"
 import { getReleaseTitleText } from "~shared/media-filename-parser"
-import { normalizeMediaTitle } from "~shared/media-title"
 
 const COLLECTION_KEYWORD_PATTERN =
   /\b(?:trilogy|duology|tetralogy|quadrilogy|pentalogy|hexalogy|septology|octalogy|saga|collection|anthology|box[\s-]?set)\b/i
@@ -11,13 +9,10 @@ const COLLECTION_KEYWORD_PATTERN_GLOBAL = new RegExp(
   COLLECTION_KEYWORD_PATTERN.source,
   "gi"
 )
-// A year range or a parenthesized year is folder decoration; a bare year at the
-// end of a label is too. A year in the middle of a label may be the title.
 const YEAR_RANGE_PATTERN =
   /[([]\s*(?:19|20)\d{2}\s*(?:-\s*(?:19|20)?\d{2})?\s*[)\]]|\b(?:19|20)\d{2}\s*-\s*(?:19|20)?\d{2}\b/g
 const TRAILING_YEAR_PATTERN = /\s(?:19|20)\d{2}\s*$/
 
-// Words that name a folder rather than a film: "Movies" is not a franchise.
 const GENERIC_FOLDER_WORDS = new Set([
   "a",
   "all",
@@ -55,8 +50,6 @@ const GENERIC_FOLDER_WORDS = new Set([
   "in",
 ])
 
-// Words that end a shared title without naming it: "Harry Potter and the" is
-// the prefix of two films, and its title is "Harry Potter".
 const TRAILING_CONNECTOR_WORDS = new Set([
   "a",
   "an",
@@ -80,7 +73,7 @@ const LEADING_ARTICLE_WORDS = new Set(["a", "an", "the"])
 const MINIMUM_SINGLE_WORD_LENGTH = 4
 const PURE_NUMBER_PATTERN = /^\d+$/
 
-const isSearchableWords = (words: readonly string[]): boolean => {
+const isSearchableWords = (words: ReadonlyArray<string>): boolean => {
   const [firstWord = ""] = words
   if (
     words.length === 0 ||
@@ -93,10 +86,12 @@ const isSearchableWords = (words: readonly string[]): boolean => {
   )
 }
 
-const toWords = (title: string): readonly string[] =>
+const toWords = (title: string): ReadonlyArray<string> =>
   normalizeMediaTitle(title).split(" ").filter(Boolean)
 
-const dropLeadingArticle = (words: readonly string[]): readonly string[] => {
+const dropLeadingArticle = (
+  words: ReadonlyArray<string>
+): ReadonlyArray<string> => {
   const [firstWord = ""] = words
   return words.length > 1 && LEADING_ARTICLE_WORDS.has(firstWord)
     ? words.slice(1)
@@ -120,14 +115,14 @@ const getFolderLabelQuery = (folderLabel: string): string | undefined => {
 }
 
 const getCommonLeadingTitleQuery = (
-  titles: readonly string[]
+  titles: ReadonlyArray<string>
 ): string | undefined => {
   const wordLists = titles.map((title) => dropLeadingArticle(toWords(title)))
   const [firstWords = []] = wordLists
   if (wordLists.length < 2) {
     return undefined
   }
-  const commonWords: string[] = []
+  const commonWords: Array<string> = []
   for (const [index, word] of firstWords.entries()) {
     if (!wordLists.every((words) => words[index] === word)) {
       break
@@ -143,16 +138,10 @@ const getCommonLeadingTitleQuery = (
   return isSearchableWords(commonWords) ? commonWords.join(" ") : undefined
 }
 
-/**
- * The TMDB collection names to search for a folder of films, in the order to
- * try them. A keyword in the label ("Trilogy", "Saga") makes the cleaned label
- * the first try; otherwise the films' shared title leads. Each name is only a
- * search: the Worker still verifies every film against the collection.
- */
 export const getCollectionSearchQueries = (
   folderLabel: string,
-  members: readonly MediaArtworkCollectionMember[]
-): readonly string[] => {
+  members: ReadonlyArray<MediaArtworkCollectionMember>
+): ReadonlyArray<string> => {
   const normalizedLabel = folderLabel
     .replaceAll(/[._]+/g, " ")
     .replaceAll(/\s+/g, " ")

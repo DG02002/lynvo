@@ -1,22 +1,18 @@
 import { Alert01Icon, ChevronRightIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { useAsyncResource } from "~/hooks/use-async-resource"
+import { endSession } from "~/lib/account-session"
 import { client } from "~/lib/api/client"
-import { signOut } from "~/lib/session-http"
-import {
-  showErrorToast,
-  showSuccessToast,
-  showWarningToast,
-} from "~/lib/toast-notifications"
+import { useResource } from "~/lib/resource"
+import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { ActiveSessionsView } from "./active-sessions-view"
 import { DeleteAccountDialog } from "./delete-account-dialog"
 import { settingsCopy } from "./settings-copy"
-import { getSettingsDataCacheKey } from "./settings-data-cache"
+import { sessionsResource } from "./settings-data"
 import {
   SettingsPanel,
   SettingsList,
@@ -39,12 +35,7 @@ export function SecuritySettings({
   showActiveSessions: boolean
   onShowActiveSessionsChange: (showActiveSessions: boolean) => void
 }) {
-  const { data, reload } = useAsyncResource(
-    () => client.settings.listSessions(),
-    [user.id],
-    { cacheKey: getSettingsDataCacheKey("security", user.id) }
-  )
-  const sessions = data ?? []
+  const { data: sessions } = useResource(sessionsResource)
   const [deleteConfirmEmail, setDeleteConfirmEmail] = React.useState("")
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
   const [revokeAllDialogOpen, setRevokeAllDialogOpen] = React.useState(false)
@@ -54,8 +45,7 @@ export function SecuritySettings({
     setBusy("revokeAll")
     try {
       await client.settings.revokeAllSessions()
-      await signOut()
-      window.location.href = "/"
+      await endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t sign out of all sessions",
@@ -72,10 +62,6 @@ export function SecuritySettings({
   const handleDeleteAccount = async (event: React.FormEvent) => {
     event.preventDefault()
     if (deleteConfirmEmail.trim() !== user.email) {
-      showWarningToast({
-        title: "Email doesn’t match",
-        description: `Enter ${user.email} exactly.`,
-      })
       return
     }
     setBusy("delete")
@@ -87,7 +73,7 @@ export function SecuritySettings({
         title: "Account deleted",
         description: "Your account has been permanently removed.",
       })
-      window.location.href = "/"
+      await endSession("/")
     } catch (error) {
       showErrorToast({
         title: "Couldn’t delete the account",
@@ -112,7 +98,7 @@ export function SecuritySettings({
               await client.settings.revokeSession({
                 params: { sessionId },
               })
-              await reload()
+              await sessionsResource.reload()
             } catch (error) {
               showErrorToast({
                 title: "Couldn’t sign out the session",
@@ -159,9 +145,7 @@ export function SecuritySettings({
               description="View all devices that have accessed your account. You can review active sessions, remove trusted devices, or use Sign out of all sessions to end all sessions."
             />
             <div className="flex items-center gap-1.5 shrink-0 text-foreground">
-              <span className="text-sm font-normal tabular-nums">
-                {sessions.length}
-              </span>
+              <span className="text-sm font-normal">{sessions?.length}</span>
               <HugeiconsIcon icon={ChevronRightIcon} className="size-5" />
             </div>
           </SettingsActionRow>
@@ -189,7 +173,7 @@ export function SecuritySettings({
         confirmEmail={deleteConfirmEmail}
         onOpenChange={setDeleteDialogOpen}
         onConfirmEmailChange={setDeleteConfirmEmail}
-        onDeleteAccount={handleDeleteAccount}
+        onDeleteAccount={(event) => void handleDeleteAccount(event)}
       />
     </>
   )

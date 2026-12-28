@@ -1,8 +1,9 @@
-import { useMemo, type ReactNode } from "react"
+import { useMemo } from "react"
+import type { ReactNode } from "react"
 
 import {
   getMediaArtworkRequest,
-  useMediaArtwork,
+  useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { cn } from "~/lib/utils"
@@ -30,8 +31,7 @@ export const SaveListRowPoster = ({
     () => getMediaArtworkRequest(label, parentFolderName, { isContainer }),
     [label, parentFolderName, isContainer]
   )
-  const artwork = useMediaArtwork(artworkRequest)
-  const imagePath = artwork?.stillPath ?? artwork?.posterPath
+  const { imagePath } = useMediaArtworkLookup(artworkRequest)
 
   if (!imagePath && isIconWhenArtworkMissing) {
     return (
@@ -54,9 +54,10 @@ export const SaveListRowPoster = ({
         {imagePath ? (
           <TmdbImage
             path={imagePath}
-            variant="card"
             sizes="(min-width: 768px) 3.5rem, 2.5rem"
             alt=""
+            width={154}
+            height={231}
           />
         ) : (
           fallbackIcon

@@ -1,6 +1,6 @@
 export const authCopy = {
   signin: {
-    metaTitle: "Sign in | Lynvo",
+    metaTitle: "Sign in",
     metaDescription:
       "Sign in to Lynvo with Google to save links and open them in Android players.",
     pageHeading: "Welcome back",

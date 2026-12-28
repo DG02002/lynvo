@@ -8,7 +8,7 @@ describe("Plugin Server URL matching", () => {
       matchPluginServerUrl("https://source.example/media123", [
         {
           hosts: ["source.example"],
-          pathPatterns: ["/media\\d+"],
+          pathPatterns: [String.raw`/media\d+`],
         },
       ])
     ).toBe(false)
@@ -27,4 +27,15 @@ describe("Plugin Server URL matching", () => {
       matchPluginServerUrl("https://source.example/other", [matcher])
     ).toBe(false)
   })
+})
+
+it("rejects repeated wildcard prefixes without backtracking", () => {
+  expect(
+    matchPluginServerUrl("https://source.example/" + "a".repeat(128), [
+      {
+        hosts: ["source.example"],
+        pathPatterns: ["/" + "*a".repeat(64) + "*b"],
+      },
+    ])
+  ).toBe(false)
 })

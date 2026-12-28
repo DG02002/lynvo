@@ -1,13 +1,13 @@
-import { Schema } from "effect"
+import { struct, text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 export interface HttpBasicCredential {
   password: string
   username: string
 }
 
-const httpBasicCredentialSchema = Schema.Struct({
-  username: Schema.String,
-  password: Schema.String,
+const httpBasicCredentialSchema = struct({
+  username: text,
+  password: text,
 })
 
 export interface ExtractedUrlCredentials {
@@ -41,9 +41,7 @@ export const parseHttpBasicCredential = (
   value: string
 ): HttpBasicCredential => {
   try {
-    return Schema.decodeUnknownSync(httpBasicCredentialSchema)(
-      JSON.parse(value)
-    )
+    return httpBasicCredentialSchema.parse(JSON.parse(value))
   } catch {
     throw new Error("Invalid HTTP Basic Auth credential")
   }

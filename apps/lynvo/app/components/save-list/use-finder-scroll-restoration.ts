@@ -1,7 +1,8 @@
-import { Result, Schema } from "effect"
-import { useEffect, useRef, type RefObject } from "react"
+import { numeric, record } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { useEffect, useRef } from "react"
+import type { RefObject } from "react"
 
-const scrollPositionsSchema = Schema.Record(Schema.String, Schema.Number)
+const scrollPositionsSchema = record(numeric)
 
 interface UseFinderScrollRestorationOptions {
   contentRef: RefObject<HTMLDivElement | null>
@@ -21,10 +22,10 @@ export const useFinderScrollRestoration = ({
       return
     }
     try {
-      const storedPositions = Schema.decodeUnknownResult(scrollPositionsSchema)(
+      const storedPositions = scrollPositionsSchema.decode(
         JSON.parse(window.sessionStorage.getItem(storageKey) ?? "{}")
       )
-      if (Result.isFailure(storedPositions)) {
+      if (!storedPositions.ok) {
         return
       }
       for (const [folderKey, position] of Object.entries(
@@ -33,7 +34,7 @@ export const useFinderScrollRestoration = ({
         scrollPositionsRef.current.set(folderKey, position)
       }
     } catch {
-      // A blocked or malformed browser cache should not affect navigation.
+      return
     }
   }, [storageKey])
 
@@ -55,7 +56,7 @@ export const useFinderScrollRestoration = ({
         JSON.stringify(Object.fromEntries(scrollPositionsRef.current))
       )
     } catch {
-      // A full or blocked browser cache should not affect navigation.
+      return
     }
   }
 

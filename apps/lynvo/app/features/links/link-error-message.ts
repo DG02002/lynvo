@@ -1,12 +1,7 @@
-import {
-  SavedLinkCommandError,
-  type SavedLinkCommandFailure,
-} from "~/features/links/saved-link-command-failure"
+import { SavedLinkCommandError } from "~/features/links/saved-link-command-failure"
+import type { SavedLinkCommandFailure } from "~/features/links/saved-link-command-failure"
 import { presentExtractionFailure } from "~/lib/extraction/errors"
-import {
-  csrfExpiredMessage,
-  getUserFacingErrorMessage,
-} from "~/lib/user-facing-error"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 const unreachable = (value: never): never => {
   throw new Error(`Unhandled saved-link failure case: ${String(value)}`)
@@ -15,14 +10,12 @@ const unreachable = (value: never): never => {
 const withReference = (message: string, reference?: string): string =>
   reference ? `${message} Reference: ${reference}` : message
 
-export const presentSavedLinkCommandFailure = (
+const presentSavedLinkCommandFailure = (
   failure: SavedLinkCommandFailure
 ): string => {
   switch (failure.kind) {
     case "storage-limit":
       return "Account storage is full. Remove a saved link, then try again."
-    case "link-too-large":
-      return "This saved link is too large. Remove some extracted items, then try again."
     case "session-expired":
     case "transient":
     case "rate-limited":
@@ -30,8 +23,6 @@ export const presentSavedLinkCommandFailure = (
       return presentExtractionFailure(failure)
     case "session-changed":
       return "The signed-in account changed. Try again from the current account."
-    case "csrf-expired":
-      return csrfExpiredMessage
     case "validation":
       return failure.message
     case "temporarily-unavailable":

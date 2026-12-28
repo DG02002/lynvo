@@ -27,7 +27,7 @@ The generated Worker already provides the protocol plumbing this task
 needs. Treat all of the following as fixed — do not restructure, replace, or
 work around it:
 
-- The generated Hono Worker, Wrangler config, and package scripts.
+- The generated Hono Worker, Cloudflare config, and package scripts.
 - The `@dg02002/lynvo-plugin-server-protocol` dependency.
 - `createPluginServerRuntime` and the four required route handlers.
 - Reading the bearer key from `LYNVO_PLUGIN_SERVER_API_KEY`.
@@ -48,8 +48,8 @@ Work through these steps in order:
 
 1. Implement the Source matcher, upstream requests, response parsing, and
    Media Node mapping in `src/plugins`.
-2. Update the manifest and `extensions.lynvo.plugins` in `src/index.ts` so
-   they match the implementation exactly.
+2. Update the manifest and its `plugins` in `src/index.ts` so they match
+   the implementation exactly.
 
 # Requirements
 

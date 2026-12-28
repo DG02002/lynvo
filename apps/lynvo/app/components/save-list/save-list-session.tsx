@@ -1,12 +1,14 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react"
+import { createContext, useContext, useMemo } from "react"
+import type { ReactNode } from "react"
 
+import { LinkDialogs } from "~/components/links/link-dialogs"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 
 export interface SaveListSession {
   readonly actions: LinkItemActions
-  readonly extractingItems: Set<string>
+  readonly extractingItems: ReadonlySet<string>
   readonly highlightedId: string | null
-  readonly isHydrating: boolean
+  readonly isLoading: boolean
   readonly shouldShowRowPosters: boolean
 }
 
@@ -21,7 +23,7 @@ export const SaveListSessionProvider = ({
   actions,
   extractingItems,
   highlightedId,
-  isHydrating,
+  isLoading,
   shouldShowRowPosters,
 }: SaveListSessionProviderProps) => {
   const session = useMemo(
@@ -29,15 +31,16 @@ export const SaveListSessionProvider = ({
       actions,
       extractingItems,
       highlightedId,
-      isHydrating,
+      isLoading,
       shouldShowRowPosters,
     }),
-    [actions, extractingItems, highlightedId, isHydrating, shouldShowRowPosters]
+    [actions, extractingItems, highlightedId, isLoading, shouldShowRowPosters]
   )
 
   return (
     <SaveListSessionContext.Provider value={session}>
       {children}
+      <LinkDialogs />
     </SaveListSessionContext.Provider>
   )
 }

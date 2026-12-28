@@ -1,10 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import { fileURLToPath } from "node:url"
 
-const scriptDirectory = dirname(fileURLToPath(import.meta.url))
+const scriptDirectory = import.meta.dirname
 
-const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
+const packageRoot = dirname(import.meta.dirname)
 const packageJsonPath = join(packageRoot, "package.json")
 const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"))
 
@@ -64,7 +63,19 @@ for (const [section, dependencies] of Object.entries(packageJson)) {
   }
 }
 
+assert(
+  Object.keys(packageJson.dependencies ?? {}).length === 0,
+  "Protocol must have no runtime dependencies"
+)
+assert(
+  packageJson.exports?.["./wide-event"]?.import === "./dist/wide-event.js",
+  "Missing wide event subpath"
+)
 const requiredFiles = [
+  "dist/wide-event.js",
+  "dist/wide-event.d.ts",
+  "dist/dev-logs.js",
+  "dist/dev-logs.d.ts",
   "dist/index.js",
   "dist/index.d.ts",
   "README.md",
@@ -90,6 +101,12 @@ for (const path of distFiles) {
   }
   const content = readFileSync(path, "utf8")
   const relativePath = relative(packageRoot, path)
+  if (path.endsWith(".js") && !/(?:wide-event|dev-logs)\.js$/.test(path)) {
+    assert(
+      !/["'](?:node:|effect["'])/.test(content),
+      relativePath + " imports a server-only dependency"
+    )
+  }
   assert(
     !/(?:workspace:|link:|file:(?:\.\.?[/\\]|[/\\]))/.test(content),
     `${relativePath} contains a local dependency reference`

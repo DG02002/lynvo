@@ -1,40 +1,25 @@
 import type {
   ExtractedLink,
-  LinkWriteResult,
   LinkViewItem,
   MetaData,
 } from "~/features/links/types"
-import {
-  parsePluginDomainCandidate,
-  type PluginDomainSuggestion,
-} from "~/lib/plugin-domain"
+import type { LinksActions } from "~/features/links/use-links"
+import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
+import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
 import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
 
-import type { SavedLinkSelection } from "./saved-link-interaction"
 import { isProbablyValidUrl, normalizeUrl } from "./url-utils"
 
-interface SaveIntentOperations {
-  addLink: (
-    url: string,
-    meta?: MetaData,
-    extractedLinks?: ExtractedLink[]
-  ) => Promise<LinkWriteResult>
-  enqueueLink: (
-    savedUrl: string,
-    sourceUrl?: string
-  ) => Promise<LinkWriteResult>
-}
-
-export interface SaveIntentOptions extends SaveIntentOperations {
+export interface SaveIntentOptions {
+  enqueueLink: LinksActions["enqueue"]
   overrideUrl?: string
   currentUrl: string
-  links: LinkViewItem[]
+  links: ReadonlyArray<LinkViewItem>
 }
 
 interface SaveIntentErrorResult {
   kind: "error"
   errorKind: SaveIntentErrorKind
-  previewMeta?: MetaData
 }
 
 interface SaveIntentDuplicateResult {
@@ -47,32 +32,17 @@ interface SaveIntentQueuedResult {
   linkId: string
 }
 
-interface SaveIntentSavedResult {
-  kind: "saved"
-  linkId: string
-  pluginDomainSuggestion?: PluginDomainSuggestion
-  previewMeta?: MetaData
-}
-
-interface SaveIntentSelectionResult {
-  kind: "selection-required"
-  selection: SavedLinkSelection
-  previewMeta: MetaData
-}
-
 export type SaveIntentResult =
   | SaveIntentErrorResult
   | SaveIntentDuplicateResult
   | SaveIntentQueuedResult
-  | SaveIntentSavedResult
-  | SaveIntentSelectionResult
 
 export interface ConfirmSaveIntentOptions {
-  selectedLinks: ExtractedLink[]
+  selectedLinks: Array<ExtractedLink>
   originalUrl: string
   meta: MetaData
   existingItemId?: string
-  addLink: SaveIntentOperations["addLink"]
+  addLink: LinksActions["add"]
   pluginDomainSuggestion?: PluginDomainSuggestion
 }
 
@@ -84,10 +54,8 @@ interface ConfirmSaveIntentErrorResult {
 interface ConfirmSaveIntentUpdatedResult {
   kind: "updated"
   itemUrl: string
-  links: ExtractedLink[]
+  links: Array<ExtractedLink>
   pluginDomainSuggestion?: PluginDomainSuggestion
-  /** The update confirmed a manual selection on an existing Saved link. */
-  selectionFinalized: boolean
 }
 interface ConfirmSaveIntentSavedResult {
   kind: "saved"
@@ -125,10 +93,6 @@ export const resolveSaveIntent = async ({
     }
   }
 
-  // Both save modes persist the save intent through the server-side
-  // extraction queue first, so a refresh can never discard in-flight work.
-  // Manual mode opens the selection dialog from the persisted extraction
-  // once the queued link completes.
   const queuedResult =
     savedUrl === targetUrl
       ? await enqueueLink(savedUrl)
@@ -159,7 +123,6 @@ export const confirmSaveIntent = async ({
       itemUrl: originalUrl,
       links: selectedLinks,
       pluginDomainSuggestion,
-      selectionFinalized: true,
     }
   }
 

@@ -1,4 +1,7 @@
-import { runWithRetries } from "@dg02002/lynvo-plugin-server-protocol"
+import {
+  ProtocolError,
+  runWithRetries,
+} from "@dg02002/lynvo-plugin-server-protocol"
 
 import {
   EXTRACTION_ELAPSED_TIME_LIMIT_MS,
@@ -8,12 +11,12 @@ import type { PluginRetryPolicy, SourceRequestContext } from "../plugin-adapter"
 import {
   cancelUpstreamResponseBody,
   fetchValidatedUpstream,
-  UpstreamPolicyError,
+  UpstreamResponseError,
 } from "../upstream-response"
 
 export const DEFAULT_SOURCE_RETRY_POLICY: PluginRetryPolicy = {
   maxRetries: 2,
-  delayMs: 2_000,
+  delayMs: 250,
 }
 
 export interface FetchWithSourceRetriesOptions extends Partial<SourceRequestContext> {
@@ -29,29 +32,17 @@ interface SourceRetryRunOptions {
   sleep?: NonNullable<Parameters<typeof runWithRetries<Response>>[1]["sleep"]>
 }
 
-export const isRetryableSourceStatus = (response: Response): boolean =>
+const isRetryableSourceStatus = (response: Response): boolean =>
   !response.ok &&
   (response.status === 429 || (response.status >= 500 && response.status < 600))
 
-const isRetryableFailure = (cause: unknown): boolean => {
-  if (cause instanceof UpstreamPolicyError) {
-    return false
-  }
-  return (
-    cause instanceof TypeError ||
-    (cause instanceof Error && cause.name === "TimeoutError")
-  )
-}
+const serverDelay = (header: string, now: number) =>
+  /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now
 
-/**
- * Retries transport failures (`TypeError` and `TimeoutError`) plus 429/5xx
- * responses, with a fixed delay and no jitter. Bodyless idempotent methods are
- * replayed by default. Other requests need an explicit `requestReplaySafe: true`
- * because their operation and body must both be safe to repeat. A retryable
- * response body is canceled only when another attempt will run; callers retain
- * access to the final response body.
- */
-export const fetchWithSourceRetries = (
+const isRetryableFailure = (cause: unknown): boolean =>
+  !(cause instanceof ProtocolError || cause instanceof UpstreamResponseError)
+
+export const fetchWithSourceRetries = async (
   targetUrl: string | URL,
   requestOptions: RequestInit,
   options: FetchWithSourceRetriesOptions = {}
@@ -83,23 +74,45 @@ export const fetchWithSourceRetries = (
       Math.min(UPSTREAM_TIMEOUT_MS, getRemainingTimeMs())
     )
     if (timeoutMs <= 0) {
-      throw new Error("Source extraction exceeded its time limit.")
+      throw new ProtocolError(
+        "SOURCE_UNAVAILABLE",
+        "The source took too long to answer."
+      )
     }
 
-    const response = await fetchValidatedUpstream(targetUrl, requestOptions, {
-      timeoutMs,
-      maxRedirects: options.maxRedirects,
-    })
+    options.signal?.throwIfAborted()
+    const response = await fetchValidatedUpstream(
+      targetUrl,
+      options.signal
+        ? { ...requestOptions, signal: options.signal }
+        : requestOptions,
+      {
+        timeoutMs,
+        maxRedirects: options.maxRedirects,
+      }
+    )
     return response
   }
   const retryOptions: SourceRetryRunOptions = {
     maxRetries,
-    decide: (outcome) => {
+    decide: (outcome, attempt) => {
       const retryable =
         outcome._tag === "failure"
           ? isRetryableFailure(outcome.cause)
           : isRetryableSourceStatus(outcome.value)
-      if (!retryable || getRemainingTimeMs() <= retry.delayMs) {
+      if (!retryable || options.signal?.aborted) {
+        return { retry: false } as const
+      }
+      const header =
+        outcome._tag === "success" && outcome.value.headers.get("Retry-After")
+      const minimum = header ? serverDelay(header, now()) : 0
+      const delayMs = Math.max(
+        minimum || 0,
+        Math.floor(
+          retry.delayMs * 2 ** (attempt - 1) * (1 + Math.random() * 0.25)
+        )
+      )
+      if (getRemainingTimeMs() <= delayMs) {
         return { retry: false } as const
       }
       if (outcome._tag === "success") {
@@ -107,11 +120,17 @@ export const fetchWithSourceRetries = (
           outcome.value
         )
       }
-      return { retry: true, delayMs: retry.delayMs } as const
+      return { retry: true, delayMs } as const
     },
   }
   if (options.sleep !== undefined) {
     retryOptions.sleep = options.sleep
   }
-  return runWithRetries(execute, retryOptions)
+  try {
+    return await runWithRetries(execute, retryOptions)
+  } catch (error) {
+    throw isRetryableFailure(error) && !options.signal?.aborted
+      ? new ProtocolError("SOURCE_UNAVAILABLE", "The source did not answer.")
+      : error
+  }
 }

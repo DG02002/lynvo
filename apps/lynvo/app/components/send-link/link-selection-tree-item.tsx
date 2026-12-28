@@ -6,7 +6,7 @@ import {
   Video02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import * as React from "react"
+import React from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { Checkbox } from "~/components/ui/checkbox"
@@ -202,6 +202,7 @@ export const LinkSelectionTreeItem = ({
             "cursor-default",
           isSelected && "bg-muted/30"
         )}
+        role="button"
         tabIndex={0}
         onClick={() => {
           void handleRowAction()
@@ -218,11 +219,9 @@ export const LinkSelectionTreeItem = ({
         }}
       >
         {isSelectionControlAvailable && (
-          <div
-            className="flex size-5 items-center justify-center"
-            onClick={(event) => event.stopPropagation()}
-          >
+          <div className="flex size-5 items-center justify-center">
             <Checkbox
+              onClick={(event) => event.stopPropagation()}
               aria-label={`Select ${link.label}`}
               checked={isSelected}
               onCheckedChange={handleCheckedChange}
