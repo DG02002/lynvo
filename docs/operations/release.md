@@ -51,6 +51,12 @@ Keep Worker-only secrets in Cloudflare. The application Worker requires
 out. Never copy a secret into the repository or GitHub unless a workflow
 genuinely needs its plaintext value.
 
+Adding or changing a secret in the dashboard saves a new Worker version. The
+next `cf deploy` in CI then stops, because the Worker was last changed outside
+the repository. The production job passes `--force` for this reason: the
+repository is the source of truth for configuration, and an upload keeps the
+secrets of the newest version.
+
 Protect `main`, require pull requests, and require the successful
 `Verify / Repository verification` check before merging. Protect the stable
 release tag pattern (`v*.*.*`) so only maintainers can create production
