@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils"
 import "./home-views.css"
 import { HomeScreenshotPicture } from "./home-screenshot-frame"
 import { HOME_SECTION_PY_CLASS } from "./home-section-classes"
-import { LibraryPosters } from "./library-posters"
+import { LibraryMorph } from "./library-morph"
 
 type HomeViewName = "gallery" | "list"
 
@@ -49,15 +49,18 @@ export const HomeViewsSection = () => {
 
   const showView = (view: HomeViewName) => {
     const panel = panelRef.current
-    const images = panel?.querySelectorAll<HTMLImageElement>(
-      '[data-library-view="gallery"] img'
-    )
-    const visible = [...(images ?? [])].find((image) => image.offsetWidth > 0)
-    if (visible?.complete && visible.currentSrc) {
-      panel?.style.setProperty(
-        "--library-posters",
-        `url("${visible.currentSrc}")`
+    const sources = VIEW_TABS.map(({ view: name }) => {
+      const images = panel?.querySelectorAll<HTMLImageElement>(
+        `[data-library-view="${name}"] img`
       )
+      const visible = [...(images ?? [])].find((image) => image.offsetWidth > 0)
+      return { name, source: visible?.complete ? visible.currentSrc : "" }
+    })
+    if (panel && sources.every(({ source }) => source)) {
+      for (const { name, source } of sources) {
+        panel.style.setProperty(`--library-${name}`, `url("${source}")`)
+      }
+      panel.dataset.libraryReady = ""
     }
     setActiveView(view)
   }
@@ -169,7 +172,7 @@ export const HomeViewsSection = () => {
               </div>
             )
           })}
-          <LibraryPosters />
+          <LibraryMorph />
         </div>
       </div>
     </section>

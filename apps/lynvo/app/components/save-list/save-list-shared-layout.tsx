@@ -1,7 +1,5 @@
 import type { ReactNode } from "react"
 
-import { cn } from "~/lib/utils"
-
 import { ImmersiveBackButton } from "./immersive-back-button"
 import { MEDIA_LIST_HEADER_MENU_CELL_CLASS } from "./media-list-row-constants"
 import {
@@ -36,19 +34,27 @@ export const ImmersiveBrowserHeader = ({
 
 interface SeasonArtworkAsideProps {
   readonly as?: "aside" | "div"
-  readonly className?: string
   readonly children: ReactNode
 }
 
+export const SeasonArtworkFrame = ({
+  children,
+}: {
+  readonly children: ReactNode
+}) => (
+  <div className="save-list-group-artwork-slot mx-auto w-full max-w-60 md:max-w-none">
+    <div className="save-list-group-artwork-frame relative overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m">
+      {children}
+    </div>
+  </div>
+)
+
 export const SeasonArtworkAside = ({
   as = "aside",
-  className,
   children,
-}: SeasonArtworkAsideProps) => {
-  const asideClassName = cn(SEASON_ARTWORK_ASIDE_CLASS, className)
-  return as === "div" ? (
-    <div className={asideClassName}>{children}</div>
+}: SeasonArtworkAsideProps) =>
+  as === "div" ? (
+    <div className={SEASON_ARTWORK_ASIDE_CLASS}>{children}</div>
   ) : (
-    <aside className={asideClassName}>{children}</aside>
+    <aside className={SEASON_ARTWORK_ASIDE_CLASS}>{children}</aside>
   )
-}

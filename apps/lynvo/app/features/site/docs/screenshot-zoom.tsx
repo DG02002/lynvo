@@ -265,6 +265,7 @@ function DocsScreenshotZoom({
   onClose: () => void
 }) {
   const overlayRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const zoomedImageRef = useRef<HTMLButtonElement>(null)
   const imageAnimationRef = useRef<Animation | undefined>(undefined)
   const overlayAnimationRef = useRef<Animation | undefined>(undefined)
@@ -338,6 +339,11 @@ function DocsScreenshotZoom({
     if (phaseRef.current === "preparing") {
       finishClose()
       return
+    }
+    const stage = stageRef.current
+    if (stage) {
+      stage.style.top = `${window.scrollY}px`
+      stage.dataset.closing = ""
     }
     startCollapse()
   }, [finishClose, startCollapse])
@@ -465,19 +471,12 @@ function DocsScreenshotZoom({
         zoomedImageRef.current?.focus({ preventScroll: true })
       }
     }
-    const handleScroll = () => {
-      if (closingRef.current) {
-        startCollapse()
-      } else {
-        collapse()
-      }
-    }
     window.addEventListener("keydown", handleKeyDown)
-    window.addEventListener("scroll", handleScroll, { passive: true })
+    window.addEventListener("scroll", collapse, { passive: true })
     window.addEventListener("resize", handleResize, { passive: true })
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
-      window.removeEventListener("scroll", handleScroll)
+      window.removeEventListener("scroll", collapse)
       window.removeEventListener("resize", handleResize)
     }
   }, [collapse, startCollapse, thumbnailRef])
@@ -490,6 +489,7 @@ function DocsScreenshotZoom({
         className="docs-screenshot-zoom__overlay"
       />
       <div
+        ref={stageRef}
         role="dialog"
         aria-modal="true"
         aria-label={alt}

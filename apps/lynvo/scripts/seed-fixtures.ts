@@ -223,36 +223,6 @@ export const createDocsLinkFixtures = (
     ],
   },
   {
-    slug: "the-sandman-season-01",
-    url: sourceUrl("The%20Sandman/Season%2001/"),
-    title: "The Sandman",
-    daysAgo: 2,
-    pluginId: "bhadoo-google-drive-index",
-    pluginName: "Bhadoo’s Google Drive Index",
-    nodes: [
-      groupNode("sandman-s01-show", "The Sandman", [
-        groupNode("sandman-s01-folder", "Season 01", [
-          ...createSandmanEpisodeNodes("01", "sandman"),
-        ]),
-      ]),
-    ],
-  },
-  {
-    slug: "the-sandman-season-02",
-    url: sourceUrl("The%20Sandman/Season%2002/"),
-    title: "The Sandman",
-    daysAgo: 4,
-    pluginId: "onedrive-index",
-    pluginName: "Spencerwooo’s OneDrive Vercel Index",
-    nodes: [
-      groupNode("sandman-s02-show", "The Sandman", [
-        groupNode("sandman-s02-folder", "Season 02", [
-          ...createSandmanEpisodeNodes("02", "sandman"),
-        ]),
-      ]),
-    ],
-  },
-  {
     slug: "the-bear-season-03",
     url: sourceUrl("The%20Bear/Season%2003/"),
     title: "The Bear",
@@ -368,19 +338,12 @@ export const createDocsLinkFixtures = (
     failure: "The Plugin could not resolve this Source URL.",
   },
   docsMediaFixture({
-    slug: "hunter-x-hunter-s01e01",
-    title: "Hunter x Hunter",
-    filename:
-      "Hunter x Hunter (2011) - S01E01 - Departure - 1080p Blu-ray HEVC.mkv",
+    slug: "oppenheimer-2023",
+    title: "Oppenheimer",
+    filename: "Oppenheimer (2023) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
-    size: "1.2 GB",
-  }),
-  docsMediaFixture({
-    slug: "green-mile-1999",
-    title: "The Green Mile",
-    filename: "The Green Mile (1999) - 2160p Blu-ray HEVC HDR10.mkv",
-    daysAgo: 2,
-    size: "7.4 GB",
+    size: "21.3 GB",
+    expiry: seedTime + 8 * DAY_MS,
   }),
   docsMediaFixture({
     slug: "dark-knight-2008",
@@ -390,13 +353,6 @@ export const createDocsLinkFixtures = (
     size: "11.2 GB",
   }),
   docsMediaFixture({
-    slug: "pulp-fiction-1994",
-    title: "Pulp Fiction",
-    filename: "Pulp Fiction (1994) - 2160p Blu-ray HEVC HDR10.mkv",
-    daysAgo: 2,
-    size: "8.2 GB",
-  }),
-  docsMediaFixture({
     slug: "chernobyl-s01e01",
     title: "Chernobyl",
     filename: "Chernobyl (2019) - S01E01 - 1080p Blu-ray HEVC.mkv",
@@ -404,11 +360,48 @@ export const createDocsLinkFixtures = (
     size: "2.0 GB",
   }),
   docsMediaFixture({
-    slug: "the-prestige-2006",
-    title: "The Prestige",
-    filename: "The Prestige (2006) - 2160p Blu-ray HEVC HDR10.mkv",
+    slug: "pulp-fiction-1994",
+    title: "Pulp Fiction",
+    filename: "Pulp Fiction (1994) - 2160p Blu-ray HEVC HDR10.mkv",
+    daysAgo: 2,
+    size: "8.2 GB",
+  }),
+  docsMediaFixture({
+    slug: "green-mile-1999",
+    title: "The Green Mile",
+    filename: "The Green Mile (1999) - 2160p Blu-ray HEVC HDR10.mkv",
+    daysAgo: 2,
+    size: "7.4 GB",
+  }),
+  docsMediaFixture({
+    slug: "hunter-x-hunter-s01e01",
+    title: "Hunter x Hunter",
+    filename:
+      "Hunter x Hunter (2011) - S01E01 - Departure - 1080p Blu-ray HEVC.mkv",
+    daysAgo: 2,
+    size: "1.2 GB",
+  }),
+  docsMediaFixture({
+    slug: "interstellar-2014",
+    title: "Interstellar",
+    filename: "Interstellar (2014) - 2160p Blu-ray HEVC HDR10.mkv",
+    daysAgo: 2,
+    size: "12.6 GB",
+  }),
+  docsMediaFixture({
+    slug: "paperman-2012",
+    title: "Paperman",
+    filename: "Paperman (2012) - 1080p Blu-ray HEVC.mkv",
+    daysAgo: 2,
+    size: "310 MB",
+  }),
+  docsMediaFixture({
+    slug: "planet-earth-ii-s01e01",
+    title: "Planet Earth II",
+    filename:
+      "Planet Earth II (2016) - S01E01 - Islands - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 4,
-    size: "11.7 GB",
+    size: "4.8 GB",
   }),
   docsMediaFixture({
     slug: "severance-s02e03",
@@ -420,27 +413,115 @@ export const createDocsLinkFixtures = (
     expiry: seedTime + 3 * DAY_MS + 5 * HOUR_MS + 30 * MINUTE_MS,
   }),
   docsMediaFixture({
+    slug: "the-prestige-2006",
+    title: "The Prestige",
+    filename: "The Prestige (2006) - 2160p Blu-ray HEVC HDR10.mkv",
+    daysAgo: 4,
+    size: "11.7 GB",
+  }),
+  docsMediaFixture({
     slug: "the-wire-s01e01",
     title: "The Wire",
     filename: "The Wire (2002) - S01E01 - The Target - 1080p Blu-ray HEVC.mkv",
     daysAgo: 4,
     size: "1.6 GB",
   }),
-  docsMediaFixture({
-    slug: "planet-earth-ii-s01e01",
-    title: "Planet Earth II",
-    filename:
-      "Planet Earth II (2016) - S01E01 - Islands - 2160p Blu-ray HEVC HDR10.mkv",
+  {
+    slug: "the-sandman-season-01",
+    url: sourceUrl("The%20Sandman/Season%2001/"),
+    title: "The Sandman",
     daysAgo: 4,
-    size: "4.8 GB",
-  }),
-  docsMediaFixture({
-    slug: "interstellar-2014",
-    title: "Interstellar",
-    filename: "Interstellar (2014) - 2160p Blu-ray HEVC HDR10.mkv",
+    pluginId: "bhadoo-google-drive-index",
+    pluginName: "Bhadoo’s Google Drive Index",
+    nodes: [
+      groupNode("sandman-s01-show", "The Sandman", [
+        groupNode("sandman-s01-folder", "Season 01", [
+          ...createSandmanEpisodeNodes("01", "sandman"),
+        ]),
+      ]),
+    ],
+  },
+  {
+    slug: "the-sandman-season-02",
+    url: sourceUrl("The%20Sandman/Season%2002/"),
+    title: "The Sandman",
     daysAgo: 4,
-    size: "12.6 GB",
-  }),
+    pluginId: "onedrive-index",
+    pluginName: "Spencerwooo’s OneDrive Vercel Index",
+    nodes: [
+      groupNode("sandman-s02-show", "The Sandman", [
+        groupNode("sandman-s02-folder", "Season 02", [
+          ...createSandmanEpisodeNodes("02", "sandman"),
+        ]),
+      ]),
+    ],
+  },
+  {
+    slug: "frieren-season-01",
+    url: sourceUrl("Frieren/Season%2001/"),
+    title: "Frieren: Beyond Journey's End",
+    daysAgo: 4,
+    pluginId: "bhadoo-google-drive-index",
+    pluginName: "Bhadoo’s Google Drive Index",
+    openedPlayableSlugs: ["frieren-s01e01", "frieren-s01e02", "frieren-s01e03"],
+    nodes: [
+      groupNode("frieren-s01-show", "Frieren: Beyond Journey's End", [
+        groupNode("frieren-s01-folder", "Season 01", [
+          ...createEpisodeNodes(
+            {
+              name: "Frieren Beyond Journey's End",
+              year: 2023,
+              slug: "frieren",
+            },
+            "01",
+            [
+              {
+                episode: "01",
+                title: "The End of the Journey",
+                size: "1.4 GB",
+              },
+              {
+                episode: "02",
+                title: "It Would Be Embarrassing When We Ran Into Each Other",
+                size: "1.3 GB",
+              },
+              { episode: "03", title: "Killing Magic", size: "1.4 GB" },
+              {
+                episode: "04",
+                title: "The Land Where the Soul Sleeps",
+                size: "1.3 GB",
+              },
+              {
+                episode: "05",
+                title:
+                  "A Real Hero, a True Hero, Such Things Don't Exist, and I Refuse to Accept It",
+                size: "1.4 GB",
+              },
+              {
+                episode: "06",
+                title: "The Village of the Dead",
+                size: "1.3 GB",
+              },
+              {
+                episode: "07",
+                title: "Like Any Ordinary Murderer",
+                size: "1.4 GB",
+              },
+              { episode: "08", title: "Frieren the Slayer", size: "1.3 GB" },
+              { episode: "09", title: "Aura the Guillotine", size: "1.4 GB" },
+              { episode: "10", title: "A Powerful Mage", size: "1.3 GB" },
+              {
+                episode: "11",
+                title: "Winter in the Northern Lands",
+                size: "1.4 GB",
+              },
+              { episode: "12", title: "A Real Hero", size: "1.3 GB" },
+            ]
+          ),
+        ]),
+      ]),
+    ],
+  },
   docsMediaFixture({
     slug: "godfather-part-two-1974-expired",
     title: "The Godfather Part II",
@@ -552,84 +633,10 @@ export const createDocsLinkFixtures = (
     ],
   },
   {
-    slug: "frieren-season-01",
-    url: sourceUrl("Frieren/Season%2001/"),
-    title: "Frieren: Beyond Journey's End",
-    daysAgo: 2,
-    pluginId: "bhadoo-google-drive-index",
-    pluginName: "Bhadoo’s Google Drive Index",
-    openedPlayableSlugs: ["frieren-s01e01", "frieren-s01e02", "frieren-s01e03"],
-    nodes: [
-      groupNode("frieren-s01-show", "Frieren: Beyond Journey's End", [
-        groupNode("frieren-s01-folder", "Season 01", [
-          ...createEpisodeNodes(
-            {
-              name: "Frieren Beyond Journey's End",
-              year: 2023,
-              slug: "frieren",
-            },
-            "01",
-            [
-              {
-                episode: "01",
-                title: "The End of the Journey",
-                size: "1.4 GB",
-              },
-              {
-                episode: "02",
-                title: "It Would Be Embarrassing When We Ran Into Each Other",
-                size: "1.3 GB",
-              },
-              { episode: "03", title: "Killing Magic", size: "1.4 GB" },
-              {
-                episode: "04",
-                title: "The Land Where the Soul Sleeps",
-                size: "1.3 GB",
-              },
-              {
-                episode: "05",
-                title:
-                  "A Real Hero, a True Hero, Such Things Don't Exist, and I Refuse to Accept It",
-                size: "1.4 GB",
-              },
-              {
-                episode: "06",
-                title: "The Village of the Dead",
-                size: "1.3 GB",
-              },
-              {
-                episode: "07",
-                title: "Like Any Ordinary Murderer",
-                size: "1.4 GB",
-              },
-              { episode: "08", title: "Frieren the Slayer", size: "1.3 GB" },
-              { episode: "09", title: "Aura the Guillotine", size: "1.4 GB" },
-              { episode: "10", title: "A Powerful Mage", size: "1.3 GB" },
-              {
-                episode: "11",
-                title: "Winter in the Northern Lands",
-                size: "1.4 GB",
-              },
-              { episode: "12", title: "A Real Hero", size: "1.3 GB" },
-            ]
-          ),
-        ]),
-      ]),
-    ],
-  },
-  docsMediaFixture({
-    slug: "oppenheimer-2023",
-    title: "Oppenheimer",
-    filename: "Oppenheimer (2023) - 2160p Blu-ray HEVC HDR10.mkv",
-    daysAgo: 2,
-    size: "21.3 GB",
-    expiry: seedTime + 8 * DAY_MS,
-  }),
-  {
     slug: "breaking-bad-season-01",
     url: sourceUrl("Breaking%20Bad/Season%2001/"),
     title: "Breaking Bad",
-    daysAgo: 3,
+    daysAgo: 5,
     pluginId: "onedrive-index",
     pluginName: "Spencerwooo’s OneDrive Vercel Index",
     nodes: [
@@ -673,13 +680,6 @@ export const createDocsLinkFixtures = (
       ]),
     ],
   },
-  docsMediaFixture({
-    slug: "paperman-2012",
-    title: "Paperman",
-    filename: "Paperman (2012) - 1080p Blu-ray HEVC.mkv",
-    daysAgo: 4,
-    size: "310 MB",
-  }),
   {
     slug: "the-last-of-us-season-01",
     url: sourceUrl("The%20Last%20of%20Us/Season%2001/"),

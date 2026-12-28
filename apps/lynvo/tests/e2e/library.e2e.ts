@@ -314,6 +314,85 @@ test("a save error is gone after leaving the page, and a link can be removed", a
   await expect(page.getByText("No saved links yet")).toBeVisible()
 })
 
+test("settings tabs keep the scroll position", async ({ page, signIn }) => {
+  await signIn("e2e-settings-tabs")
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await page.goto("/settings/general")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  const readScroll = () =>
+    page.evaluate(async () => {
+      await document.activeViewTransition?.finished
+      return Math.round(window.scrollY)
+    })
+  await expect(
+    page.getByRole("button", { name: /@example\.com/ })
+  ).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 150))
+  expect(await readScroll()).toBe(150)
+  await tabs.getByRole("link", { name: "Plugins" }).dispatchEvent("click")
+  await expect(
+    page.getByRole("heading", { name: "Plugins", exact: true }).first()
+  ).toBeVisible()
+  expect(await readScroll()).toBe(150)
+  await tabs.getByRole("link", { name: "Usage" }).dispatchEvent("click")
+  await expect(
+    page.getByRole("heading", { name: "Usage", exact: true }).first()
+  ).toBeVisible()
+  expect(await readScroll()).toBe(150)
+})
+
+test("the clipboard never suggests a Lynvo address", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await signIn("e2e-clipboard")
+  await page.goto("/save")
+  const copy = async (url: string) => {
+    await page.evaluate(async (text) => {
+      await navigator.clipboard.writeText(text)
+      window.dispatchEvent(new Event("focus"))
+    }, url)
+  }
+  const suggestion = (url: string) => page.getByRole("button", { name: url })
+  const outside = "https://files.example/copied.mkv"
+  await copy(outside)
+  await expect(suggestion(outside)).toBeVisible()
+  await copy("https://lynvo.dg02002.workers.dev/docs/start-guide")
+  await expect(suggestion("https://")).toHaveCount(0)
+  await copy(outside)
+  await expect(suggestion(outside)).toBeVisible()
+  await copy("http://localhost:5173/save")
+  await expect(suggestion("http")).toHaveCount(0)
+})
+
+test("a clipboard suggestion does not move the page and stays after a visit elsewhere", async ({
+  context,
+  page,
+  signIn,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await signIn("e2e-clipboard")
+  await page.goto("/save")
+  const input = page.getByRole("textbox", { name: "Link" })
+  await expect(page.getByText("No saved links yet")).toBeVisible()
+  const before = await input.boundingBox()
+  const copied = "https://files.example/copied.mkv"
+  await page.evaluate(async (text) => {
+    await navigator.clipboard.writeText(text)
+    window.dispatchEvent(new Event("focus"))
+  }, copied)
+  const suggestion = page.getByRole("button", { name: copied })
+  await expect(suggestion).toBeVisible()
+  expect(await input.boundingBox()).toEqual(before)
+
+  await page.goto("/settings/general")
+  await page.goBack()
+  await expect(suggestion).toBeVisible()
+  expect(await input.boundingBox()).toEqual(before)
+})
+
 test("a changed setting shows even when a later refresh fails", async ({
   page,
   signIn,

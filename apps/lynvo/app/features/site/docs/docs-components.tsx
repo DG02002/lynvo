@@ -43,7 +43,6 @@ import {
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
-import { highlightCodeBlock } from "./code-highlighter"
 import { getDocumentationImageAsset } from "./docs-image-assets"
 import { DocsZoomableFigure } from "./screenshot-zoom"
 
@@ -567,9 +566,6 @@ const DocsLink = ({
     </a>
   )
 
-const attachHighlighter = (block: HTMLPreElement | null) =>
-  block ? highlightCodeBlock(block) : undefined
-
 export const docsComponents: MDXComponents = {
   DocSection,
   CodeBlock,
@@ -616,13 +612,12 @@ export const docsComponents: MDXComponents = {
   pre: ({ className, ...props }: ComponentProps<"pre">) => (
     <pre
       {...props}
-      ref={attachHighlighter}
       dir="ltr"
       role="region"
       aria-label="Code example"
       tabIndex={0}
       className={cn(
-        "min-w-0 overflow-x-auto p-4 font-mono text-code font-medium leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+        "docs-code min-w-0 overflow-x-auto p-4 text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
         className
       )}
     />

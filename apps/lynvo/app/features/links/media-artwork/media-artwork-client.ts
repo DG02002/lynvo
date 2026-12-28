@@ -211,6 +211,26 @@ export const requestMediaArtwork = (
   scheduleMediaArtworkFlush()
 }
 
+export const preloadMediaArtwork = (
+  request: MediaArtworkRequest | undefined
+): Promise<MediaArtworkResult | null | undefined> => {
+  if (!request) {
+    return Promise.resolve(undefined)
+  }
+  const key = getMediaArtworkKey(request)
+  const known = getMediaArtworkForKey(key)
+  if (known !== undefined) {
+    return Promise.resolve(known)
+  }
+  return new Promise((resolve) => {
+    const unsubscribe = subscribeToMediaArtwork(key, () => {
+      unsubscribe()
+      resolve(getMediaArtworkForKey(key))
+    })
+    requestMediaArtwork(key, request)
+  })
+}
+
 export const fetchMediaArtwork = async (
   requests: ReadonlyArray<MediaArtworkRequest>,
   signal?: AbortSignal

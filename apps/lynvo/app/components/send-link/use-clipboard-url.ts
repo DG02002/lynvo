@@ -1,10 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef } from "react"
 
 import { CLIPBOARD_WRITE_EVENT } from "~/lib/clipboard-events"
+import { createExternalStore, useExternalStore } from "~/lib/external-store"
+import { isLynvoUrl } from "~/lib/lynvo-url"
 
 type ClipboardPermission = PermissionState | "checking" | "unsupported"
 
-const isHttpUrl = (value: string) => /^https?:\/\//.test(value)
+const canSuggest = (value: string) =>
+  /^https?:\/\//.test(value) && URL.canParse(value) && !isLynvoUrl(value)
 
 const isClipboardReadable = () =>
   Boolean(navigator.clipboard) && Boolean(navigator.permissions)
@@ -14,13 +17,15 @@ const queryClipboardPermission = () =>
     name: "clipboard-read" as PermissionName,
   })
 
-const useClipboardPermission = () => {
-  const [permission, setPermission] = useState<ClipboardPermission>(() =>
-    isClipboardReadable() ? "checking" : "unsupported"
-  )
+const copiedUrlStore = createExternalStore<string | null>(null)
+const permissionStore = createExternalStore<ClipboardPermission>("checking")
+const setCopiedUrl = copiedUrlStore.set
+const setPermission = permissionStore.set
 
+const useClipboardPermission = (): ClipboardPermission => {
   useEffect(() => {
     if (!isClipboardReadable()) {
+      setPermission("unsupported")
       return undefined
     }
     const controller = new AbortController()
@@ -44,7 +49,17 @@ const useClipboardPermission = () => {
     return () => controller.abort()
   }, [])
 
-  return [permission, setPermission] as const
+  return useExternalStore(permissionStore)
+}
+
+const readClipboard = async () => {
+  try {
+    const copied = await navigator.clipboard.readText()
+    setPermission("granted")
+    setCopiedUrl(canSuggest(copied) ? copied : null)
+  } catch {
+    setCopiedUrl(null)
+  }
 }
 
 export const useClipboardUrl = ({
@@ -56,23 +71,13 @@ export const useClipboardUrl = ({
   savedUrls: ReadonlySet<string>
   onUse: (url: string) => void
 }) => {
-  const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
-  const [permission, setPermission] = useClipboardPermission()
+  const copiedUrl = useExternalStore(copiedUrlStore)
+  const permission = useClipboardPermission()
   const skipNextGrantedRead = useRef(false)
   const clipboardUrl =
     copiedUrl && copiedUrl !== currentUrl && !savedUrls.has(copiedUrl)
       ? copiedUrl
       : null
-
-  const readClipboard = async () => {
-    try {
-      const copied = await navigator.clipboard.readText()
-      setPermission("granted")
-      setCopiedUrl(isHttpUrl(copied) ? copied : null)
-    } catch {
-      setCopiedUrl(null)
-    }
-  }
 
   const readWhenGranted = useEffectEvent(() => {
     if (skipNextGrantedRead.current) {

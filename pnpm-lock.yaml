@@ -312,9 +312,6 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
-      gpu-lexer:
-        specifier: ^0.0.7
-        version: 0.0.7
       hono:
         specifier: 'catalog:'
         version: 4.13.23
@@ -3205,9 +3202,6 @@ packages:
   globster@1.0.1:
     resolution: {integrity: sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
-
-  gpu-lexer@0.0.7:
-    resolution: {integrity: sha512-S6ATGw9S6IKO8VEAfe7/VoF1PjOwzFMc5TamGNc2m2IPw3NRwj2fk+4RHi4yaEIH751awD+N4GaF/nBO0LN4tA==}
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
@@ -6864,8 +6858,6 @@ snapshots:
   globster@1.0.1:
     dependencies:
       picomatch: 4.0.7
-
-  gpu-lexer@0.0.7: {}
 
   graceful-fs@4.2.12: {}
 

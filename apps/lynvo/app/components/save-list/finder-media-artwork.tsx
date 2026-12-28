@@ -2,16 +2,16 @@ import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-con
 import { useMemo } from "react"
 import type { ReactNode } from "react"
 
-import { Skeleton } from "~/components/ui/skeleton"
 import {
   getCollectionArtworkRequest,
   getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
+  getSingleMovieIdentity,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
-import type { ExtractedLink } from "~/features/links/types"
+import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { cn } from "~/lib/utils"
 
 import {
@@ -43,6 +43,37 @@ export const useFinderCollectionArtworkRequest = ({
   }, [currentFolderLabel, currentLinks, isEnabled])
   const lookup = useMediaArtworkLookup(collectionArtworkRequest)
   return lookup.artwork?.posterPath ? collectionArtworkRequest : undefined
+}
+
+interface FinderMovieArtworkOptions {
+  readonly item: LinkViewItem
+  readonly isEnabled: boolean
+}
+
+export const useFinderMovieArtwork = ({
+  item,
+  isEnabled,
+}: FinderMovieArtworkOptions) => {
+  const movie = useMemo(() => {
+    const identity = isEnabled ? getSingleMovieIdentity(item) : undefined
+    const { artwork } = item.metadata
+    return (
+      identity && {
+        displayTitle: identity.displayTitle,
+        artworkRequest: {
+          mediaKind: "movie" as const,
+          title: artwork?.title ?? identity.requestTitle,
+          year: artwork?.year ?? identity.year,
+          providerId: artwork?.providerId,
+        },
+      }
+    )
+  }, [isEnabled, item])
+  const { imagePath } = useMediaArtworkLookup(
+    movie?.artworkRequest,
+    item.artwork
+  )
+  return imagePath ? movie : undefined
 }
 
 interface FinderArtworkImageProps {
@@ -90,10 +121,11 @@ const FinderArtworkImage = ({
   hasNoEpisodeStill,
   fallbackIcon,
 }: FinderArtworkImageProps) => {
-  if (imagePath) {
+  if (imagePath || isLookupPending) {
     return (
       <TmdbImage
         path={imagePath}
+        pendingLabel="Loading artwork…"
         imageType={imageType}
         sizes={MEDIA_LIST_EPISODE_STILL_SIZES}
         alt=""
@@ -101,10 +133,6 @@ const FinderArtworkImage = ({
         height={439}
       />
     )
-  }
-
-  if (isLookupPending) {
-    return <Skeleton className="absolute inset-0 size-full" />
   }
 
   if (isResolving) {

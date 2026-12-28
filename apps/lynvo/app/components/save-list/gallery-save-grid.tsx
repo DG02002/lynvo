@@ -39,13 +39,13 @@ import type {
   LinkExtractionState,
   ExtractionStatusTitleSpec,
 } from "./extraction-status-utils"
-import { getFolderPreloadHandlers } from "./folder-preload"
 import {
   GalleryCardArtworkFrame,
   GalleryCardArtworkGloss,
 } from "./gallery-card-artwork-frame"
 import { GalleryGroupMenu } from "./gallery-group-menu"
 import { createGalleryGroupArtworkSetter } from "./gallery-group-menu-trigger"
+import { getGroupPreloadHandlers, getGroupSavedArtwork } from "./group-preload"
 import { getGallerySaveItemAriaLabel } from "./item-aria-label"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { SaveDateGroupSection } from "./save-date-group-heading"
@@ -140,10 +140,11 @@ const GallerySaveItemArtwork = ({
     )
   }
 
-  if (imagePath) {
+  if (imagePath || isArtworkPending) {
     return (
       <TmdbImage
         path={imagePath}
+        pendingLabel={`Loading artwork for ${displayTitle}…`}
         imageType={imageType}
         sizes={GALLERY_IMAGE_SIZES}
         isPriority={isPriority}
@@ -151,12 +152,6 @@ const GallerySaveItemArtwork = ({
         width={342}
         height={513}
       />
-    )
-  }
-
-  if (isArtworkPending) {
-    return (
-      <SaveListCardSkeleton label={`Loading artwork for ${displayTitle}…`} />
     )
   }
 
@@ -264,8 +259,6 @@ const getGallerySingleItemState = (
     statusSpec,
   }
 }
-const getSavedArtwork = (items: GalleryGroup["items"]) =>
-  items.find((item) => item.artwork?.posterPath)?.artwork
 
 const GallerySaveItem = ({
   group,
@@ -293,7 +286,12 @@ const GallerySaveItem = ({
     imagePath,
     imageType,
     isPending: isArtworkPending,
-  } = useMediaArtworkLookup(group.artworkRequest, getSavedArtwork(group.items))
+  } = useMediaArtworkLookup(group.artworkRequest, getGroupSavedArtwork(group))
+  const openHandlers = getGroupPreloadHandlers(group, {
+    actions,
+    imagePath,
+    imageType,
+  })
   const cardTitle = artwork?.collection?.title ?? group.displayTitle
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
@@ -363,7 +361,7 @@ const GallerySaveItem = ({
           data-nav-key={group.key}
           onClick={handleActivate}
           {...menuGestureHandlers}
-          {...getFolderPreloadHandlers(item, actions)}
+          {...openHandlers}
           className={cn(
             GALLERY_CARD_RADIUS_CLASS,
             "absolute inset-0 z-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

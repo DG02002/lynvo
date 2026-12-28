@@ -245,6 +245,19 @@ it("keeps the other player when one player changes", async () => {
   })
 })
 
+it("reads the old MX Player Pro choice as MX Player", async () => {
+  const userId = await createUser()
+  const { send } = openRoom(userId)
+  await send(
+    "/api/settings/player",
+    { rangeSupportedPlayerId: "mx-pro" },
+    "PATCH"
+  )
+  expect(await (await send("/api/settings/player")).json()).toEqual({
+    rangeSupportedPlayerId: "mx",
+  })
+})
+
 it("answers a repeated save with the first result", async () => {
   const userId = await createUser()
   const { send } = openRoom(userId)

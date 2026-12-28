@@ -1,15 +1,17 @@
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { SavedArtwork } from "~shared/api-contracts"
 
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
-import { SaveListCardSkeleton } from "./save-list-state"
+import { SeasonArtworkFrame } from "./save-list-shared-layout"
 
 interface SeasonArtworkPanelProps {
   readonly displayTitle: string
   readonly artworkRequest: MediaArtworkRequest | undefined
+  readonly savedArtwork?: SavedArtwork
 }
 
 interface SeasonArtworkImageProps {
@@ -25,10 +27,11 @@ const SeasonArtworkImage = ({
   imageType,
   isArtworkPending,
 }: SeasonArtworkImageProps) => {
-  if (imagePath) {
+  if (imagePath || isArtworkPending) {
     return (
       <TmdbImage
         path={imagePath}
+        pendingLabel={`Loading artwork for ${displayTitle}…`}
         isPriority
         imageType={imageType}
         sizes={GALLERY_GROUP_ARTWORK_SIZES}
@@ -36,12 +39,6 @@ const SeasonArtworkImage = ({
         width={342}
         height={513}
       />
-    )
-  }
-
-  if (isArtworkPending) {
-    return (
-      <SaveListCardSkeleton label={`Loading artwork for ${displayTitle}…`} />
     )
   }
 
@@ -55,9 +52,12 @@ const SeasonArtworkImage = ({
 export const SeasonArtworkPanel = ({
   displayTitle,
   artworkRequest,
+  savedArtwork,
 }: SeasonArtworkPanelProps) => {
-  const { artwork, imagePath, imageType, isPending } =
-    useMediaArtworkLookup(artworkRequest)
+  const { artwork, imagePath, imageType, isPending } = useMediaArtworkLookup(
+    artworkRequest,
+    savedArtwork
+  )
   const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
   const genres = artwork?.genres
   const contentRating = artwork?.contentRating
@@ -65,24 +65,22 @@ export const SeasonArtworkPanel = ({
     contentRating?.trim().toUpperCase() === "NR" ? undefined : contentRating
 
   return (
-    <div className="w-full">
-      <div className="flex flex-col gap-3.75">
-        <div className="mx-auto w-full max-w-60 md:mx-0 md:max-w-none">
-          <div className="save-list-group-artwork-frame relative overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m">
-            <SeasonArtworkImage
-              displayTitle={artworkDisplayTitle}
-              imagePath={imagePath}
-              imageType={imageType}
-              isArtworkPending={isPending}
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 shadow-depth-gloss"
-            />
-          </div>
-        </div>
+    <div className="flex min-h-0 w-full flex-col">
+      <div className="flex min-h-0 flex-col gap-3.75">
+        <SeasonArtworkFrame>
+          <SeasonArtworkImage
+            displayTitle={artworkDisplayTitle}
+            imagePath={imagePath}
+            imageType={imageType}
+            isArtworkPending={isPending}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 shadow-depth-gloss"
+          />
+        </SeasonArtworkFrame>
         {genres?.length || displayContentRating ? (
-          <div className="mx-auto flex w-full flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
+          <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
             {displayContentRating ? (
               <span className="inline-flex max-w-full shrink-0 items-center rounded-sm border border-foreground/50 px-1 text-2xs font-medium leading-4 text-foreground">
                 {displayContentRating}
@@ -97,7 +95,7 @@ export const SeasonArtworkPanel = ({
         ) : null}
       </div>
       {imagePath ? (
-        <div className="flex justify-center pt-2 md:pt-4">
+        <div className="flex shrink-0 justify-center pt-2 md:pt-4">
           <a href={TMDB_SITE_URL} target="_blank" rel="noopener noreferrer">
             <img
               src={TMDB_LOGO_SHORT_SRC}

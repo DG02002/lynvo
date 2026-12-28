@@ -1,17 +1,18 @@
 # Code highlighting in the docs
 
-Code blocks in `/docs/*` and `/developer/*` are plain text in the page.
-`gpu-lexer` finds the tokens on the GPU, and the browser colors them with the
-CSS Custom Highlight API. This adds no elements to the page. Shiki was removed
-because it added thousands of elements and five packages.
+Code blocks in `/docs/*` and `/developer/*` are plain text in the page. The
+font, Geist Mono Highlight, colors them. It needs no script and adds no elements
+to the page.
 
-The library loads only when a page shows a code block. The home page and the
-library must never load it, and `pnpm audit:build` fails if
-they do.
+The `.docs-code` rule in `apps/lynvo/app/typeset.css` sets the theme with
+`"THME"`, the weight of each token with `"DPTH"`, and the light or dark palette
+with `font-palette`. Blocks marked `text` use theme 0, which has no colors.
 
-A browser without WebGPU or custom highlights shows the same code without
-colors. That is intended. Blocks marked `text` are never colored.
+The font file is 837 KB because it contains the highlighting model. A browser
+downloads it only when a page shows a code block, and shows the system monospace
+font until then. Never preload it or add it to the service worker.
 
-The code is in
-`apps/lynvo/app/features/site/docs/code-highlighter.ts`, and the colors are the
-`::highlight(tok-*)` rules in `apps/lynvo/app/typeset.css`.
+The colors are approximate. The font can mistake a word for a keyword.
+
+The font comes from <https://geist-mono-highlight.vercel.app>. Its licenses are
+next to it in `apps/lynvo/app/assets/fonts`.

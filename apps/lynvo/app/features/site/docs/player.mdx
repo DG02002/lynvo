@@ -34,10 +34,12 @@ Open [**Settings > Player**](/settings/player). Set **Links with HTTP byte-range
 
 HTTP byte-range support lets a player request part of a media file, which helps it seek forward or backward. Lynvo learns it while extracting a link by requesting one byte of the file; it does not rely only on the `Accept-Ranges` header. When a Source does not report the result, the link opens with the byte-range player.
 
-| Setting                                   | Default             | Supported players and Android package names                                                                                       |
-| ----------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Links with HTTP byte-range support**    | Just (Video) Player | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player — `com.mxtech.videoplayer.ad` |
-| **Links without HTTP byte-range support** | VLC                 | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player — `com.mxtech.videoplayer.ad` |
+| Setting                                   | Default             | Supported players and Android package names                                                                                                                                |
+| ----------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Links with HTTP byte-range support**    | Just (Video) Player | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player / PRO — `com.mxtech.videoplayer.pro`, then `com.mxtech.videoplayer.ad` |
+| **Links without HTTP byte-range support** | VLC                 | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player / PRO — `com.mxtech.videoplayer.pro`, then `com.mxtech.videoplayer.ad` |
+
+**MX Player / PRO** opens MX Player Pro when it is installed, and MX Player when it is not. Lynvo remembers the app that opened on this device, so later links go straight to it.
 
 ### Choose a player for one open
 

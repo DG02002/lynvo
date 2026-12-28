@@ -1,4 +1,3 @@
-import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef } from "react"
 
 import { LinkItemMenu } from "~/components/links/link-item-menu"
@@ -12,7 +11,6 @@ import {
   getGalleryItemLabel,
   getMediaArtworkRequest,
   getMediaDisplayTitle,
-  hasEpisodeMarker,
 } from "~/features/links/media-artwork"
 import type { GalleryGroup } from "~/features/links/media-artwork"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
@@ -39,6 +37,9 @@ import {
 } from "./finder-media-artwork"
 import { getFolderPreloadHandlers } from "./folder-preload"
 import { GalleryGroupMenu } from "./gallery-group-menu"
+import { getItemArtworkSource } from "./gallery-item-artwork"
+import type { GalleryItemArtworkSource } from "./gallery-item-artwork"
+import { getGroupSavedArtwork } from "./group-preload"
 import {
   MediaListRow,
   MediaListRowMeta,
@@ -217,31 +218,6 @@ const GalleryGroupItemRow = ({
   )
 }
 
-interface GalleryItemEpisodeStillSource {
-  readonly kind: "episode"
-  readonly label: string
-}
-
-interface GalleryItemSeasonPosterSource {
-  readonly kind: "season"
-  readonly request: MediaArtworkRequest
-}
-
-type GalleryItemArtworkSource =
-  | GalleryItemEpisodeStillSource
-  | GalleryItemSeasonPosterSource
-const getItemArtworkSource = (
-  itemLabel: string
-): GalleryItemArtworkSource | undefined => {
-  if (hasEpisodeMarker(itemLabel)) {
-    return { kind: "episode", label: itemLabel }
-  }
-  const request = getMediaArtworkRequest(itemLabel)
-  return request?.mediaKind === "tv" && request.episodeNumber === undefined
-    ? { kind: "season", request }
-    : undefined
-}
-
 interface GalleryGroupBrowserProps {
   readonly group: GalleryGroup
   readonly currentTimeMs?: number
@@ -341,10 +317,11 @@ export const GalleryGroupBrowser = ({
         }
       />
       <div className={GALLERY_GROUP_CONTENT_CLASS}>
-        <SeasonArtworkAside as="div" className="md:block">
+        <SeasonArtworkAside as="div">
           <SeasonArtworkPanel
             displayTitle={group.displayTitle}
             artworkRequest={group.artworkRequest}
+            savedArtwork={getGroupSavedArtwork(group)}
           />
         </SeasonArtworkAside>
         <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">

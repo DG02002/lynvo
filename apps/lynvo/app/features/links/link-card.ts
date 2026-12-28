@@ -298,6 +298,19 @@ const reconcileSavedTitle = (
   }
 }
 
+export const getSingleMovieIdentity = (
+  item: LinkViewItem
+): GalleryIdentity | undefined => {
+  const identity = getGalleryItemIdentity(item, getGalleryItemLabel(item))
+  if (identity?.mediaKind !== "movie") {
+    return undefined
+  }
+  const isNamedByFiles =
+    collectConfidentDescendantIdentities(getLinkViewItemExtractedLinks(item))
+      .size > 0
+  return isNamedByFiles || identity.year !== undefined ? identity : undefined
+}
+
 export const LINK_CARD_REVISION = 1
 
 export const createLinkCard = (item: LinkViewItem): LinkCard => {

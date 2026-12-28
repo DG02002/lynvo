@@ -656,7 +656,7 @@ const ArtworkDialog = ({
           </AlertDialogHeader>
           {state.selectedCandidate ? (
             <div className="flex items-center gap-4">
-              <div className="w-24 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
+              <div className="relative w-24 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
                 <TmdbImage
                   path={state.selectedCandidate.posterPath}
                   sizes="6rem"

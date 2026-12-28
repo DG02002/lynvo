@@ -160,7 +160,7 @@ const seedPluginServer = async (
   const existing = await find()
   await (existing
     ? api.post(`/api/plugin-servers/${encodeURIComponent(existing.id)}/refresh`)
-    : api.post("/api/plugin-servers", { baseUrl: url }))
+    : api.post("/api/plugin-servers", { baseUrl: url, apiKey: "" }))
   const server = await find()
   if (server?.verificationStatus !== "verified") {
     throw new Error(`The Plugin Server at ${url} was not verified.`)
@@ -214,7 +214,7 @@ const seedSettings = async (api: SeedApi): Promise<void> => {
 const seedLink = async (
   api: SeedApi,
   fixture: LinkFixture,
-  seedTime: number
+  { seedTime, position }: { seedTime: number; position: number }
 ): Promise<void> => {
   const { id } = await api.request({
     method: "POST",
@@ -225,7 +225,7 @@ const seedLink = async (
       title: fixture.title,
       meta: linkMetadata(fixture, LYNVO_PLUGIN_SERVER_ID, seedTime),
       seedFixture: {
-        createdAt: seedTime - fixture.daysAgo * DAY_MS,
+        createdAt: seedTime - fixture.daysAgo * DAY_MS - position,
         extractionFailure: fixture.failure,
       },
     },
@@ -267,8 +267,15 @@ const seedLinks = async (api: SeedApi, size: SeedSize): Promise<number> => {
     (_, index) =>
       fixtures.slice(index * LINKS_AT_ONCE, (index + 1) * LINKS_AT_ONCE)
   )
-  await Array.fromAsync(batches, async (batch) => {
-    await Promise.all(batch.map((fixture) => seedLink(api, fixture, seedTime)))
+  await Array.fromAsync(batches, async (batch, batchIndex) => {
+    await Promise.all(
+      batch.map((fixture, index) =>
+        seedLink(api, fixture, {
+          seedTime,
+          position: batchIndex * LINKS_AT_ONCE + index,
+        })
+      )
+    )
   })
   return fixtures.length
 }

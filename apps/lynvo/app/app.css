@@ -101,7 +101,6 @@
   --shadow-docs-card-hover:
     inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 18px 40px -20px rgb(0 0 0 / 0.3);
   --text-2xs: 0.625rem;
-  --text-code: 0.8125rem;
   --text-docs-title: 2rem;
   --text-docs-title--line-height: 2.5rem;
   --text-docs-title-lg: 2.5rem;
@@ -357,6 +356,18 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   }
 }
 
+.slow-image-pulse {
+  animation:
+    page-fade 200ms ease-out 500ms backwards,
+    loading-skeleton-pulse 1200ms ease-in-out 700ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slow-image-pulse {
+    animation: page-fade 1ms 500ms backwards;
+  }
+}
+
 .clipboard-icon-shimmer {
   mask-image: linear-gradient(
     90deg,
@@ -476,13 +487,22 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
 }
 
 @media (min-width: 48rem) {
-  .save-list-group-artwork-frame {
+  .save-list-group-artwork-slot {
+    flex: 0 1 auto;
     width: min(100%, 15rem);
+    min-height: 8rem;
+    margin-inline: auto;
+    aspect-ratio: 2 / 3;
+  }
+
+  .save-list-group-artwork-frame {
+    width: auto;
+    height: 100%;
   }
 }
 
 @media (min-width: 64rem) {
-  .save-list-group-artwork-frame {
+  .save-list-group-artwork-slot {
     width: min(100%, 19rem);
   }
 
@@ -491,7 +511,7 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   }
 }
 
-@media (orientation: landscape) and (max-height: 36rem) {
+@media (width < 48rem) and (orientation: landscape) and (max-height: 36rem) {
   .save-list-group-artwork-frame {
     width: min(100%, calc(66.6667svh - 5.75rem));
   }

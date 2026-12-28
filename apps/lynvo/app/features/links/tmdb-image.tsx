@@ -1,6 +1,5 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-import { Skeleton } from "~/components/ui/skeleton"
 import {
   TMDB_IMAGE_BASE_URL,
   TMDB_POSTER_SRC_WIDTHS_PX,
@@ -8,7 +7,7 @@ import {
 } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
-type TmdbImageType = "poster" | "still"
+export type TmdbImageType = "poster" | "still"
 
 interface TmdbImageProps {
   readonly path: string | undefined
@@ -19,8 +18,10 @@ interface TmdbImageProps {
   readonly imageType?: TmdbImageType
   readonly isPriority?: boolean
   readonly className?: string
+  readonly pendingLabel?: string
 }
 
+const SLOW_IMAGE_MS = 500
 const DEFAULT_WIDTH_PX = { poster: 342, still: 780 } as const
 const SRC_WIDTHS_PX = {
   poster: TMDB_POSTER_SRC_WIDTHS_PX,
@@ -29,7 +30,7 @@ const SRC_WIDTHS_PX = {
 
 const getSources = (path: string, imageType: TmdbImageType) =>
   path.startsWith("http")
-    ? { src: path }
+    ? { src: path, srcSet: undefined }
     : {
         src: `${TMDB_IMAGE_BASE_URL}/w${DEFAULT_WIDTH_PX[imageType]}${path}`,
         srcSet: SRC_WIDTHS_PX[imageType]
@@ -39,7 +40,20 @@ const getSources = (path: string, imageType: TmdbImageType) =>
 
 const loadedSources = new Map<string, string>()
 
-const LoadingImage = ({
+interface PreloadTmdbImageOptions {
+  readonly sizes: string
+  readonly imageType: TmdbImageType
+}
+
+export const preloadTmdbImage = (
+  path: string,
+  { sizes, imageType }: PreloadTmdbImageOptions
+): void => {
+  const { src, srcSet = "" } = getSources(path, imageType)
+  Object.assign(new Image(), { sizes, srcset: srcSet, src })
+}
+
+const TmdbPicture = ({
   path,
   alt,
   sizes,
@@ -48,45 +62,72 @@ const LoadingImage = ({
   imageType = "poster",
   isPriority = false,
   className,
-}: TmdbImageProps & { readonly path: string }) => {
-  const [isLoaded, setIsLoaded] = useState(false)
-  const preview = loadedSources.get(path)
-  const showImage = (element: HTMLImageElement) => {
+  pendingLabel,
+}: TmdbImageProps) => {
+  const [shownPath, setShownPath] = useState<string>()
+  const [isFading, setIsFading] = useState(false)
+  const waitStartRef = useRef(0)
+  useEffect(() => {
+    waitStartRef.current = performance.now()
+  }, [])
+  const preview = path && loadedSources.get(path)
+  const isShown = path !== undefined && shownPath === path
+
+  const showImage = async (element: HTMLImageElement) => {
+    await element.decode().catch(() => undefined)
+    if (!path || !element.isConnected) {
+      return
+    }
+    setIsFading(
+      loadedSources.has(path) ||
+        performance.now() - waitStartRef.current > SLOW_IMAGE_MS
+    )
     loadedSources.set(path, element.currentSrc)
-    setIsLoaded(true)
+    setShownPath(path)
   }
+
   return (
     <>
-      {!isLoaded &&
-        (preview ? (
-          <img
-            src={preview}
-            alt=""
-            className="absolute inset-0 size-full object-cover"
-          />
-        ) : (
-          <Skeleton className="absolute inset-0 size-full" />
-        ))}
-      <img
-        ref={(element) => {
-          if (element?.complete && element.naturalWidth > 0) {
-            showImage(element)
-          }
-        }}
-        {...getSources(path, imageType)}
-        sizes={sizes}
-        alt={alt}
-        width={width}
-        height={height}
-        className={cn("relative size-full object-cover", className)}
-        loading={isPriority ? "eager" : "lazy"}
-        fetchPriority={isPriority ? "high" : undefined}
-        decoding="async"
-        onLoad={(event) => showImage(event.currentTarget)}
-      />
+      {preview && (
+        <img
+          src={preview}
+          alt=""
+          decoding="sync"
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+      {!preview && !isShown && (
+        <span
+          role={pendingLabel ? "status" : undefined}
+          aria-label={pendingLabel}
+          className="slow-image-pulse absolute inset-0 bg-foreground/10"
+        />
+      )}
+      {path && (
+        <img
+          key={path}
+          {...getSources(path, imageType)}
+          sizes={sizes}
+          alt={alt}
+          width={width}
+          height={height}
+          className={cn(
+            "relative size-full object-cover",
+            !isShown && "opacity-0",
+            isFading && "transition-opacity duration-200 ease-out",
+            className
+          )}
+          loading={isPriority ? "eager" : "lazy"}
+          fetchPriority={isPriority ? "high" : undefined}
+          decoding="async"
+          onLoad={(event) => void showImage(event.currentTarget)}
+        />
+      )}
     </>
   )
 }
 
-export const TmdbImage = ({ path, ...props }: TmdbImageProps) =>
-  path ? <LoadingImage key={path} path={path} {...props} /> : null
+export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) =>
+  path || pendingLabel ? (
+    <TmdbPicture path={path} pendingLabel={pendingLabel} {...props} />
+  ) : null

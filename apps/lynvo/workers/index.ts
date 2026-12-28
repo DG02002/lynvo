@@ -11,7 +11,7 @@ import {
 import { exports } from "cloudflare:workers"
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono/tiny"
-import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
+import { LIBRARY_LIMIT_BYTES, STAY_ON_PAGE_PATH } from "~shared/constants"
 
 import {
   clearedSessionCookies,
@@ -297,6 +297,8 @@ app.get("/healthz", (context) =>
     environment: context.env.ENVIRONMENT,
   })
 )
+
+app.get(STAY_ON_PAGE_PATH, (context) => context.body(null, 204))
 
 app.get("/api/version", (context) =>
   context.json({

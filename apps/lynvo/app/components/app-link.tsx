@@ -9,9 +9,10 @@ export interface LinkProps extends Omit<ComponentPropsWithRef<"a">, "href"> {
   readonly to: string
   readonly replace?: boolean
   readonly preload?: "intent" | "viewport"
+  readonly resetScroll?: boolean
 }
 
-export const Link = ({ to, children, ...props }: LinkProps) => {
+export const Link = ({ to, children, resetScroll, ...props }: LinkProps) => {
   if (to.startsWith("#")) {
     return (
       <a href={to} {...props}>
@@ -25,6 +26,7 @@ export const Link = ({ to, children, ...props }: LinkProps) => {
       to={pathname}
       search={parseSearchValues(search)}
       hash={hash.slice(1)}
+      resetScroll={resetScroll}
       {...props}
     >
       {children}

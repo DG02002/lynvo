@@ -18,6 +18,7 @@ import {
 import {
   ImmersiveBrowserHeader,
   SeasonArtworkAside,
+  SeasonArtworkFrame,
 } from "./save-list-shared-layout"
 
 interface SaveListStateProps {
@@ -148,11 +149,9 @@ const FolderAside = () => (
 
 const GalleryGroupAside = () => (
   <SeasonArtworkAside>
-    <div className="mx-auto w-full max-w-72 md:mx-0 md:w-full md:max-w-none">
-      <div className="save-list-group-artwork-frame relative aspect-2/3 overflow-hidden rounded-2xl border border-foreground/15 bg-muted shadow-depth-m">
-        <SaveListCardSkeleton label="Loading artwork…" />
-      </div>
-    </div>
+    <SeasonArtworkFrame>
+      <SaveListCardSkeleton label="Loading artwork…" />
+    </SeasonArtworkFrame>
   </SeasonArtworkAside>
 )
 

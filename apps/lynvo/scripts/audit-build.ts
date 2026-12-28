@@ -17,8 +17,6 @@ const PAGES = [
 ]
 const STYLE_TARGET = 31
 const LOCAL_ONLY_TEXT = ["dev@localhost", "lynvo-development-subject"]
-const HIGHLIGHTER_TEXT = "createShaderModule"
-const PAGES_WITHOUT_HIGHLIGHTER = new Set(["/", "/save"])
 
 const measure = async (file: string): Promise<number> =>
   gzipSync(await readFile(path.join(ASSETS_DIRECTORY, file))).length / 1024
@@ -48,24 +46,15 @@ const auditPage = async ({
   const html = await readFile(path.join(ASSETS_DIRECTORY, file), "utf8")
   const scripts = listLinkedFiles(html, ".js")
   const styles = listLinkedFiles(html, ".css")
-  const [scriptSizes, styleSizes, sources] = await Promise.all([
+  const [scriptSizes, styleSizes] = await Promise.all([
     Promise.all(scripts.map(measure)),
     Promise.all(styles.map(measure)),
-    Promise.all(
-      scripts.map((script) =>
-        readFile(path.join(ASSETS_DIRECTORY, script), "utf8")
-      )
-    ),
   ])
-  const hasHighlighter = sources.some((source) =>
-    source.includes(HIGHLIGHTER_TEXT)
-  )
   return {
     row: `| ${page} | ${formatSize(sum(scriptSizes), scriptTarget)} | ${formatSize(sum(styleSizes), STYLE_TARGET)} | ${formatSize(await measure(file))} |`,
-    problems:
-      hasHighlighter && PAGES_WITHOUT_HIGHLIGHTER.has(page)
-        ? [`${page} loads the code highlighter.`]
-        : [],
+    problems: html.includes("geist-mono-highlight")
+      ? [`${page} preloads the code font.`]
+      : [],
   }
 }
 

@@ -7,3 +7,4 @@ export const MEDIA_YEAR_MAX = 2099
 
 export const isLynvoPluginServerId = (pluginServerId: string | undefined) =>
   pluginServerId === LYNVO_PLUGIN_SERVER_ID
+export const STAY_ON_PAGE_PATH = "/api/stay-on-page"

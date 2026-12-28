@@ -50,6 +50,7 @@ import {
   FinderArtworkDisplay,
   useFinderCollectionArtworkRequest,
   useFinderEpisodeStill,
+  useFinderMovieArtwork,
 } from "./finder-media-artwork"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import {
@@ -537,8 +538,17 @@ const useFinderListing = ({
       shouldShowRowPosters &&
       sharedSeasonIdentity === undefined,
   })
+  const movieArtwork = useFinderMovieArtwork({
+    item,
+    isEnabled:
+      shouldShowRowPosters &&
+      !isEpisodeListing &&
+      showFolderArtworkRequest === undefined,
+  })
   const folderArtworkRequest =
-    showFolderArtworkRequest ?? collectionArtworkRequest
+    showFolderArtworkRequest ??
+    collectionArtworkRequest ??
+    movieArtwork?.artworkRequest
   const seasonArtworkRequest = useMemo<MediaArtworkRequest | undefined>(() => {
     if (!sharedSeasonIdentity) {
       return undefined
@@ -558,6 +568,7 @@ const useFinderListing = ({
     sharedSeasonIdentity,
     seasonArtworkRequest,
     folderArtworkRequest,
+    movieTitle: movieArtwork?.displayTitle,
   }
 }
 
@@ -583,6 +594,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     sharedSeasonIdentity,
     seasonArtworkRequest,
     folderArtworkRequest,
+    movieTitle,
   } = useFinderListing({
     item,
     currentLinks,
@@ -637,7 +649,8 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     )
   }
 
-  const headerTitle = sharedSeasonIdentity?.displayTitle ?? getItemTitle(item)
+  const headerTitle =
+    sharedSeasonIdentity?.displayTitle ?? movieTitle ?? getItemTitle(item)
 
   return (
     <section
@@ -683,13 +696,16 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           <SeasonArtworkAside>
             <SeasonArtworkPanel
               displayTitle={
-                sharedSeasonIdentity?.displayTitle ?? currentFolderLabel
+                sharedSeasonIdentity?.displayTitle ??
+                movieTitle ??
+                currentFolderLabel
               }
               artworkRequest={
                 sharedSeasonIdentity
                   ? seasonArtworkRequest
                   : folderArtworkRequest
               }
+              savedArtwork={item.artwork}
             />
           </SeasonArtworkAside>
         ) : (

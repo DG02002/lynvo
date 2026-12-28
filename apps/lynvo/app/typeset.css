@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Geist Mono Highlight";
+  font-style: normal;
+  font-display: swap;
+  src: url("./assets/fonts/geist-mono-highlight.woff2?no-inline")
+    format("woff2");
+}
+
 @layer components {
   .typeset {
     --typeset-font-body: inherit;
@@ -785,47 +793,33 @@
   border-top: 1px solid var(--border);
 }
 
-:root {
-  --code-comment: oklch(0.5 0.02 250);
-  --code-string: oklch(0.48 0.13 45);
-  --code-number: oklch(0.48 0.16 15);
-  --code-keyword: oklch(0.48 0.18 305);
-  --code-type: oklch(0.46 0.1 190);
-  --code-function: oklch(0.47 0.16 258);
+.docs-code {
+  font-family: "Geist Mono Highlight", var(--font-mono);
+  font-kerning: none;
+  font-palette: light;
+  font-variation-settings:
+    "THME" 1,
+    "DPTH" 100;
+  letter-spacing: normal;
 }
 
-.dark {
-  --code-comment: oklch(0.68 0.02 250);
-  --code-string: oklch(0.82 0.11 60);
-  --code-number: oklch(0.8 0.13 20);
-  --code-keyword: oklch(0.8 0.12 305);
-  --code-type: oklch(0.83 0.1 185);
-  --code-function: oklch(0.8 0.11 250);
+.docs-code code {
+  font: inherit;
+  font-variation-settings: inherit;
 }
 
-::highlight(tok-comment) {
-  color: var(--code-comment);
+.dark .docs-code {
+  font-palette: dark;
 }
 
-::highlight(tok-string) {
-  color: var(--code-string);
+.docs-code[data-lang="text"] {
+  font-variation-settings:
+    "THME" 0,
+    "DPTH" 0;
 }
 
-::highlight(tok-number),
-::highlight(tok-constant) {
-  color: var(--code-number);
-}
-
-::highlight(tok-keyword) {
-  color: var(--code-keyword);
-}
-
-::highlight(tok-type) {
-  color: var(--code-type);
-}
-
-::highlight(tok-function) {
-  color: var(--code-function);
+html:has(.docs-shell) {
+  overscroll-behavior-y: none;
 }
 
 .docs-outline-active {
@@ -853,6 +847,12 @@
   inset: 0;
   z-index: 51;
   cursor: zoom-out;
+}
+
+.docs-screenshot-zoom__stage[data-closing] {
+  position: absolute;
+  height: 100vh;
+  pointer-events: none;
 }
 
 .docs-screenshot-zoom__image {

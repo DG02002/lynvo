@@ -103,6 +103,27 @@ test("the home changelog line reaches the page edge and posts open at the top", 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
+test("a closing screenshot leaves the page while it scrolls", async ({
+  page,
+}) => {
+  await page.goto("/docs/library-views", { waitUntil: "networkidle" })
+  await page
+    .getByRole("button", { name: /^Open image/ })
+    .first()
+    .click()
+  const viewer = page.locator(".docs-screenshot-zoom__stage")
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.evaluate(() => {
+    const scroll = () => {
+      window.scrollBy(0, 2)
+      requestAnimationFrame(scroll)
+    }
+    scroll()
+  })
+  await expect(viewer).toHaveCount(0, { timeout: 1500 })
+})
+
 test("switching documentation pages shows no loading state", async ({
   page,
 }) => {

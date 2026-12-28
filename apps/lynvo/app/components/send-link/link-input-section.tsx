@@ -111,13 +111,11 @@ export function LinkInputSection({
       <div
         inert={!clipboardUrl}
         className={cn(
-          "grid transition-collapse duration-200 motion-reduce:transition-none",
-          clipboardUrl
-            ? "grid-rows-[1fr] opacity-100"
-            : "grid-rows-[0fr] opacity-0"
+          "relative h-0 transition-opacity duration-200 motion-reduce:transition-none",
+          clipboardUrl ? "opacity-100" : "opacity-0"
         )}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="absolute inset-x-0 -bottom-2">
           <button
             type="button"
             className="w-full cursor-pointer rounded-md px-1 py-2 text-left"

@@ -1228,7 +1228,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "desktop",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1253,12 +1253,12 @@
       "output": "public/images/homepage/library-view-gallery.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Chernobyl (2019) S01",
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
         "Artwork for The Dark Knight (2008)",
-        "Artwork for The Green Mile (1999)"
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Green Mile (1999)",
+        "Artwork for Hunter x Hunter (2011) S01"
       ]
     },
     {
@@ -1266,7 +1266,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "desktop",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1291,12 +1291,12 @@
       "output": "public/images/homepage/library-view-gallery-dark.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Chernobyl (2019) S01",
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
         "Artwork for The Dark Knight (2008)",
-        "Artwork for The Green Mile (1999)"
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)",
+        "Artwork for The Green Mile (1999)",
+        "Artwork for Hunter x Hunter (2011) S01"
       ]
     },
     {
@@ -1364,7 +1364,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "phone",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1389,10 +1389,10 @@
       "output": "public/images/homepage/library-view-gallery-phone.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
-        "Artwork for The Dark Knight (2008)"
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)"
       ]
     },
     {
@@ -1400,7 +1400,7 @@
       "seedScenario": "docs",
       "route": "/save",
       "context": "phone",
-      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+14),[data-testid='gallery-save-item']:nth-child(20),[data-testid='gallery-save-item']:nth-child(21){display:none!important}",
+      "captureStyles": "[data-site-header]{display:none!important}[data-site-content]{padding-top:0!important;flex:none!important;height:100vh!important;overflow:hidden!important}[data-testid='gallery-save-item']:nth-child(-n+13){display:none!important}",
       "captureTarget": {
         "selector": "[data-site-content]"
       },
@@ -1425,10 +1425,10 @@
       "output": "public/images/homepage/library-view-gallery-phone-dark.webp",
       "framing": false,
       "requiredImages": [
-        "Artwork for Hunter x Hunter (2011) S01",
         "Artwork for Oppenheimer (2023)",
-        "Artwork for Pulp Fiction (1994)",
-        "Artwork for The Dark Knight (2008)"
+        "Artwork for The Dark Knight (2008)",
+        "Artwork for Chernobyl (2019) S01",
+        "Artwork for Pulp Fiction (1994)"
       ]
     },
     {

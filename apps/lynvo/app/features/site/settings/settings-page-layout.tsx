@@ -52,6 +52,7 @@ const SettingsNavigation = ({ mobile = false }: { mobile?: boolean }) => (
         key={item.value}
         to={`/settings/${item.value}`}
         preload={getLinkPreload()}
+        resetScroll={false}
         className={cn(
           "flex items-center text-foreground hover:text-foreground aria-[current=page]:bg-muted dark:text-foreground dark:hover:text-foreground",
           mobile
@@ -79,7 +80,7 @@ export const SettingsLayout = () => (
         Settings
       </h1>
     </div>
-    <div className="bg-background md:flex md:flex-row md:gap-0">
+    <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
       <aside className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col">
         <SettingsNavigation />
       </aside>

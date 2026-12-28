@@ -1,10 +1,20 @@
 import {
+  nonempty,
+  numeric,
+  struct,
+} from "@dg02002/lynvo-plugin-server-protocol/decoder"
+import { DAY_MS, STAY_ON_PAGE_PATH } from "~shared/constants"
+import {
   playerIdSchema,
   playerPreferencesSchema,
 } from "~shared/player-preferences"
 import type { PlayerId, PlayerPreferences } from "~shared/player-preferences"
 
-import { readStorageJson, writeStorageItem } from "~/lib/browser-storage"
+import {
+  readStorageJson,
+  removeStorageItem,
+  writeStorageItem,
+} from "~/lib/browser-storage"
 import { createExternalStore } from "~/lib/external-store"
 import { showPlayerLaunchError } from "~/lib/player-launch-events"
 
@@ -14,7 +24,7 @@ export type RangeRequestCapability = "supported" | "unsupported" | "unknown"
 export interface PlayerDefinition {
   readonly id: PlayerId
   readonly name: string
-  readonly packageName: string
+  readonly packageNames: ReadonlyArray<string>
   readonly iconUrl: string
 }
 
@@ -22,31 +32,25 @@ export const PLAYER_DEFINITIONS: ReadonlyArray<PlayerDefinition> = [
   {
     id: "just",
     name: "Just (Video) Player",
-    packageName: "com.brouken.player",
+    packageNames: ["com.brouken.player"],
     iconUrl: "/icons/players/just.webp",
   },
   {
     id: "vlc",
     name: "VLC",
-    packageName: "org.videolan.vlc",
+    packageNames: ["org.videolan.vlc"],
     iconUrl: "/icons/players/vlc.webp",
   },
   {
     id: "mpv",
     name: "mpv",
-    packageName: "is.xyz.mpv",
+    packageNames: ["is.xyz.mpv"],
     iconUrl: "/icons/players/mpv.webp",
   },
   {
     id: "mx",
-    name: "MX Player",
-    packageName: "com.mxtech.videoplayer.ad",
-    iconUrl: "/icons/players/mx.webp",
-  },
-  {
-    id: "mx-pro",
-    name: "MX Player Pro",
-    packageName: "com.mxtech.videoplayer.pro",
+    name: "MX Player / PRO",
+    packageNames: ["com.mxtech.videoplayer.pro", "com.mxtech.videoplayer.ad"],
     iconUrl: "/icons/players/mx.webp",
   },
 ]
@@ -56,6 +60,8 @@ export type ResolvedPlayerPreferences = Required<{
 }>
 
 const PLAYER_PREFERENCES_STORAGE_KEY = "lynvo:player-preferences:v1"
+const INSTALLED_PACKAGE_STORAGE_KEY = "lynvo:installed-player-package:v1"
+const INSTALLED_PACKAGE_TTL_MS = 30 * DAY_MS
 const LAUNCH_CHECK_DELAY_MS = 2000
 const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
   rangeSupportedPlayerId: "just",
@@ -115,14 +121,25 @@ export interface PlayableMedia {
   readonly title?: string
 }
 
+const getStayOnPageUrl = (): string =>
+  new URL(STAY_ON_PAGE_PATH, window.location.origin).href
+
+interface LaunchTarget {
+  readonly packageName: string
+  readonly isOneOfMany: boolean
+}
+
 const buildIntentUrl = (
   { url, title }: PlayableMedia,
-  player?: Pick<PlayerDefinition, "packageName">
+  target?: LaunchTarget
 ): string => {
   const extras = [
     "action=android.intent.action.VIEW",
     "type=video/*",
-    ...(player ? [`package=${player.packageName}`] : []),
+    ...(target ? [`package=${target.packageName}`] : []),
+    ...(target?.isOneOfMany
+      ? [`S.browser_fallback_url=${encodeURIComponent(getStayOnPageUrl())}`]
+      : []),
     ...(title ? [`S.title=${encodeURIComponent(title)}`] : []),
     "end",
   ].join(";")
@@ -147,11 +164,18 @@ const launchIntent = (intentUrl: string): boolean => {
   return true
 }
 
-const reportIfPageStaysOpen = (onStayed: () => void): void => {
+const watchLaunch = ({
+  onLeft,
+  onStayed,
+}: {
+  readonly onLeft?: () => void
+  readonly onStayed: () => void
+}): void => {
   const controller = new AbortController()
   const cancel = () => {
     window.clearTimeout(timer)
     controller.abort()
+    onLeft?.()
   }
   const timer = window.setTimeout(() => {
     controller.abort()
@@ -168,6 +192,69 @@ const reportIfPageStaysOpen = (onStayed: () => void): void => {
 export const openInAnyPlayer = (media: PlayableMedia): boolean =>
   launchIntent(buildIntentUrl(media))
 
+const installedPackageSchema = struct({
+  packageName: nonempty,
+  expiresAt: numeric,
+})
+
+const orderPackages = ({
+  packageNames,
+}: PlayerDefinition): ReadonlyArray<string> => {
+  const installed = readStorageJson(
+    INSTALLED_PACKAGE_STORAGE_KEY,
+    installedPackageSchema
+  )
+  return installed &&
+    installed.expiresAt > Date.now() &&
+    packageNames.includes(installed.packageName)
+    ? [
+        installed.packageName,
+        ...packageNames.filter((name) => name !== installed.packageName),
+      ]
+    : packageNames
+}
+
+const rememberInstalledPackage = (packageName: string): void => {
+  writeStorageItem(
+    INSTALLED_PACKAGE_STORAGE_KEY,
+    JSON.stringify({
+      packageName,
+      expiresAt: Date.now() + INSTALLED_PACKAGE_TTL_MS,
+    })
+  )
+}
+
+const launchFirstInstalled = (
+  media: PlayableMedia,
+  packageNames: ReadonlyArray<string>,
+  onNoneInstalled: () => void
+): boolean => {
+  const isOneOfMany = packageNames.length > 1
+  const launch = (index: number): boolean => {
+    const packageName = packageNames[index]
+    if (!launchIntent(buildIntentUrl(media, { packageName, isOneOfMany }))) {
+      return false
+    }
+    watchLaunch({
+      onLeft: isOneOfMany
+        ? () => rememberInstalledPackage(packageName)
+        : undefined,
+      onStayed: () => {
+        if (index + 1 < packageNames.length) {
+          launch(index + 1)
+          return
+        }
+        if (isOneOfMany) {
+          removeStorageItem(INSTALLED_PACKAGE_STORAGE_KEY)
+        }
+        onNoneInstalled()
+      },
+    })
+    return true
+  }
+  return launch(0)
+}
+
 export const openInSpecificPlayer = (
   media: PlayableMedia,
   player: PlayerDefinition
@@ -178,10 +265,11 @@ export const openInSpecificPlayer = (
       playerIconUrl: player.iconUrl,
       media: isAndroid ? media : undefined,
     })
-  if (!launchIntent(buildIntentUrl(media, player))) {
+  const accepted = launchFirstInstalled(media, orderPackages(player), () =>
+    reportFailure(true)
+  )
+  if (!accepted) {
     reportFailure(false)
-    return { accepted: false }
   }
-  reportIfPageStaysOpen(() => reportFailure(true))
-  return { accepted: true }
+  return { accepted }
 }
