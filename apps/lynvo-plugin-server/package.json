@@ -18,7 +18,7 @@
     "fmt": "oxfmt src tests scripts vitest.config.ts package.json",
     "fmt:check": "oxfmt src tests scripts vitest.config.ts package.json --check",
     "lint": "oxlint src tests scripts",
-    "typecheck": "tsrs --fast --noEmit",
+    "typecheck": "pnpm cf-typegen --quiet && tsrs --fast --noEmit",
     "prepare:protocol": "pnpm --silent --filter @dg02002/lynvo-plugin-server-protocol build",
     "test": "pnpm prepare:protocol && vitest run",
     "test:watch": "pnpm prepare:protocol && vitest"

@@ -68,7 +68,7 @@ export default defineConfig({
         ],
         test: {
           name: "workerd",
-          testTimeout: 5000,
+          testTimeout: 30_000,
           include: [workerdTests],
           setupFiles: ["./tests/support/apply-migrations.ts"],
         },

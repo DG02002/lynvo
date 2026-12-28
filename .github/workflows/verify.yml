@@ -69,13 +69,13 @@ jobs:
       - uses: $/.github/actions/setup-node-pnpm
         with:
           cache: ${{ github.ref_type != 'tag' }}
+      - run: pnpm --filter @dg02002/lynvo-plugin-server-protocol build
       - name: Verify generated images are committed
         run: |
           pnpm images:optimize
           pnpm --filter @lynvo/lynvo-plugin-server images:optimize
           pnpm --filter @lynvo/app images:avif --check
           git diff --exit-code
-      - run: pnpm --filter @dg02002/lynvo-plugin-server-protocol build
       - run: pnpm typecheck
       - run: pnpm check
 
