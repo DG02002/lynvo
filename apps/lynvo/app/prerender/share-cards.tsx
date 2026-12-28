@@ -1,8 +1,4 @@
-import {
-  CreditCardIcon,
-  CustomerSupportIcon,
-  Plug02Icon,
-} from "@hugeicons/core-free-icons"
+import { CustomerSupportIcon, Plug02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -19,10 +15,6 @@ import {
   findDocumentationScreenshot,
   hasDocumentationCode,
 } from "../features/site/docs/docs-source"
-import {
-  FREE_PLAN,
-  formatPlanCount,
-} from "../features/site/pricing/pricing-content"
 import { LYNVO_PLUGINS } from "../lib/lynvo-plugins"
 import type { ShareRow, ShareVisual } from "./share-visual"
 
@@ -48,24 +40,6 @@ const listPlugins = (): ShareVisual =>
     "Lynvo Plugins",
     LYNVO_PLUGINS.map(({ name, icon }) => ({ label: name, image: icon.url }))
   )
-
-const listPlan = (): ShareVisual =>
-  listRows(CreditCardIcon, "Free plan", [
-    { label: "Price", detail: `₹${FREE_PLAN.priceRupeesPerMonth}` },
-    { label: "Storage", detail: `${FREE_PLAN.storageMegabytes} MB` },
-    {
-      label: "Saved links kept",
-      detail: `${FREE_PLAN.savedLinkRetentionDays} days`,
-    },
-    {
-      label: "Requests a month",
-      detail: formatPlanCount(FREE_PLAN.pluginServerMonthlyRequests),
-    },
-    {
-      label: "Requests a day",
-      detail: formatPlanCount(FREE_PLAN.pluginServerDailyRequests),
-    },
-  ])
 
 const listSupport = (): ShareVisual =>
   listRows(CustomerSupportIcon, "Contact Lynvo", [
@@ -104,7 +78,6 @@ const showTitle = (): ShareVisual => ({ kind: "title" })
 
 const pageVisuals: Readonly<Record<string, () => ShareVisual>> = {
   "/": () => ({ kind: "home" }),
-  "/pricing": listPlan,
   "/plugins": listPlugins,
   "/help-center": listSupport,
   "/changelog": () => describeChangelogPost(allChangelogPosts[0]),
