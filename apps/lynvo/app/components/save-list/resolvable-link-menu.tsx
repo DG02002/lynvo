@@ -9,7 +9,7 @@ const ResolvableLinkDropdown = lazyRouteComponent(
 
 export interface ResolvableLinkMenuProps {
   readonly itemLabel: string
-  readonly onCopyLink: () => void | Promise<void>
+  readonly onCopyLink: () => Promise<void>
   readonly onRefresh: () => void
   readonly onRemove: () => void
 }

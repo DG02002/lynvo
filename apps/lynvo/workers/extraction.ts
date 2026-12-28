@@ -19,6 +19,8 @@ import {
   isCredentialRequiredErrorCode,
   SOURCE_TIMEOUT_CODE,
 } from "~shared/extraction-error-codes"
+import { keepVideoQualities } from "~shared/video-quality"
+import type { VideoQuality } from "~shared/video-quality"
 
 import type { ExtractedLink, MetaData } from "~/features/links/types"
 import { DIRECT_MEDIA_PLUGIN_ID } from "~/lib/constants"
@@ -54,6 +56,7 @@ const FIRST_ANSWER_LIMIT_MS = 20_000
 export interface ExtractionInput {
   readonly url: string
   readonly kind: "source" | "node"
+  readonly isFolder?: boolean
   readonly operationId: string
   readonly pluginServerId?: string
   readonly pluginId?: string
@@ -261,17 +264,20 @@ export class Extractor {
   private readonly registry: PluginRegistry
   private readonly proxyKeys: ProxyKeys
   private readonly usage: ManagedUsage
+  private readonly videoQualities: () => ReadonlyArray<VideoQuality>
 
   constructor(input: {
     readonly env: Env
     readonly registry: PluginRegistry
     readonly proxyKeys: ProxyKeys
     readonly usage: ManagedUsage
+    readonly videoQualities: () => ReadonlyArray<VideoQuality>
   }) {
     this.env = input.env
     this.registry = input.registry
     this.proxyKeys = input.proxyKeys
     this.usage = input.usage
+    this.videoQualities = input.videoQualities
   }
 
   extract = async (requested: ExtractionInput): Promise<ExtractionResult> => {
@@ -299,13 +305,22 @@ export class Extractor {
         (route.manifest && response.plugin.pluginId
           ? findPlugin(route.manifest, response.plugin.pluginId)
           : undefined)
-      return mapExtractionResult(response, route.serverId, source)
+      const result = mapExtractionResult(response, route.serverId, source)
+      return { ...result, links: this.keepWanted(result.links, input) }
     } catch (error) {
       throw await this.describeFailure(toExtractionError(error), route, input)
     } finally {
       enrichEvent({ upstreamMs: Date.now() - startedAt })
     }
   }
+
+  private keepWanted = (
+    links: Array<ExtractedLink>,
+    { kind, isFolder }: ExtractionInput
+  ): Array<ExtractedLink> =>
+    kind === "source" || isFolder
+      ? keepVideoQualities(links, this.videoQualities())
+      : links
 
   canResolveForFree = (meta: MetaData): boolean => {
     const { pluginServerId, pluginId } = meta
@@ -510,7 +525,7 @@ export class Extractor {
             firstAnswer.stop()
             firstByteAt ??= Date.now()
             firstPages = nodes
-            input.showFirstPages?.(mapFirstPages(nodes))
+            input.showFirstPages?.(this.keepWanted(mapFirstPages(nodes), input))
           }
         ),
         firstAnswer.expired,

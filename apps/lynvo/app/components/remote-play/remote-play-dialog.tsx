@@ -11,7 +11,7 @@ import { remotePlay, useRemotePlay } from "~/lib/remote-play"
 import { RemotePlayStatusCard } from "./remote-play-status-card"
 import { RemoteSessionList } from "./remote-session-list"
 
-const RemotePlayDevices = ({ onConnected }: { onConnected: () => void }) => {
+const RemotePlayDevices = () => {
   const { target, receivers, controllers } = useRemotePlay()
   const status = useExternalStore(realtimeStatusStore)
 
@@ -38,10 +38,7 @@ const RemotePlayDevices = ({ onConnected }: { onConnected: () => void }) => {
       sessions={receivers}
       loading={status === "connecting"}
       hasError={status === "offline"}
-      onSelect={(device) => {
-        remotePlay.connect(device)
-        onConnected()
-      }}
+      onSelect={remotePlay.connect}
       onSearchAgain={refreshReceivers}
     />
   )
@@ -53,36 +50,40 @@ export const RemotePlayDialog = ({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-}) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent
-      size="hero"
-      showCloseButton={false}
-      className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden max-h-[calc(100dvh-2rem)]"
-    >
-      <HugeiconsIcon
-        icon={AirplayLineIcon}
-        className="mx-auto size-16 text-foreground"
-      />
-      <DialogHeroHeader
-        title="Connect Remote Play"
-        description="Open Lynvo in a browser on another device. Keep Lynvo open, then choose that device from the list."
-      />
-      <div className="flex min-h-0 flex-col">
-        <RemotePlayDevices onConnected={() => onOpenChange(false)} />
-      </div>
-      <DialogClose
-        render={
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            className="h-13.5 w-full"
-          />
-        }
+}) => {
+  const { target, controllers } = useRemotePlay()
+  const isConnected = target !== null || controllers.length > 0
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        size="hero"
+        showCloseButton={false}
+        className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden max-h-[calc(100dvh-2rem)]"
       >
-        Cancel
-      </DialogClose>
-    </DialogContent>
-  </Dialog>
-)
+        <HugeiconsIcon
+          icon={AirplayLineIcon}
+          className="mx-auto size-16 text-foreground"
+        />
+        <DialogHeroHeader
+          title="Connect Remote Play"
+          description="Open Lynvo in a browser on another device. Keep Lynvo open, then choose that device from the list."
+        />
+        <div className="flex min-h-0 flex-col">
+          <RemotePlayDevices />
+        </div>
+        <DialogClose
+          render={
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="h-13.5 w-full"
+            />
+          }
+        >
+          {isConnected ? "Done" : "Cancel"}
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}

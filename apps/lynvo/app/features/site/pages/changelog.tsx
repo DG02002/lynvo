@@ -1,11 +1,17 @@
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
 import { choices } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import { ChevronRightIcon, Share08Icon } from "@hugeicons/core-free-icons"
+import {
+  ChevronRightIcon,
+  Share08Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Fragment, useState } from "react"
 
+import { AnimatedStateIcon } from "~/components/animated-state-icon"
 import { Link } from "~/components/app-link"
 import { AvifPicture } from "~/components/avif-picture"
+import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import {
   Accordion,
   AccordionContent,
@@ -14,13 +20,14 @@ import {
 import { Button } from "~/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
+import { copyText } from "~/lib/copy-text"
 import { useAppNavigate } from "~/lib/navigation"
 import { sitePaths } from "~/lib/paths"
-import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
 import "~/typeset.css"
 
+import { ChangelogChartView } from "../changelog/changelog-chart"
 import { getChangelogAvifSrcSet } from "../changelog/changelog-image-avif"
 import type {
   ChangelogImage,
@@ -143,6 +150,33 @@ const ChangelogImageView = ({
   return figure
 }
 
+const ChangelogHero = ({
+  group: { chart, image },
+  spaced = false,
+  linkTo,
+  prioritizeFirstImage = false,
+}: {
+  group: ChangelogDateGroup
+  spaced?: boolean
+  linkTo?: string
+  prioritizeFirstImage?: boolean
+}) => {
+  if (!chart) {
+    return (
+      <ChangelogImageView
+        image={image}
+        hero
+        heroSpacing={spaced}
+        linkTo={linkTo}
+        prioritizeFirstImage={prioritizeFirstImage}
+      />
+    )
+  }
+  return (
+    <ChangelogChartView chart={chart} className={spaced ? "my-8" : "mb-8"} />
+  )
+}
+
 const ChangelogCopy = ({
   description,
 }: {
@@ -209,10 +243,9 @@ const ChangelogDateGroupBody = ({
         <ChangelogCopy description={group.description} />
       ) : null}
 
-      <ChangelogImageView
-        image={group.image}
-        hero
-        heroSpacing={summaryBeforeImage}
+      <ChangelogHero
+        group={group}
+        spaced={summaryBeforeImage}
         linkTo={heroLinkTo}
         prioritizeFirstImage={prioritizeFirstImage}
       />
@@ -285,9 +318,8 @@ const ChangelogList = ({
               <div className="typeset typeset-docs changelog-timeline__content">
                 {showSummariesOnly ? (
                   <>
-                    <ChangelogImageView
-                      image={group.image}
-                      hero
+                    <ChangelogHero
+                      group={group}
                       linkTo={getChangelogPostPath(group)}
                       prioritizeFirstImage={groupIndex === 0}
                     />
@@ -328,55 +360,18 @@ const ChangelogList = ({
   )
 }
 
-const copyWithTextArea = (value: string) => {
-  const textArea = document.createElement("textarea")
-  textArea.value = value
-  textArea.setAttribute("readonly", "")
-  textArea.style.cssText = "position:fixed;left:-9999px;top:0"
-  document.body.appendChild(textArea)
+const getChangelogPostUrl = (group: ChangelogDateGroup): string =>
+  new URL(getChangelogPostPath(group), window.location.origin).toString()
 
-  try {
-    textArea.focus()
-    textArea.select()
-    if (!document.execCommand("copy")) {
-      throw new Error("Clipboard copy failed")
-    }
-  } finally {
-    textArea.remove()
-  }
-}
-
-const copyChangelogLink = async (group: ChangelogDateGroup) => {
-  const url = new URL(
-    getChangelogPostPath(group),
-    window.location.origin
-  ).toString()
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(url)
-      } catch {
-        copyWithTextArea(url)
-      }
-    } else {
-      copyWithTextArea(url)
-    }
-
-    showLinkCopiedToast()
-  } catch {
-    showErrorToast({ title: "Unable to copy the changelog link. Try again." })
-  }
-}
-
-const shareChangelogPost = async (group: ChangelogDateGroup) => {
+const shareOrCopy = async (
+  group: ChangelogDateGroup,
+  copy: () => Promise<void>
+): Promise<void> => {
   if (navigator.share) {
     try {
       await navigator.share({
         title: group.title,
-        url: new URL(
-          getChangelogPostPath(group),
-          window.location.origin
-        ).toString(),
+        url: getChangelogPostUrl(group),
       })
       return
     } catch (error) {
@@ -385,8 +380,40 @@ const shareChangelogPost = async (group: ChangelogDateGroup) => {
       }
     }
   }
+  await copy()
+}
 
-  await copyChangelogLink(group)
+const ChangelogShareButton = ({
+  group,
+}: {
+  readonly group: ChangelogDateGroup
+}) => {
+  const { isCopied, copyLink } = useCopyFeedback(() =>
+    copyText(getChangelogPostUrl(group))
+  )
+  return (
+    <Button
+      type="button"
+      variant="quiet"
+      size="sm"
+      className="mt-0 ms-auto h-8 min-h-11 shrink-0 md:min-h-0"
+      aria-label={
+        isCopied ? "Changelog link copied" : "Share this changelog post"
+      }
+      onClick={() => void shareOrCopy(group, copyLink)}
+    >
+      <AnimatedStateIcon stateKey={isCopied ? "copied" : "share"}>
+        <HugeiconsIcon
+          icon={isCopied ? Tick02Icon : Share08Icon}
+          strokeWidth={1.5}
+          className="me-1 size-5"
+        />
+      </AnimatedStateIcon>
+      <span className="text-base font-normal">
+        {isCopied ? "Copied" : "Share"}
+      </span>
+    </Button>
+  )
 }
 
 const ChangelogUpdateGroups = ({
@@ -460,21 +487,7 @@ const ChangelogPost = ({ group }: { group: ChangelogDateGroup }) => (
           <h1 className="changelog-post__title mt-0 min-w-0 flex-1">
             {group.title}
           </h1>
-          <Button
-            type="button"
-            variant="quiet"
-            size="sm"
-            className="mt-0 ms-auto h-8 min-h-11 shrink-0 md:min-h-0"
-            aria-label="Share this changelog post"
-            onClick={() => void shareChangelogPost(group)}
-          >
-            <HugeiconsIcon
-              icon={Share08Icon}
-              strokeWidth={1.5}
-              className="me-1 size-5"
-            />
-            <span className="text-base font-normal">Share</span>
-          </Button>
+          <ChangelogShareButton group={group} />
         </header>
 
         <div className="typeset typeset-docs changelog-post__content">

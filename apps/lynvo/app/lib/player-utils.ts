@@ -19,6 +19,7 @@ import { createExternalStore } from "~/lib/external-store"
 import { showPlayerLaunchError } from "~/lib/player-launch-events"
 
 export type { PlayerId } from "~shared/player-preferences"
+import type { VideoQuality } from "~shared/video-quality"
 export type RangeRequestCapability = "supported" | "unsupported" | "unknown"
 
 export interface PlayerDefinition {
@@ -59,6 +60,7 @@ export interface ResolvedPlayerPreferences {
   readonly rangeSupportedPlayerId: PlayerId
   readonly rangeUnsupportedPlayerId: PlayerId
   readonly autoPickServer: boolean
+  readonly videoQualities: Array<VideoQuality>
 }
 
 const PLAYER_PREFERENCES_STORAGE_KEY = "lynvo:player-preferences:v1"
@@ -69,6 +71,7 @@ const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
   rangeSupportedPlayerId: "just",
   rangeUnsupportedPlayerId: "vlc",
   autoPickServer: false,
+  videoQualities: [],
 }
 
 const playerPreferencesStore = createExternalStore<ResolvedPlayerPreferences>({
@@ -89,11 +92,13 @@ export const setPlayerPreferences = (preferences: PlayerPreferences): void => {
     rangeUnsupportedPlayerId:
       preferences.rangeUnsupportedPlayerId ?? current.rangeUnsupportedPlayerId,
     autoPickServer: preferences.autoPickServer ?? current.autoPickServer,
+    videoQualities: preferences.videoQualities ?? current.videoQualities,
   }
   if (
     next.rangeSupportedPlayerId === current.rangeSupportedPlayerId &&
     next.rangeUnsupportedPlayerId === current.rangeUnsupportedPlayerId &&
-    next.autoPickServer === current.autoPickServer
+    next.autoPickServer === current.autoPickServer &&
+    next.videoQualities.join() === current.videoQualities.join()
   ) {
     return
   }

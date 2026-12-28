@@ -14,7 +14,7 @@ const MANIFEST_FRESHNESS_MS = 15 * 60 * 1000
 
 const useStaleManifestRefresh = (
   pluginServers: ReadonlyArray<CustomPluginServer> | undefined,
-  refreshPluginServer: (id: string, feedback?: boolean) => Promise<void>
+  refreshPluginServer: (id: string, feedback?: boolean) => Promise<boolean>
 ): void => {
   const checkedServerIds = React.useRef(new Set<string>())
   React.useEffect(() => {
@@ -43,10 +43,7 @@ export const usePluginServerSettings = () => {
       const didAdd = await run({
         key: `create:${value.baseUrl}`,
         operation: () => pluginSettingsCommands.createPluginServer(value),
-        messages: {
-          success: "Plugin server added",
-          failure: ADD_FAILURE,
-        },
+        failure: ADD_FAILURE,
         target: "server",
         onFailure: (message) => {
           problem = message
@@ -62,10 +59,7 @@ export const usePluginServerSettings = () => {
       await run({
         key: id,
         operation: () => pluginSettingsCommands.deletePluginServer(id),
-        messages: {
-          success: "Plugin server deleted",
-          failure: "The Plugin Server couldn’t be deleted. Try again.",
-        },
+        failure: "The Plugin Server couldn’t be deleted. Try again.",
         target: "server",
       })
     },
@@ -78,10 +72,7 @@ export const usePluginServerSettings = () => {
         key: id,
         operation: () =>
           pluginSettingsCommands.togglePluginServer(id, !enabled),
-        messages: {
-          success: enabled ? undefined : "Plugin server enabled",
-          failure: "The Plugin Server couldn’t be updated. Try again.",
-        },
+        failure: "The Plugin Server couldn’t be updated. Try again.",
         target: "server",
       })
     },
@@ -89,18 +80,14 @@ export const usePluginServerSettings = () => {
   )
 
   const handleRefreshPluginServer = React.useCallback(
-    async (id: string, feedback = true) => {
+    async (id: string, feedback = true) =>
       await run({
         key: `refresh:${id}`,
         operation: () => pluginSettingsCommands.refreshPluginServer(id),
-        messages: {
-          success: "Plugin server manifest refreshed",
-          failure: "The Plugin Server couldn’t be refreshed. Try again.",
-        },
+        failure: "The Plugin Server couldn’t be refreshed. Try again.",
         target: "server",
         feedback,
-      })
-    },
+      }),
     [run]
   )
 

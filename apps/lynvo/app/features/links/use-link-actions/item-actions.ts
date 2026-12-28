@@ -15,12 +15,11 @@ export const linkItemActions: LinkItemActions = {
     void runCommand((run) =>
       run.library.change(itemUrl, { kind: "markOpened", linkUrl })
     ),
-  removeLink: (itemUrl, linkKey, linkUrl) =>
+  removeLinks: (itemUrl, linkKeys) =>
     void runCommand((run) =>
       run.library.change(itemUrl, {
-        kind: "removeExtractedLink",
-        linkKey,
-        linkUrl,
+        kind: "removeExtractedLinks",
+        linkKeys: [...linkKeys],
       })
     ),
   expandFolder: (itemUrl, linkId, linkUrl) =>
@@ -32,7 +31,6 @@ export const linkItemActions: LinkItemActions = {
     runCommand((run) => run.expandMirror(itemUrl, lazyItemUrl, options)),
   prefetchMirror: (itemUrl, lazyItemUrl) =>
     void runCommand((run) => run.prefetchMirror(itemUrl, lazyItemUrl)),
-  chooseLinks: (item) => void runCommand((run) => run.chooseLinks(item)),
   preloadFolder: ({ id }) => id && preloadLinkFiles([id]),
   setArtwork: (itemUrl, { providerId, title, year, mediaKind }) =>
     void runCommand((run) =>

@@ -1,13 +1,10 @@
-import {
-  Copy01Icon,
-  Delete02Icon,
-  Refresh01Icon,
-} from "@hugeicons/core-free-icons"
+import type { Menu } from "@base-ui/react/menu"
+import { Delete02Icon, Refresh01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { useCopyLink } from "~/components/links/use-copy-link"
+import { CopyMenuItem } from "~/components/links/copy-menu-item"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import {
   DropdownMenu,
@@ -19,6 +16,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
+import { SelectMenuItem } from "./select-menu-item"
 
 const ResolvableLinkDropdown = ({
   itemLabel,
@@ -27,20 +25,21 @@ const ResolvableLinkDropdown = ({
   onRemove,
 }: ResolvableLinkMenuProps) => {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
-  const handleCopy = useCopyLink(onCopyLink)
+  const menuRef = useRef<Menu.Root.Actions>(null)
 
   return (
     <>
-      <DropdownMenu defaultOpen>
+      <DropdownMenu defaultOpen actionsRef={menuRef}>
         <DropdownMenuTrigger
           render={<RowMenuTrigger itemLabel={itemLabel} />}
         />
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void handleCopy()}>
-              <HugeiconsIcon icon={Copy01Icon} />
-              Copy link
-            </DropdownMenuItem>
+            <CopyMenuItem
+              label="Copy link"
+              copy={onCopyLink}
+              menuRef={menuRef}
+            />
             <DropdownMenuItem onClick={onRefresh}>
               <HugeiconsIcon icon={Refresh01Icon} />
               Refresh
@@ -48,6 +47,7 @@ const ResolvableLinkDropdown = ({
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
+            <SelectMenuItem />
             <DropdownMenuItem
               variant="destructive"
               onClick={() => setIsRemoveDialogOpen(true)}

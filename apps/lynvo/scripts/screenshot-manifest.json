@@ -111,7 +111,7 @@
     },
     {
       "name": "settings-general",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/general",
       "context": "desktop",
       "viewport": {
@@ -138,7 +138,7 @@
     },
     {
       "name": "settings-general-view-cards",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/general",
       "context": "desktop",
       "viewport": {
@@ -382,7 +382,7 @@
     },
     {
       "name": "settings-player",
-      "seedScenario": "docs",
+      "seedScenario": "none",
       "route": "/settings/player",
       "context": "desktop",
       "viewport": {
@@ -2139,6 +2139,148 @@
         }
       ],
       "output": "app/features/site/changelog/images/2026-08-31-plugin-usage-details.webp",
+      "framing": false
+    },
+    {
+      "name": "changelog-2026-12-28-folder-select",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "View Downloads"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "View Downloads"
+          },
+          "expectVisible": {
+            "role": "button",
+            "name": "Open menu for Everything Everywhere All at Once (2022) - 2160p Blu-ray HEVC HDR10.mkv"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "button",
+            "name": "Open menu for Everything Everywhere All at Once (2022) - 2160p Blu-ray HEVC HDR10.mkv"
+          },
+          "expectVisible": {
+            "role": "menuitem",
+            "name": "Select"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "menuitem",
+            "name": "Select"
+          },
+          "expectVisible": {
+            "text": "1 selected"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "checkbox",
+            "name": "Whiplash (2014) - 1080p Blu-ray AVC.mkv"
+          },
+          "expectVisible": {
+            "text": "2 selected"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/framed/2026-12-28-folder-select.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-066"
+      }
+    },
+    {
+      "name": "changelog-2026-12-28-source-error",
+      "seedScenario": "none",
+      "route": "/save",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/save",
+          "expectVisible": {
+            "role": "button",
+            "name": "Open actions for The Sopranos"
+          }
+        },
+        {
+          "action": "scrollIntoView",
+          "target": {
+            "role": "button",
+            "name": "Open actions for The Sopranos"
+          },
+          "expectVisible": {
+            "text": "This link no longer exists on the source site."
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/framed/2026-12-28-source-error.webp",
+      "framing": {
+        "mode": "postprocess",
+        "theme": "aurora-067"
+      },
+      "preserveScrollPosition": true
+    },
+    {
+      "name": "changelog-2026-12-28-video-quality",
+      "seedScenario": "none",
+      "route": "/settings/general",
+      "context": "desktop",
+      "viewport": {
+        "width": 1470,
+        "height": 836,
+        "deviceScaleFactor": 2
+      },
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      "steps": [
+        {
+          "action": "navigate",
+          "path": "/settings/general",
+          "expectVisible": {
+            "role": "combobox",
+            "name": "Video quality"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "role": "combobox",
+            "name": "Video quality"
+          },
+          "expectVisible": {
+            "role": "option",
+            "name": "1080p"
+          }
+        }
+      ],
+      "output": "app/features/site/changelog/images/2026-12-28-video-quality.webp",
       "framing": false
     },
     {

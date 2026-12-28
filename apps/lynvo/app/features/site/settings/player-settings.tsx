@@ -1,10 +1,8 @@
 import { useId, useSyncExternalStore } from "react"
-import type { PlayerPreferences } from "~shared/player-preferences"
 
 import { PlayerOption } from "~/components/player-option"
 import { Select, SelectItem, SelectValue } from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
-import { changePlayerPreferences } from "~/lib/player-preferences-sync"
 import {
   getDefaultPlayerPreferences,
   getPlayerPreferences,
@@ -13,9 +11,8 @@ import {
   subscribeToPlayerPreferences,
 } from "~/lib/player-utils"
 import type { PlayerDefinition, PlayerId } from "~/lib/player-utils"
-import { showErrorToast } from "~/lib/toast-notifications"
-import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
+import { saveAccountPreference } from "./save-account-preference"
 import {
   SettingsPanel,
   SettingsList,
@@ -48,20 +45,6 @@ const PlayerLabel = ({ player }: { player: PlayerDefinition }) => (
     <PlayerOption player={player} />
   </div>
 )
-
-const savePreference = async (change: PlayerPreferences): Promise<void> => {
-  try {
-    await changePlayerPreferences(change)
-  } catch (error) {
-    showErrorToast({
-      title: "Couldn’t save the player setting",
-      description: getUserFacingErrorMessage(
-        error,
-        "The player setting couldn’t be saved. Try again."
-      ),
-    })
-  }
-}
 
 const PlayerRow = ({
   label,
@@ -126,7 +109,7 @@ export const PlayerSettings = () => {
             description={description}
             playerId={preferences[preference]}
             onChange={(playerId) =>
-              void savePreference({ [preference]: playerId })
+              void saveAccountPreference({ [preference]: playerId })
             }
           />
         ))}
@@ -139,7 +122,7 @@ export const PlayerSettings = () => {
           <Switch
             checked={preferences.autoPickServer}
             onCheckedChange={(autoPickServer) =>
-              void savePreference({ autoPickServer })
+              void saveAccountPreference({ autoPickServer })
             }
             aria-labelledby={autoPickLabelId}
           />

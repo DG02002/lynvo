@@ -2,6 +2,7 @@ import { sitePaths } from "~/lib/paths"
 
 import { changelogEntries } from "./changelog-entries"
 import type {
+  ChangelogChart,
   ChangelogEntry,
   ChangelogImage,
   ChangelogType,
@@ -20,10 +21,17 @@ export interface ChangelogDateGroup {
   description: ReadonlyArray<string>
   coverEntrySlug: string
   image: ChangelogImage
+  chart: ChangelogChart | undefined
   entries: Array<ChangelogEntry>
 }
 
 const changelogReleaseDetails = {
+  "2026-12-28": {
+    coverEntrySlug: "2026-12-28-faster-and-offline",
+    title: "A faster Lynvo with tidier folders",
+    description:
+      "Select and delete inside folders, save only the video quality you want, and let Lynvo pick a working server. Pages open without waiting for a server, and your Library works offline.",
+  },
   "2026-12-08": {
     coverEntrySlug: "2026-12-08-gallery-view-generally-available",
     title: "Gallery, guides, and more reliable link management",
@@ -55,6 +63,12 @@ type ChangelogReleaseDetails = {
 
 const changelogTypeReleaseDetails = {
   general: {
+    "2026-12-28": {
+      coverEntrySlug: "2026-12-28-faster-and-offline",
+      title: "A faster Lynvo with tidier folders",
+      description:
+        "Select and delete inside folders, save only the video quality you want, and let Lynvo pick a working server. Pages open without waiting for a server, and your Library works offline.",
+    },
     "2026-12-08": {
       coverEntrySlug: "2026-12-08-gallery-view-generally-available",
       title: "Gallery, guides, and more reliable link management",
@@ -75,6 +89,12 @@ const changelogTypeReleaseDetails = {
     },
   },
   "plugin-server": {
+    "2026-12-28": {
+      coverEntrySlug: "2026-12-28-clear-source-errors-and-large-folders",
+      title: "Clear reasons for failed links",
+      description:
+        "Lynvo says when a Source is the reason a link fails, keeps the files it could read from a large folder, and no longer counts Direct Media links.",
+    },
     "2026-12-08": {
       coverEntrySlug: "2026-12-08-recognized-plugin-domains-and-retries",
       title: "Manage Plugin Domains, proxy access, and usage",
@@ -168,6 +188,7 @@ const groupEntriesByDate = (entries: Array<ChangelogEntry>) => {
           : [releaseDetails.description],
       coverEntrySlug: releaseDetails?.coverEntrySlug ?? firstEntry.slug,
       image,
+      chart: coverEntry?.chart,
     }
   })
 }

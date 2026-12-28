@@ -737,7 +737,10 @@ const saveCapturedShot = async ({ page, shot, palettes }) => {
     : await page.screenshot({ ...screenshotOptions, fullPage: false })
   const isFramed = shot.framing !== false && shot.framing.mode === "postprocess"
   if (isFramed) {
-    const frameCapture = outputPath.startsWith(DOCS_IMAGES_DIRECTORY)
+    const frameCapture = [
+      DOCS_IMAGES_DIRECTORY,
+      CHANGELOG_IMAGES_DIRECTORY,
+    ].some((directory) => outputPath.startsWith(directory))
       ? frameDocsScreenshot
       : frameScreenshot
     await frameCapture(capture, palettes[shot.framing.theme], {

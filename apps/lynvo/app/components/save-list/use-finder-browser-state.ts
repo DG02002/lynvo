@@ -26,14 +26,18 @@ import {
 } from "~/lib/navigation"
 import { savePaths } from "~/lib/paths"
 
-import { createFolderPathSearch, parseFolderPath } from "./folder-path-url"
+import {
+  createFolderPathSearch,
+  getFolderCodes,
+  parseFolderPath,
+} from "./folder-path-url"
 import {
   getLinksAtFolderPath,
   resolveFolderPath,
 } from "./save-list-browser-model"
 import type { FolderLevel } from "./save-list-browser-model"
 import {
-  areFolderIdsEqual,
+  areFolderCodesEqual,
   keepBrowserHistoryOffset,
   useFinderFolderHistory,
 } from "./use-finder-folder-history"
@@ -55,9 +59,9 @@ const getLegacyFolderPathStorageKey = (savedLinkId: string) =>
 const isFolderPathResolutionPending = (
   item: LinkViewItem,
   itemRootLinks: Array<ExtractedLink>,
-  folderIds: Array<string>
+  folderCodes: Array<string>
 ) =>
-  folderIds.length > 0 &&
+  folderCodes.length > 0 &&
   itemRootLinks.length === 0 &&
   (item.extractionStatus?.state === "queued" ||
     item.extractionStatus?.state === "running")
@@ -137,18 +141,18 @@ export const useFinderBrowserState = ({
   >([])
   const contentRef = useRef<HTMLDivElement>(null)
   const {
-    previousFolderIds,
-    forwardFolderIds: historyForwardFolderIds,
+    previousFolderCodes,
+    forwardFolderCodes: historyForwardFolderCodes,
     hasBrowserForwardEntry,
   } = useFinderFolderHistory({
     locationKey: location.key,
     navigationType,
-    folderIds: parsedFolderPath.ids,
+    folderCodes: parsedFolderPath.codes,
   })
 
   const urlFolderPath = useMemo(
-    () => resolveFolderPath(rootLinks, parsedFolderPath.ids),
-    [parsedFolderPath.ids, rootLinks]
+    () => resolveFolderPath(rootLinks, parsedFolderPath.codes),
+    [parsedFolderPath.codes, rootLinks]
   )
   const visibleFolderPath =
     !parsedFolderPath.hasSearchParam && tree.initialKey === location.key
@@ -194,7 +198,7 @@ export const useFinderBrowserState = ({
 
   useEffect(() => {
     if (
-      isFolderPathResolutionPending(item, itemRootLinks, parsedFolderPath.ids)
+      isFolderPathResolutionPending(item, itemRootLinks, parsedFolderPath.codes)
     ) {
       return
     }
@@ -260,10 +264,9 @@ export const useFinderBrowserState = ({
       return
     }
 
-    const parentFolderIds = parentFolderPath.map((folder) => folder.id)
     if (
-      previousFolderIds &&
-      areFolderIdsEqual(previousFolderIds, parentFolderIds)
+      previousFolderCodes &&
+      areFolderCodesEqual(previousFolderCodes, getFolderCodes(parentFolderPath))
     ) {
       beginFolderNavigation()
       router.history.back()
@@ -317,7 +320,7 @@ export const useFinderBrowserState = ({
     hasBrowserForwardEntry && visibleFolderPath.length > 0
 
   const navigateToNextFolder = () => {
-    if (historyForwardFolderIds) {
+    if (historyForwardFolderCodes) {
       resetFolderNavigation()
       router.history.forward()
       return
@@ -341,7 +344,7 @@ export const useFinderBrowserState = ({
     contentRef,
     hasForwardFolderPaths:
       forwardFolderPaths.length > 0 ||
-      historyForwardFolderIds !== undefined ||
+      historyForwardFolderCodes !== undefined ||
       hasBrowserFolderForward,
     navigateToParentFolder,
     navigateToNextFolder,

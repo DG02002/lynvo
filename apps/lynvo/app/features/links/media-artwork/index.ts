@@ -26,4 +26,4 @@ export {
 } from "./media-artwork-identity"
 export type { ListedShow } from "./media-artwork-identity"
 export { fetchMediaArtwork, preloadMediaArtwork } from "./media-artwork-client"
-export { useMediaArtworkLookup } from "./use-media-artwork"
+export { useCanChangeArtwork, useMediaArtworkLookup } from "./use-media-artwork"

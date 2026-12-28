@@ -9,5 +9,6 @@ const preference = createBrowserPreference<boolean>({
   parse: parseBooleanPreference,
 })
 
+export const getShouldAutoSaveAllLinks = preference.get
 export const setShouldAutoSaveAllLinks = preference.set
 export const useShouldAutoSaveAllLinks = preference.use

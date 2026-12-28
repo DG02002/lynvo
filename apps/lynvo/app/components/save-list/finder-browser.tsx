@@ -1,12 +1,14 @@
-import { Copy01Icon, PlayIcon } from "@hugeicons/core-free-icons"
+import { PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 import { collectConfidentDescendantIdentities } from "~shared/folder-media-identity"
 
+import { CopyIcon } from "~/components/links/copy-icon"
 import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
+import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { Button } from "~/components/ui/button"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
@@ -45,7 +47,7 @@ import {
   useBackKey,
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
-import { copyLinkWithFeedback } from "~/lib/clipboard-events"
+import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
@@ -68,6 +70,7 @@ import {
 } from "./media-list-row"
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
+import { RowSelectionContext, useListSelection } from "./row-selection"
 import {
   getFolderIcon,
   getFolderVisualState,
@@ -87,6 +90,7 @@ import {
   SeasonArtworkAside,
 } from "./save-list-shared-layout"
 import { SeasonArtworkPanel } from "./season-artwork-panel"
+import { SelectionHeader } from "./selection-header"
 import { useFinderBrowserState } from "./use-finder-browser-state"
 import { useFolderTitleDisplay } from "./use-folder-title-display"
 
@@ -102,6 +106,9 @@ interface FinderEmptyStateProps {
   onExit: () => void
   contentRef: RefObject<HTMLDivElement | null>
 }
+
+const REMOVAL_DESCRIPTION =
+  "This only changes your library. Refresh the saved link to bring everything back."
 
 const getFinderRowDisplayTitle = (
   link: ExtractedLink,
@@ -266,6 +273,8 @@ const FinderBrowserLinkRow = ({
 }: FinderBrowserLinkRowProps) => {
   const currentTimeMs = useMinuteTimeBucket()
   const linkTarget = getMediaNodeTargetOrUndefined(link)
+  const copyLink = () => copyText(linkTarget ?? "")
+  const copyFeedback = useCopyFeedback(copyLink)
   const { isFolder } = getMediaNodeInteractionState(link)
   const folderUrl =
     isFolder && link.mediaNodeKind !== "group" && !link.copyOnly
@@ -273,20 +282,18 @@ const FinderBrowserLinkRow = ({
       : undefined
   const isEpisodeRow =
     isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
-  const shouldShowEpisodeStillForLink = isEpisodeRow
   const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
   const isResolving =
     linkTarget !== undefined && extractingItems.has(linkTarget)
   const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
-    isEnabled: shouldShowEpisodeStillForLink,
+    isEnabled: isEpisodeRow,
     show,
   })
   const rowDisplayTitle =
     isEpisodeRow && titleDisplay === "episode"
       ? episodeStill.episodeDisplayTitle
       : displayTitle
-  const shouldStackIconOnMobile =
-    shouldStackEpisodeStill && shouldShowEpisodeStillForLink
+  const shouldStackIconOnMobile = shouldStackEpisodeStill && isEpisodeRow
   const shouldCenterMobileNewBadge = getShouldCenterMobileNewBadge(
     shouldStackIconOnMobile,
     titleDisplay
@@ -325,20 +332,11 @@ const FinderBrowserLinkRow = ({
     if (link.copyOnly) {
       return (
         <SaveListRowIcon>
-          <HugeiconsIcon icon={Copy01Icon} className="size-6" />
+          <CopyIcon isCopied={copyFeedback.isCopied} className="size-6" />
         </SaveListRowIcon>
       )
     }
-    if (!shouldShowEpisodeStillForLink) {
-      if (isEpisodeRow) {
-        return (
-          <SaveListRowIcon
-            className={isExpired ? "text-muted-foreground" : undefined}
-          >
-            {rowStatusIcon}
-          </SaveListRowIcon>
-        )
-      }
+    if (!isEpisodeRow) {
       return (
         <SaveListBrowserItemIcon
           label={link.label}
@@ -368,12 +366,6 @@ const FinderBrowserLinkRow = ({
     )
   }
   const rowIcon = renderRowIcon()
-  const copyLink = async () => {
-    if (linkTarget === undefined) {
-      return
-    }
-    await navigator.clipboard.writeText(linkTarget)
-  }
   const openLinkInPlayer = (player: PlayerDefinition) => {
     if (linkTarget === undefined) {
       return
@@ -415,32 +407,29 @@ const FinderBrowserLinkRow = ({
           : undefined
       }
       overlay={
-        !isResolving && linkTarget !== undefined ? (
+        isResolving ? undefined : (
           <LinkActionsDotMenu
             itemLabel={link.label}
-            onCopyLink={copyLink}
+            onCopyLink={link.mediaNodeKind === "group" ? undefined : copyLink}
             onOpenInPlayer={openLinkInPlayer}
             onRefresh={
               folderUrl ? () => onRefreshFolder(linkKey, folderUrl) : undefined
             }
             isPlayable={!isFolder && !link.copyOnly}
-            removeRequest={
-              isFolder
-                ? {
-                    url: linkTarget,
-                    onRemove: () =>
-                      actions.removeLink?.(item.url, linkKey, linkTarget),
-                  }
-                : undefined
-            }
-            removeLabel={isFolder ? "Remove folder" : undefined}
+            removeRequest={{
+              label: isFolder ? "Remove folder" : "Remove file",
+              copy: {
+                title: isFolder ? "Remove this folder?" : "Remove this file?",
+                description: REMOVAL_DESCRIPTION,
+                confirmLabel: "Remove",
+              },
+              onRemove: () => actions.removeLinks?.(item.url, [linkKey]),
+            }}
           />
-        ) : undefined
+        )
       }
       onActivate={
-        link.copyOnly && linkTarget
-          ? () => void copyLinkWithFeedback(linkTarget)
-          : onActivate
+        link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
       }
       isOpened={link.opened === true}
       shouldStackIconOnMobile={shouldStackIconOnMobile}
@@ -661,7 +650,13 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     initialKey: nextEpisodeKey,
     isReady: rootLinks.length > 0,
   })
-  useBackKey(navigateToParentFolder)
+  const selection = useListSelection({
+    viewKey,
+    keys: sortedCurrentLinks.map(getMediaNodeKey),
+    containerRef: browserRef,
+  })
+  const isSelecting = selection.selectedKeys !== undefined
+  useBackKey(isSelecting ? selection.stop : navigateToParentFolder)
 
   if (rootLinks.length === 0) {
     return (
@@ -678,183 +673,198 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
   const headerTitle = showTitle ?? movieTitle ?? getItemTitle(item)
 
   return (
-    <section
-      ref={browserRef}
-      className={cn(
-        SAVE_LIST_BROWSER_LAYOUT_CLASS,
-        "flex h-svh flex-col overflow-hidden bg-background"
-      )}
-    >
-      <ImmersiveBrowserHeader
-        onNavigateBack={navigateToParentFolder}
-        title={<BrowserTitle title={headerTitle} />}
-        center={
-          isEpisodeListing ? (
-            <div className="flex items-center justify-center px-1 md:px-0">
-              <FolderTitleDisplayToggleButton
-                titleDisplay={titleDisplay}
-                onToggle={toggleTitleDisplay}
-              />
-            </div>
-          ) : null
-        }
-        menu={
-          <LinkItemMenu
-            item={item}
-            actions={actions}
-            showRemove
-            onRemoved={onExit}
-            isRefreshing={extractingItems.has(item.url)}
-            triggerLook="media-row"
-          />
-        }
-      />
-
-      <div
-        className={
-          shouldShowArtworkPanel
-            ? GALLERY_GROUP_CONTENT_CLASS
-            : FINDER_FOLDER_CONTENT_GRID_CLASS
-        }
+    <RowSelectionContext value={selection}>
+      <section
+        ref={browserRef}
+        className={cn(
+          SAVE_LIST_BROWSER_LAYOUT_CLASS,
+          "flex h-svh flex-col overflow-hidden bg-background"
+        )}
       >
-        {shouldShowArtworkPanel ? (
-          <SeasonArtworkAside>
-            <SeasonArtworkPanel
-              displayTitle={showTitle ?? movieTitle ?? currentFolderLabel}
-              artworkRequest={
-                sharedSeasonIdentity
-                  ? seasonArtworkRequest
-                  : folderArtworkRequest
-              }
-              savedArtwork={item.artwork}
-            />
-          </SeasonArtworkAside>
+        {isSelecting ? (
+          <SelectionHeader
+            selection={selection}
+            deleteDescription={REMOVAL_DESCRIPTION}
+            onDelete={(keys) => actions.removeLinks?.(item.url, keys)}
+          />
         ) : (
-          <aside className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3">
-            <MobileFolderTreeToggle
-              currentFolderLabel={currentFolderLabel}
-              isOpen={isMobileFolderTreeOpen}
-              onToggle={() =>
-                setIsMobileFolderTreeOpen(
-                  (currentIsMobileFolderTreeOpen) =>
-                    !currentIsMobileFolderTreeOpen
-                )
-              }
-            />
-            <div
-              className={cn(
-                "mt-2 max-h-[40svh] overflow-y-auto pr-1",
-                !isMobileFolderTreeOpen && "hidden",
-                "md:mt-0 md:block md:max-h-none md:overflow-visible md:pr-0"
-              )}
-            >
-              <FolderTree
-                rootLabel={getItemTitle(item)}
-                folderPath={folderPath}
-                links={rootLinks}
-                onSelectRoot={() => {
-                  selectRoot()
-                  setIsMobileFolderTreeOpen(false)
-                }}
-                onSelectFolder={(link, path) => {
-                  void openFolder(link, path)
-                  setIsMobileFolderTreeOpen(false)
-                }}
+          <ImmersiveBrowserHeader
+            onNavigateBack={navigateToParentFolder}
+            title={<BrowserTitle title={headerTitle} />}
+            center={
+              isEpisodeListing ? (
+                <div className="flex items-center justify-center px-1 md:px-0">
+                  <FolderTitleDisplayToggleButton
+                    titleDisplay={titleDisplay}
+                    onToggle={toggleTitleDisplay}
+                  />
+                </div>
+              ) : null
+            }
+            menu={
+              <LinkItemMenu
+                item={item}
+                actions={actions}
+                showRemove
+                onRemoved={onExit}
+                isRefreshing={extractingItems.has(item.url)}
+                triggerLook="media-row"
               />
-            </div>
-          </aside>
+            }
+          />
         )}
 
         <div
-          ref={contentRef}
-          className={cn(
-            "min-h-0 overscroll-x-none",
+          className={
             shouldShowArtworkPanel
-              ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
-              : "overflow-x-hidden overflow-y-auto overscroll-y-contain"
-          )}
+              ? GALLERY_GROUP_CONTENT_CLASS
+              : FINDER_FOLDER_CONTENT_GRID_CLASS
+          }
         >
-          <ChunkedItems
-            key={viewKey}
-            items={sortedCurrentLinks}
-            viewKey={viewKey}
-            initialKey={nextEpisodeKey}
-            chunkClassName="border-b last:border-b-0"
-            getKey={getMediaNodeKey}
-            renderItem={(link) => {
-              const linkKey = getMediaNodeKey(link)
-              const linkTarget = getMediaNodeTargetOrUndefined(link)
-              if (
-                linkTarget !== undefined &&
-                isMirrorResolvableMediaNode(link)
-              ) {
+          {shouldShowArtworkPanel ? (
+            <SeasonArtworkAside>
+              <SeasonArtworkPanel
+                displayTitle={showTitle ?? movieTitle ?? currentFolderLabel}
+                artworkRequest={
+                  sharedSeasonIdentity
+                    ? seasonArtworkRequest
+                    : folderArtworkRequest
+                }
+                savedArtwork={item.artwork}
+              />
+            </SeasonArtworkAside>
+          ) : (
+            <aside className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3">
+              <MobileFolderTreeToggle
+                currentFolderLabel={currentFolderLabel}
+                isOpen={isMobileFolderTreeOpen}
+                onToggle={() =>
+                  setIsMobileFolderTreeOpen(
+                    (currentIsMobileFolderTreeOpen) =>
+                      !currentIsMobileFolderTreeOpen
+                  )
+                }
+              />
+              <div
+                className={cn(
+                  "mt-2 max-h-[40svh] overflow-y-auto pr-1",
+                  !isMobileFolderTreeOpen && "hidden",
+                  "md:mt-0 md:block md:max-h-none md:overflow-visible md:pr-0"
+                )}
+              >
+                <FolderTree
+                  rootLabel={getItemTitle(item)}
+                  folderPath={folderPath}
+                  links={rootLinks}
+                  onSelectRoot={() => {
+                    selectRoot()
+                    setIsMobileFolderTreeOpen(false)
+                  }}
+                  onSelectFolder={(link, path) => {
+                    void openFolder(link, path)
+                    setIsMobileFolderTreeOpen(false)
+                  }}
+                />
+              </div>
+            </aside>
+          )}
+
+          <div
+            ref={contentRef}
+            className={cn(
+              "min-h-0 overscroll-x-none",
+              shouldShowArtworkPanel
+                ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
+                : "overflow-x-hidden overflow-y-auto overscroll-y-contain"
+            )}
+          >
+            <ChunkedItems
+              key={viewKey}
+              items={sortedCurrentLinks}
+              viewKey={viewKey}
+              initialKey={nextEpisodeKey}
+              chunkClassName="border-b last:border-b-0"
+              getKey={getMediaNodeKey}
+              renderItem={(link) => {
+                const linkKey = getMediaNodeKey(link)
+                const linkTarget = getMediaNodeTargetOrUndefined(link)
+                if (
+                  linkTarget !== undefined &&
+                  isMirrorResolvableMediaNode(link)
+                ) {
+                  return (
+                    <ResolvableContainerRow
+                      key={linkKey}
+                      item={item}
+                      link={link}
+                      actions={actions}
+                      isResolving={extractingItems.has(linkTarget)}
+                      episodeStill={
+                        isEpisodeListing &&
+                        hasEpisodeMarker(link.label, parentFolderName)
+                          ? {
+                              parentFolderName,
+                              show: seasonArtworkRequest,
+                              titleDisplay: currentTitleDisplay,
+                              stackOnMobile: Boolean(sharedSeasonIdentity),
+                            }
+                          : undefined
+                      }
+                      displayTitle={getFinderRowDisplayTitle(
+                        link,
+                        currentTitleDisplay,
+                        parentFolderName
+                      )}
+                      onRemove={() =>
+                        actions.removeLinks?.(item.url, [linkKey])
+                      }
+                    />
+                  )
+                }
+
                 return (
-                  <ResolvableContainerRow
+                  <FinderBrowserLinkRow
                     key={linkKey}
                     item={item}
                     link={link}
+                    linkKey={linkKey}
                     actions={actions}
-                    isResolving={extractingItems.has(linkTarget)}
-                    episodeStill={
-                      isEpisodeListing &&
-                      hasEpisodeMarker(link.label, parentFolderName)
-                        ? {
-                            parentFolderName,
-                            show: seasonArtworkRequest,
-                            titleDisplay: currentTitleDisplay,
-                            stackOnMobile: Boolean(sharedSeasonIdentity),
-                          }
-                        : undefined
+                    extractingItems={extractingItems}
+                    parentFolderName={parentFolderName}
+                    show={seasonArtworkRequest}
+                    isEpisodeListing={isEpisodeListing}
+                    shouldStackEpisodeStill={
+                      isEpisodeListing && sharedSeasonIdentity !== undefined
                     }
-                    displayTitle={getFinderRowDisplayTitle(
-                      link,
-                      currentTitleDisplay,
-                      parentFolderName
-                    )}
-                    onRemove={() =>
-                      actions.removeLink?.(item.url, linkKey, linkTarget)
+                    titleDisplay={currentTitleDisplay}
+                    displayTitle={
+                      getMediaNodeInteractionState(link).isFolder
+                        ? getFolderName(link.label)
+                        : getFinderRowDisplayTitle(
+                            link,
+                            currentTitleDisplay,
+                            parentFolderName
+                          )
                     }
+                    onActivate={() => void openLink(link)}
+                    onRefreshFolder={(key, url) => void refreshFolder(key, url)}
                   />
                 )
-              }
-
-              return (
-                <FinderBrowserLinkRow
-                  key={linkKey}
-                  item={item}
-                  link={link}
-                  linkKey={linkKey}
-                  actions={actions}
-                  extractingItems={extractingItems}
-                  parentFolderName={parentFolderName}
-                  show={seasonArtworkRequest}
-                  isEpisodeListing={isEpisodeListing}
-                  shouldStackEpisodeStill={
-                    isEpisodeListing && sharedSeasonIdentity !== undefined
-                  }
-                  titleDisplay={currentTitleDisplay}
-                  displayTitle={
-                    getMediaNodeInteractionState(link).isFolder
-                      ? getFolderName(link.label)
-                      : getFinderRowDisplayTitle(
-                          link,
-                          currentTitleDisplay,
-                          parentFolderName
-                        )
-                  }
-                  onActivate={() => void openLink(link)}
-                  onRefreshFolder={(key, url) => void refreshFolder(key, url)}
-                />
-              )
-            }}
-          />
-          {folderPath.length === 0 && isLinkIncomplete(item) && (
-            <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-              This folder has more files than Lynvo could load.
-            </p>
-          )}
+              }}
+            />
+            {currentLinks.length === 0 && (
+              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+                This folder is empty.
+              </p>
+            )}
+            {folderPath.length === 0 && isLinkIncomplete(item) && (
+              <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
+                This folder has more files than Lynvo could load.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </RowSelectionContext>
   )
 }

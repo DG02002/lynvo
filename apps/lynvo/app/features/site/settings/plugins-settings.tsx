@@ -451,7 +451,7 @@ interface CustomPluginServersSectionProps {
     value: CustomPluginServerFormValues
   ) => Promise<string | null>
   onDeletePluginServer: (pluginServerId: string) => Promise<void>
-  onRefreshPluginServer: (pluginServerId: string) => Promise<void>
+  onRefreshPluginServer: (pluginServerId: string) => Promise<boolean>
   onTogglePluginServer: (
     pluginServerId: string,
     enabled: boolean
@@ -611,7 +611,7 @@ const CustomPluginServersSection = ({
           pluginServers={pluginServers}
           requestOrigin={requestOrigin}
           onDeletePluginServer={onDeletePluginServer}
-          onRefreshPluginServer={(id) => void onRefreshPluginServer(id)}
+          onRefreshPluginServer={onRefreshPluginServer}
           onTogglePluginServer={(id, enabled) =>
             void onTogglePluginServer(id, enabled)
           }

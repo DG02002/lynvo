@@ -1,15 +1,16 @@
+import type { Menu } from "@base-ui/react/menu"
 import {
   ArrowUpRight01Icon,
-  Copy01Icon,
   Delete02Icon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useRef } from "react"
 
 import { openLinkDialog } from "~/components/links/link-dialogs"
-import { useCopyLink } from "~/components/links/use-copy-link"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import { PlayerOption } from "~/components/player-option"
+import { SelectMenuItem } from "~/components/save-list/select-menu-item"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,13 +21,16 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { notifyClipboardWrite } from "~/lib/clipboard-events"
+import { copyText } from "~/lib/copy-text"
 import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
 
+import { CopyMenuItem } from "./copy-menu-item"
 import type { LinkActionsDotMenuProps } from "./link-actions-dot-menu"
 
-const copyResolvedLink = async (text: Promise<string>) => {
+const copyResolvedLink = async (text: Promise<string>): Promise<void> => {
   if (!globalThis.ClipboardItem || !navigator.clipboard?.write) {
-    await navigator.clipboard.writeText(await text)
+    await copyText(await text)
     return
   }
 
@@ -38,6 +42,7 @@ const copyResolvedLink = async (text: Promise<string>) => {
   try {
     const clipboardItem = new ClipboardItem({ "text/plain": clipboardData })
     await Promise.all([text, navigator.clipboard.write([clipboardItem])])
+    notifyClipboardWrite()
     return
   } catch (error) {
     if (!(error instanceof TypeError)) {
@@ -45,7 +50,7 @@ const copyResolvedLink = async (text: Promise<string>) => {
     }
   }
 
-  await navigator.clipboard.writeText(await text)
+  await copyText(await text)
 }
 
 const LinkActionsDropdown = ({
@@ -56,14 +61,14 @@ const LinkActionsDropdown = ({
   onRefresh,
   isPlayable = true,
   removeRequest,
-  removeLabel = "Remove saved link",
 }: LinkActionsDotMenuProps) => {
-  const handleCopy = useCopyLink(() =>
-    resolveCopyLink ? copyResolvedLink(resolveCopyLink()) : onCopyLink()
-  )
+  const menuRef = useRef<Menu.Root.Actions>(null)
+  const copyLink = resolveCopyLink
+    ? () => copyResolvedLink(resolveCopyLink())
+    : onCopyLink
 
   return (
-    <DropdownMenu defaultOpen>
+    <DropdownMenu defaultOpen actionsRef={menuRef}>
       <DropdownMenuTrigger
         render={
           <RowMenuTrigger
@@ -73,10 +78,9 @@ const LinkActionsDropdown = ({
         }
       />
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onClick={() => void handleCopy()}>
-          <HugeiconsIcon icon={Copy01Icon} />
-          Copy link
-        </DropdownMenuItem>
+        {copyLink && (
+          <CopyMenuItem label="Copy link" copy={copyLink} menuRef={menuRef} />
+        )}
         {onRefresh && (
           <DropdownMenuItem onClick={onRefresh}>
             <HugeiconsIcon icon={Refresh01Icon} />
@@ -104,18 +108,19 @@ const LinkActionsDropdown = ({
         {removeRequest && (
           <>
             <DropdownMenuSeparator />
+            <SelectMenuItem />
             <DropdownMenuItem
               variant="destructive"
               onClick={() =>
                 openLinkDialog({
                   kind: "remove",
-                  target: removeRequest,
+                  copy: removeRequest.copy,
                   onRemove: removeRequest.onRemove,
                 })
               }
             >
               <HugeiconsIcon icon={Delete02Icon} />
-              {removeLabel}
+              {removeRequest.label}
             </DropdownMenuItem>
           </>
         )}

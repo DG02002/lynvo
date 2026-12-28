@@ -6,11 +6,7 @@ import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { endSession } from "~/lib/account-session"
 import { client } from "~/lib/api/client"
 import { useResource } from "~/lib/resource"
-import {
-  showErrorToast,
-  showSuccessToast,
-  showWarningToast,
-} from "~/lib/toast-notifications"
+import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { ActiveSessionsView } from "./active-sessions-view"
@@ -66,10 +62,6 @@ export function SecuritySettings({
   const handleDeleteAccount = async (event: React.FormEvent) => {
     event.preventDefault()
     if (deleteConfirmEmail.trim() !== user.email) {
-      showWarningToast({
-        title: "Email doesn’t match",
-        description: `Enter ${user.email} exactly.`,
-      })
       return
     }
     setBusy("delete")
@@ -153,9 +145,7 @@ export function SecuritySettings({
               description="View all devices that have accessed your account. You can review active sessions, remove trusted devices, or use Sign out of all sessions to end all sessions."
             />
             <div className="flex items-center gap-1.5 shrink-0 text-foreground">
-              <span className="text-sm font-normal tabular-nums">
-                {sessions?.length}
-              </span>
+              <span className="text-sm font-normal">{sessions?.length}</span>
               <HugeiconsIcon icon={ChevronRightIcon} className="size-5" />
             </div>
           </SettingsActionRow>

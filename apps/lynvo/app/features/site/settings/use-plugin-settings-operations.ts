@@ -1,6 +1,6 @@
 import React from "react"
 
-import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
+import { showErrorToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import type {
@@ -11,7 +11,7 @@ import type {
 export interface PluginSettingsRunInput {
   key: string
   operation: () => Promise<PluginSettingsMutationResult>
-  messages: { success?: string; failure: string }
+  failure: string
   target?: "domain" | "server"
   feedback?: boolean
   onFailure?: (message: string) => void
@@ -37,7 +37,7 @@ export const usePluginSettingsOperations = (reload: () => Promise<void>) => {
     async ({
       key,
       operation,
-      messages,
+      failure,
       target = "domain",
       feedback = true,
       onFailure = feedback ? showFailureToast : undefined,
@@ -52,19 +52,16 @@ export const usePluginSettingsOperations = (reload: () => Promise<void>) => {
       try {
         const result = await operation()
         if (!result.success) {
-          throw new Error(messages.failure)
+          throw new Error(failure)
         }
         await reload()
         setter((current) => ({
           ...current,
           [key]: { status: "success" },
         }))
-        if (feedback && messages.success) {
-          showSuccessToast({ title: messages.success })
-        }
         return true
       } catch (error) {
-        const message = failureMessage(error, messages.failure)
+        const message = failureMessage(error, failure)
         setter((current) => ({
           ...current,
           [key]: { status: "error", error: message },

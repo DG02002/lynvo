@@ -34,11 +34,9 @@ export const useProxySettings = () => {
       await run({
         key: "proxy-key:scrape-do",
         operation: () => pluginSettingsCommands.setProxyProviderKey(token),
-        messages: {
-          failure: isProxyTokenRemoval(token)
-            ? "The proxy key couldn’t be removed. Try again."
-            : "The proxy key couldn’t be saved. Try again.",
-        },
+        failure: isProxyTokenRemoval(token)
+          ? "The proxy key couldn’t be removed. Try again."
+          : "The proxy key couldn’t be saved. Try again.",
         target: "server",
       }),
     [run]
@@ -49,9 +47,7 @@ export const useProxySettings = () => {
       await run({
         key: "proxy-balance:scrape-do",
         operation: () => pluginSettingsCommands.refreshProxyProviderBalance(),
-        messages: {
-          failure: "The proxy balance couldn’t be refreshed. Try again.",
-        },
+        failure: "The proxy balance couldn’t be refreshed. Try again.",
         target: "server",
       }),
     [run]
@@ -63,9 +59,7 @@ export const useProxySettings = () => {
         key: `proxy-toggle:${id}`,
         operation: () =>
           pluginSettingsCommands.togglePluginServerProxy(id, !enabled),
-        messages: {
-          failure: "The proxy setting couldn’t be updated. Try again.",
-        },
+        failure: "The proxy setting couldn’t be updated. Try again.",
         target: "server",
       })
     },

@@ -9,11 +9,7 @@ import {
 } from "~/lib/browser-storage"
 import { createExternalStore } from "~/lib/external-store"
 import { pageReceiverId, sendToServer } from "~/lib/realtime/client"
-import {
-  showErrorToast,
-  showInfoToast,
-  showSuccessToast,
-} from "~/lib/toast-notifications"
+import { showErrorToast, showInfoToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { client } from "../api/client"
@@ -33,9 +29,6 @@ export const setRemotePlaybackOpener = opener.set
 
 const notify = (outcome: RemotePlayOutcome): void => {
   switch (outcome.type) {
-    case "connected":
-      showSuccessToast({ title: `Connected to ${outcome.deviceName}` })
-      break
     case "disconnected":
       showInfoToast({ title: "Remote Play disconnected" })
       break

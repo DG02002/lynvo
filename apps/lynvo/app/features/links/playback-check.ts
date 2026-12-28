@@ -8,6 +8,8 @@ import { describeSourceFailure } from "~shared/extraction-error-codes"
 import { requestJson } from "~/lib/api/client"
 import { showErrorToast } from "~/lib/toast-notifications"
 
+import { forgetPickedServer } from "./server-pick"
+
 const CHECK_TIMEOUT_MS = 4000
 
 const playbackCheckSchema = struct({ problem: optional(text) })
@@ -48,6 +50,7 @@ export const confirmPlayback = async (
     onPlayed()
     return
   }
+  forgetPickedServer(url)
   await whenPageIsVisible()
   showErrorToast({
     title: "This link can’t play right now",

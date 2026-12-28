@@ -6,7 +6,7 @@ import { keepFreshMirrors } from "./link-playback-metadata"
 import {
   attachResolvedChildren,
   mergeUnique,
-  removeLinkFromTree,
+  removeLinksFromTree,
   stripOpenedFlags,
 } from "./link-tree-metadata"
 import type { ExtractedLink, LinkMetadata } from "./types"
@@ -88,27 +88,20 @@ export const applyLinkOperation = (
           resolvedChildren: stripOpenedFlags(operation.children),
         })
       )
-    case "removeExtractedLink":
-      return {
-        ...withLinks(
-          metadata,
-          removeLinkFromTree(extraction.extractedLinks, operation.linkKey)
-        ),
-        playback: {
-          ...playback,
-          openedUrls: playback.openedUrls.filter(
-            (url) => url !== operation.linkUrl
-          ),
-        },
-      }
+    case "removeExtractedLinks":
+      return withLinks(
+        metadata,
+        removeLinksFromTree(
+          extraction.extractedLinks,
+          new Set(operation.linkKeys)
+        )
+      )
     case "replaceExtraction":
       return {
         ...metadata,
         extraction: {
           extractedLinks: stripOpenedFlags(operation.extractedLinks),
           extractedAt: now,
-          selectionFinalized:
-            operation.selectionFinalized ?? extraction.selectionFinalized,
           ...(operation.isIncomplete && { isIncomplete: true }),
         },
         playback: { ...playback, resolvedMirrors: {} },

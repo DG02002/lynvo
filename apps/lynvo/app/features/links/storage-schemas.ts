@@ -47,7 +47,6 @@ export const linkMetadataSchema: Decoder<LinkMetadata> = struct({
   extraction: struct({
     extractedLinks: list(extractedLinkSchema),
     extractedAt: optional(numeric),
-    selectionFinalized: optional(flag),
     isIncomplete: optional(flag),
   }),
   playback: struct({

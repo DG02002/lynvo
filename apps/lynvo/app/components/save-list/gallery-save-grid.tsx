@@ -21,7 +21,6 @@ import type { GalleryGroup } from "~/features/links/media-artwork"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
-import { useShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import type { CSSVariableStyle } from "~/lib/style"
@@ -298,14 +297,6 @@ const GallerySaveItem = ({
   const isExtractionFailed = extractionState === "failed"
   const canOpenMenu = !isExtractionVisual || isExtractionFailed
   const issueItem = failedItem ?? item
-  const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
-  const shouldOfferLinkChoice =
-    !shouldAutoSaveAllLinks &&
-    isSingleItem &&
-    item !== undefined &&
-    !isExtractionVisual &&
-    !item.metadata.extraction.selectionFinalized &&
-    getLinkFileCount(item) > 1
   const {
     menuGestureHandlers,
     consumeLongPress,
@@ -405,21 +396,6 @@ const GallerySaveItem = ({
           }
         />
         <GalleryCardArtworkGloss />
-        {shouldOfferLinkChoice && item && actions.chooseLinks && (
-          <Button
-            type="button"
-            variant="overlay"
-            size="xs"
-            aria-label={`Choose links for ${cardTitle}`}
-            className="absolute bottom-4 left-1/2 z-10 h-10 -translate-x-1/2 sm:left-4 sm:translate-x-0"
-            onClick={(event) => {
-              event.stopPropagation()
-              actions.chooseLinks?.(item)
-            }}
-          >
-            Choose links
-          </Button>
-        )}
         {canOpenMenu && (
           <div
             data-nav-skip

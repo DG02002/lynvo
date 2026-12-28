@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { ResolvableContainerRow } from "~/components/save-list/resolvable-container-row"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
+import { forgetPick, forgetPickedServer } from "~/features/links/server-pick"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { setPlayerPreferences } from "~/lib/player-utils"
 
@@ -61,6 +62,9 @@ let page: HTMLElement
 
 const countNotWorking = () => page.textContent.split("Not working").length - 1
 
+const clickRow = () =>
+  act(async () => page.querySelector<HTMLElement>("[data-nav-key]")?.click())
+
 const openRow = async (servers: Array<ExtractedLink> = SERVERS) => {
   const play = vi.fn<LinkItemActions["play"]>(async () => ({ accepted: false }))
   const actions: LinkItemActions = {
@@ -86,9 +90,7 @@ const openRow = async (servers: Array<ExtractedLink> = SERVERS) => {
       />
     )
   )
-  await act(async () =>
-    page.querySelector<HTMLElement>("[data-nav-key]")?.click()
-  )
+  await clickRow()
   return play
 }
 
@@ -108,6 +110,7 @@ beforeEach(() => {
   page = document.createElement("div")
   root = createRoot(page)
   setPlayerPreferences({ autoPickServer: true })
+  forgetPick(SERVERS)
 })
 
 afterEach(async () => {
@@ -142,6 +145,28 @@ it("asks for the ranked servers in order and plays the one that works", async ()
     },
   ])
   expect(page.textContent).not.toContain("Not working")
+})
+
+it("plays the same server again without checking it twice", async () => {
+  const requests = answerPick(async () =>
+    Response.json({
+      picked: {
+        url: "https://steady.example/film.mkv",
+        rangeRequest: "supported",
+      },
+    })
+  )
+  const servers = [playable("steady", 1), playable("spare", 2)]
+  const play = await openRow(servers)
+  await clickRow()
+  await clickRow()
+  expect(play).toHaveBeenCalledTimes(3)
+  expect(requests).toHaveLength(1)
+
+  forgetPickedServer("https://steady.example/film.mkv")
+  await clickRow()
+  await clickRow()
+  expect(requests).toHaveLength(2)
 })
 
 it("shows every server and says so when none of them works", async () => {

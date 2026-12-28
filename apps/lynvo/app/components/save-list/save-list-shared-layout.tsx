@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { ImmersiveBackButton } from "./immersive-back-button"
+import type { ImmersiveBackLook } from "./immersive-back-button"
 import { MEDIA_LIST_HEADER_MENU_CELL_CLASS } from "./media-list-row-constants"
 import {
   SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS,
@@ -9,6 +10,7 @@ import {
 
 interface ImmersiveBrowserHeaderProps {
   readonly onNavigateBack: () => void
+  readonly back?: ImmersiveBackLook
   readonly title: ReactNode
   readonly center?: ReactNode
   readonly menu: ReactNode
@@ -17,6 +19,7 @@ interface ImmersiveBrowserHeaderProps {
 
 export const ImmersiveBrowserHeader = ({
   onNavigateBack,
+  back,
   title,
   center,
   menu,
@@ -24,7 +27,7 @@ export const ImmersiveBrowserHeader = ({
 }: ImmersiveBrowserHeaderProps) => (
   <header className={SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS}>
     <div className="contents md:block md:h-full md:border-r">
-      <ImmersiveBackButton onNavigateBack={onNavigateBack} />
+      <ImmersiveBackButton look={back} onNavigateBack={onNavigateBack} />
     </div>
     {title}
     {center}

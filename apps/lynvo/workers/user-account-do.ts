@@ -191,6 +191,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       registry: this.registry,
       proxyKeys: this.proxyKeys,
       usage: this.usage,
+      videoQualities: () => this.playerPreferences().videoQualities ?? [],
     })
     this.runner = new LinkRunner({
       clock: {
@@ -636,6 +637,13 @@ export class UserRealtimeRoom extends DurableObject<Env> {
             preferences.autoPickServer ? "on" : "off"
           )
         }
+        if (preferences.videoQualities) {
+          writeMeta(
+            sql,
+            "video_qualities",
+            preferences.videoQualities.join(",")
+          )
+        }
         return {
           op: { kind: "settings", scope: "player" },
           result: undefined,
@@ -738,6 +746,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         const extracted = await this.extractor.extract({
           url: input.url,
           kind: input.kind ?? "source",
+          isFolder: input.isFolder,
           operationId: crypto.randomUUID(),
           pluginServerId: input.pluginServerId,
           pluginId: input.pluginId,
@@ -835,6 +844,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
 
   private playerPreferences = (): PlayerPreferences => {
     const autoPickServer = readMeta(this.store.sql, "auto_pick_server")
+    const videoQualities = readMeta(this.store.sql, "video_qualities")
     const decoded = playerPreferencesSchema.decode({
       rangeSupportedPlayerId: readMeta(
         this.store.sql,
@@ -845,6 +855,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         "range_unsupported_player_id"
       ),
       ...(autoPickServer && { autoPickServer: autoPickServer === "on" }),
+      videoQualities: videoQualities?.split(",").filter(Boolean),
     })
     return decoded.ok ? decoded.success : {}
   }

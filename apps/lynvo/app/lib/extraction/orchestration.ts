@@ -19,6 +19,7 @@ declare global {
       pluginServerId?: string
       pluginId?: string
       kind?: "source" | "node"
+      isFolder?: boolean
     }) => Promise<ExtractedSource>
   }
 
@@ -85,6 +86,7 @@ const createExtractionOrchestration = (
         pluginServerId,
         pluginId,
         kind: pluginServerId ? "node" : undefined,
+        isFolder: true,
       })
     ).links
 

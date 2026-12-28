@@ -376,7 +376,7 @@ const CandidateGrid = ({
           <span className="line-clamp-2 text-sm font-medium leading-snug text-pretty">
             {candidate.title}
           </span>
-          <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+          <span className="mt-1 block text-xs text-muted-foreground">
             {getCandidateCaption(candidate)}
           </span>
         </span>
@@ -670,7 +670,7 @@ const ArtworkDialog = ({
                 <p className="font-medium text-pretty">
                   {state.selectedCandidate.title}
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {getCandidateCaption(state.selectedCandidate)}
                 </p>
               </div>

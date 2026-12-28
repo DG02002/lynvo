@@ -1,12 +1,15 @@
+import type { Menu } from "@base-ui/react/menu"
 import {
   Alert01Icon,
   Delete02Icon,
   MoreHorizontalIcon,
   Refresh01Icon,
+  Tick02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import React from "react"
 
+import { AnimatedStateIcon } from "~/components/animated-state-icon"
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { PluginIcon, PluginServerAvatar } from "~/components/plugin-icon"
 import { Badge } from "~/components/ui/badge"
@@ -20,6 +23,8 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Switch } from "~/components/ui/switch"
 import { sourceStatusVariant } from "~/lib/source-status-variant"
+import { useDoneFeedback } from "~/lib/use-done-feedback"
+import { cn } from "~/lib/utils"
 
 import { PluginInfoPopover } from "./plugin-info-popover"
 import { getPluginServerManifestView } from "./plugin-server-manifest"
@@ -35,7 +40,7 @@ import { settingsRowIconClass } from "./settings-layout-classes"
 interface CustomPluginServerActions {
   requestOrigin: string
   onDeletePluginServer: (pluginServerId: string) => Promise<void>
-  onRefreshPluginServer: (pluginServerId: string) => void
+  onRefreshPluginServer: (pluginServerId: string) => Promise<boolean>
   onTogglePluginServer: (
     pluginServerId: string,
     currentEnabled: boolean
@@ -44,6 +49,37 @@ interface CustomPluginServerActions {
 
 interface CustomPluginServerRowProps extends CustomPluginServerActions {
   pluginServer: CustomPluginServer
+}
+
+const REFRESH_LABELS = {
+  idle: "Refresh",
+  running: "Refreshing",
+  done: "Refreshed",
+}
+
+const RefreshMenuItem = ({
+  onRefresh,
+  menuRef,
+}: {
+  readonly onRefresh: () => Promise<boolean>
+  readonly menuRef: React.RefObject<Menu.Root.Actions | null>
+}) => {
+  const { status, run } = useDoneFeedback(onRefresh, () =>
+    menuRef.current?.close()
+  )
+  return (
+    <DropdownMenuItem closeOnClick={false} onClick={() => void run()}>
+      <AnimatedStateIcon stateKey={status === "done" ? "done" : "refresh"}>
+        <HugeiconsIcon
+          icon={status === "done" ? Tick02Icon : Refresh01Icon}
+          className={cn(
+            status === "running" && "animate-spin motion-reduce:animate-none"
+          )}
+        />
+      </AnimatedStateIcon>
+      <span aria-live="polite">{REFRESH_LABELS[status]}</span>
+    </DropdownMenuItem>
+  )
 }
 
 const CustomPluginServerRow = ({
@@ -55,6 +91,7 @@ const CustomPluginServerRow = ({
 }: CustomPluginServerRowProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const menuRef = React.useRef<Menu.Root.Actions>(null)
   const manifest = getPluginServerManifestView(
     pluginServer.manifest,
     requestOrigin
@@ -110,7 +147,7 @@ const CustomPluginServerRow = ({
                 }
               />
 
-              <DropdownMenu>
+              <DropdownMenu actionsRef={menuRef}>
                 <DropdownMenuTrigger
                   render={
                     <Button
@@ -128,12 +165,10 @@ const CustomPluginServerRow = ({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-max min-w-max">
                   <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onClick={() => onRefreshPluginServer(pluginServer.id)}
-                    >
-                      <HugeiconsIcon icon={Refresh01Icon} />
-                      Refresh
-                    </DropdownMenuItem>
+                    <RefreshMenuItem
+                      onRefresh={() => onRefreshPluginServer(pluginServer.id)}
+                      menuRef={menuRef}
+                    />
                     <DropdownMenuItem
                       variant="destructive"
                       onClick={() => setIsDeleteDialogOpen(true)}

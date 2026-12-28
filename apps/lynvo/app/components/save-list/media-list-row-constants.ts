@@ -14,6 +14,9 @@ export const MEDIA_LIST_ROW_OPENED_TINT_CLASS =
 
 export const MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS = "active:bg-opened/30"
 
+export const MEDIA_LIST_ROW_SELECTED_TINT_CLASS =
+  "bg-primary/15 group-hover:bg-primary/20 dark:bg-primary/20 dark:group-hover:bg-primary/25"
+
 export const MEDIA_LIST_HEADER_MENU_CELL_CLASS = cn(
   "flex self-stretch items-center justify-center col-start-4",
   MEDIA_LIST_ROW_MENU_CELL_CLASS

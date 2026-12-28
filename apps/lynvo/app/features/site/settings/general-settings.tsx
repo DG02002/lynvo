@@ -27,6 +27,7 @@ import {
   SettingsRow,
   SettingsRowInfo,
 } from "./settings-layout"
+import { VideoQualityRow } from "./video-quality-row"
 
 const appearanceOptions = [
   { value: "system", label: "System" },
@@ -85,6 +86,7 @@ export const GeneralSettings = () => {
             aria-label="Save all links automatically"
           />
         </SettingsRow>
+        <VideoQualityRow />
         <SettingsRow>
           <SettingsRowInfo
             label="Ask before marking items as watched"

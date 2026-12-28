@@ -100,7 +100,7 @@ const UsageItem = ({
       )}
       <span className="truncate text-sm text-foreground">{name}</span>
     </div>
-    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+    <span className="shrink-0 text-sm text-muted-foreground">
       {formatCompactCount(used)}/{formatCount(limit)}
     </span>
   </SettingsRow>

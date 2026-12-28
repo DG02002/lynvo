@@ -278,7 +278,6 @@
     &:where(table) {
       max-width: 100%;
       line-height: 1.5;
-      font-variant-numeric: tabular-nums;
       border-collapse: separate;
       border-spacing: 0;
       border-block-end: 1px solid var(--typeset-rule);
@@ -505,7 +504,29 @@
   }
 }
 
+@keyframes changelog-aurora-drift {
+  to {
+    translate: 12% 6%;
+    scale: 1.15;
+  }
+}
+
 @layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .changelog-aurora {
+      animation: changelog-aurora-drift 14s ease-in-out infinite alternate;
+    }
+
+    .changelog-aurora:nth-child(even) {
+      animation-duration: 19s;
+      animation-direction: alternate-reverse;
+    }
+  }
+
+  .changelog-aurora-beam {
+    box-shadow: 0 0 2.5rem var(--aurora-cyan);
+  }
+
   .changelog-timeline {
     position: relative;
     display: flex;

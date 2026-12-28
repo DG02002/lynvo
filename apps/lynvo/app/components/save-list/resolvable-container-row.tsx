@@ -1,6 +1,5 @@
 import {
   AlertCircleIcon,
-  Copy01Icon,
   PackageIcon,
   PackageOpenIcon,
   PackageSearchIcon,
@@ -10,7 +9,9 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useEffect, useRef, useState } from "react"
 
 import { AnimatedStateIcon } from "~/components/animated-state-icon"
+import { CopyIcon } from "~/components/links/copy-icon"
 import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
+import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import { getExtractionWaitStatusInput } from "~/components/save-list/extraction-status-utils"
 import {
   EpisodeStillSlot,
@@ -35,13 +36,14 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import type { ServerPick } from "~/features/links/server-pick"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
-import { copyLinkWithFeedback } from "~/lib/clipboard-events"
+import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
 import { getShouldCenterMobileNewBadge } from "./new-badge"
+import { useRowSelection } from "./row-selection"
 import { getResolvableSourceName } from "./save-list-browser-model"
 import {
   getSinglePlayableMirror,
@@ -80,6 +82,7 @@ interface ResolvableContainerRowProps {
   readonly actions: LinkItemActions
   readonly isResolving: boolean
   readonly onRemove: () => void
+  readonly rowKey?: string
   readonly episodeStill?: ResolvableContainerEpisodeStill
   readonly displayTitle?: string
 }
@@ -118,10 +121,6 @@ const resolveUnresolvedMirror = async (
 }
 
 const getResolvedMirrorIcon = (mirror: ExtractedLink) => {
-  if (mirror.copyOnly) {
-    return Copy01Icon
-  }
-
   if (isMirrorResolvableMediaNode(mirror)) {
     return PackageSearchIcon
   }
@@ -150,6 +149,7 @@ const ResolvedMirrorRow = ({
     useState<ReadonlyArray<ExtractedLink> | null>(null)
   const [isResolving, setIsResolving] = useState(false)
   const isResolvingRef = useRef(false)
+  const copyFeedback = useCopyFeedback(() => copyText(mirrorTarget))
 
   const resolveMirrorLinks =
     async (): Promise<ReadonlyArray<ExtractedLink> | null> => {
@@ -196,7 +196,7 @@ const ResolvedMirrorRow = ({
 
   const handleActivate = () => {
     if (mirror.copyOnly) {
-      void copyLinkWithFeedback(mirrorTarget)
+      void copyFeedback.copyLink()
       return
     }
     if (!isUnresolved) {
@@ -241,6 +241,11 @@ const ResolvedMirrorRow = ({
     })
   }
 
+  const idleIcon = mirror.copyOnly ? (
+    <CopyIcon isCopied={copyFeedback.isCopied} className="size-6" />
+  ) : (
+    <HugeiconsIcon icon={getResolvedMirrorIcon(mirror)} className="size-6" />
+  )
   const mirrorIcon = isResolving ? (
     <span
       aria-label={`Loading playable links for ${mirror.label}…`}
@@ -250,7 +255,7 @@ const ResolvedMirrorRow = ({
       <HugeiconsIcon icon={PackageSearchIcon} className="size-6" />
     </span>
   ) : (
-    <HugeiconsIcon icon={getResolvedMirrorIcon(mirror)} className="size-6" />
+    idleIcon
   )
 
   return (
@@ -277,7 +282,7 @@ const ResolvedMirrorRow = ({
           <LinkActionsDotMenu
             itemLabel={mirror.label}
             isPlayable={!mirror.copyOnly}
-            onCopyLink={() => navigator.clipboard.writeText(mirrorTarget)}
+            onCopyLink={() => copyText(mirrorTarget)}
             resolveCopyLink={
               isUnresolved
                 ? () => resolvePlayableMirrorUrl(actions, itemUrl, mirrorTarget)
@@ -388,9 +393,11 @@ export const ResolvableContainerRow = ({
   actions,
   isResolving,
   onRemove,
+  rowKey = getMediaNodeKey(link),
   episodeStill,
   displayTitle,
 }: ResolvableContainerRowProps) => {
+  const isSelecting = useRowSelection()?.selectedKeys !== undefined
   const episodePresentation = useFinderEpisodeStill(
     link.label,
     episodeStill?.parentFolderName,
@@ -463,7 +470,7 @@ export const ResolvableContainerRow = ({
       className="flex flex-col border-b last:border-b-0"
     >
       <MediaListRow
-        navKey={getMediaNodeKey(link)}
+        navKey={rowKey}
         wrapperClassName="border-b-0"
         shouldStackIconOnMobile={shouldStackIconOnMobile}
         isOpened={link.opened === true}
@@ -532,14 +539,14 @@ export const ResolvableContainerRow = ({
         overlay={
           <ResolvableLinkMenu
             itemLabel={link.label}
-            onCopyLink={() => navigator.clipboard.writeText(linkTarget)}
+            onCopyLink={() => copyText(linkTarget)}
             onRefresh={refreshLink}
             onRemove={onRemove}
           />
         }
         onActivate={openLink}
       />
-      {mirrors.length > 0 && isExpanded && (
+      {mirrors.length > 0 && isExpanded && !isSelecting && (
         <ResolvedMirrorRows
           mirrors={mirrors}
           sourceLink={link}

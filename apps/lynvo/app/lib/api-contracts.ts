@@ -139,6 +139,7 @@ export const ExtractQuerySchema = struct({
   pluginServerId: optional(text),
   pluginId: optional(text),
   kind: optional(choices(["source", "node"])),
+  isFolder: optional(flag),
 })
 
 const UserSessionSchema = struct({

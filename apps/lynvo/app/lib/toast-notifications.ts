@@ -27,6 +27,3 @@ export const showWarningToast = (input: ToastNotificationInput): void =>
 
 export const showInfoToast = (input: ToastNotificationInput): void =>
   void showToast({ type: "info", ...input })
-
-export const showLinkCopiedToast = (): void =>
-  showSuccessToast({ title: "Link copied" })

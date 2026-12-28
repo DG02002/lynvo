@@ -54,10 +54,7 @@ export const usePluginDomainSettings = () => {
           }
           return pluginSettingsCommands.createDomain(input)
         },
-        messages: {
-          success: "Plugin domain added",
-          failure: "The domain couldn’t be added. Check it and try again.",
-        },
+        failure: "The domain couldn’t be added. Check it and try again.",
       })
       if (didAdd) {
         clearDismissedPluginDomainSuggestion({
@@ -78,10 +75,7 @@ export const usePluginDomainSettings = () => {
       const didDelete = await run({
         key: domainId,
         operation: () => pluginSettingsCommands.deleteDomain(domainId),
-        messages: {
-          success: "Plugin domain removed",
-          failure: "The domain couldn’t be removed. Try again.",
-        },
+        failure: "The domain couldn’t be removed. Try again.",
       })
       if (didDelete && domain) {
         clearDismissedPluginDomainSuggestion(domain)
@@ -96,10 +90,7 @@ export const usePluginDomainSettings = () => {
         key: domainId,
         operation: () =>
           pluginSettingsCommands.setCredential(domainId, password, username),
-        messages: {
-          success: "Plugin password saved",
-          failure: "The Plugin password couldn’t be saved. Try again.",
-        },
+        failure: "The Plugin password couldn’t be saved. Try again.",
       }),
     [run]
   )

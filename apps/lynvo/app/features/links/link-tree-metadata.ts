@@ -14,22 +14,22 @@ export const stripOpenedFlags = (
     return { ...link, children: stripOpenedFlags(children) }
   })
 
-export const removeLinkFromTree = (
-  links: Array<ExtractedLink>,
-  linkKey: string
-): Array<ExtractedLink> =>
-  links.reduce<Array<ExtractedLink>>((remainingLinks, link) => {
-    if (getMediaNodeKey(link) === linkKey) {
-      return remainingLinks
+export const removeLinksFromTree = (
+  links: ReadonlyArray<ExtractedLink>,
+  linkKeys: ReadonlySet<string>
+): Array<ExtractedLink> => {
+  const remainingLinks: Array<ExtractedLink> = []
+  for (const link of links) {
+    if (!linkKeys.has(getMediaNodeKey(link))) {
+      remainingLinks.push(
+        link.children
+          ? { ...link, children: removeLinksFromTree(link.children, linkKeys) }
+          : link
+      )
     }
-
-    remainingLinks.push(
-      link.children
-        ? { ...link, children: removeLinkFromTree(link.children, linkKey) }
-        : link
-    )
-    return remainingLinks
-  }, [])
+  }
+  return remainingLinks
+}
 
 export const attachResolvedChildren = ({
   links,

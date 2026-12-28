@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { linkCopy } from "~/features/links/link-copy"
+import { useCanChangeArtwork } from "~/features/links/media-artwork"
 import { formatItemCount } from "~/lib/format-item-count"
 
 import {
@@ -20,6 +21,8 @@ import {
   GalleryGroupMenuTrigger,
 } from "./gallery-group-menu-trigger"
 import type { GalleryGroupMenuProps } from "./gallery-group-menu-trigger"
+import { getGroupSavedArtwork } from "./group-preload"
+import { SelectMenuItem } from "./select-menu-item"
 
 interface GalleryGroupDropdownProps extends GalleryGroupMenuProps {
   readonly defaultOpen?: boolean
@@ -38,6 +41,10 @@ const GalleryGroupDropdown = ({
 }: GalleryGroupDropdownProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const { setArtwork } = actions
+  const canChangeArtwork = useCanChangeArtwork(
+    group.artworkRequest,
+    getGroupSavedArtwork(group)
+  )
   const itemCountLabel = formatItemCount(group.items.length)
 
   const removeAllItems = () => {
@@ -61,7 +68,7 @@ const GalleryGroupDropdown = ({
           }
         />
         <DropdownMenuContent align={menuAlign} className="w-48">
-          {setArtwork && (
+          {setArtwork && canChangeArtwork && (
             <>
               <DropdownMenuGroup>
                 <DropdownMenuItem
@@ -84,6 +91,7 @@ const GalleryGroupDropdown = ({
             </>
           )}
           <DropdownMenuGroup>
+            <SelectMenuItem />
             <DropdownMenuItem
               variant="destructive"
               onClick={() => setIsDeleteDialogOpen(true)}

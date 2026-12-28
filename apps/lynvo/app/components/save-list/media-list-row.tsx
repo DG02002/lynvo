@@ -8,6 +8,7 @@ import type { IconSvgElement } from "@hugeicons/react"
 import type { ComponentProps, ReactNode } from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
+import { Checkbox } from "~/components/ui/checkbox"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
 import { formatItemCount } from "~/lib/format-item-count"
 import { cn } from "~/lib/utils"
@@ -24,9 +25,11 @@ import {
   MEDIA_LIST_ROW_META_CLASS,
   MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
+  MEDIA_LIST_ROW_SELECTED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
 } from "./media-list-row-constants"
 import { NewBadge } from "./new-badge"
+import { RowSelectionContext, useRowSelection } from "./row-selection"
 
 interface SaveListRowIconProps {
   readonly children: ReactNode
@@ -178,109 +181,141 @@ export const MediaListRow = ({
   contentClassName,
   buttonDataAttributes,
   shouldStackIconOnMobile = false,
-}: MediaListRowProps) => (
-  <div
-    className={cn(
-      "group relative flex w-full items-stretch border-b last:border-b-0",
-      shouldStackIconOnMobile && "flex-col md:flex-row",
-      wrapperClassName
-    )}
-    {...buttonDataAttributes}
-  >
-    <button
-      type="button"
-      data-nav-key={navKey}
-      aria-label={buildItemAriaLabel({
-        label,
-        isOpened,
-        isNew: newBadge !== undefined,
-      })}
-      disabled={disabled}
-      className={cn(
-        "absolute inset-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        !disabled && MEDIA_LIST_ROW_HOVER_TINT_CLASS,
-        isOpened && !disabled && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
-        !disabled &&
-          (isOpened
-            ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS
-            : PRESS_TINT_CLASS),
-        disabled && "cursor-not-allowed",
-        buttonClassName
-      )}
-      onClick={onActivate}
-      {...preloadHandlers}
-    />
+}: MediaListRowProps) => {
+  const selection = useRowSelection()
+  const isSelecting =
+    navKey !== undefined && selection?.selectedKeys !== undefined
+  const isSelected = isSelecting && selection.selectedKeys?.has(navKey)
+  const rowEnd = isSelecting ? (
+    <Checkbox checked={isSelected} readOnly tabIndex={-1} aria-hidden="true" />
+  ) : (
+    overlay && (
+      <RowSelectionContext
+        value={
+          selection && navKey !== undefined
+            ? { ...selection, start: () => selection.start(navKey) }
+            : null
+        }
+      >
+        {overlay}
+      </RowSelectionContext>
+    )
+  )
+  return (
     <div
       className={cn(
-        "pointer-events-none relative flex min-h-24 flex-1",
-        shouldStackIconOnMobile
-          ? "flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
-          : "min-w-0 items-center gap-3 px-4 py-6",
-        contentClassName,
-        disabled && "opacity-60"
+        "group relative flex w-full items-stretch border-b last:border-b-0",
+        shouldStackIconOnMobile && "flex-col md:flex-row",
+        wrapperClassName
       )}
+      {...buttonDataAttributes}
     >
-      {icon}
-      <span
+      <button
+        type="button"
+        data-nav-key={navKey}
+        aria-label={
+          isSelecting
+            ? label
+            : buildItemAriaLabel({
+                label,
+                isOpened,
+                isNew: newBadge !== undefined,
+              })
+        }
+        role={isSelecting ? "checkbox" : undefined}
+        aria-checked={isSelecting ? isSelected : undefined}
+        disabled={disabled}
         className={cn(
-          "flex min-w-0 flex-1",
+          "absolute inset-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          !disabled && MEDIA_LIST_ROW_HOVER_TINT_CLASS,
+          isOpened && !disabled && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
+          !disabled &&
+            (isOpened
+              ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS
+              : PRESS_TINT_CLASS),
+          disabled && "cursor-not-allowed",
+          buttonClassName,
+          isSelected && MEDIA_LIST_ROW_SELECTED_TINT_CLASS
+        )}
+        onClick={isSelecting ? () => selection.toggle(navKey) : onActivate}
+        {...preloadHandlers}
+      />
+      <div
+        className={cn(
+          "pointer-events-none relative flex min-h-24 flex-1",
           shouldStackIconOnMobile
-            ? "items-start md:items-center"
-            : "items-center"
+            ? "flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
+            : "min-w-0 items-center gap-3 px-4 py-6",
+          contentClassName,
+          disabled && "opacity-60"
         )}
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <ExtractionStatusTitle
-            status={titleExtractionStatus?.status ?? "idle"}
-            fallbackLabel={titleExtractionStatus?.fallbackLabel}
-            error={titleExtractionStatus?.error}
-            titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
-          >
-            <ExpandableFilename
-              value={title.value}
-              className={MEDIA_LIST_ROW_TITLE_CLASS}
-              textClassName={title.isStruckThrough ? "line-through" : undefined}
-              isInsideActivationOverlay
-            />
-          </ExtractionStatusTitle>
-          {(meta || newBadge?.mobilePlacement === "metadata") && (
-            <span className={MEDIA_LIST_ROW_META_CLASS}>
-              {meta}
-              {newBadge?.mobilePlacement === "metadata" && (
-                <NewBadge className="ms-auto md:hidden" />
+        {icon}
+        <span
+          className={cn(
+            "flex min-w-0 flex-1",
+            shouldStackIconOnMobile
+              ? "items-start md:items-center"
+              : "items-center"
+          )}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <ExtractionStatusTitle
+              status={titleExtractionStatus?.status ?? "idle"}
+              fallbackLabel={titleExtractionStatus?.fallbackLabel}
+              error={titleExtractionStatus?.error}
+              titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
+            >
+              <ExpandableFilename
+                value={title.value}
+                className={MEDIA_LIST_ROW_TITLE_CLASS}
+                textClassName={
+                  title.isStruckThrough ? "line-through" : undefined
+                }
+                isInsideActivationOverlay
+              />
+            </ExtractionStatusTitle>
+            {(meta || newBadge?.mobilePlacement === "metadata") && (
+              <span className={MEDIA_LIST_ROW_META_CLASS}>
+                {meta}
+                {newBadge?.mobilePlacement === "metadata" && (
+                  <NewBadge className="ms-auto md:hidden" />
+                )}
+              </span>
+            )}
+          </span>
+          {shouldStackIconOnMobile &&
+            newBadge?.mobilePlacement === "centered" && (
+              <span className="flex shrink-0 items-center justify-center self-center md:hidden">
+                <NewBadge />
+              </span>
+            )}
+          {shouldStackIconOnMobile && rowEnd && (
+            <span
+              className={cn(
+                "-me-4 flex shrink-0 self-stretch items-center justify-center md:hidden",
+                isSelecting ? "pointer-events-none" : "pointer-events-auto",
+                MEDIA_LIST_ROW_MENU_CELL_CLASS
               )}
+            >
+              {rowEnd}
             </span>
           )}
         </span>
-        {shouldStackIconOnMobile &&
-          newBadge?.mobilePlacement === "centered" && (
-            <span className="flex shrink-0 items-center justify-center self-center md:hidden">
-              <NewBadge />
-            </span>
-          )}
-        {shouldStackIconOnMobile && overlay && (
-          <span
-            className={cn(
-              "pointer-events-auto -me-4 flex shrink-0 self-stretch items-center justify-center md:hidden",
-              MEDIA_LIST_ROW_MENU_CELL_CLASS
-            )}
-          >
-            {overlay}
-          </span>
-        )}
-      </span>
-      {newBadge && <NewBadge className="hidden md:inline-flex" />}
-    </div>
-    {overlay && (
-      <div
-        className={cn(
-          "relative items-center justify-center",
-          shouldStackIconOnMobile ? "hidden md:flex" : "flex",
-          MEDIA_LIST_ROW_MENU_CELL_CLASS
-        )}
-      >
-        {overlay}
+        {newBadge && <NewBadge className="hidden md:inline-flex" />}
       </div>
-    )}
-  </div>
-)
+      {rowEnd && (
+        <div
+          className={cn(
+            "relative items-center justify-center",
+            isSelecting && "pointer-events-none",
+            shouldStackIconOnMobile ? "hidden md:flex" : "flex",
+            MEDIA_LIST_ROW_MENU_CELL_CLASS
+          )}
+        >
+          {rowEnd}
+        </div>
+      )}
+    </div>
+  )
+}

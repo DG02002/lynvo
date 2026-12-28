@@ -1,14 +1,16 @@
+import type { Menu } from "@base-ui/react/menu"
 import {
   AiImageEditIcon,
   ArrowUpRight01Icon,
   Bug01Icon,
-  Copy01Icon,
   Delete02Icon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useMemo, useRef } from "react"
 
 import { PlayerOption } from "~/components/player-option"
+import { SelectMenuItem } from "~/components/save-list/select-menu-item"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,15 +25,19 @@ import {
 import { linkCopy } from "~/features/links/link-copy"
 import { isDirectMediaItem } from "~/features/links/link-metadata-accessors"
 import {
+  getGalleryGroups,
+  useCanChangeArtwork,
+} from "~/features/links/media-artwork"
+import {
   getMediaNodeInteractionState,
   getMediaNodeTargetOrUndefined,
 } from "~/features/links/media-node-interaction"
 import { openInPlayerAndLogError } from "~/features/links/open-in-player"
 import { useShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
-import { notifyClipboardWrite } from "~/lib/clipboard-events"
+import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
-import { showErrorToast, showLinkCopiedToast } from "~/lib/toast-notifications"
 
+import { CopyMenuItem } from "./copy-menu-item"
 import { openLinkDialog } from "./link-dialogs"
 import { LinkItemMenuTrigger } from "./link-item-menu-trigger"
 import type { LinkItemMenuProps } from "./link-item-menu-trigger"
@@ -63,26 +69,12 @@ const LinkItemDropdown = ({
   const refreshLink = shouldAutoSaveAllLinks
     ? actions.softRefresh
     : actions.hardRefresh
-  const handleCopyLink = async () => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(item.url)
-      } else {
-        const textArea = document.createElement("textarea")
-        textArea.value = item.url
-        textArea.style.cssText = "position:fixed;left:-9999px;top:0"
-        document.body.appendChild(textArea)
-        textArea.focus()
-        textArea.select()
-        document.execCommand("copy")
-        document.body.removeChild(textArea)
-      }
-      notifyClipboardWrite()
-      showLinkCopiedToast()
-    } catch {
-      showErrorToast({ title: "Unable to copy the link. Try again." })
-    }
-  }
+  const artworkRequest = useMemo(
+    () => getGalleryGroups([{ ...item, kind: "saved" }])[0]?.artworkRequest,
+    [item]
+  )
+  const canChangeArtwork = useCanChangeArtwork(artworkRequest, item.artwork)
+  const menuRef = useRef<Menu.Root.Actions>(null)
 
   const removeItem = () => {
     actions.remove(item.url, item.id)
@@ -91,6 +83,7 @@ const LinkItemDropdown = ({
 
   return (
     <DropdownMenu
+      actionsRef={menuRef}
       open={menuOpen}
       defaultOpen={defaultOpen}
       onOpenChange={onMenuOpenChange}
@@ -108,17 +101,18 @@ const LinkItemDropdown = ({
       <DropdownMenuContent align={menuAlign} className="w-48">
         <>
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void handleCopyLink()}>
-              <HugeiconsIcon icon={Copy01Icon} />
-              Copy Source link
-            </DropdownMenuItem>
+            <CopyMenuItem
+              label="Copy Source link"
+              copy={() => copyText(item.url)}
+              menuRef={menuRef}
+            />
             <DropdownMenuItem
               onClick={() => openLinkDialog({ kind: "report", item })}
             >
               <HugeiconsIcon icon={Bug01Icon} />
               {linkCopy.actions.reportIssue}
             </DropdownMenuItem>
-            {actions.setArtwork && showChangeArtwork && (
+            {actions.setArtwork && showChangeArtwork && canChangeArtwork && (
               <DropdownMenuItem
                 onClick={() =>
                   openLinkDialog({
@@ -186,12 +180,12 @@ const LinkItemDropdown = ({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
+                <SelectMenuItem />
                 <DropdownMenuItem
                   variant="destructive"
                   onClick={() =>
                     openLinkDialog({
                       kind: "remove",
-                      target: item,
                       onRemove: removeItem,
                     })
                   }

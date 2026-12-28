@@ -51,7 +51,6 @@ export const createLinkMetadata = (input: {
   extractedLinks?: Array<ExtractedLink>
   previous?: LinkMetadata
   debugLog?: Array<LinkDebugLogEntry>
-  selectionFinalized?: boolean
   isIncomplete?: boolean
 }): LinkMetadata => {
   const metadata: LinkMetadata = {
@@ -67,9 +66,6 @@ export const createLinkMetadata = (input: {
     extraction: {
       extractedLinks: stripOpenedFlags(input.extractedLinks ?? []),
       extractedAt: Date.now(),
-      selectionFinalized:
-        input.selectionFinalized ??
-        input.previous?.extraction.selectionFinalized,
       ...(input.isIncomplete && { isIncomplete: true }),
     },
     playback: input.previous?.playback ?? {

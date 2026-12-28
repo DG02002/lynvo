@@ -13,6 +13,7 @@ import {
   subscribeToMediaArtwork,
 } from "./media-artwork-client"
 import type { MediaArtworkSnapshot } from "./media-artwork-client"
+import { isArtworkCertain } from "./media-artwork-identity"
 
 export interface MediaArtworkLookup {
   readonly artwork: MediaArtworkResult | undefined
@@ -35,11 +36,18 @@ const pickSavedArtwork = (
   ) {
     return undefined
   }
-  const { title, providerId, posterPath, stillPath, genres, contentRating } =
-    saved
+  const {
+    title,
+    year,
+    providerId,
+    posterPath,
+    stillPath,
+    genres,
+    contentRating,
+  } = saved
   return {
     ...(title &&
-      providerId !== undefined && { identity: { title, providerId } }),
+      providerId !== undefined && { identity: { title, year, providerId } }),
     posterPath,
     genres,
     contentRating,
@@ -93,4 +101,12 @@ export const useMediaArtworkLookup = (
     imageType: artwork?.stillPath ? "still" : "poster",
     isPending: request !== undefined && !artwork && snapshot === undefined,
   }
+}
+
+export const useCanChangeArtwork = (
+  request: MediaArtworkRequest | undefined,
+  saved?: SavedArtwork
+): boolean => {
+  const { artwork, isPending } = useMediaArtworkLookup(request, saved)
+  return !isPending && !isArtworkCertain(request, artwork)
 }

@@ -19,6 +19,7 @@ import type { GalleryIdentity } from "./folder-media-identity"
 
 const savedArtworkSchema = struct({
   title: optional(text),
+  year: optional(numeric),
   providerId: optional(numeric),
   mediaKind: optional(choices(["movie", "tv"])),
   posterPath: optional(text),

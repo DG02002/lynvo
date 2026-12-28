@@ -59,7 +59,7 @@ export const AuthPolicyLinks = () => {
 export const DeviceVerificationCode = ({ code }: { code: string }) => (
   <p
     aria-label="Sign-in verification code"
-    className="my-8 text-3xl font-normal tracking-code text-foreground tabular-nums sm:text-4xl"
+    className="my-8 text-3xl font-normal tracking-code text-foreground sm:text-4xl"
   >
     {code}
   </p>

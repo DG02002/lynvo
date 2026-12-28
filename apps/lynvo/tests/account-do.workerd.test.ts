@@ -245,9 +245,15 @@ it("keeps the other player when one player changes", async () => {
     rangeUnsupportedPlayerId: "mpv",
     autoPickServer: true,
   })
-  await change({ autoPickServer: false })
+  await change({ autoPickServer: false, videoQualities: ["1080p"] })
   expect(await (await send("/api/settings/player")).json()).toMatchObject({
     autoPickServer: false,
+    videoQualities: ["1080p"],
+  })
+  await change({ videoQualities: [] })
+  expect(await (await send("/api/settings/player")).json()).toMatchObject({
+    autoPickServer: false,
+    videoQualities: [],
   })
 })
 

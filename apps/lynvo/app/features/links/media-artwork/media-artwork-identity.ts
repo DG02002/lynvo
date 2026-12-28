@@ -3,6 +3,7 @@ import type {
   MediaArtworkRequest,
   MediaArtworkResult,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import { normalizeMediaTitle } from "@lynvo/lynvo-plugin-server/media-title"
 import { getTvDisplayTitle } from "~shared/folder-media-identity"
 import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
@@ -137,6 +138,39 @@ export const getShowFolderName = (
   const words = withoutSeason.split(/\s+/).filter(Boolean)
   return (
     words.filter((word, index) => word !== words[index - 1]).join(" ") || label
+  )
+}
+
+const isYearPlausible = (
+  { year, seasonNumber = 1 }: MediaArtworkRequest,
+  foundYear: number | undefined
+): boolean =>
+  year === undefined ||
+  foundYear === undefined ||
+  year === foundYear ||
+  (seasonNumber > 1 && year > foundYear)
+
+export const isArtworkCertain = (
+  request: MediaArtworkRequest | undefined,
+  artwork: MediaArtworkResult | undefined
+): boolean => {
+  if (!request || !(artwork?.posterPath ?? artwork?.stillPath)) {
+    return false
+  }
+  if (artwork?.collection) {
+    return true
+  }
+  const wasChosenByHand = request.providerId !== undefined
+  const isMovieWithoutYear =
+    request.mediaKind !== "tv" && request.year === undefined
+  if (wasChosenByHand || isMovieWithoutYear) {
+    return false
+  }
+  const found = artwork?.identity
+  return (
+    !found ||
+    (isYearPlausible(request, found.year) &&
+      normalizeMediaTitle(found.title) === normalizeMediaTitle(request.title))
   )
 }
 

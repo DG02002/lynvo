@@ -1,13 +1,27 @@
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
+
+export interface RemovalCopy {
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+}
+
+const SAVED_LINK_COPY: RemovalCopy = {
+  title: "Remove this link?",
+  description:
+    "This removes the link from your library. You can save it again from the source link.",
+  confirmLabel: "Remove",
+}
+
 interface RemoveLinkAlertDialogProps {
-  item: { url: string; id?: string }
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onRemove: (url: string, id?: string) => void
+  readonly copy?: RemovalCopy
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly onRemove: () => void
 }
 
 export const RemoveLinkAlertDialog = ({
-  item,
+  copy = SAVED_LINK_COPY,
   open,
   onOpenChange,
   onRemove,
@@ -15,12 +29,12 @@ export const RemoveLinkAlertDialog = ({
   <ConfirmationAlertDialog
     open={open}
     onOpenChange={onOpenChange}
-    title="Remove this link?"
-    description="This removes the link from your library. You can save it again from the source link."
-    confirmLabel="Remove"
+    title={copy.title}
+    description={copy.description}
+    confirmLabel={copy.confirmLabel}
     confirmVariant="destructive"
     onConfirm={() => {
-      onRemove(item.url, item.id)
+      onRemove()
       onOpenChange(false)
     }}
   />

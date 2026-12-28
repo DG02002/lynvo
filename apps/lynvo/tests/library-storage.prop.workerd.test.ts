@@ -214,12 +214,11 @@ const operation = oneof(
     children,
   })),
   record({
-    kind: constant("removeExtractedLink" as const),
-    index: fileIndex,
-  }).map(({ kind, index }) => ({
+    kind: constant("removeExtractedLinks" as const),
+    indexes: array(fileIndex, { maxLength: 3 }),
+  }).map(({ kind, indexes }) => ({
     kind,
-    linkKey: `file-${index}`,
-    linkUrl: FILE_URLS[index],
+    linkKeys: indexes.map((index) => `file-${index}`),
   })),
   record({
     kind: constant("replaceExtraction" as const),

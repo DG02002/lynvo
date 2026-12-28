@@ -10,7 +10,11 @@ import {
   getMediaNodeInteractionState,
   getMediaNodeTarget,
 } from "~/features/links/media-node-interaction"
-import { pickServer } from "~/features/links/server-pick"
+import {
+  forgetPick,
+  getRememberedPick,
+  pickServer,
+} from "~/features/links/server-pick"
 import type { ServerPick } from "~/features/links/server-pick"
 import type {
   ExtractedLink,
@@ -205,10 +209,14 @@ export const useResolvableContainerState = ({
   }
 
   const openLink = () => {
-    const singleMirror = getSinglePlayableMirror(mirrors)
-    if (singleMirror) {
+    const pick = getPlayerPreferences().autoPickServer
+      ? getRememberedPick(mirrors)
+      : undefined
+    const knownServer =
+      pick?.kind === "picked" ? pick.server : getSinglePlayableMirror(mirrors)
+    if (knownServer) {
       setIsExpanded(true)
-      onPlay(singleMirror)
+      onPlay(knownServer)
       return
     }
     if (mirrors.length && isExpanded) {
@@ -224,6 +232,7 @@ export const useResolvableContainerState = ({
 
   const refreshLink = () => {
     if (!isResolveInFlight()) {
+      forgetPick(mirrors)
       setMirrorOverride({ savedMirrorsAtCapture: savedMirrors, mirrors: [] })
       void resolveLink({ bypassCache: true })
     }

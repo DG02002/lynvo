@@ -1,9 +1,12 @@
 import {
   choices,
   flag,
+  list,
   optional,
   struct,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
+
+import { videoQualitySchema } from "./video-quality"
 
 export const playerIdSchema = choices([
   "just",
@@ -17,6 +20,7 @@ export const playerPreferencesSchema = struct({
   rangeSupportedPlayerId: optional(playerIdSchema),
   rangeUnsupportedPlayerId: optional(playerIdSchema),
   autoPickServer: optional(flag),
+  videoQualities: optional(list(videoQualitySchema)),
 })
 
 export type PlayerId = typeof playerIdSchema.Type

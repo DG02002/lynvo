@@ -8,7 +8,6 @@ import {
   numeric,
   optional,
   struct,
-  text,
   union,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
@@ -35,16 +34,14 @@ const operations = {
     linkUrl: nonempty,
     children: list(extractedLinkSchema),
   }),
-  removeExtractedLink: struct({
-    kind: literal("removeExtractedLink"),
-    linkKey: nonempty,
-    linkUrl: optional(text),
+  removeExtractedLinks: struct({
+    kind: literal("removeExtractedLinks"),
+    linkKeys: list(nonempty),
   }),
   replaceExtraction: struct({
     kind: literal("replaceExtraction"),
     extractedLinks: list(extractedLinkSchema),
     debugLogEntry: optional(linkDebugLogEntrySchema),
-    selectionFinalized: optional(flag),
     isIncomplete: optional(flag),
   }),
   appendDebugLog: struct({
@@ -58,7 +55,7 @@ export type LinkOperation =
   | typeof operations.setArtwork.Type
   | typeof operations.cacheMirrors.Type
   | typeof operations.attachFolder.Type
-  | typeof operations.removeExtractedLink.Type
+  | typeof operations.removeExtractedLinks.Type
   | typeof operations.replaceExtraction.Type
   | typeof operations.appendDebugLog.Type
 
@@ -67,7 +64,7 @@ export const linkOperationSchema: Decoder<LinkOperation> = union([
   operations.setArtwork,
   operations.cacheMirrors,
   operations.attachFolder,
-  operations.removeExtractedLink,
+  operations.removeExtractedLinks,
   operations.replaceExtraction,
   operations.appendDebugLog,
 ])

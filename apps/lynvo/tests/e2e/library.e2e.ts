@@ -428,7 +428,7 @@ test("a changed setting shows even when a later refresh fails", async ({
   await failAllButFirstRead("/api/plugin-domains")
   await dialog.getByRole("button", { name: "Add domain" }).click()
   await expect(page.getByRole("main")).toContainText("index.example.com")
-  await expect(page.getByText("Plugin domain added")).toBeVisible()
+  await expect(dialog).toBeHidden()
 
   await page.goto("/settings/storage")
   const period = page.getByRole("combobox", {
@@ -439,5 +439,5 @@ test("a changed setting shows even when a later refresh fails", async ({
   await period.click()
   await page.getByRole("option", { name: "7 days" }).click()
   await expect(period).toHaveText("7 days")
-  await expect(page.getByText("Auto-delete period updated")).toBeVisible()
+  await expect(period).toBeEnabled()
 })

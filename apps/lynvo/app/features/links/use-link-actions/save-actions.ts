@@ -1,7 +1,10 @@
 import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
 import { libraryActions } from "~/features/links/library-actions"
 import { getLinkErrorMessage } from "~/features/links/link-error-message"
-import { getLinkViewItemFlatMeta } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkViewItemExtractedLinks,
+  getLinkViewItemFlatMeta,
+} from "~/features/links/link-metadata-accessors"
 import {
   createCredentialRequiredSuggestion,
   createPluginDomainSuggestion,
@@ -16,11 +19,12 @@ import {
   shouldOfferPluginDomainSuggestion,
 } from "~/features/links/saved-link-interaction"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
-import { libraryStore } from "~/features/links/use-links"
+import { libraryStore, loadLinkFiles } from "~/features/links/use-links"
+import { getShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
-import { showErrorToast, showSuccessToast } from "~/lib/toast-notifications"
+import { showErrorToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
 import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
 
@@ -32,6 +36,7 @@ import {
 } from "./save-feedback"
 import {
   highlightLink,
+  openSelectionDialog,
   saveInputStore,
   saveStatusStore,
   selectionDialogStore,
@@ -67,12 +72,34 @@ const offerPluginDomain = async (
   return false
 }
 
+const offerLinkChoice = async ({ id, url }: LinkViewItem): Promise<void> => {
+  try {
+    await loadLinkFiles(id ? [id] : [])
+  } catch (error) {
+    console.error(error)
+    return
+  }
+  const item = libraryStore.find(url, id)
+  const links = item ? getLinkViewItemExtractedLinks(item) : []
+  if (item && links.length >= 2) {
+    openSelectionDialog({
+      originalUrl: item.url,
+      links,
+      meta: getLinkViewItemFlatMeta(item),
+      existingItemId: item.id,
+    })
+  }
+}
+
 const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
   const failed = item.extractionStatus?.state === "failed"
   if (failed) {
     vibrateSaveFailure()
   } else {
     vibrateSaveSuccess()
+    if (!getShouldAutoSaveAllLinks()) {
+      void offerLinkChoice(item)
+    }
   }
   const suggestion = failed
     ? createCredentialRequiredSuggestion(item)
@@ -188,7 +215,6 @@ export const confirmSelection = async (
       libraryActions.change(result.itemUrl, {
         kind: "replaceExtraction",
         extractedLinks: result.links,
-        selectionFinalized: result.selectionFinalized,
       })
     }
     setSelectionDialogOpen(false)
@@ -237,7 +263,6 @@ export const addPluginDomain = async (
         password: credentials?.password ?? suggestion.password,
       },
     })
-    showSuccessToast({ title: `${suggestion.pluginName} domain added` })
     clearDismissedPluginDomainSuggestion(suggestion)
     updateSaveStatus({ pluginDomainSuggestion: null })
     if (suggestion.retryUrl) {

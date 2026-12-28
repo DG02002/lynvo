@@ -320,6 +320,37 @@ it("retries a source that is down without blaming the Plugin Server", async () =
   })
 })
 
+it("saves only the chosen video quality but lists every server", async () => {
+  const names = ["film.2160p.mkv", "film.1080p.mkv", "extras.mkv"]
+  const account = await openCustomAccount(() =>
+    extracted(names.map((name) => playable(name)))
+  )
+  await account.send(
+    "/api/settings/player",
+    { videoQualities: ["1080p"] },
+    "PATCH"
+  )
+  const open = async (kind: "source" | "node", isFolder?: boolean) => {
+    const response = await account.send("/api/extract", {
+      url: "https://films.example/show",
+      kind,
+      isFolder,
+    })
+    const { links } = await response.json<{
+      links: Array<{ label: string }>
+    }>()
+    return links.map(({ label }) => label)
+  }
+  const wanted = names.slice(1)
+  expect(await open("source")).toEqual(wanted)
+  expect(await open("node", true)).toEqual(wanted)
+  expect(await open("node")).toEqual(names)
+
+  const url = "https://films.example/saved-show"
+  await account.reaches(await account.save(url), "complete")
+  expect((await account.read(url)).card?.fileCount).toBe(wanted.length)
+})
+
 it("resolves the only mirror ahead of the first tap", async () => {
   const account = await openCustomAccount((call) =>
     call.body.input?.kind === "source"

@@ -40,6 +40,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "~/components/ui/code-block"
+import { copyText } from "~/lib/copy-text"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { cn } from "~/lib/utils"
 
@@ -305,23 +306,6 @@ function DocsScreenshot({ name, alt }: { name: string; alt: string }) {
   )
 }
 
-const copyWithTextArea = (value: string) => {
-  const textArea = document.createElement("textarea")
-  textArea.value = value
-  textArea.setAttribute("readonly", "")
-  textArea.style.cssText = "position:fixed;left:-9999px;top:0"
-  document.body.appendChild(textArea)
-  try {
-    textArea.focus()
-    textArea.select()
-    if (!document.execCommand("copy")) {
-      throw new Error("Clipboard copy failed")
-    }
-  } finally {
-    textArea.remove()
-  }
-}
-
 type CodeCopyState = "idle" | "copied" | "error"
 
 const getCodeCopyStatusMessage = (copyState: CodeCopyState, label: string) => {
@@ -370,16 +354,7 @@ function DocsCodeBlockCopyButton({
     clearTimeout(resetTimerRef.current)
 
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        try {
-          await navigator.clipboard.writeText(value)
-        } catch {
-          copyWithTextArea(value)
-        }
-      } else {
-        copyWithTextArea(value)
-      }
-
+      await copyText(value)
       onCopyStateChange("copied")
     } catch {
       onCopyStateChange("error")

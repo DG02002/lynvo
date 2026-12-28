@@ -335,7 +335,9 @@ export const createDocsLinkFixtures = (
     pluginId: "bhadoo-google-drive-index",
     pluginName: "Bhadoo’s Google Drive Index",
     nodes: [],
-    failure: "The Plugin could not resolve this Source URL.",
+    failure: "This link no longer exists on the source site.",
+    failureCode: "SOURCE_NOT_FOUND",
+    failureHttpStatus: 404,
   },
   docsMediaFixture({
     slug: "oppenheimer-2023",

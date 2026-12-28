@@ -8,7 +8,6 @@ import {
   getLinkFileCount,
   isLinkIncomplete,
 } from "~/features/links/link-metadata-accessors"
-import { toLinkViewModel } from "~/features/links/link-view-models"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
@@ -46,7 +45,11 @@ import {
   SAVE_LIST_SECTION_STACK_CLASS,
   SaveDateGroupSection,
 } from "./save-date-group-heading"
-import { getItemShowTitle } from "./save-list-browser-model"
+import {
+  findRepeatedNames,
+  getItemShowTitle,
+  getRowSourceName,
+} from "./save-list-browser-model"
 import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
 import { groupSaveListItems } from "./save-list-groups"
 import { LIBRARY_VIEW_KEY } from "./save-list-layout-constants"
@@ -114,6 +117,7 @@ export const SaveListBrowser = ({
     return <SaveListEmptyState />
   }
 
+  const repeatedNames = findRepeatedNames(items.map(getItemShowTitle))
   const groupedItems = groupSaveListItems(items, minuteTimeBucket)
 
   return (
@@ -129,7 +133,6 @@ export const SaveListBrowser = ({
             getKey={(item) => item.url}
             renderItem={(item) => {
               const itemKey = item.id ?? item.url
-              const view = toLinkViewModel(item)
               const interactionState = getSavedLinkInteractionState(
                 item,
                 minuteTimeBucket
@@ -251,9 +254,10 @@ export const SaveListBrowser = ({
                           />
                           <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:flex-nowrap">
                             <MediaListRowMeta
-                              sourceName={
-                                view.sourceName || view.pluginName || item.url
-                              }
+                              sourceName={getRowSourceName(
+                                item,
+                                repeatedNames.has(getItemShowTitle(item))
+                              )}
                               size={directLink?.size}
                               itemCount={
                                 directLink ? undefined : getLinkFileCount(item)

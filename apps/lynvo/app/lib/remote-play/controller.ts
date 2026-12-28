@@ -21,7 +21,6 @@ export interface RemotePlayState {
 }
 
 export type RemotePlayOutcome =
-  | { readonly type: "connected"; readonly deviceName: string }
   | { readonly type: "disconnected" }
   | { readonly type: "send-failed"; readonly error: unknown }
   | { readonly type: "delivery-failed"; readonly message?: string }
@@ -175,7 +174,6 @@ export const createRemotePlayController = ({
       }
       setTarget(target)
       send({ type: "remote.control", targetId: target.id })
-      notify({ type: "connected", deviceName: target.name })
     },
     disconnect: (): void => {
       if (!store.getSnapshot().target) {
@@ -183,12 +181,10 @@ export const createRemotePlayController = ({
       }
       setTarget(null)
       send({ type: "remote.control", targetId: null })
-      notify({ type: "disconnected" })
     },
     releaseControllers: (): void => {
       send({ type: "remote.release" })
       store.set({ ...store.getSnapshot(), controllers: [] })
-      notify({ type: "disconnected" })
     },
     play: async (intent: RemotePlaybackIntent): Promise<void> => {
       const { target } = store.getSnapshot()

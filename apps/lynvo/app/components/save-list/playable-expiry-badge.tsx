@@ -27,7 +27,7 @@ export const PlayableExpiryBadge = ({
       aria-label={accessibleLabel}
       title="Estimated expiry for this playable link from the source. The link may still work after it — refresh the saved link if playback fails. The saved item itself does not expire."
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 tabular-nums",
+        "inline-flex shrink-0 items-center gap-1",
         isExpired && "text-destructive"
       )}
     >

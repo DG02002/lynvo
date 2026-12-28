@@ -56,7 +56,6 @@ interface ConfirmSaveIntentUpdatedResult {
   itemUrl: string
   links: Array<ExtractedLink>
   pluginDomainSuggestion?: PluginDomainSuggestion
-  selectionFinalized: boolean
 }
 interface ConfirmSaveIntentSavedResult {
   kind: "saved"
@@ -124,7 +123,6 @@ export const confirmSaveIntent = async ({
       itemUrl: originalUrl,
       links: selectedLinks,
       pluginDomainSuggestion,
-      selectionFinalized: true,
     }
   }
 

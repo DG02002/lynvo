@@ -18,11 +18,7 @@ import {
   previewStorageRetention,
   updateStorageRetention,
 } from "~/lib/settings/storage-http"
-import {
-  showErrorToast,
-  showSuccessToast,
-  showWarningToast,
-} from "~/lib/toast-notifications"
+import { showErrorToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
 import { storageResource } from "./settings-data"
@@ -130,23 +126,8 @@ export function StorageSettings() {
   ) => {
     setIsUpdatingRetention(true)
     try {
-      const result = await updateStorageRetention({ days, deleteExpiredLinks })
+      await updateStorageRetention({ days, deleteExpiredLinks })
       await storageResource.reload()
-      if (result.deletedLinks > 0) {
-        showSuccessToast({
-          title: `Deleted ${result.deletedLinks} old saved ${
-            result.deletedLinks === 1 ? "link" : "links"
-          }`,
-          description: "The auto-delete period was updated.",
-        })
-      } else {
-        showSuccessToast({
-          title: "Auto-delete period updated",
-          description: `Saved links older than ${days} ${
-            days === 1 ? "day" : "days"
-          } are removed automatically.`,
-        })
-      }
       setPendingRetention(null)
     } catch (updateError) {
       showErrorToast({
@@ -164,22 +145,9 @@ export function StorageSettings() {
   const handleClearLinks = async () => {
     setIsClearingLinks(true)
     try {
-      const result = await clearSavedLinksOverHttp()
+      await clearSavedLinksOverHttp()
       await storageResource.reload()
       setIsClearLinksDialogOpen(false)
-      if (result.deletedLinks > 0) {
-        showSuccessToast({
-          title: `Deleted ${result.deletedLinks} saved ${
-            result.deletedLinks === 1 ? "link" : "links"
-          }`,
-          description: "All saved links were permanently removed.",
-        })
-      } else {
-        showWarningToast({
-          title: "No saved links to delete",
-          description: "There were no saved links left on the account.",
-        })
-      }
     } catch (clearLinksError) {
       showErrorToast({
         title: "Couldn’t delete saved links",
@@ -211,7 +179,7 @@ export function StorageSettings() {
           </SettingsList>
         )}
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-normal tabular-nums text-foreground">
+          <span className="text-sm font-normal text-foreground">
             {formatBytes(usage.enforcedBytes)} of{" "}
             {formatBytes(usage.storageLimitBytes)} used
           </span>

@@ -356,7 +356,7 @@ export function SettingsUsageMeter({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         {title}
-        <div className="flex shrink-0 items-center gap-2 text-base font-normal tabular-nums text-foreground">
+        <div className="flex shrink-0 items-center gap-2 text-base font-normal text-foreground">
           {trailing}
         </div>
       </div>

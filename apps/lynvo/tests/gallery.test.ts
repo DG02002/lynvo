@@ -2,6 +2,7 @@ import type { JsonValue } from "@dg02002/lynvo-plugin-server-protocol"
 import { expect, it } from "vitest"
 import { getFolderCollectionMembers } from "~shared/folder-media-identity"
 
+import { getRowSourceName } from "~/components/save-list/save-list-browser-model"
 import { getSharedSeasonIdentity } from "~/features/links/link-card"
 import { getCollectionSearchQueries } from "~/features/links/media-artwork/collection-search-queries"
 import { getGalleryGroups } from "~/features/links/media-artwork/gallery-grouping"
@@ -18,12 +19,15 @@ import {
   isEpisodeFileListing,
   isEpisodeOnlyListing,
   isShowSeasonListing,
+  isArtworkCertain,
 } from "~/features/links/media-artwork/media-artwork-identity"
 import type { LinkListItem } from "~/features/links/types"
 
 import { readFixtures, toPlainJson } from "./support/fixtures"
 
 const functions = {
+  getRowSourceName,
+  isArtworkCertain,
   getShowFolderName,
   getArtworkTitle,
   getListingContextName,

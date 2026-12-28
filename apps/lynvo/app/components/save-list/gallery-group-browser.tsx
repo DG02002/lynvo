@@ -6,7 +6,6 @@ import {
   getLinkFileCount,
   isLinkIncomplete,
 } from "~/features/links/link-metadata-accessors"
-import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
   getGalleryItemLabel,
   getMediaArtworkRequest,
@@ -53,6 +52,8 @@ import {
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
 import { ResolvableContainerRow } from "./resolvable-container-row"
+import { RowSelectionContext, useListSelection } from "./row-selection"
+import { findRepeatedNames, getRowSourceName } from "./save-list-browser-model"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   GALLERY_GROUP_CONTENT_CLASS,
@@ -64,6 +65,7 @@ import {
   SeasonArtworkAside,
 } from "./save-list-shared-layout"
 import { SeasonArtworkPanel } from "./season-artwork-panel"
+import { SelectionHeader } from "./selection-header"
 import { useFolderTitleDisplay } from "./use-folder-title-display"
 
 interface GalleryGroupItemRowProps {
@@ -73,6 +75,7 @@ interface GalleryGroupItemRowProps {
   readonly currentTimeMs: number
   readonly onOpenItem: (itemUrl: string) => void
   readonly itemLabel: string
+  readonly isNameRepeated: boolean
   readonly displayTitle: string
   readonly titleDisplay: FolderTitleDisplay
   readonly show: ListedShow | undefined
@@ -87,6 +90,7 @@ const GalleryGroupItemRow = ({
   currentTimeMs,
   onOpenItem,
   itemLabel,
+  isNameRepeated,
   displayTitle,
   titleDisplay,
   show,
@@ -97,7 +101,6 @@ const GalleryGroupItemRow = ({
   const { directLink, isDirectLinkExpired } = interactionState
   const extractionStatus = getExtractionStatusInput(item, isExtracting)
   const isExtractionVisual = extractionStatus !== "idle"
-  const view = toLinkViewModel(item)
   const fallbackIconDescriptor = getSaveListItemFallbackIcon(
     extractionStatus,
     directLink !== undefined
@@ -184,7 +187,7 @@ const GalleryGroupItemRow = ({
       meta={
         <>
           <MediaListRowMeta
-            sourceName={view.sourceName || view.pluginName || item.url}
+            sourceName={getRowSourceName(item, isNameRepeated)}
             size={directLink?.size}
             itemCount={directLink ? undefined : getLinkFileCount(item)}
             hasMoreItems={isLinkIncomplete(item)}
@@ -221,6 +224,19 @@ const GalleryGroupItemRow = ({
     />
   )
 }
+
+const getEntryName = ({
+  itemLabel,
+  artworkSource,
+  artworkRequest,
+}: {
+  readonly itemLabel: string
+  readonly artworkSource: GalleryItemArtworkSource | undefined
+  readonly artworkRequest: ReturnType<typeof getMediaArtworkRequest>
+}): string =>
+  artworkSource?.kind === "episode" && artworkRequest
+    ? `${artworkRequest.seasonNumber ?? ""}:${artworkRequest.episodeNumber ?? ""}`
+    : itemLabel
 
 interface GalleryGroupBrowserProps {
   readonly group: GalleryGroup
@@ -271,6 +287,7 @@ export const GalleryGroupBrowser = ({
           : undefined,
     }))
   }, [group.items, itemLabels, itemArtworkSources])
+  const repeatedNames = findRepeatedNames(sortedItemEntries.map(getEntryName))
   const nextEpisodeKey = useMemo(
     () =>
       canShowEpisodeNames
@@ -296,116 +313,141 @@ export const GalleryGroupBrowser = ({
     viewKey,
     initialKey: nextEpisodeKey,
   })
-  useBackKey(onExit)
+  const selection = useListSelection({
+    viewKey,
+    keys: sortedItemEntries.map(({ item }) => item.url),
+    containerRef: browserRef,
+  })
+  const isSelecting = selection.selectedKeys !== undefined
+  useBackKey(isSelecting ? selection.stop : onExit)
+  const deleteItems = (keys: ReadonlySet<string>) => {
+    void actions.removeMany(group.items.filter(({ url }) => keys.has(url)))
+    if (group.items.every(({ url }) => keys.has(url))) {
+      onExit()
+    }
+  }
 
   return (
-    <section
-      ref={browserRef}
-      className="flex h-svh flex-col overflow-hidden bg-background"
-    >
-      <ImmersiveBrowserHeader
-        onNavigateBack={onExit}
-        title={<BrowserTitle title={groupTitle} />}
-        center={
-          canShowEpisodeNames ? (
-            <div className="flex items-center justify-center px-1 md:px-0">
-              <FolderTitleDisplayToggleButton
-                titleDisplay={titleDisplay}
-                onToggle={toggleTitleDisplay}
+    <RowSelectionContext value={selection}>
+      <section
+        ref={browserRef}
+        className="flex h-svh flex-col overflow-hidden bg-background"
+      >
+        {isSelecting ? (
+          <SelectionHeader
+            selection={selection}
+            deleteDescription="You can save them again from their source links."
+            onDelete={deleteItems}
+          />
+        ) : (
+          <ImmersiveBrowserHeader
+            onNavigateBack={onExit}
+            title={<BrowserTitle title={groupTitle} />}
+            center={
+              canShowEpisodeNames ? (
+                <div className="flex items-center justify-center px-1 md:px-0">
+                  <FolderTitleDisplayToggleButton
+                    titleDisplay={titleDisplay}
+                    onToggle={toggleTitleDisplay}
+                  />
+                </div>
+              ) : null
+            }
+            menu={
+              <GalleryGroupMenu
+                group={group}
+                actions={actions}
+                onExit={onExit}
+                triggerLook="media-row"
               />
-            </div>
-          ) : null
-        }
-        menu={
-          <GalleryGroupMenu
-            group={group}
-            actions={actions}
-            onExit={onExit}
-            triggerLook="media-row"
+            }
           />
-        }
-      />
-      <div className={GALLERY_GROUP_CONTENT_CLASS}>
-        <SeasonArtworkAside as="div">
-          <SeasonArtworkPanel
-            displayTitle={groupTitle}
-            artworkRequest={group.artworkRequest}
-            savedArtwork={getGroupSavedArtwork(group)}
-          />
-        </SeasonArtworkAside>
-        <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
-          <ChunkedItems
-            items={sortedItemEntries}
-            viewKey={viewKey}
-            initialKey={nextEpisodeKey}
-            className="divide-y divide-border/70"
-            chunkClassName="flex flex-col divide-y divide-border/70"
-            getKey={({ item }) => item.url}
-            renderItem={({ item, itemLabel, artworkSource }) => {
-              const displayTitle =
-                groupTitleDisplay === "episode"
-                  ? (getMediaDisplayTitle(itemLabel) ?? itemLabel)
-                  : itemLabel
-              const isExtracting = extractingItems.has(item.url)
-              const { directLink, isResolvableContainer } =
-                getSavedLinkInteractionState(item, currentTimeMs)
-              const directLinkTarget =
-                directLink && getMediaNodeTargetOrUndefined(directLink)
-              if (
-                directLink &&
-                directLinkTarget !== undefined &&
-                isResolvableContainer &&
-                getExtractionStatusInput(
-                  item,
-                  isExtracting && directLinkTarget !== item.url
-                ) === "idle"
-              ) {
+        )}
+        <div className={GALLERY_GROUP_CONTENT_CLASS}>
+          <SeasonArtworkAside as="div">
+            <SeasonArtworkPanel
+              displayTitle={groupTitle}
+              artworkRequest={group.artworkRequest}
+              savedArtwork={getGroupSavedArtwork(group)}
+            />
+          </SeasonArtworkAside>
+          <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
+            <ChunkedItems
+              items={sortedItemEntries}
+              viewKey={viewKey}
+              initialKey={nextEpisodeKey}
+              className="divide-y divide-border/70"
+              chunkClassName="flex flex-col divide-y divide-border/70"
+              getKey={({ item }) => item.url}
+              renderItem={(entry) => {
+                const { item, itemLabel, artworkSource } = entry
+                const displayTitle =
+                  groupTitleDisplay === "episode"
+                    ? (getMediaDisplayTitle(itemLabel) ?? itemLabel)
+                    : itemLabel
+                const isExtracting = extractingItems.has(item.url)
+                const { directLink, isResolvableContainer } =
+                  getSavedLinkInteractionState(item, currentTimeMs)
+                const directLinkTarget =
+                  directLink && getMediaNodeTargetOrUndefined(directLink)
+                if (
+                  directLink &&
+                  directLinkTarget !== undefined &&
+                  isResolvableContainer &&
+                  getExtractionStatusInput(
+                    item,
+                    isExtracting && directLinkTarget !== item.url
+                  ) === "idle"
+                ) {
+                  return (
+                    <ResolvableContainerRow
+                      key={item.id ?? item.url}
+                      item={item}
+                      link={directLink}
+                      actions={actions}
+                      isResolving={extractingItems.has(directLinkTarget)}
+                      onRemove={() => actions.remove(item.url, item.id)}
+                      rowKey={item.url}
+                      displayTitle={displayTitle}
+                      episodeStill={
+                        group.artworkRequest?.mediaKind === "tv" &&
+                        artworkSource?.kind === "episode"
+                          ? {
+                              show: group.artworkRequest,
+                              titleDisplay: groupTitleDisplay,
+                              stackOnMobile: true,
+                            }
+                          : undefined
+                      }
+                    />
+                  )
+                }
+
                 return (
-                  <ResolvableContainerRow
+                  <GalleryGroupItemRow
                     key={item.id ?? item.url}
                     item={item}
-                    link={directLink}
                     actions={actions}
-                    isResolving={extractingItems.has(directLinkTarget)}
-                    onRemove={() => actions.remove(item.url, item.id)}
+                    isExtracting={isExtracting}
+                    currentTimeMs={currentTimeMs}
+                    onOpenItem={onOpenItem}
+                    itemLabel={itemLabel}
+                    isNameRepeated={repeatedNames.has(getEntryName(entry))}
                     displayTitle={displayTitle}
-                    episodeStill={
+                    titleDisplay={groupTitleDisplay}
+                    show={group.artworkRequest}
+                    shouldShowRowArtwork={
                       group.artworkRequest?.mediaKind === "tv" &&
-                      artworkSource?.kind === "episode"
-                        ? {
-                            show: group.artworkRequest,
-                            titleDisplay: groupTitleDisplay,
-                            stackOnMobile: true,
-                          }
-                        : undefined
+                      artworkSource !== undefined
                     }
+                    artworkSource={artworkSource}
                   />
                 )
-              }
-
-              return (
-                <GalleryGroupItemRow
-                  key={item.id ?? item.url}
-                  item={item}
-                  actions={actions}
-                  isExtracting={isExtracting}
-                  currentTimeMs={currentTimeMs}
-                  onOpenItem={onOpenItem}
-                  itemLabel={itemLabel}
-                  displayTitle={displayTitle}
-                  titleDisplay={groupTitleDisplay}
-                  show={group.artworkRequest}
-                  shouldShowRowArtwork={
-                    group.artworkRequest?.mediaKind === "tv" &&
-                    artworkSource !== undefined
-                  }
-                  artworkSource={artworkSource}
-                />
-              )
-            }}
-          />
+              }}
+            />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </RowSelectionContext>
   )
 }

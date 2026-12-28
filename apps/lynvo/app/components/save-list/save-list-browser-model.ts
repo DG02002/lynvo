@@ -5,6 +5,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { getTvDisplayTitle } from "~shared/folder-media-identity"
 
+import { isDirectMediaItem } from "~/features/links/link-metadata-accessors"
 import { toLinkViewModel } from "~/features/links/link-view-models"
 import {
   getMediaNodeInteractionState,
@@ -15,6 +16,8 @@ import type {
   LinkListItem,
   LinkViewItem,
 } from "~/features/links/types"
+
+import { getFolderCode } from "./folder-path-url"
 
 export interface FolderLevel {
   id: string
@@ -46,6 +49,21 @@ export const getResolvableSourceName = (
   if (link.sourceName) {
     return link.sourceName
   }
+  return getRowSourceName(item, false)
+}
+
+export const findRepeatedNames = (
+  names: ReadonlyArray<string>
+): ReadonlySet<string> =>
+  new Set(names.filter((name, index) => names.indexOf(name) !== index))
+
+export const getRowSourceName = (
+  item: LinkListItem | LinkViewItem,
+  isNameRepeated: boolean
+): string => {
+  if (isNameRepeated && isDirectMediaItem(item)) {
+    return new URL(item.url).hostname.replace(/^www\./, "")
+  }
   const view = toLinkViewModel(item)
   return view.sourceName || view.pluginName || item.url
 }
@@ -76,16 +94,18 @@ export const getLinksAtFolderPath = (
 
 export const resolveFolderPath = (
   rootLinks: Array<ExtractedLink>,
-  folderIds: Array<string>
+  folderCodes: ReadonlyArray<string>
 ): Array<FolderLevel> => {
   const resolvedPath: Array<FolderLevel> = []
   let links = rootLinks
-  for (const folderId of folderIds) {
-    const folder = links.find((link) => getMediaNodeKey(link) === folderId)
+  for (const code of folderCodes) {
+    const folder = links.find(
+      (link) => getFolderCode(getMediaNodeKey(link)) === code
+    )
     if (!folder || !getMediaNodeInteractionState(folder).isFolder) {
       break
     }
-    resolvedPath.push({ id: folderId, label: folder.label })
+    resolvedPath.push({ id: getMediaNodeKey(folder), label: folder.label })
     links = folder.children ?? []
   }
   return resolvedPath

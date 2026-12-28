@@ -16,21 +16,21 @@ const browserHistoryStateSchema = struct({
 
 interface FolderHistoryEntry {
   key: string
-  folderIds: Array<string>
+  folderCodes: Array<string>
 }
 
 export interface FinderFolderHistoryOptions {
   locationKey: string
   navigationType: NavigationType
-  folderIds: Array<string>
+  folderCodes: Array<string>
 }
 
-export const areFolderIdsEqual = (
-  firstIds: Array<string>,
-  secondIds: Array<string>
+export const areFolderCodesEqual = (
+  firstCodes: Array<string>,
+  secondCodes: Array<string>
 ) =>
-  firstIds.length === secondIds.length &&
-  firstIds.every((id, index) => id === secondIds[index])
+  firstCodes.length === secondCodes.length &&
+  firstCodes.every((code, index) => code === secondCodes[index])
 
 const getBrowserHistoryState = () => {
   if (globalThis.window === undefined) {
@@ -91,11 +91,11 @@ const subscribeHistory = (notify: () => void) => {
 export const useFinderFolderHistory = ({
   locationKey,
   navigationType,
-  folderIds,
+  folderCodes,
 }: FinderFolderHistoryOptions) => {
   const [history, setHistory] = useState({
     key: locationKey,
-    entries: [{ key: locationKey, folderIds }],
+    entries: [{ key: locationKey, folderCodes }],
   })
   const browserForwardEntry = useSyncExternalStore(
     subscribeHistory,
@@ -106,12 +106,12 @@ export const useFinderFolderHistory = ({
   const { entries } = history
   if (
     history.key !== locationKey ||
-    !areFolderIdsEqual(
-      entries.find((entry) => entry.key === locationKey)?.folderIds ?? [],
-      folderIds
+    !areFolderCodesEqual(
+      entries.find((entry) => entry.key === locationKey)?.folderCodes ?? [],
+      folderCodes
     )
   ) {
-    const currentEntry = { key: locationKey, folderIds }
+    const currentEntry = { key: locationKey, folderCodes }
     const previousHistoryKey = history.key
     const updateEntries = (currentEntries: Array<FolderHistoryEntry>) => {
       const previousIndex = currentEntries.findIndex(
@@ -141,10 +141,12 @@ export const useFinderFolderHistory = ({
   return useMemo(() => {
     const currentIndex = entries.findIndex((entry) => entry.key === locationKey)
     return {
-      previousFolderIds:
-        currentIndex > 0 ? entries[currentIndex - 1]?.folderIds : undefined,
-      forwardFolderIds:
-        currentIndex === -1 ? undefined : entries[currentIndex + 1]?.folderIds,
+      previousFolderCodes:
+        currentIndex > 0 ? entries[currentIndex - 1]?.folderCodes : undefined,
+      forwardFolderCodes:
+        currentIndex === -1
+          ? undefined
+          : entries[currentIndex + 1]?.folderCodes,
       hasBrowserForwardEntry: browserForwardEntry,
     }
   }, [browserForwardEntry, entries, locationKey])

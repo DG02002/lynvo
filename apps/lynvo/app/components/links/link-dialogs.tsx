@@ -1,12 +1,11 @@
 import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyWhen } from "~/components/lazy-when"
-import type {
-  LinkItemActions,
-  SavedLinkRemovalTarget,
-} from "~/features/links/link-item-actions"
+import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { LinkViewItem } from "~/features/links/types"
 import { createExternalStore, useExternalStore } from "~/lib/external-store"
+
+import type { RemovalCopy } from "./remove-link-alert-dialog"
 
 const RemoveLinkAlertDialog = lazyRouteComponent(
   () => import("./remove-link-alert-dialog"),
@@ -30,7 +29,7 @@ type LinkDialog =
     }
   | {
       readonly kind: "remove"
-      readonly target: SavedLinkRemovalTarget
+      readonly copy?: RemovalCopy
       readonly onRemove: () => void
     }
 
@@ -60,7 +59,7 @@ export const LinkDialogs = () => {
       >
         {dialog?.kind === "remove" && (
           <RemoveLinkAlertDialog
-            item={dialog.target}
+            copy={dialog.copy}
             open={isOpen}
             onOpenChange={setOpen}
             onRemove={dialog.onRemove}

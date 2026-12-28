@@ -38,7 +38,7 @@ export const LinkSelectionFooter = ({
             Select all
           </button>
         </div>
-        <span className="text-sm tabular-nums text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {selectedCount} selected
         </span>
       </div>
