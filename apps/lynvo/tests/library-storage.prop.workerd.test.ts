@@ -157,6 +157,42 @@ it("moves saved links to the new storage without losing anything", async () => {
   )
 })
 
+it("names links saved under their address after the page and looks for their poster again", async () => {
+  await openLibrary(({ storage }) => {
+    const { sql } = storage
+    const url = "https://films.example/dark-series-8713/"
+    const insert = (id: string, title: string) =>
+      sql.exec(
+        `INSERT INTO links (id, url, title, meta_json, card_json, artwork_json, created_at, updated_at, expires_at)
+         VALUES (?, ?, ?, ?, '{}', '{"artworkSource":"none"}', 1, 1, 9e15)`,
+        id,
+        `${url}?${id}`,
+        title,
+        JSON.stringify({
+          schemaVersion: 3,
+          source: { title: "dark-series-8713", pageTitle: "Dark (2017)" },
+          extraction: { extractedLinks: [], extractedAt: 5 },
+          playback: { openedUrls: [] },
+        })
+      )
+    insert("address", "dark-series-8713")
+    insert("renamed", "My show")
+    sql.exec("DELETE FROM account_meta WHERE key = 'storage_revision'")
+
+    prepareLinkStorage(storage)
+
+    const links = new LinkStorage(sql)
+    expect(links.read("address")).toMatchObject({
+      title: "Dark (2017)",
+      artwork_json: null,
+    })
+    expect(links.read("renamed")).toMatchObject({
+      title: "My show",
+      artwork_json: null,
+    })
+  })
+})
+
 const operation = oneof(
   record({
     kind: constant("markOpened" as const),

@@ -43,6 +43,11 @@ export const getFilenameFromUrl = (url: string): string => {
 const getSourceTitle = (meta: LinkTitleMetadata): string | undefined =>
   meta.title || meta.pageTitle || meta.filename || undefined
 
+export const hasTemporaryTitle = (
+  targetUrl: string,
+  title: string | null | undefined
+): boolean => !title || title === getFilenameFromUrl(targetUrl)
+
 const GENERIC_FOLDER_ENDPOINT_PATTERN = /^(?:\d+:)?fallback$/i
 
 const urlNamesFolder = (targetUrl: string): boolean => {
@@ -81,7 +86,9 @@ export const getLinkTitle = (
   meta: LinkTitleMetadata,
   extractedLinks: ReadonlyArray<DescendantMediaNode> = []
 ): string => {
-  const sourceTitle = getSourceTitle(meta)
+  const sourceTitle = hasTemporaryTitle(targetUrl, meta.title)
+    ? meta.pageTitle || meta.filename || meta.title
+    : meta.title
   if (sourceTitle) {
     return sourceTitle
   }

@@ -1,8 +1,10 @@
 import { linkFilesSchema } from "~shared/api-contracts"
 import type { LinkCard } from "~shared/api-contracts"
 import type { ExtractedLink } from "~shared/extracted-link"
+import { getLinkTitle, hasTemporaryTitle } from "~shared/link-title"
 
 import { createLinkCard, LINK_CARD_REVISION } from "~/features/links/link-card"
+import { toFlatMeta } from "~/features/links/link-metadata-normalization"
 import { withLinkFiles } from "~/features/links/link-operations"
 import { getDirectLink } from "~/features/links/media-node-interaction"
 import { parseCanonicalLinkMetadataJson } from "~/features/links/storage-schemas"
@@ -265,6 +267,24 @@ const readStoredMetadata = (
   }
 }
 
+const withPageTitle = (row: LinkRow, metadata: LinkMetadata): LinkRow => {
+  const { pageTitle } = toFlatMeta(metadata)
+  if (!pageTitle || !hasTemporaryTitle(row.url, row.title)) {
+    return row
+  }
+  const title = getLinkTitle(
+    row.url,
+    { pageTitle },
+    metadata.extraction.extractedLinks
+  )
+  return { ...row, title, artwork_json: null }
+}
+
+const withoutArtworkMiss = (row: LinkRow): LinkRow =>
+  row.artwork_json?.includes('"artworkSource":"none"')
+    ? { ...row, artwork_json: null }
+    : row
+
 export const prepareLinkStorage = (storage: DurableObjectStorage): void => {
   const { sql } = storage
   if (readMeta(sql, "storage_revision") === STORAGE_REVISION) {
@@ -279,7 +299,11 @@ export const prepareLinkStorage = (storage: DurableObjectStorage): void => {
       const row = links.read(id)
       const metadata = row && readStoredMetadata(links, row)
       if (row && metadata) {
-        links.writeWithMetadata(row, metadata, version)
+        links.writeWithMetadata(
+          withoutArtworkMiss(withPageTitle(row, metadata)),
+          metadata,
+          version
+        )
       }
     }
     startUsageCount(sql)
