@@ -278,7 +278,7 @@ export const SaveListBrowser = ({
                               </>
                             )}
                             {isRootItemNew && (
-                              <NewBadge className="ms-auto md:hidden" />
+                              <NewBadge className="md:hidden" />
                             )}
                           </span>
                         </ExtractionStatusTitle>

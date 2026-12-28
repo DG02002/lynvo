@@ -279,7 +279,7 @@ export const MediaListRow = ({
               <span className={MEDIA_LIST_ROW_META_CLASS}>
                 {meta}
                 {newBadge?.mobilePlacement === "metadata" && (
-                  <NewBadge className="ms-auto md:hidden" />
+                  <NewBadge className="md:hidden" />
                 )}
               </span>
             )}
