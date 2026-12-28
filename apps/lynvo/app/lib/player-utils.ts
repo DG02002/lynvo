@@ -55,9 +55,11 @@ export const PLAYER_DEFINITIONS: ReadonlyArray<PlayerDefinition> = [
   },
 ]
 
-export type ResolvedPlayerPreferences = Required<{
-  readonly [Key in keyof PlayerPreferences]: PlayerId
-}>
+export interface ResolvedPlayerPreferences {
+  readonly rangeSupportedPlayerId: PlayerId
+  readonly rangeUnsupportedPlayerId: PlayerId
+  readonly autoPickServer: boolean
+}
 
 const PLAYER_PREFERENCES_STORAGE_KEY = "lynvo:player-preferences:v1"
 const INSTALLED_PACKAGE_STORAGE_KEY = "lynvo:installed-player-package:v1"
@@ -66,6 +68,7 @@ const LAUNCH_CHECK_DELAY_MS = 2000
 const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
   rangeSupportedPlayerId: "just",
   rangeUnsupportedPlayerId: "vlc",
+  autoPickServer: false,
 }
 
 const playerPreferencesStore = createExternalStore<ResolvedPlayerPreferences>({
@@ -85,10 +88,12 @@ export const setPlayerPreferences = (preferences: PlayerPreferences): void => {
       preferences.rangeSupportedPlayerId ?? current.rangeSupportedPlayerId,
     rangeUnsupportedPlayerId:
       preferences.rangeUnsupportedPlayerId ?? current.rangeUnsupportedPlayerId,
+    autoPickServer: preferences.autoPickServer ?? current.autoPickServer,
   }
   if (
     next.rangeSupportedPlayerId === current.rangeSupportedPlayerId &&
-    next.rangeUnsupportedPlayerId === current.rangeUnsupportedPlayerId
+    next.rangeUnsupportedPlayerId === current.rangeUnsupportedPlayerId &&
+    next.autoPickServer === current.autoPickServer
   ) {
     return
   }

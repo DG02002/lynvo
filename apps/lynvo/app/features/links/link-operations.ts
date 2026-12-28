@@ -2,6 +2,7 @@ import type { LinkFiles } from "~shared/api-contracts"
 import { appendLinkDebugLog } from "~shared/link-debug-log"
 import type { LinkOperation } from "~shared/link-operations"
 
+import { keepFreshMirrors } from "./link-playback-metadata"
 import {
   attachResolvedChildren,
   mergeUnique,
@@ -16,11 +17,9 @@ export const pruneExpiredMirrors = (
 ): Record<string, Array<ExtractedLink>> => {
   const fresh: Record<string, Array<ExtractedLink>> = {}
   for (const [target, links] of Object.entries(mirrors)) {
-    const playable = links.filter(
-      (link) => link.expiry === undefined || link.expiry > now
-    )
-    if (playable.length > 0) {
-      fresh[target] = playable
+    const usable = keepFreshMirrors(links, now)
+    if (usable.length > 0) {
+      fresh[target] = usable
     }
   }
   return fresh

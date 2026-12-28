@@ -459,6 +459,31 @@ contract.
 }
 ```
 
+Lynvo recognizes `extensions.lynvo.autoPick`, a number, on `playable` nodes that
+are servers for the same file. It sets the order in which Lynvo tries them when
+the person has turned on automatic server picking: the lowest number goes first,
+and nodes with the same number keep their order in the list. Nodes without
+`autoPick` are listed but never opened automatically. Lynvo asks each server for
+one byte and skips servers that do not answer with media, so list a server even
+when you cannot tell whether it works. Set `rangeRequest` to `supported` when the
+server is known to support byte ranges. Use the field only when every node in the
+list plays the same file. Lynvo tries at most 10 servers.
+
+```json
+{
+  "kind": "playable",
+  "id": "fast-server",
+  "label": "Fast server",
+  "url": "https://cdn.example.com/film.mkv",
+  "rangeRequest": "supported",
+  "extensions": {
+    "lynvo": {
+      "autoPick": 1
+    }
+  }
+}
+```
+
 ## Extract success response schema
 
 ```json

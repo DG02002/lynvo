@@ -35,6 +35,7 @@ export interface ExtractedLink {
   sourceName?: string
   selectable?: boolean
   copyOnly?: boolean
+  autoPick?: number
   mediaNodeKind: "group" | "resolvable" | "playable"
   resolutionKind?: "folder" | "mirrors"
 }
@@ -73,6 +74,7 @@ export const extractedLinkSchema: Decoder<ExtractedLink> = struct({
   sourceName: optional(text),
   selectable: optional(flag),
   copyOnly: optional(flag),
+  autoPick: optional(numeric),
   mediaNodeKind: choices(["group", "resolvable", "playable"]),
   resolutionKind: optional(choices(["folder", "mirrors"])),
 }).refine(hasConsistentNodeKind, "Invalid media node invariants")

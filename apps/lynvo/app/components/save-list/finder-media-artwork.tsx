@@ -10,6 +10,7 @@ import {
   getSingleMovieIdentity,
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
+import type { ListedShow } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { cn } from "~/lib/utils"
@@ -168,20 +169,24 @@ export const useFinderArtwork = (
 
 interface FinderEpisodeStillOptions {
   readonly isEnabled?: boolean
-  readonly showYear?: number
+  readonly show?: ListedShow
 }
 
 export const useFinderEpisodeStill = (
   label: string,
   parentFolderName?: string,
-  { isEnabled = true, showYear }: FinderEpisodeStillOptions = {}
+  { isEnabled = true, show }: FinderEpisodeStillOptions = {}
 ): FinderEpisodeStillLookupState => {
+  const showTitle = show?.title
+  const showYear = show?.year
   const artworkRequest = useMemo(
     () =>
       isEnabled
-        ? getMediaArtworkRequest(label, parentFolderName, { showYear })
+        ? getMediaArtworkRequest(label, parentFolderName, {
+            show: { title: showTitle, year: showYear },
+          })
         : undefined,
-    [isEnabled, label, parentFolderName, showYear]
+    [isEnabled, label, parentFolderName, showTitle, showYear]
   )
   const artwork = useFinderArtwork(artworkRequest, "still")
 

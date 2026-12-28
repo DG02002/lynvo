@@ -3,6 +3,7 @@ import {
   collectConfidentDescendantIdentities,
   getFolderCollectionMembers,
   getGalleryIdentity,
+  getPageShowIdentity,
   getTvDisplayTitle,
   hasConflictingDescendantIdentity,
   normalizeEpisodeShowTitle,
@@ -27,64 +28,70 @@ export const getGalleryItemLabel = (item: LinkViewItem): string =>
   item.title ||
   new URL(item.url).hostname
 
+const getSeasonEpisodeIdentity = (
+  label: string,
+  parentFolderName?: string
+): SharedSeasonIdentity | undefined => {
+  const candidate = parseMediaFilename(label, parentFolderName)
+  const isEpisode =
+    candidate.kind === "episode" || candidate.kind === "episode-range"
+  if (
+    !isEpisode ||
+    !candidate.title ||
+    !candidate.normalizedTitle ||
+    candidate.seasonNumber === undefined
+  ) {
+    return undefined
+  }
+  return {
+    requestTitle: candidate.title,
+    normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
+    year: candidate.year,
+    seasonNumber: candidate.seasonNumber,
+    displayTitle: getTvDisplayTitle(
+      candidate.title,
+      candidate.year,
+      candidate.seasonNumber
+    ),
+  }
+}
+
 export const getSharedSeasonIdentity = (
   labels: ReadonlyArray<string>,
   parentFolderName?: string,
-  savedTitle?: string
+  pageName?: string
 ): SharedSeasonIdentity | undefined => {
   const mediaLabels = labels.filter((label) => !isNonMediaFilename(label))
-  if (mediaLabels.length === 0) {
-    return undefined
-  }
-
-  let sharedIdentity: SharedSeasonIdentity | undefined
-  for (const label of mediaLabels) {
-    const candidate = parseMediaFilename(label, parentFolderName)
-    const isEpisode =
-      candidate.kind === "episode" || candidate.kind === "episode-range"
-    if (
-      !isEpisode ||
-      !candidate.title ||
-      !candidate.normalizedTitle ||
-      candidate.seasonNumber === undefined
-    ) {
-      return undefined
-    }
-    if (sharedIdentity === undefined) {
-      sharedIdentity = {
-        requestTitle: candidate.title,
-        normalizedTitle: normalizeEpisodeShowTitle(candidate.normalizedTitle),
-        year: candidate.year,
-        seasonNumber: candidate.seasonNumber,
-        displayTitle: getTvDisplayTitle(
-          candidate.title,
-          candidate.year,
-          candidate.seasonNumber
-        ),
-      }
-      continue
-    }
-    if (
-      normalizeEpisodeShowTitle(candidate.normalizedTitle) !==
-        sharedIdentity.normalizedTitle ||
-      candidate.seasonNumber !== sharedIdentity.seasonNumber
-    ) {
-      return undefined
-    }
-  }
-  if (!sharedIdentity) {
-    return undefined
-  }
-  const reconciled = reconcileSavedTitle(
-    { ...sharedIdentity, mediaKind: "tv" },
-    savedTitle
+  const episodes = mediaLabels.flatMap(
+    (label) => getSeasonEpisodeIdentity(label, parentFolderName) ?? []
   )
-  return {
-    ...sharedIdentity,
-    requestTitle: reconciled.requestTitle,
-    year: reconciled.year,
-    displayTitle: reconciled.displayTitle,
+  const [first] = episodes
+  if (
+    !first ||
+    episodes.length !== mediaLabels.length ||
+    episodes.some(({ seasonNumber }) => seasonNumber !== first.seasonNumber)
+  ) {
+    return undefined
   }
+  const page = getPageShowIdentity(
+    pageName,
+    episodes.map((episode) => ({ ...episode, mediaKind: "tv" }))
+  )
+  if (page) {
+    const { requestTitle, normalizedTitle, year, displayTitle } = page
+    return {
+      requestTitle,
+      normalizedTitle,
+      year,
+      seasonNumber: first.seasonNumber,
+      displayTitle,
+    }
+  }
+  return episodes.every(
+    ({ normalizedTitle }) => normalizedTitle === first.normalizedTitle
+  )
+    ? first
+    : undefined
 }
 
 const getShowFolderIdentity = (
@@ -149,6 +156,20 @@ const getListingShowIdentity = (
   return undefined
 }
 
+export const getItemPageShow = (
+  item: LinkViewItem,
+  identities: ReadonlyArray<GalleryIdentity>
+): GalleryIdentity | undefined => {
+  const { pageTitle } = item.metadata.source
+  return (
+    getPageShowIdentity(item.title?.trim(), identities) ??
+    getPageShowIdentity(
+      typeof pageTitle === "string" ? pageTitle : undefined,
+      identities
+    )
+  )
+}
+
 const getGalleryItemIdentity = (
   item: LinkViewItem,
   itemLabel: string
@@ -157,29 +178,23 @@ const getGalleryItemIdentity = (
   if (extractedLinks.length > 0) {
     const descendantIdentities =
       collectConfidentDescendantIdentities(extractedLinks)
-    if (hasConflictingDescendantIdentity(descendantIdentities)) {
-      return undefined
-    }
     const identities = [...descendantIdentities.values()]
-    if (identities.length > 1) {
-      const savedTitle = item.title?.trim() || itemLabel
-      const showContainerIdentity = getMultiSeasonShowContainerIdentity(
-        identities,
-        savedTitle,
-        itemLabel
+    const pageShow = getItemPageShow(item, identities)
+    if (pageShow) {
+      return pageShow.requireExactTitleMatch
+        ? { ...pageShow, displayTitle: itemLabel }
+        : pageShow
+    }
+    const seasons = new Set(
+      identities.flatMap(({ seasonNumber }) =>
+        seasonNumber === undefined ? [] : [seasonNumber]
       )
-      if (showContainerIdentity) {
-        return showContainerIdentity
-      }
-
-      const seasons = new Set(
-        identities.flatMap(({ seasonNumber }) =>
-          seasonNumber === undefined ? [] : [seasonNumber]
-        )
-      )
-      if (seasons.size > 1) {
-        return undefined
-      }
+    )
+    if (
+      hasConflictingDescendantIdentity(descendantIdentities) ||
+      seasons.size > 1
+    ) {
+      return undefined
     }
     const [descendantIdentity] = identities.toSorted(
       (firstIdentity, secondIdentity) =>
@@ -187,11 +202,7 @@ const getGalleryItemIdentity = (
         Number(firstIdentity.year !== undefined)
     )
     if (descendantIdentity) {
-      const savedTitle =
-        descendantIdentity.mediaKind === "tv"
-          ? item.title?.trim() || itemLabel
-          : itemLabel
-      return reconcileSavedTitle(descendantIdentity, savedTitle)
+      return withPageYear(descendantIdentity, itemLabel)
     }
   }
   return (
@@ -200,102 +211,21 @@ const getGalleryItemIdentity = (
   )
 }
 
-const withoutArticle = (title: string) => title.replace(/^(?:the|an|a) /, "")
-
-const getMultiSeasonShowContainerIdentity = (
-  identities: ReadonlyArray<GalleryIdentity>,
-  savedTitle: string,
-  displayTitle: string
-): GalleryIdentity | undefined => {
-  const [firstIdentity] = identities
-  if (
-    !firstIdentity ||
-    firstIdentity.mediaKind !== "tv" ||
-    identities.some(
-      (identity) =>
-        identity.mediaKind !== "tv" ||
-        identity.normalizedTitle !== firstIdentity.normalizedTitle
-    )
-  ) {
-    return undefined
-  }
-
-  const seasons = new Set(
-    identities.flatMap(({ seasonNumber }) =>
-      seasonNumber === undefined ? [] : [seasonNumber]
-    )
-  )
-  const years = new Set(
-    identities.flatMap(({ year }) => (year === undefined ? [] : [year]))
-  )
-  const savedIdentity = getGalleryIdentity(savedTitle)
-  if (
-    seasons.size < 2 ||
-    years.size > 1 ||
-    !savedIdentity ||
-    withoutArticle(normalizeEpisodeShowTitle(savedIdentity.normalizedTitle)) !==
-      withoutArticle(firstIdentity.normalizedTitle) ||
-    (savedIdentity.year !== undefined &&
-      [...years].some((year) => year !== savedIdentity.year))
-  ) {
-    return undefined
-  }
-
-  const year = savedIdentity.year ?? [...years][0]
-  return {
-    mediaKind: "tv",
-    normalizedTitle: firstIdentity.normalizedTitle,
-    requestTitle: savedIdentity.requestTitle,
-    displayTitle,
-    requireExactTitleMatch: true,
-    year,
-  }
-}
-
-const reconcileSavedTitle = (
+const withPageYear = (
   identity: GalleryIdentity,
-  savedTitle?: string
+  pageName: string
 ): GalleryIdentity => {
-  const saved = savedTitle ? getGalleryIdentity(savedTitle) : undefined
-  if (!saved) {
-    return identity
-  }
-
-  if (identity.mediaKind === "movie") {
-    if (
-      identity.year !== undefined ||
-      saved.year === undefined ||
-      saved.normalizedTitle !== identity.normalizedTitle
-    ) {
-      return identity
-    }
-    return {
-      ...identity,
-      year: saved.year,
-      displayTitle: `${identity.requestTitle} (${saved.year})`,
-    }
-  }
-
-  if (
-    withoutArticle(normalizeEpisodeShowTitle(saved.normalizedTitle)) !==
-      withoutArticle(identity.normalizedTitle) ||
-    (saved.year !== undefined &&
-      identity.year !== undefined &&
-      saved.year !== identity.year)
-  ) {
-    return identity
-  }
-
-  const year = identity.year ?? saved.year
-  return {
-    ...identity,
-    requestTitle: saved.requestTitle,
-    year,
-    displayTitle:
-      identity.mediaKind === "tv"
-        ? getTvDisplayTitle(saved.requestTitle, year, identity.seasonNumber)
-        : `${saved.requestTitle}${year === undefined ? "" : ` (${year})`}`,
-  }
+  const page = getGalleryIdentity(pageName)
+  return identity.mediaKind === "movie" &&
+    identity.year === undefined &&
+    page?.year !== undefined &&
+    page.normalizedTitle === identity.normalizedTitle
+    ? {
+        ...identity,
+        year: page.year,
+        displayTitle: `${identity.requestTitle} (${page.year})`,
+      }
+    : identity
 }
 
 export const getSingleMovieIdentity = (
@@ -311,7 +241,7 @@ export const getSingleMovieIdentity = (
   return isNamedByFiles || identity.year !== undefined ? identity : undefined
 }
 
-export const LINK_CARD_REVISION = 3
+export const LINK_CARD_REVISION = 4
 
 export const createLinkCard = (item: LinkViewItem): LinkCard => {
   const label = getGalleryItemLabel(item)

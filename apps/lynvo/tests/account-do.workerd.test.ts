@@ -234,6 +234,7 @@ it("keeps the other player when one player changes", async () => {
   const change = async (preferences: PlayerPreferences) =>
     await send("/api/settings/player", preferences, "PATCH")
   await change({ rangeUnsupportedPlayerId: "mpv" })
+  await change({ autoPickServer: true })
   const response = await change({ rangeSupportedPlayerId: "vlc" })
   expect(await response.json()).toEqual({
     success: true,
@@ -242,6 +243,11 @@ it("keeps the other player when one player changes", async () => {
   expect(await (await send("/api/settings/player")).json()).toEqual({
     rangeSupportedPlayerId: "vlc",
     rangeUnsupportedPlayerId: "mpv",
+    autoPickServer: true,
+  })
+  await change({ autoPickServer: false })
+  expect(await (await send("/api/settings/player")).json()).toMatchObject({
+    autoPickServer: false,
   })
 })
 

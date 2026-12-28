@@ -1,6 +1,7 @@
 import type { MediaNode } from "@dg02002/lynvo-plugin-server-protocol"
 import {
   literal,
+  numeric,
   struct,
   union,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
@@ -128,6 +129,15 @@ const mapResolvableNode = (
   mediaNodeKind: "resolvable",
 })
 
+const autoPickExtension = struct({ lynvo: struct({ autoPick: numeric }) })
+
+const getAutoPick = (
+  node: Extract<MediaNode, { kind: "playable" }>
+): number | undefined => {
+  const extension = autoPickExtension.decode(node.extensions)
+  return extension.ok ? extension.success.lynvo.autoPick : undefined
+}
+
 const mapPlayableNode = (
   node: Extract<MediaNode, { kind: "playable" }>,
   treePath: string
@@ -137,6 +147,7 @@ const mapPlayableNode = (
   label: node.label,
   url: node.url,
   type: "file",
+  autoPick: getAutoPick(node),
   mediaNodeKind: "playable",
 })
 

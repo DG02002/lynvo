@@ -12,6 +12,7 @@ import { exports } from "cloudflare:workers"
 import type { Context, MiddlewareHandler } from "hono"
 import { Hono } from "hono/tiny"
 import { LIBRARY_LIMIT_BYTES, STAY_ON_PAGE_PATH } from "~shared/constants"
+import { serverPickRequestSchema } from "~shared/server-pick"
 
 import {
   clearedSessionCookies,
@@ -30,7 +31,7 @@ import {
   PAIRING_TTL_MS,
 } from "./device-pairing-do"
 import { failure, failureResponse } from "./failure"
-import { findPlaybackProblem } from "./playback-check"
+import { findPlaybackProblem, pickServer } from "./playback-check"
 import { responseSecurityHeaders } from "./response-security-headers"
 import {
   deleteAccount,
@@ -548,6 +549,18 @@ app.post("/api/playback/check", async (context) => {
   const problem = await findPlaybackProblem(input.url)
   enrichEvent({ playbackProblem: problem })
   return context.json({ problem })
+})
+
+app.post("/api/playback/pick", async (context) => {
+  const session = await requireActiveSession(context)
+  await checkRate(context.env.RL_EXTRACT, `playback:${session.userId}`)
+  const input = await decodeBody(context.req.raw, serverPickRequestSchema)
+  if (!input) {
+    throw failure("ValidationError", "Send a valid request.")
+  }
+  const picked = await pickServer(input.servers)
+  enrichEvent({ serversChecked: input.servers.length, serverPicked: !!picked })
+  return context.json({ picked })
 })
 
 app.all("/api/*", forwardToRoom)

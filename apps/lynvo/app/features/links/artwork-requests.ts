@@ -1,5 +1,4 @@
 export {
   getMediaArtworkRequest,
-  getShowFolderArtworkRequest,
-  isShowSeasonListing,
+  getShowArtworkRequest,
 } from "./media-artwork/media-artwork-identity"

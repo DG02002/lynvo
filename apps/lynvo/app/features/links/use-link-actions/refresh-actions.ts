@@ -1,6 +1,6 @@
 import { libraryActions } from "~/features/links/library-actions"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
-import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
+import { keepFreshMirrors } from "~/features/links/link-playback-metadata"
 import { getSavedLinkRefreshErrorMessage } from "~/features/links/saved-link-interaction"
 import type { SavedLinkInteractionReporter } from "~/features/links/saved-link-interaction"
 import type { ExtractedLink } from "~/features/links/types"
@@ -93,7 +93,7 @@ const getFreshCachedMirrors = (
   const mirrors = item
     ? getLinkViewItemMetadata(item).playback.resolvedMirrors?.[lazyItemUrl]
     : undefined
-  return mirrors?.filter((mirror) => isPlayableLinkFresh(mirror)) ?? []
+  return mirrors ? keepFreshMirrors(mirrors) : []
 }
 
 const pendingMirrors = new Map<string, Promise<Array<ExtractedLink>>>()

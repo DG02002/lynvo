@@ -24,12 +24,15 @@ import {
 } from "~/components/save-list/media-list-row"
 import { ResolvableLinkMenu } from "~/components/save-list/resolvable-link-menu"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
+import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
+import type { ListedShow } from "~/features/links/media-artwork"
 import {
   getMediaNodeKey,
   getMediaNodeTarget,
   isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
+import type { ServerPick } from "~/features/links/server-pick"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { copyLinkWithFeedback } from "~/lib/clipboard-events"
@@ -41,6 +44,7 @@ import { cn } from "~/lib/utils"
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { getResolvableSourceName } from "./save-list-browser-model"
 import {
+  getSinglePlayableMirror,
   isMirrorAvailable,
   isPlayableHttpLink,
   useResolvableContainerState,
@@ -51,11 +55,21 @@ interface ResolvedMirrorRowsProps {
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
   readonly actions: LinkItemActions
+  readonly failedPick?: ResolvableContainerState["failedPick"]
+}
+
+type ResolvableContainerState = ReturnType<typeof useResolvableContainerState>
+
+const PICK_NOTES: Readonly<
+  Record<Exclude<ServerPick["kind"], "picked">, string>
+> = {
+  none: "Lynvo tried the servers it can play, and none of them is working. Try one yourself or copy another link.",
+  unchecked: "Lynvo couldn’t check the servers. Choose one yourself.",
 }
 
 interface ResolvableContainerEpisodeStill {
   readonly parentFolderName?: string
-  readonly showYear?: number
+  readonly show?: ListedShow
   readonly titleDisplay: "episode" | "filename"
   readonly stackOnMobile: boolean
 }
@@ -96,11 +110,11 @@ const resolveUnresolvedMirror = async (
   const links = await actions.expandMirror(itemUrl, mirrorTarget, {
     throwOnError: true,
   })
-  const availableLinks = links?.filter(isMirrorAvailable) ?? []
-  if (availableLinks.length === 0) {
+  const loadedLinks = links?.filter((link) => isPlayableLinkFresh(link)) ?? []
+  if (loadedLinks.length === 0) {
     throw new Error(MIRROR_RESOLUTION_FAILED_MESSAGE)
   }
-  return availableLinks
+  return loadedLinks
 }
 
 const getResolvedMirrorIcon = (mirror: ExtractedLink) => {
@@ -120,6 +134,7 @@ interface ResolvedMirrorRowProps {
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
   readonly actions: LinkItemActions
+  readonly isNotWorking: boolean
 }
 
 const ResolvedMirrorRow = ({
@@ -127,6 +142,7 @@ const ResolvedMirrorRow = ({
   sourceLink,
   itemUrl,
   actions,
+  isNotWorking,
 }: ResolvedMirrorRowProps) => {
   const mirrorTarget = getMediaNodeTarget(mirror)
   const isUnresolved = isMirrorResolvableMediaNode(mirror)
@@ -160,22 +176,22 @@ const ResolvedMirrorRow = ({
       playable: ExtractedLink
     ) => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
   ) => {
-    const availableLinks = await resolveMirrorLinks()
-    if (availableLinks === null) {
+    const loadedLinks = await resolveMirrorLinks()
+    if (loadedLinks === null) {
       return
     }
-    const [firstLink] = availableLinks
-    if (availableLinks.length === 1 && isPlayableHttpLink(firstLink)) {
+    const singleLink = getSinglePlayableMirror(loadedLinks)
+    if (singleLink) {
       void openPlayableAndMarkOpened({
         actions,
         itemUrl,
-        playableLink: firstLink,
+        playableLink: singleLink,
         markOpenedLink: sourceLink,
-        open: () => open(firstLink),
+        open: () => open(singleLink),
       })
       return
     }
-    setNestedMirrors(availableLinks)
+    setNestedMirrors(loadedLinks)
   }
 
   const handleActivate = () => {
@@ -252,6 +268,11 @@ const ResolvedMirrorRow = ({
         icon={<SaveListRowIcon>{mirrorIcon}</SaveListRowIcon>}
         titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
         title={{ value: mirror.label }}
+        meta={
+          isNotWorking ? (
+            <span className="text-xs text-destructive">Not working</span>
+          ) : undefined
+        }
         overlay={
           <LinkActionsDotMenu
             itemLabel={mirror.label}
@@ -284,7 +305,11 @@ const ResolvedMirrorRows = ({
   sourceLink,
   itemUrl,
   actions,
+  failedPick,
 }: ResolvedMirrorRowsProps) => {
+  const hasServerOrder = mirrors.some(({ autoPick }) => autoPick !== undefined)
+  const triedUrls =
+    failedPick?.kind === "none" ? failedPick.triedUrls : undefined
   return (
     <div
       className="relative flex flex-col divide-y divide-border/50 border-t border-border/70 bg-muted/60 ps-12 md:ps-14"
@@ -295,13 +320,22 @@ const ResolvedMirrorRows = ({
         className="pointer-events-none absolute inset-y-0 start-9 z-10 w-0.5 bg-link md:start-11"
         data-container-connector
       />
-      {sortMediaNodes(mirrors).map((mirror) => (
+      {failedPick && (
+        <p role="status" className="px-4 py-4 text-sm text-pretty">
+          {PICK_NOTES[failedPick.kind]}
+        </p>
+      )}
+      {(hasServerOrder ? mirrors : sortMediaNodes(mirrors)).map((mirror) => (
         <ResolvedMirrorRow
           key={getMediaNodeKey(mirror)}
           mirror={mirror}
           sourceLink={sourceLink}
           itemUrl={itemUrl}
           actions={actions}
+          isNotWorking={
+            mirror.status === "down" ||
+            (mirror.url !== undefined && triedUrls?.has(mirror.url) === true)
+          }
         />
       ))}
     </div>
@@ -362,7 +396,7 @@ export const ResolvableContainerRow = ({
     episodeStill?.parentFolderName,
     {
       isEnabled: episodeStill !== undefined,
-      showYear: episodeStill?.showYear,
+      show: episodeStill?.show,
     }
   )
   const rowDisplayTitle =
@@ -379,6 +413,7 @@ export const ResolvableContainerRow = ({
     mirrors,
     isExpanded,
     didResolutionFail,
+    failedPick,
     displaySize,
     resolutionState: resolvedState,
     isResolving: isStateResolving,
@@ -389,7 +424,7 @@ export const ResolvableContainerRow = ({
     link,
     actions,
     isResolving,
-    onSingleMirror: (mirror) =>
+    onPlay: (mirror) =>
       void openPlayableAndMarkOpened({
         actions,
         itemUrl: item.url,
@@ -510,6 +545,7 @@ export const ResolvableContainerRow = ({
           sourceLink={link}
           itemUrl={item.url}
           actions={actions}
+          failedPick={failedPick}
         />
       )}
     </div>

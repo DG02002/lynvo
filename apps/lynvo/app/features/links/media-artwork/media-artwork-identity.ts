@@ -2,6 +2,7 @@ import type {
   MediaArtworkCollectionMember,
   MediaArtworkRequest,
 } from "@lynvo/lynvo-plugin-server/artwork-contracts"
+import type { GalleryIdentity } from "~shared/folder-media-identity"
 import {
   getMediaFilenameMatchingText,
   isNonMediaFilename,
@@ -12,9 +13,14 @@ import { getMediaNodeInteractionState } from "../media-node-interaction"
 import type { ExtractedLink } from "../types"
 import { getCollectionSearchQueries } from "./collection-search-queries"
 
+export interface ListedShow {
+  readonly title?: string
+  readonly year?: number
+}
+
 interface MediaArtworkRequestOptions {
   readonly isContainer?: boolean
-  readonly showYear?: number
+  readonly show?: ListedShow
 }
 
 const getTwoDigitLabel = (value: number): string =>
@@ -54,11 +60,12 @@ export const getMediaArtworkRequest = (
     (candidate.kind === "episode" || candidate.kind === "episode-range") &&
     candidate.episodeNumber !== undefined
   ) {
-    const year = candidate.year ?? options.showYear
+    const title = options.show?.title ?? candidate.title
+    const year = options.show?.year ?? candidate.year
     if (candidate.seasonNumber === undefined) {
       return {
         mediaKind: "tv",
-        title: candidate.title,
+        title,
         year,
         episodeNumber: candidate.episodeNumber,
         episodeTitle: candidate.episodeTitle,
@@ -66,7 +73,7 @@ export const getMediaArtworkRequest = (
     }
     return {
       mediaKind: "tv",
-      title: candidate.title,
+      title,
       year,
       seasonNumber: candidate.seasonNumber,
       episodeNumber: candidate.episodeNumber,
@@ -75,6 +82,32 @@ export const getMediaArtworkRequest = (
   }
 
   return undefined
+}
+
+export const getShowArtworkRequest = ({
+  requestTitle,
+  year,
+  seasonNumber,
+  requireExactTitleMatch,
+}: GalleryIdentity): MediaArtworkRequest => ({
+  mediaKind: "tv",
+  title: requestTitle,
+  year,
+  seasonNumber,
+  ...(requireExactTitleMatch && { requireExactTitleMatch }),
+})
+
+export const getListingContextName = (
+  pageName: string,
+  folderLabels: ReadonlyArray<string>,
+  labels: ReadonlyArray<string>
+): string | undefined => {
+  const folderName = folderLabels.join(" ") || undefined
+  const isNamed = labels.every(
+    (label) =>
+      isNonMediaFilename(label) || parseMediaFilename(label, folderName).title
+  )
+  return isNamed ? folderName : [pageName, ...folderLabels].join(" ")
 }
 
 export const getShowFolderArtworkRequest = (

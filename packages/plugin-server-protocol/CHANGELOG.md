@@ -27,6 +27,8 @@ The wire protocol remains at `1.0`. The JavaScript API has changed.
 - Report `SOURCE_NOT_FOUND`, `SOURCE_QUOTA_EXCEEDED`, `SOURCE_DENIED`, or
   `SOURCE_UNAVAILABLE` when the Source is the reason for a failure. Use
   `readSourceError` or `createSourceError` to pick the code.
+- The specification documents `extensions.lynvo.autoPick`, the order in which
+  Lynvo tries playable nodes that are servers for the same file.
 - Redirects share one deadline. Private endpoints return `no-store` and
   reject request bodies larger than 64 KiB before decoding.
 

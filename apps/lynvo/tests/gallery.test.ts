@@ -7,6 +7,7 @@ import { getCollectionSearchQueries } from "~/features/links/media-artwork/colle
 import { getGalleryGroups } from "~/features/links/media-artwork/gallery-grouping"
 import {
   getCollectionArtworkRequest,
+  getListingContextName,
   getMediaArtworkRequest,
   getMediaDisplayTitle,
   getMediaEpisodeDisplayTitle,
@@ -21,6 +22,7 @@ import type { LinkListItem } from "~/features/links/types"
 import { readFixtures, toPlainJson } from "./support/fixtures"
 
 const functions = {
+  getListingContextName,
   getCollectionArtworkRequest,
   getMediaArtworkRequest,
   getMediaDisplayTitle,

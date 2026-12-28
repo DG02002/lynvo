@@ -12,7 +12,8 @@ import {
   getMediaArtworkRequest,
   getMediaDisplayTitle,
 } from "~/features/links/media-artwork"
-import type { GalleryGroup } from "~/features/links/media-artwork"
+import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
+import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
@@ -49,6 +50,7 @@ import {
 } from "./media-list-row"
 import { getShouldCenterMobileNewBadge } from "./new-badge"
 import { PlayableExpiryBadge } from "./playable-expiry-badge"
+import { ResolvableContainerRow } from "./resolvable-container-row"
 import { FolderTitleDisplayToggleButton } from "./save-list-header-controls"
 import {
   GALLERY_GROUP_CONTENT_CLASS,
@@ -71,7 +73,7 @@ interface GalleryGroupItemRowProps {
   readonly itemLabel: string
   readonly displayTitle: string
   readonly titleDisplay: FolderTitleDisplay
-  readonly showYear: number | undefined
+  readonly show: ListedShow | undefined
   readonly shouldShowRowArtwork: boolean
   readonly artworkSource: GalleryItemArtworkSource | undefined
 }
@@ -85,7 +87,7 @@ const GalleryGroupItemRow = ({
   itemLabel,
   displayTitle,
   titleDisplay,
-  showYear,
+  show,
   shouldShowRowArtwork,
   artworkSource,
 }: GalleryGroupItemRowProps) => {
@@ -116,7 +118,7 @@ const GalleryGroupItemRow = ({
     undefined,
     {
       isEnabled: shouldShowRowArtwork && isEpisodeRow,
-      showYear,
+      show,
     }
   )
   const seasonPoster = useFinderArtwork(
@@ -337,19 +339,55 @@ export const GalleryGroupBrowser = ({
                 groupTitleDisplay === "episode"
                   ? (getMediaDisplayTitle(itemLabel) ?? itemLabel)
                   : itemLabel
+              const isExtracting = extractingItems.has(item.url)
+              const { directLink, isResolvableContainer } =
+                getSavedLinkInteractionState(item, currentTimeMs)
+              const directLinkTarget =
+                directLink && getMediaNodeTargetOrUndefined(directLink)
+              if (
+                directLink &&
+                directLinkTarget !== undefined &&
+                isResolvableContainer &&
+                getExtractionStatusInput(
+                  item,
+                  isExtracting && directLinkTarget !== item.url
+                ) === "idle"
+              ) {
+                return (
+                  <ResolvableContainerRow
+                    key={item.id ?? item.url}
+                    item={item}
+                    link={directLink}
+                    actions={actions}
+                    isResolving={extractingItems.has(directLinkTarget)}
+                    onRemove={() => actions.remove(item.url, item.id)}
+                    displayTitle={displayTitle}
+                    episodeStill={
+                      group.artworkRequest?.mediaKind === "tv" &&
+                      artworkSource?.kind === "episode"
+                        ? {
+                            show: group.artworkRequest,
+                            titleDisplay: groupTitleDisplay,
+                            stackOnMobile: true,
+                          }
+                        : undefined
+                    }
+                  />
+                )
+              }
 
               return (
                 <GalleryGroupItemRow
                   key={item.id ?? item.url}
                   item={item}
                   actions={actions}
-                  isExtracting={extractingItems.has(item.url)}
+                  isExtracting={isExtracting}
                   currentTimeMs={currentTimeMs}
                   onOpenItem={onOpenItem}
                   itemLabel={itemLabel}
                   displayTitle={displayTitle}
                   titleDisplay={groupTitleDisplay}
-                  showYear={group.artworkRequest?.year}
+                  show={group.artworkRequest}
                   shouldShowRowArtwork={
                     group.artworkRequest?.mediaKind === "tv" &&
                     artworkSource !== undefined

@@ -24,3 +24,11 @@ export const isPlayableLinkFresh = (
   link: ExtractedLink,
   currentTimeMs: number = Date.now()
 ): boolean => link.expiry === undefined || link.expiry > currentTimeMs
+
+export const keepFreshMirrors = (
+  mirrors: ReadonlyArray<ExtractedLink>,
+  currentTimeMs?: number
+): Array<ExtractedLink> =>
+  mirrors.every((mirror) => isPlayableLinkFresh(mirror, currentTimeMs))
+    ? [...mirrors]
+    : []

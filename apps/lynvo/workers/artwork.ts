@@ -6,10 +6,10 @@ import type { SavedArtwork } from "~shared/api-contracts"
 
 import {
   getMediaArtworkRequest,
-  getShowFolderArtworkRequest,
-  isShowSeasonListing,
+  getShowArtworkRequest,
 } from "~/features/links/artwork-requests"
-import type { LinkMetadata } from "~/features/links/types"
+import { createLinkCard } from "~/features/links/link-card"
+import type { LinkViewItem } from "~/features/links/types"
 
 import { getManagedPluginServer } from "./managed-plugin-server"
 
@@ -25,9 +25,9 @@ export const findArtwork = async (
 }
 
 export const createLinkArtworkRequest = (
-  title: string,
-  metadata: LinkMetadata
+  item: LinkViewItem & { readonly title: string }
 ): MediaArtworkRequest | undefined => {
+  const { title, metadata } = item
   const links = metadata.extraction.extractedLinks
   const { artwork } = metadata
   if (artwork) {
@@ -38,13 +38,15 @@ export const createLinkArtworkRequest = (
       year: artwork.year,
     }
   }
+  const { identity } = createLinkCard(item)
+  if (identity?.mediaKind === "tv") {
+    return getShowArtworkRequest(identity)
+  }
   const [onlyLink] = links
   if (links.length === 1 && onlyLink.mediaNodeKind === "playable") {
     return getMediaArtworkRequest(onlyLink.label, title)
   }
-  return isShowSeasonListing(title, links)
-    ? getShowFolderArtworkRequest(title)
-    : getMediaArtworkRequest(title, undefined, { isContainer: true })
+  return getMediaArtworkRequest(title, undefined, { isContainer: true })
 }
 
 export const toSavedArtwork = (

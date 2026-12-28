@@ -106,6 +106,68 @@ export const hasConflictingDescendantIdentity = (
   return titleIdentities.size > 1 || years.size > 1
 }
 
+const getComparableShowTitle = (normalizedTitle: string): string =>
+  normalizeEpisodeShowTitle(normalizedTitle).replace(/^(?:the|an|a) /, "")
+
+const isNamedByPage = (
+  page: GalleryIdentity,
+  identities: ReadonlyArray<GalleryIdentity>,
+  matchCount: number
+): boolean => {
+  if (page.year === undefined) {
+    return matchCount > identities.length / 2
+  }
+  const titles = new Set(
+    identities.map(({ normalizedTitle }) => normalizedTitle)
+  )
+  return (
+    matchCount > 0 ||
+    (titles.size > 1 && identities.every(({ mediaKind }) => mediaKind === "tv"))
+  )
+}
+
+export const getPageShowIdentity = (
+  pageName: string | undefined,
+  identities: ReadonlyArray<GalleryIdentity>
+): GalleryIdentity | undefined => {
+  const page = pageName ? getGalleryIdentity(pageName) : undefined
+  if (!page || identities.length === 0) {
+    return undefined
+  }
+  const pageTitle = getComparableShowTitle(page.normalizedTitle)
+  const matches = identities.filter(
+    (identity) =>
+      identity.mediaKind === "tv" &&
+      getComparableShowTitle(identity.normalizedTitle) === pageTitle
+  )
+  if (!isNamedByPage(page, identities, matches.length)) {
+    return undefined
+  }
+  const named = matches.length > 0 ? matches : identities
+  const years = named.flatMap(({ year }) => (year === undefined ? [] : [year]))
+  const { year: pageYear } = page
+  if (pageYear !== undefined && years.some((year) => year < pageYear)) {
+    return undefined
+  }
+  const seasons = new Set(named.map(({ seasonNumber }) => seasonNumber))
+  const [onlySeason] = seasons
+  const seasonNumber = seasons.size === 1 ? onlySeason : undefined
+  const year = pageYear ?? (years.length > 0 ? Math.min(...years) : undefined)
+  return {
+    mediaKind: "tv",
+    normalizedTitle:
+      matches[0]?.normalizedTitle ??
+      normalizeEpisodeShowTitle(page.normalizedTitle),
+    requestTitle: page.requestTitle,
+    displayTitle: getTvDisplayTitle(page.requestTitle, year, seasonNumber),
+    ...((seasons.size > 1 || matches.length === 0) && {
+      requireExactTitleMatch: true,
+    }),
+    year,
+    seasonNumber,
+  }
+}
+
 export const collectConfidentDescendantIdentities = (
   nodes: ReadonlyArray<DescendantMediaNode>,
   parentFolderName?: string

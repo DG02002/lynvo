@@ -58,3 +58,86 @@ it("never asks a private address and needs a signed-in user", async () => {
   expect((await check(cookie, {})).status).toBe(400)
   expect(fetchUpstream).not.toHaveBeenCalled()
 })
+
+const pick = async (cookie: string, servers: ReadonlyArray<object>) => {
+  const response = await sendToWorker("/api/playback/pick", {
+    cookie,
+    body: { servers },
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+const server = (name: string) => `https://${name}.example/film.mkv`
+
+const answerByServer = (replies: Record<string, () => Promise<Response>>) =>
+  vi.stubGlobal("fetch", (request: Request) => {
+    expect(request.headers.get("Range")).toBe("bytes=0-0")
+    return replies[new URL(request.url).hostname.split(".")[0]]()
+  })
+
+const video = (status: number) => async () =>
+  new Response("x", { status, headers: { "Content-Type": "video/x-matroska" } })
+
+it("picks the first working server in the given order, not the fastest one", async () => {
+  const cookie = await signIn()
+  answerByServer({
+    dead: async () => new Response("Not found", { status: 404 }),
+    page: async () =>
+      new Response("<html></html>", {
+        headers: { "Content-Type": "text/html" },
+      }),
+    slow: async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50)
+      })
+      return await video(206)()
+    },
+    fast: video(206),
+  })
+  expect(
+    await pick(
+      cookie,
+      ["dead", "page", "slow", "fast"].map((name) => ({ url: server(name) }))
+    )
+  ).toEqual({
+    status: 200,
+    body: { picked: { url: server("slow"), rangeRequest: "supported" } },
+  })
+})
+
+it("reports whether the picked server can resume", async () => {
+  const cookie = await signIn()
+  answerByServer({ whole: video(200) })
+  const url = server("whole")
+  expect((await pick(cookie, [{ url }])).body).toEqual({
+    picked: { url, rangeRequest: "unsupported" },
+  })
+  expect(
+    (await pick(cookie, [{ url, rangeRequest: "supported" }])).body
+  ).toEqual({ picked: { url, rangeRequest: "supported" } })
+})
+
+it("picks nothing when no server works and refuses long or private lists", async () => {
+  const cookie = await signIn()
+  answerByServer({
+    denied: async () => Response.json({ success: false }, { status: 403 }),
+    gone: () => Promise.reject(new Error("internal error")),
+  })
+  expect(
+    await pick(cookie, [
+      { url: "http://169.254.169.254/latest" },
+      { url: server("denied") },
+      { url: server("gone") },
+    ])
+  ).toEqual({ status: 200, body: {} })
+  expect((await pick(cookie, [])).status).toBe(400)
+  expect(
+    (
+      await pick(
+        cookie,
+        Array.from({ length: 11 }, () => ({ url: FILE }))
+      )
+    ).status
+  ).toBe(400)
+  expect((await pick("", [{ url: FILE }])).status).toBe(401)
+})

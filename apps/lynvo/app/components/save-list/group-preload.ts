@@ -6,7 +6,7 @@ import {
   getMediaArtworkRequest,
   preloadMediaArtwork,
 } from "~/features/links/media-artwork"
-import type { GalleryGroup } from "~/features/links/media-artwork"
+import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
 import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import { prefersLessData } from "~/lib/prefers-less-data"
@@ -33,7 +33,7 @@ export const getGroupSavedArtwork = ({
 
 const preloadRowArtwork = async (
   label: string,
-  showYear: number | undefined
+  show: ListedShow
 ): Promise<void> => {
   const source = getItemArtworkSource(label)
   if (!source) {
@@ -42,7 +42,7 @@ const preloadRowArtwork = async (
   const isEpisode = source.kind === "episode"
   const artwork = await preloadMediaArtwork(
     isEpisode
-      ? getMediaArtworkRequest(label, undefined, { showYear })
+      ? getMediaArtworkRequest(label, undefined, { show })
       : source.request
   )
   const path = isEpisode ? artwork?.stillPath : artwork?.posterPath
@@ -78,7 +78,7 @@ export const getGroupPreloadHandlers = (
       for (const member of group.items.slice(0, PRELOADED_ROW_COUNT)) {
         void preloadRowArtwork(
           getGalleryItemLabel(member),
-          group.artworkRequest.year
+          group.artworkRequest
         )
       }
     }

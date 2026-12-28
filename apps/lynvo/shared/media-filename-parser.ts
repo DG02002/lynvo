@@ -379,6 +379,27 @@ const findMarkerMatch = (matchingText: string): MarkerMatch | undefined => {
   }
 }
 
+const NAMED_SEASON_PATTERNS = [
+  /\bSEASON\s*(\d{1,3})\b[\s)\]-]*$/i,
+  TRAILING_ORDINAL_SEASON_PATTERN,
+]
+
+const withNamedSeason = (
+  matchingText: string,
+  marker: MarkerMatch | undefined
+): MarkerMatch | undefined => {
+  if (marker?.kind === "season" || marker?.seasonNumber !== 1) {
+    return marker
+  }
+  const titlePrefix = matchingText.slice(0, marker.index)
+  const namedSeason = NAMED_SEASON_PATTERNS.map((pattern) =>
+    pattern.exec(titlePrefix)
+  ).find((match) => match !== null)
+  return namedSeason
+    ? { ...marker, seasonNumber: Number(namedSeason[1]) }
+    : marker
+}
+
 const getMarkerTitleText = (
   matchingText: string,
   marker: MarkerMatch | undefined,
@@ -661,7 +682,7 @@ const parseFilename = (
     return toUnknownCandidate(originalFilename)
   }
 
-  const marker = findMarkerMatch(matchingText)
+  const marker = withNamedSeason(matchingText, findMarkerMatch(matchingText))
   const episodeMarkerCount = (pattern: RegExp): number => {
     pattern.lastIndex = 0
     return [...matchingText.matchAll(pattern)].length

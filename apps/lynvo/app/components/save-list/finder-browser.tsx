@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import { useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
+import { collectConfidentDescendantIdentities } from "~shared/folder-media-identity"
 
 import { LinkActionsDotMenu } from "~/components/links/link-actions-dot-menu"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
@@ -16,13 +17,17 @@ import {
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
 import {
   getEpisodeListingLabels,
+  getItemPageShow,
+  getListingContextName,
   getMediaDisplayTitle,
+  getShowArtworkRequest,
   getShowFolderArtworkRequest,
   getSharedSeasonIdentity,
   hasEpisodeMarker,
   isEpisodeOnlyListing,
   isShowSeasonListing,
 } from "~/features/links/media-artwork"
+import type { ListedShow } from "~/features/links/media-artwork"
 import {
   getMediaNodeKey,
   getMediaNodeInteractionState,
@@ -97,6 +102,7 @@ interface FinderEmptyStateProps {
 
 interface ShowFolderArtworkRequestOptions {
   readonly currentFolderLabel: string
+  readonly parentFolderName?: string
   readonly currentLinks: ReadonlyArray<ExtractedLink>
   readonly isEpisodeListing: boolean
   readonly item: LinkViewItem
@@ -131,10 +137,21 @@ const getShowFolderArtworkRequestForListing = ({
   currentLinks,
   isEpisodeListing,
   item,
+  parentFolderName,
   shouldShowRowPosters,
 }: ShowFolderArtworkRequestOptions): MediaArtworkRequest | undefined => {
   if (!shouldShowRowPosters || isEpisodeListing || currentLinks.length === 0) {
     return undefined
+  }
+
+  const pageShow = getItemPageShow(item, [
+    ...collectConfidentDescendantIdentities(
+      currentLinks,
+      parentFolderName
+    ).values(),
+  ])
+  if (pageShow) {
+    return getStoredArtworkRequest(item) ?? getShowArtworkRequest(pageShow)
   }
 
   if (!isShowSeasonListing(currentFolderLabel, currentLinks)) {
@@ -261,7 +278,7 @@ interface FinderBrowserLinkRowProps {
   readonly actions: LinkItemActions
   readonly extractingItems: ReadonlySet<string>
   readonly parentFolderName?: string
-  readonly showYear?: number
+  readonly show?: ListedShow
   readonly isEpisodeListing: boolean
   readonly shouldStackEpisodeStill: boolean
   readonly titleDisplay: FolderTitleDisplay
@@ -277,7 +294,7 @@ const FinderBrowserLinkRow = ({
   actions,
   extractingItems,
   parentFolderName,
-  showYear,
+  show,
   isEpisodeListing,
   shouldStackEpisodeStill,
   titleDisplay,
@@ -300,7 +317,7 @@ const FinderBrowserLinkRow = ({
     linkTarget !== undefined && extractingItems.has(linkTarget)
   const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
     isEnabled: shouldShowEpisodeStillForLink,
-    showYear,
+    show,
   })
   const rowDisplayTitle =
     isEpisodeRow && titleDisplay === "episode"
@@ -492,8 +509,11 @@ const useFinderListing = ({
   folderPath,
   shouldShowRowPosters,
 }: FinderListingOptions) => {
-  const parentFolderName =
-    folderPath.map((folderLevel) => folderLevel.label).join(" ") || undefined
+  const parentFolderName = getListingContextName(
+    getItemTitle(item),
+    folderPath.map((folderLevel) => folderLevel.label),
+    currentLinks.map((link) => link.label)
+  )
   const episodeListingLabels = getEpisodeListingLabels(
     currentLinks,
     parentFolderName
@@ -520,6 +540,7 @@ const useFinderListing = ({
         currentLinks,
         isEpisodeListing,
         item,
+        parentFolderName,
         shouldShowRowPosters,
       }),
     [
@@ -527,6 +548,7 @@ const useFinderListing = ({
       currentLinks,
       isEpisodeListing,
       item,
+      parentFolderName,
       shouldShowRowPosters,
     ]
   )
@@ -779,7 +801,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                       hasEpisodeMarker(link.label, parentFolderName)
                         ? {
                             parentFolderName,
-                            showYear: seasonArtworkRequest?.year,
+                            show: seasonArtworkRequest,
                             titleDisplay: currentTitleDisplay,
                             stackOnMobile: Boolean(sharedSeasonIdentity),
                           }
@@ -806,7 +828,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                   actions={actions}
                   extractingItems={extractingItems}
                   parentFolderName={parentFolderName}
-                  showYear={seasonArtworkRequest?.year}
+                  show={seasonArtworkRequest}
                   isEpisodeListing={isEpisodeListing}
                   shouldStackEpisodeStill={
                     isEpisodeListing && sharedSeasonIdentity !== undefined

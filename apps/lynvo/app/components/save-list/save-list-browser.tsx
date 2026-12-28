@@ -137,20 +137,25 @@ export const SaveListBrowser = ({
               const { directLink, isDirectLinkExpired, isResolvableContainer } =
                 interactionState
               const isExtracting = extractingItems.has(item.url)
+              const directLinkTarget = directLink
+                ? getMediaNodeTargetOrUndefined(directLink)
+                : undefined
               const extractionState = getItemExtractionState(item, isExtracting)
               const isExtractionIncomplete =
                 isPendingExtractionState(extractionState)
               const isRootItemNew =
                 !isExtractionIncomplete && interactionState.isNew
 
-              const directLinkTarget = directLink
-                ? getMediaNodeTargetOrUndefined(directLink)
-                : undefined
               if (
                 directLink &&
                 isResolvableContainer &&
                 directLinkTarget !== undefined &&
-                !isExtractionIncomplete
+                !isPendingExtractionState(
+                  getItemExtractionState(
+                    item,
+                    isExtracting && directLinkTarget !== item.url
+                  )
+                )
               ) {
                 return (
                   <ResolvableContainerRow

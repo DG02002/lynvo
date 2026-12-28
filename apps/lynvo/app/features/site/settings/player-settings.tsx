@@ -1,7 +1,9 @@
 import { useId, useSyncExternalStore } from "react"
+import type { PlayerPreferences } from "~shared/player-preferences"
 
 import { PlayerOption } from "~/components/player-option"
 import { Select, SelectItem, SelectValue } from "~/components/ui/select"
+import { Switch } from "~/components/ui/switch"
 import { changePlayerPreferences } from "~/lib/player-preferences-sync"
 import {
   getDefaultPlayerPreferences,
@@ -10,11 +12,7 @@ import {
   PLAYER_DEFINITIONS,
   subscribeToPlayerPreferences,
 } from "~/lib/player-utils"
-import type {
-  PlayerDefinition,
-  PlayerId,
-  ResolvedPlayerPreferences,
-} from "~/lib/player-utils"
+import type { PlayerDefinition, PlayerId } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
@@ -28,7 +26,7 @@ import {
 } from "./settings-layout"
 
 const PLAYER_ROWS: ReadonlyArray<{
-  readonly preference: keyof ResolvedPlayerPreferences
+  readonly preference: "rangeSupportedPlayerId" | "rangeUnsupportedPlayerId"
   readonly label: string
   readonly description: string
 }> = [
@@ -51,12 +49,9 @@ const PlayerLabel = ({ player }: { player: PlayerDefinition }) => (
   </div>
 )
 
-const savePreference = async (
-  preference: keyof ResolvedPlayerPreferences,
-  playerId: PlayerId
-): Promise<void> => {
+const savePreference = async (change: PlayerPreferences): Promise<void> => {
   try {
-    await changePlayerPreferences({ [preference]: playerId })
+    await changePlayerPreferences(change)
   } catch (error) {
     showErrorToast({
       title: "Couldn’t save the player setting",
@@ -115,6 +110,7 @@ const PlayerRow = ({
 }
 
 export const PlayerSettings = () => {
+  const autoPickLabelId = useId()
   const preferences = useSyncExternalStore(
     subscribeToPlayerPreferences,
     getPlayerPreferences,
@@ -129,9 +125,25 @@ export const PlayerSettings = () => {
             label={label}
             description={description}
             playerId={preferences[preference]}
-            onChange={(playerId) => void savePreference(preference, playerId)}
+            onChange={(playerId) =>
+              void savePreference({ [preference]: playerId })
+            }
           />
         ))}
+        <SettingsRow>
+          <SettingsRowInfo
+            label="Pick the best server automatically"
+            labelId={autoPickLabelId}
+            description="When a file has several servers, check them and play the first one that works."
+          />
+          <Switch
+            checked={preferences.autoPickServer}
+            onCheckedChange={(autoPickServer) =>
+              void savePreference({ autoPickServer })
+            }
+            aria-labelledby={autoPickLabelId}
+          />
+        </SettingsRow>
       </SettingsList>
     </SettingsPanel>
   )

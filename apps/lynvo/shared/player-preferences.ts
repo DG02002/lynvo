@@ -1,5 +1,6 @@
 import {
   choices,
+  flag,
   optional,
   struct,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
@@ -15,6 +16,7 @@ export const playerIdSchema = choices([
 export const playerPreferencesSchema = struct({
   rangeSupportedPlayerId: optional(playerIdSchema),
   rangeUnsupportedPlayerId: optional(playerIdSchema),
+  autoPickServer: optional(flag),
 })
 
 export type PlayerId = typeof playerIdSchema.Type

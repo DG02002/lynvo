@@ -629,6 +629,13 @@ export class UserRealtimeRoom extends DurableObject<Env> {
             preferences.rangeUnsupportedPlayerId
           )
         }
+        if (preferences.autoPickServer !== undefined) {
+          writeMeta(
+            sql,
+            "auto_pick_server",
+            preferences.autoPickServer ? "on" : "off"
+          )
+        }
         return {
           op: { kind: "settings", scope: "player" },
           result: undefined,
@@ -806,10 +813,12 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     if (!row) {
       return undefined
     }
-    const request = createLinkArtworkRequest(
-      row.title ?? getFilenameFromUrl(row.url),
-      this.library.metadata(row)
-    )
+    const request = createLinkArtworkRequest({
+      url: row.url,
+      title: row.title ?? getFilenameFromUrl(row.url),
+      timestamp: row.created_at,
+      metadata: this.library.metadata(row),
+    })
     if (!request) {
       return undefined
     }
@@ -825,6 +834,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   }
 
   private playerPreferences = (): PlayerPreferences => {
+    const autoPickServer = readMeta(this.store.sql, "auto_pick_server")
     const decoded = playerPreferencesSchema.decode({
       rangeSupportedPlayerId: readMeta(
         this.store.sql,
@@ -834,6 +844,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         this.store.sql,
         "range_unsupported_player_id"
       ),
+      ...(autoPickServer && { autoPickServer: autoPickServer === "on" }),
     })
     return decoded.ok ? decoded.success : {}
   }
