@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
         ? ["nodejs_compat"]
         : ["nodejs_compat", "global_fetch_strictly_public"],
       workersDev: false,
+      previewUrls: false,
       observability: {
         enabled: true,
         logs: { headSamplingRate: 1, invocationLogs: false },
