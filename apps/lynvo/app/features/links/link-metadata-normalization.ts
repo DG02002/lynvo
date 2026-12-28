@@ -1,12 +1,7 @@
 import { getLinkSourceFields } from "./link-source-fields"
 import { stripOpenedFlags } from "./link-tree-metadata"
 import { linkMetadataSchema } from "./storage-schemas"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkMetadata,
-  MetaData,
-} from "./types"
+import type { ExtractedLink, LinkMetadata, MetaData } from "./types"
 
 export const parseLinkMetadata = (metadata: string): LinkMetadata =>
   linkMetadataSchema.parse(JSON.parse(metadata))
@@ -50,7 +45,6 @@ export const createLinkMetadata = (input: {
   meta?: MetaData
   extractedLinks?: Array<ExtractedLink>
   previous?: LinkMetadata
-  debugLog?: Array<LinkDebugLogEntry>
   isIncomplete?: boolean
 }): LinkMetadata => {
   const metadata: LinkMetadata = {
@@ -75,9 +69,6 @@ export const createLinkMetadata = (input: {
   }
   if (input.previous?.artwork) {
     metadata.artwork = input.previous.artwork
-  }
-  if (input.debugLog ?? input.previous?.debugLog) {
-    metadata.debugLog = input.debugLog ?? input.previous?.debugLog
   }
   return metadata
 }

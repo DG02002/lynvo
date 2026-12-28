@@ -13,6 +13,8 @@ import type {
   LinkFiles,
   SavedLinkListResponse,
 } from "~shared/api-contracts"
+import { linkDebugLogSchema } from "~shared/link-debug-log"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 import type { LinkOperation } from "~shared/link-operations"
 
 import { client, requestSameOrigin } from "~/lib/api/client"
@@ -167,6 +169,14 @@ export const linksDataApi = {
     const query = new URLSearchParams({ ids: ids.join(",") })
     const body = await requestDataJson(`/api/data/links/files?${query}`)
     return linkFilesResponseSchema.parse(body).files
+  },
+  readDebugLog: async (
+    id: string
+  ): Promise<ReadonlyArray<LinkDebugLogEntry>> => {
+    const body = await requestDataJson(
+      `/api/data/links/${encodeURIComponent(id)}/debug-log`
+    )
+    return linkDebugLogSchema.parse(body).entries
   },
   applyOperation: (
     input: ApplyLinkOperationInput

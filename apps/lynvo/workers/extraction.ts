@@ -521,6 +521,7 @@ export class Extractor {
       const response = await Promise.race([
         getManagedPluginServer(this.env).extract(
           createExtractRequest(input, options),
+          input.operationId,
           (nodes) => {
             firstAnswer.stop()
             firstByteAt ??= Date.now()

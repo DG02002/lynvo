@@ -12,7 +12,6 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { extractedLinkSchema } from "./extracted-link"
-import { linkDebugLogEntrySchema } from "./link-debug-log"
 
 const operations = {
   markOpened: struct({ kind: literal("markOpened"), linkUrl: nonempty }),
@@ -41,12 +40,7 @@ const operations = {
   replaceExtraction: struct({
     kind: literal("replaceExtraction"),
     extractedLinks: list(extractedLinkSchema),
-    debugLogEntry: optional(linkDebugLogEntrySchema),
     isIncomplete: optional(flag),
-  }),
-  appendDebugLog: struct({
-    kind: literal("appendDebugLog"),
-    debugLogEntry: linkDebugLogEntrySchema,
   }),
 }
 
@@ -57,7 +51,6 @@ export type LinkOperation =
   | typeof operations.attachFolder.Type
   | typeof operations.removeExtractedLinks.Type
   | typeof operations.replaceExtraction.Type
-  | typeof operations.appendDebugLog.Type
 
 export const linkOperationSchema: Decoder<LinkOperation> = union([
   operations.markOpened,
@@ -66,5 +59,4 @@ export const linkOperationSchema: Decoder<LinkOperation> = union([
   operations.attachFolder,
   operations.removeExtractedLinks,
   operations.replaceExtraction,
-  operations.appendDebugLog,
 ])

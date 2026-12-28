@@ -119,6 +119,7 @@ it("offers the page callback over RPC", async () => {
     {
       input: { kind: "source", sourceUrl: "https://rpc.workers.dev/0:/Show/" },
     },
+    "request-one",
     async () => {}
   )
   expect(result).toMatchObject({ nodes: [{ label: "S01E00.mkv" }] })

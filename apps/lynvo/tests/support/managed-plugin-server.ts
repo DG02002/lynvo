@@ -67,6 +67,7 @@ export default class ManagedPluginServer extends WorkerEntrypoint {
 
   async extract(
     { input }: ExtractRequest,
+    _requestId: string,
     shareFirstPages: (nodes: ReadonlyArray<MediaNode>) => Promise<void>
   ) {
     const url = new URL(

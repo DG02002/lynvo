@@ -158,11 +158,15 @@ export default class ManagedPluginServer extends WorkerEntrypoint<Env> {
     const read = createArtworkReader(exports.ArtworkCache, keptArtwork)
     return Promise.all(requests.map((request) => findArtwork(read, request)))
   }
-  extract(request: ExtractRequest, shareFirstPages?: ShareFirstPages) {
+  extract(
+    request: ExtractRequest,
+    requestId: string,
+    shareFirstPages?: ShareFirstPages
+  ) {
     return withWideEvent(
       {
         event: "rpc.call",
-        requestId: crypto.randomUUID(),
+        requestId,
         service: "lynvo-plugin-server",
         route: "extract",
       },

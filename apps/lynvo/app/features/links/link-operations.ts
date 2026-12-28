@@ -1,5 +1,4 @@
 import type { LinkFiles } from "~shared/api-contracts"
-import { appendLinkDebugLog } from "~shared/link-debug-log"
 import type { LinkOperation } from "~shared/link-operations"
 
 import { keepFreshMirrors } from "./link-playback-metadata"
@@ -96,7 +95,7 @@ export const applyLinkOperation = (
           new Set(operation.linkKeys)
         )
       )
-    case "replaceExtraction":
+    default:
       return {
         ...metadata,
         extraction: {
@@ -105,20 +104,6 @@ export const applyLinkOperation = (
           ...(operation.isIncomplete && { isIncomplete: true }),
         },
         playback: { ...playback, resolvedMirrors: {} },
-        ...(operation.debugLogEntry && {
-          debugLog: appendLinkDebugLog(
-            metadata.debugLog,
-            operation.debugLogEntry
-          ),
-        }),
-      }
-    default:
-      return {
-        ...metadata,
-        debugLog: appendLinkDebugLog(
-          metadata.debugLog,
-          operation.debugLogEntry
-        ),
       }
   }
 }

@@ -267,7 +267,14 @@ export default defineConfig({
     "no-underscore-dangle": [
       "warn",
       {
-        allow: ["_tag", "__BUILD_TIME__", "__TSR_key", "_notFound", "_splat"],
+        allow: [
+          "_tag",
+          "__APP_VERSION__",
+          "__BUILD_TIME__",
+          "__TSR_key",
+          "_notFound",
+          "_splat",
+        ],
       },
     ],
     "@typescript-eslint/no-unused-vars": [

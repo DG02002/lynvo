@@ -1,3 +1,7 @@
+import {
+  ProtocolError,
+  toProtocolErrorResponse,
+} from "@dg02002/lynvo-plugin-server-protocol"
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
 import { afterEach, expect, it, onTestFinished, vi } from "vitest"
 import type { SavedLinkApiRecord } from "~shared/api-contracts"
@@ -465,4 +469,30 @@ it("logs how long each part took without logging the link", async () => {
     upstreamMs: expect.any(Number),
   })
   expect(line).not.toContain("media.example")
+})
+
+it("keeps what happened on each open for the issue report", async () => {
+  const account = await openCustomAccount((_call, count) =>
+    count === 1
+      ? extracted([playable("one.mkv")])
+      : toProtocolErrorResponse(
+          new ProtocolError("SOURCE_NOT_FOUND", "The file is gone.")
+        )
+  )
+  const linkId = await account.save("https://films.example/film")
+  await account.reaches(linkId, "complete")
+  const url = "https://films.example/file-2"
+  await account.send("/api/extract", { url, linkId, kind: "node" })
+  const response = await account.send(`/api/data/links/${linkId}/debug-log`)
+  const { entries } = await response.json<{ entries: Array<object> }>()
+  expect(entries).toMatchObject([
+    { outcome: "complete", nodeCount: 1 },
+    {
+      outcome: "failed",
+      url,
+      errorCode: "SOURCE_NOT_FOUND",
+      detail: "The file is gone.",
+      requestId: account.calls.at(-1)?.operationId,
+    },
+  ])
 })

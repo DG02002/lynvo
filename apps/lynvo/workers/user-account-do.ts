@@ -22,6 +22,7 @@ import {
 } from "~shared/api-contracts"
 import { LIBRARY_LIMIT_BYTES } from "~shared/constants"
 import { DOCS_SEED_MANAGED_USAGE_OPERATION_ID_PREFIX } from "~shared/docs-seed-constants"
+import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 import { linkOperationSchema } from "~shared/link-operations"
 import { getFilenameFromUrl } from "~shared/link-title"
 import { playerPreferencesSchema } from "~shared/player-preferences"
@@ -47,6 +48,7 @@ import {
   TogglePluginServerPayloadSchema,
 } from "~/lib/api-contracts"
 import { isDevelopmentFreezeUsageEnabled } from "~/lib/development-settings"
+import { decideSavePresentation } from "~/lib/extraction/presentation"
 import { createRemoteTargetId, parseRemoteTargetId } from "~/lib/remote-target"
 
 import {
@@ -72,7 +74,7 @@ import {
 import { Library } from "./library"
 import type { SaveLinkInput } from "./library"
 import { readLibraryUsage } from "./library-storage"
-import { EXTRACTION_DEADLINE_MS, LinkRunner } from "./link-runner"
+import { EXTRACTION_DEADLINE_MS, getRunId, LinkRunner } from "./link-runner"
 import { prepareLinkStorage } from "./link-storage"
 import { ManagedUsage } from "./managed-usage"
 import { PluginRegistry } from "./plugin-servers"
@@ -91,6 +93,11 @@ const DEVICE_NAME_LIMIT = 80
 
 const REVOKED_SOCKET_CODE = 4001
 const ERASED_SOCKET_CODE = 4401
+
+type AttemptResult = Pick<
+  LinkDebugLogEntry,
+  "outcome" | "errorCode" | "detail" | "httpStatus" | "nodeCount"
+>
 
 export type AccountState = "ready" | "account_gone"
 
@@ -742,12 +749,26 @@ export class UserRealtimeRoom extends DurableObject<Env> {
     })
     app.post("/api/extract", async (c) => {
       const input = await readBody(c.req.raw, ExtractQuerySchema)
+      const requestId = c.req.header("X-Request-Id") ?? crypto.randomUUID()
+      const startedAt = Date.now()
+      const record = (attempt: AttemptResult): void => {
+        if (input.linkId && !c.req.raw.signal.aborted) {
+          const at = Date.now()
+          this.library.recordAttempt(input.linkId, {
+            ...attempt,
+            at,
+            requestId,
+            durationMs: at - startedAt,
+            url: input.kind === "node" ? input.url : undefined,
+          })
+        }
+      }
       try {
         const extracted = await this.extractor.extract({
           url: input.url,
           kind: input.kind ?? "source",
           isFolder: input.isFolder,
-          operationId: crypto.randomUUID(),
+          operationId: requestId,
           pluginServerId: input.pluginServerId,
           pluginId: input.pluginId,
           freezeUsage: this.isUsageFrozen,
@@ -756,9 +777,20 @@ export class UserRealtimeRoom extends DurableObject<Env> {
             AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
           ]),
         })
+        if (decideSavePresentation(extracted.links).kind === "error") {
+          record({ outcome: "failed", errorCode: "EMPTY_RESULT" })
+        } else if (input.kind !== "node") {
+          record({ outcome: "complete", nodeCount: extracted.links.length })
+        }
         return c.json(extracted)
       } catch (error) {
         const known = toExtractionError(error)
+        record({
+          outcome: "failed",
+          errorCode: known.message.split(".")[0],
+          detail: known.detail,
+          httpStatus: known.status,
+        })
         return c.json(
           {
             _tag: "ExtractionError",
@@ -800,7 +832,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
           withWideEvent(
             {
               event: "rpc.call",
-              requestId: `link:${claim.id}`,
+              requestId: getRunId(claim),
               service: "lynvo",
               route: "extract-link",
             },

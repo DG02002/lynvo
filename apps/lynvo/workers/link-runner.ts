@@ -143,6 +143,9 @@ const untilAborted = (signal: AbortSignal): Promise<never> =>
     signal.addEventListener("abort", abort, { once: true })
   })
 
+export const getRunId = ({ id, leaseExpiresAt }: LinkClaim): string =>
+  `link:${id}:${leaseExpiresAt}`
+
 export class LinkRunner {
   private readonly input: LinkRunnerInput
 
@@ -158,7 +161,7 @@ export class LinkRunner {
     const { clock, library } = this.input
     const run: Run = {
       claim,
-      operationId: `link:${claim.id}:${claim.leaseExpiresAt}`,
+      operationId: getRunId(claim),
       startedAt: clock.now(),
       signal: AbortSignal.timeout(EXTRACTION_DEADLINE_MS),
     }
@@ -180,9 +183,7 @@ export class LinkRunner {
         entry: this.entry(run, {
           outcome: "failed",
           errorCode: known.message.split(".")[0],
-          detail:
-            known.detail ??
-            `Plugin Server rejected the request with ${known.message}`,
+          detail: known.detail,
           httpStatus: known.status,
           pluginServerId: known.credentialSource?.pluginServerId,
           pluginId: known.credentialSource?.pluginId,

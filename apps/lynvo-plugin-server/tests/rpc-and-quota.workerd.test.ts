@@ -51,9 +51,12 @@ it("serves identical HTTP and RPC manifests with conditional revalidation", asyn
     exports.default.discover("https://index.example/0:/folder/")
   ).resolves.toMatchObject({ matched: true })
   await expect(
-    exports.default.extract({
-      input: { kind: "source", sourceUrl: "https://media.example/a.mp4" },
-      pluginId: "missing",
-    })
+    exports.default.extract(
+      {
+        input: { kind: "source", sourceUrl: "https://media.example/a.mp4" },
+        pluginId: "missing",
+      },
+      "request-one"
+    )
   ).resolves.toMatchObject({ ok: false, error: { code: "UNSUPPORTED_URL" } })
 })

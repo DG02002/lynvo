@@ -136,6 +136,7 @@ export const ClearLinksResponseSchema = struct({
 
 export const ExtractQuerySchema = struct({
   url: text,
+  linkId: optional(text),
   pluginServerId: optional(text),
   pluginId: optional(text),
   kind: optional(choices(["source", "node"])),

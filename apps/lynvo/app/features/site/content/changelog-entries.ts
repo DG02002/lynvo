@@ -263,6 +263,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
           },
           {
             area: "Library",
+            text: "Report issue now sends the full link, the file that failed, the real error, and an ID that finds the request in the server logs.",
+          },
+          {
+            area: "Library",
             text: "Copying a link turns its icon into a check. Settings and Remote Play also show results in place instead of in a notification.",
           },
           {

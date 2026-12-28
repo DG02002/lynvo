@@ -178,6 +178,12 @@ export class Library {
       .toArray()
       .map((row) => linkDebugLogEntrySchema.parse(JSON.parse(row.entry_json)))
 
+  recordAttempt = (id: string, entry: LinkDebugLogEntry): void => {
+    if (this.read(id)) {
+      this.appendDebugEntries(id, [JSON.stringify(entry)], this.store.now())
+    }
+  }
+
   retentionDays = (): number =>
     Number(
       readMeta(this.store.sql, "storage_retention_days") ??
@@ -223,16 +229,6 @@ export class Library {
       () => {
         const row = this.require(id)
         const now = this.store.now()
-        if ("debugLogEntry" in operation && operation.debugLogEntry) {
-          this.appendDebugEntries(
-            id,
-            [JSON.stringify(operation.debugLogEntry)],
-            now
-          )
-        }
-        if (operation.kind === "appendDebugLog") {
-          return { result: { success: true } }
-        }
         this.changeLink({ ...row, updated_at: now }, operation)
         return this.changed(
           id,

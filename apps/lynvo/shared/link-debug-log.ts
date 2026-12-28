@@ -1,6 +1,7 @@
 import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import {
   choices,
+  list,
   numeric,
   optional,
   struct,
@@ -12,6 +13,7 @@ export interface LinkDebugLogEntry {
   pluginServerId?: string
   pluginId?: string
   outcome: "complete" | "failed" | "pending" | "requeued"
+  url?: string
   requestId?: string
   errorCode?: string
   detail?: string
@@ -26,6 +28,7 @@ export const linkDebugLogEntrySchema: Decoder<LinkDebugLogEntry> = struct({
   pluginServerId: optional(text),
   pluginId: optional(text),
   outcome: choices(["complete", "failed", "pending", "requeued"]),
+  url: optional(text),
   requestId: optional(text),
   errorCode: optional(text),
   detail: optional(text),
@@ -35,10 +38,6 @@ export const linkDebugLogEntrySchema: Decoder<LinkDebugLogEntry> = struct({
   attempt: optional(numeric),
 })
 
-const LINK_DEBUG_LOG_ENTRY_LIMIT = 20
-
-export const appendLinkDebugLog = (
-  previous: ReadonlyArray<LinkDebugLogEntry> | undefined,
-  entry: LinkDebugLogEntry
-): Array<LinkDebugLogEntry> =>
-  [...(previous ?? []), entry].slice(-LINK_DEBUG_LOG_ENTRY_LIMIT)
+export const linkDebugLogSchema = struct({
+  entries: list(linkDebugLogEntrySchema),
+})

@@ -195,10 +195,6 @@ const runWithExtractionResilience = async <Value>(
   }
 }
 
-const createExtractionRequestHeaders = () => ({
-  "x-request-id": crypto.randomUUID(),
-})
-
 const runWithExtractionTimeout = async <Value>(
   execute: (signal: AbortSignal) => Promise<Value>
 ): Promise<Value> => {
@@ -221,12 +217,11 @@ const resolveClientMetadataIconUrls = (metadata: MetaData) =>
 
 export const defaultExtractionClient: ExtractionTransport = {
   extract: async (payload) => {
-    const headers = createExtractionRequestHeaders()
     const result = await runWithExtractionResilience(() =>
       runWithExtractionTimeout((signal) =>
         requestJson(
           "/api/extract",
-          { method: "POST", payload, headers, signal },
+          { method: "POST", payload, signal },
           extractionResultSchema
         )
       )

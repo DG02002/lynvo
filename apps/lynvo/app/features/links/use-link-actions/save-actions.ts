@@ -19,7 +19,11 @@ import {
   shouldOfferPluginDomainSuggestion,
 } from "~/features/links/saved-link-interaction"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
-import { libraryStore, loadLinkFiles } from "~/features/links/use-links"
+import {
+  libraryStore,
+  loadLinkFiles,
+  readLinkAttempts,
+} from "~/features/links/use-links"
 import { getShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-links-preference"
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
@@ -102,7 +106,10 @@ const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
     }
   }
   const suggestion = failed
-    ? createCredentialRequiredSuggestion(item)
+    ? createCredentialRequiredSuggestion(
+        item,
+        (await readLinkAttempts(item)).at(-1)
+      )
     : createPluginDomainSuggestion(
         parsePluginDomainCandidate(item.url),
         getLinkViewItemFlatMeta(item)

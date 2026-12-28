@@ -16,6 +16,7 @@ interface ManagedPluginServer {
   readonly discover: (url: string) => Promise<DiscoverResponse>
   readonly extract: (
     request: ExtractRequest,
+    requestId: string,
     shareFirstPages?: (nodes: ReadonlyArray<MediaNode>) => void
   ) => Promise<ExtractSuccessResponse | ReturnType<typeof createProtocolError>>
   readonly findArtwork: (

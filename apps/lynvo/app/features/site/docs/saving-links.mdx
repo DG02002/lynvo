@@ -56,7 +56,7 @@ When automatic saving is off, **Choose links** opens as soon as Lynvo has found 
 
 ### Follow Extraction status
 
-A Saved link can show **Waiting to load…** while Extraction is queued, then **Loading links…** while it runs. If it fails, Lynvo shows the returned error and offers **Delete** and **Report issue**. Open the item menu and choose **Refresh** to try Extraction again. **Report issue** prefills a message with the Request ID and error details so maintainers can trace the failure in server logs; you can review or edit it before sending.
+A Saved link can show **Waiting to load…** while Extraction is queued, then **Loading links…** while it runs. If it fails, Lynvo shows the returned error and offers **Delete** and **Report issue**. Open the item menu and choose **Refresh** to try Extraction again. **Report issue** prefills a message with the full Source URL, the returned error, and a Request ID that finds the same request in the server logs. When a file inside the link failed, its URL is included too. You can review or edit the message before sending.
 
 <DocsScreenshot
   name="saving-links-extraction-failed"

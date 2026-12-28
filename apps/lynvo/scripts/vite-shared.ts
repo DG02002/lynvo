@@ -6,12 +6,14 @@ import viteReact from "@vitejs/plugin-react"
 import { cn } from "cn/vite"
 import type { PluginOption } from "vite"
 
+import pkg from "../package.json" with { type: "json" }
 import { docsContent } from "./vite-docs.ts"
 import { directIconImports } from "./vite-icons.ts"
 
 const buildTime = process.env.LYNVO_BUILD_TIME ?? new Date().toISOString()
 
 export const sharedDefine = {
+  __APP_VERSION__: JSON.stringify(process.env.SERVICE_VERSION ?? pkg.version),
   __BUILD_TIME__: JSON.stringify(buildTime),
   "process.env.DISABLE_USAGE_LIMITS": JSON.stringify(
     process.env.DISABLE_USAGE_LIMITS ?? ""

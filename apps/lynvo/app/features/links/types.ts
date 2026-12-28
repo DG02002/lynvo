@@ -5,7 +5,6 @@ import type {
 import type { MediaArtworkIdentity } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import type { LinkCard, SavedArtwork } from "~shared/api-contracts"
 import type { ExtractedLink } from "~shared/extracted-link"
-import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
 export type { ExtractedLink } from "~shared/extracted-link"
 export type { LinkDebugLogEntry } from "~shared/link-debug-log"
@@ -27,7 +26,6 @@ export interface LinkMetadata {
     openedUrls: Array<string>
     resolvedMirrors?: Record<string, Array<ExtractedLink>>
   }
-  debugLog?: Array<LinkDebugLogEntry>
   artwork?: MediaArtworkIdentity
 }
 

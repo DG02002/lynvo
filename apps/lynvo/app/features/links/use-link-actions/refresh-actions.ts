@@ -31,7 +31,6 @@ const reporter: SavedLinkInteractionReporter = {
           kind: "replaceExtraction",
           extractedLinks: outcome.links,
           isIncomplete: outcome.isIncomplete,
-          debugLogEntry: outcome.debugLogEntry,
         })
         break
       case "folder-expanded":
@@ -40,12 +39,6 @@ const reporter: SavedLinkInteractionReporter = {
           linkKey: outcome.linkKey,
           linkUrl: outcome.linkUrl,
           children: outcome.children,
-        })
-        break
-      case "refresh-attempt":
-        libraryActions.change(outcome.itemUrl, {
-          kind: "appendDebugLog",
-          debugLogEntry: outcome.debugLogEntry,
         })
         break
       case "error":

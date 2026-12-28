@@ -53,6 +53,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
 interface AppEnvironment {
   readonly Bindings: Env
+  readonly Variables: { requestId: string }
 }
 type AppContext = Context<AppEnvironment>
 
@@ -136,6 +137,7 @@ const logRequest: MiddlewareHandler<AppEnvironment> = async (context, next) => {
   }
   const { env, req } = context
   const requestId = crypto.randomUUID()
+  context.set("requestId", requestId)
   await withWideEvent(
     {
       event: "http.request",
@@ -232,6 +234,7 @@ const forwardToRoom = async (context: AppContext): Promise<Response> => {
   }
   headers.set("X-Lynvo-User-Id", session.userId)
   headers.set("X-Lynvo-Session-Id", session.sessionId)
+  headers.set("X-Request-Id", context.get("requestId"))
   if (context.req.path === "/api/realtime") {
     const now = Date.now()
     context.executionCtx.waitUntil(

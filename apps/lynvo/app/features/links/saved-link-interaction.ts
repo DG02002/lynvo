@@ -8,12 +8,7 @@ import {
   getDirectLink,
   isMirrorResolvableMediaNode,
 } from "./media-node-interaction"
-import type {
-  ExtractedLink,
-  LinkDebugLogEntry,
-  LinkViewItem,
-  MetaData,
-} from "./types"
+import type { ExtractedLink, LinkViewItem, MetaData } from "./types"
 
 export interface SavedLinkInteractionState {
   directLink?: ExtractedLink
@@ -45,7 +40,6 @@ interface SavedLinksUpdatedOutcome {
   itemUrl: string
   links: Array<ExtractedLink>
   isIncomplete?: boolean
-  debugLogEntry?: LinkDebugLogEntry
 }
 
 interface SavedLinkFolderExpandedOutcome {
@@ -54,12 +48,6 @@ interface SavedLinkFolderExpandedOutcome {
   linkKey: string
   linkUrl: string
   children: Array<ExtractedLink>
-}
-
-interface SavedLinkRefreshAttemptOutcome {
-  kind: "refresh-attempt"
-  itemUrl: string
-  debugLogEntry: LinkDebugLogEntry
 }
 
 interface SavedLinkRefreshSucceededOutcome {
@@ -71,7 +59,6 @@ type SavedLinkInteractionOutcome =
   | SavedLinkSelectionRequiredOutcome
   | SavedLinksUpdatedOutcome
   | SavedLinkFolderExpandedOutcome
-  | SavedLinkRefreshAttemptOutcome
   | SavedLinkRefreshSucceededOutcome
 
 interface SavedLinkSelection {

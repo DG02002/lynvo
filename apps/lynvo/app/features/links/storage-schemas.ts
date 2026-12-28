@@ -12,7 +12,6 @@ import {
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { extractedLinkSchema } from "~shared/extracted-link"
-import { linkDebugLogEntrySchema } from "~shared/link-debug-log"
 
 import type { LinkMetadata, MetaData } from "./types"
 
@@ -53,7 +52,6 @@ export const linkMetadataSchema: Decoder<LinkMetadata> = struct({
     openedUrls: list(text),
     resolvedMirrors: optional(record(list(extractedLinkSchema))),
   }),
-  debugLog: optional(list(linkDebugLogEntrySchema)),
   artwork: optional(
     struct({
       providerId: numeric,

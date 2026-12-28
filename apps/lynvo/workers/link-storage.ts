@@ -106,7 +106,7 @@ export class LinkStorage {
 
   writeWithMetadata = (
     row: LinkFields,
-    { debugLog: _debugLog, ...metadata }: LinkMetadata,
+    metadata: LinkMetadata,
     version: number
   ): void => {
     const { extraction, playback } = metadata

@@ -16,6 +16,7 @@ declare global {
   interface ExtractionTransport {
     extract: (request: {
       url: string
+      linkId?: string
       pluginServerId?: string
       pluginId?: string
       kind?: "source" | "node"
@@ -48,6 +49,7 @@ declare global {
     ) => Promise<Array<ExtractedLink>>
     resolveFolder: (options: {
       folderUrl: string
+      linkId?: string
       pluginServerId?: string
       pluginId?: string
     }) => Promise<Array<ExtractedLink>>
@@ -70,26 +72,12 @@ const createExtractionOrchestration = (
     const pluginServerId = getSavedPluginServerId(item)
     return await transport.extract({
       url,
+      linkId: item?.id,
       pluginServerId,
       pluginId: getSavedSourceId(item),
       kind: pluginServerId ? "node" : undefined,
     })
   }
-  const extractFolder = async (
-    folderUrl: string,
-    pluginServerId?: string,
-    pluginId?: string
-  ) =>
-    (
-      await transport.extract({
-        url: folderUrl,
-        pluginServerId,
-        pluginId,
-        kind: pluginServerId ? "node" : undefined,
-        isFolder: true,
-      })
-    ).links
-
   return {
     prepareSource: async ({ targetUrl, links, existingMeta }) => {
       const existingItem = links.find((item) => item.url === targetUrl)
@@ -97,6 +85,7 @@ const createExtractionOrchestration = (
       const pluginId = getSavedSourceId(existingItem)
       const extraction = await transport.extract({
         url: targetUrl,
+        linkId: existingItem?.id,
         pluginServerId,
         pluginId,
       })
@@ -112,13 +101,23 @@ const createExtractionOrchestration = (
     refreshSource: async (item) =>
       await transport.extract({
         url: item.url,
+        linkId: item.id,
         pluginServerId: getSavedPluginServerId(item),
         pluginId: getSavedSourceId(item),
       }),
     resolveMirror: async (item, lazyItemUrl) =>
       (await extractSavedItemNode(item, lazyItemUrl)).links,
-    resolveFolder: async ({ folderUrl, pluginServerId, pluginId }) =>
-      await extractFolder(folderUrl, pluginServerId, pluginId),
+    resolveFolder: async ({ folderUrl, linkId, pluginServerId, pluginId }) =>
+      (
+        await transport.extract({
+          url: folderUrl,
+          linkId,
+          pluginServerId,
+          pluginId,
+          kind: pluginServerId ? "node" : undefined,
+          isFolder: true,
+        })
+      ).links,
   }
 }
 

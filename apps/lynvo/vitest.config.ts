@@ -10,7 +10,10 @@ const clientTests = "tests/**/*.client.test.tsx"
 
 const shared = {
   resolve: { tsconfigPaths: true },
-  define: { __BUILD_TIME__: JSON.stringify("2026-12-24T00:00:00.000Z") },
+  define: {
+    __APP_VERSION__: JSON.stringify("1.2.3"),
+    __BUILD_TIME__: JSON.stringify("2026-12-24T00:00:00.000Z"),
+  },
 }
 
 export default defineConfig({
