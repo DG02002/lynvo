@@ -1,3 +1,5 @@
+import { PROTOCOL_VERSION } from "@dg02002/lynvo-plugin-server-protocol"
+
 export const SERVER_ORIGIN = "https://plugins.example"
 
 export interface UpstreamCall {
@@ -37,7 +39,7 @@ export const extracted = (nodes: Array<object>, extra: object = {}) => ({
 })
 
 const manifest = {
-  protocolVersion: "1.0",
+  protocolVersion: PROTOCOL_VERSION,
   pluginServerId: "com.example.plugins",
   displayName: "Example plugins",
   auth: { type: "bearer" },

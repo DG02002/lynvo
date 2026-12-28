@@ -3,7 +3,6 @@ import {
   createSourceExtractRequest,
   discoverResponseSchema,
   extractErrorSchema,
-  isCompatibleProtocolVersion,
   PROTOCOL_VERSION,
   parseExtractSuccessContract,
   parsePluginServerManifestContract,
@@ -170,14 +169,10 @@ export class PluginServerClient {
       throwResponseFailure(value, response.status)
     }
     const parsed = parsePluginServerManifestContract(value)
-    if (
-      !parsed.ok ||
-      !parsed.value ||
-      !isCompatibleProtocolVersion(parsed.value.protocolVersion)
-    ) {
+    if (!parsed.ok || !parsed.value) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
-        message: "Plugin Server Manifest does not match protocol v1.",
+        message: "Plugin Server Manifest does not match protocol v2.",
       })
     }
     return parsed.value
@@ -209,7 +204,7 @@ export class PluginServerClient {
     if (!parsed.ok || !parsed.value) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
-        message: "Plugin Server usage response does not match protocol v1.",
+        message: "Plugin Server usage response does not match protocol v2.",
       })
     }
     return parsed.value
@@ -240,7 +235,7 @@ export class PluginServerClient {
     if (!parsed.ok) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
-        message: "Plugin Server discovery response does not match protocol v1.",
+        message: "Plugin Server discovery response does not match protocol v2.",
       })
     }
     return parsed.success
@@ -269,7 +264,7 @@ export class PluginServerClient {
     if (!parsed.ok || !parsed.value) {
       throw new PluginServerClientError({
         code: "PROTOCOL_MISMATCH",
-        message: "Plugin Server response does not match protocol v1.",
+        message: "Plugin Server response does not match protocol v2.",
       })
     }
     return parsed.value

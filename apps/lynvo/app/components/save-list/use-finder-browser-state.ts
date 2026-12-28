@@ -53,9 +53,6 @@ interface UseFinderBrowserStateOptions {
 const getFolderScrollStorageKey = (savedLinkId: string) =>
   `lynvo:save-folder-scroll:${savedLinkId}`
 
-const getLegacyFolderPathStorageKey = (savedLinkId: string) =>
-  `lynvo:save-folder-path:${savedLinkId}`
-
 const isFolderPathResolutionPending = (
   item: LinkViewItem,
   itemRootLinks: Array<ExtractedLink>,
@@ -213,17 +210,6 @@ export const useFinderBrowserState = ({
       isMountedRef.current = false
     }
   }, [])
-
-  useEffect(() => {
-    if (!item.id || globalThis.window === undefined) {
-      return
-    }
-    try {
-      window.sessionStorage.removeItem(getLegacyFolderPathStorageKey(item.id))
-    } catch (error) {
-      console.warn("Unable to remove the old folder path", error)
-    }
-  }, [item.id])
 
   const beginFolderNavigation = () => {
     rememberScrollPosition()

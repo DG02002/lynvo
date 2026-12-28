@@ -26,10 +26,10 @@ supported author workflow. Keep those roles separate.
 
 ## Protocol and package versions
 
-The manifest wire protocol is currently v1:
+The manifest wire protocol is currently v2:
 
 ```json
-{ "protocolVersion": "1.0" }
+{ "protocolVersion": "2.0" }
 ```
 
 The npm package follows semver independently. Inside this monorepo, use
@@ -38,9 +38,10 @@ use the published `@dg02002/lynvo-plugin-server-protocol` package with a
 semver version. Never carry `workspace:`, `link:`, or a relative Lynvo path into
 an external project.
 
-Upgrade the protocol package and manifest protocol version deliberately. An
-incompatible manifest should be rejected as a protocol mismatch instead of
-being silently interpreted.
+Lynvo accepts only the current protocol version and rejects every other
+manifest as a protocol mismatch. When the contract changes, change
+`PROTOCOL_VERSION`, then update and deploy every Plugin Server together with
+Lynvo. Do not keep code that reads an older version.
 
 ## Maintain the packages
 

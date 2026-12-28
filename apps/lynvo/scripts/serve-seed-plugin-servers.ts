@@ -4,6 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import { buffer } from "node:stream/consumers"
 
 import {
+  PROTOCOL_VERSION,
   createPluginServerRuntime,
   getMatchedPlugin,
   ProtocolError,
@@ -32,7 +33,7 @@ const createSeedRuntime = ({
     ({ proxyCreditUsage }) => proxyCreditUsage
   )
   const manifest: PluginServerManifest = {
-    protocolVersion: "1.0",
+    protocolVersion: PROTOCOL_VERSION,
     pluginServerId: id,
     displayName,
     auth: { type: "bearer" },

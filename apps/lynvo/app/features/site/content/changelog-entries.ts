@@ -323,7 +323,7 @@ export const changelogEntries: Array<ChangelogEntry> = [
           [
             {
               type: "text",
-              text: "The protocol on the wire stays at 1.0, so existing Custom Plugin Servers keep working. The JavaScript package changed: it has no dependencies now, and its schemas are read with schema.decode or schema.parse instead of Effect. The ",
+              text: "The protocol is now version 2.0, and Lynvo no longer accepts version 1.0. Update a Custom Plugin Server to this package, deploy it again, then refresh it in Settings > Plugins. The JavaScript package has no dependencies now, and its schemas are read with schema.decode or schema.parse instead of Effect. The ",
             },
             {
               type: "link",

@@ -17,7 +17,7 @@ To add the Plugin Server after its production contract checks pass:
 4. Enter the production bearer key in **API key**
 5. Select **Add Custom Plugin Server**
 
-Lynvo fetches `GET /manifest` and validates it, including the protocol version — any `1.x` manifest is accepted. It then calls `POST /verify` with the bearer key and `GET /usage`, and stores the Plugin Server only when all three responses pass validation. If a step fails, the dialog says why, such as `API key verification failed.` or `Plugin Server Manifest does not match protocol v1.`
+Lynvo fetches `GET /manifest` and validates it, including the protocol version, which must be `2.0`. It then calls `POST /verify` with the bearer key and `GET /usage`, and stores the Plugin Server only when all three responses pass validation. If a step fails, the dialog says why, such as `API key verification failed.` or `Plugin Server Manifest does not match protocol v2.`
 
 ## Origin requirements
 

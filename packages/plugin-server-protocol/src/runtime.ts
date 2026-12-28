@@ -188,7 +188,7 @@ export const createPluginServerRuntime = <Env>(
       return manifest
         ? manifestResponse(request, manifest)
         : protocolMismatchResponse(
-            "Plugin Server Manifest does not match protocol v1."
+            "Plugin Server Manifest does not match protocol v2."
           )
     },
     handleVerify: async (request, env) => {
@@ -298,7 +298,7 @@ export const createPluginServerRuntime = <Env>(
       const manifest = await resolveManifest(request, env)
       if (!manifest) {
         return protocolMismatchResponse(
-          "Plugin Server Manifest does not match protocol v1."
+          "Plugin Server Manifest does not match protocol v2."
         )
       }
       if (

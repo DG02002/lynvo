@@ -129,8 +129,8 @@ const checkFailure = (error: unknown, step: CheckStep) => {
     return `Plugin Server usage verification failed with HTTP ${error.status}.`
   }
   return step === "manifest"
-    ? "Plugin Server Manifest does not match protocol v1."
-    : `Plugin Server ${step} response does not match protocol v1.`
+    ? "Plugin Server Manifest does not match protocol v2."
+    : `Plugin Server ${step} response does not match protocol v2.`
 }
 
 const runCheck = async <Value>(

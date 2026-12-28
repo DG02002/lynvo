@@ -1,6 +1,7 @@
 import {
   collectHtml,
   matchPluginServerUrl,
+  PROTOCOL_VERSION,
   ProtocolError,
 } from "@dg02002/lynvo-plugin-server-protocol"
 import type {
@@ -109,7 +110,7 @@ export const createLynvoPluginServerManifest = (
   })
 
   return {
-    protocolVersion: "1.0",
+    protocolVersion: PROTOCOL_VERSION,
     pluginServerId: PLUGIN_SERVER_ID,
     displayName: PLUGIN_SERVER_NAME,
     homepage: "https://lynvo.dg02002.workers.dev",

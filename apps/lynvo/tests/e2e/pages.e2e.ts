@@ -143,6 +143,22 @@ test("switching documentation pages shows no loading state", async ({
   await expect(page.locator("html")).not.toHaveAttribute("data-saw-loading")
 })
 
+test("docs pages switch without an animation", async ({ page }) => {
+  await page.goto("/docs/start-guide", { waitUntil: "networkidle" })
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = (update) => {
+      document.documentElement.dataset.animated = "true"
+      return start(update)
+    }
+  })
+  await page.locator('main a[href^="/docs/"]:visible').last().click()
+  await expect(page).not.toHaveURL(/start-guide/)
+  await expect(page.locator("html")).not.toHaveAttribute("data-animated")
+  await page.locator('a[href="/"]:visible').first().click()
+  await expect(page.locator("html")).toHaveAttribute("data-animated", "true")
+})
+
 test("docs, share image, manifest and old addresses are served", async ({
   request,
 }) => {

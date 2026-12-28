@@ -20,7 +20,7 @@ Use this before registering a Custom Plugin Server in Lynvo.
 
 ## Manifest rules
 
-- `protocolVersion` must use a compatible `1.x` version. Lynvo currently uses `1.0`.
+- `protocolVersion` must be exactly `2.0`.
 - `pluginServerId` is stable and namespaced, for example `com.example.plugin-server`.
 - `displayName` is human readable.
 - `auth.type` is `bearer`.

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from "./models.js"
 import type {
   ExtractProtocolError,
   ExtractSuccessResponse,
@@ -6,7 +7,7 @@ import type {
 } from "./models.js"
 
 export const validPluginServerManifestFixture: PluginServerManifest = {
-  protocolVersion: "1.0",
+  protocolVersion: PROTOCOL_VERSION,
   pluginServerId: "dev.lynvo.example-plugin-server",
   displayName: "Example Plugin Server",
   auth: { type: "bearer" },

@@ -7,6 +7,7 @@ import {
   parsePluginServerManifestContract,
   pluginMetadataSchema,
   pluginServerManifestSchema,
+  PROTOCOL_VERSION,
   resolvableNodeSchema,
   validatePluginServerManifestContract,
   validPluginServerManifestFixture,
@@ -24,9 +25,9 @@ describe("Lynvo manifest source credentials", () => {
     ).toMatchObject({ resolutionKind: "folder" })
   })
 
-  it("accepts backward-compatible source capability metadata", () => {
+  it("accepts source capability metadata", () => {
     const manifest = pluginServerManifestSchema.parse({
-      protocolVersion: "1.0",
+      protocolVersion: PROTOCOL_VERSION,
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
       auth: { type: "bearer" },
@@ -68,7 +69,7 @@ describe("Lynvo manifest source credentials", () => {
 
   it("rejects Plugin icon capabilities that disagree with iconUrl", () => {
     const manifest = pluginServerManifestSchema.parse({
-      protocolVersion: "1.0",
+      protocolVersion: PROTOCOL_VERSION,
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
       auth: { type: "bearer" },
@@ -188,7 +189,7 @@ describe("Lynvo manifest source credentials", () => {
 
   it("keeps the new fields optional for existing manifests", () => {
     const manifest = pluginServerManifestSchema.parse({
-      protocolVersion: "1.0",
+      protocolVersion: PROTOCOL_VERSION,
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
       auth: { type: "bearer" },
@@ -202,7 +203,7 @@ describe("Lynvo manifest source credentials", () => {
 
   it("preserves Plugin usageMultiplier metadata through the manifest contract", () => {
     const manifest = pluginServerManifestSchema.parse({
-      protocolVersion: "1.0",
+      protocolVersion: PROTOCOL_VERSION,
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
       auth: { type: "bearer" },
@@ -241,7 +242,7 @@ describe("Lynvo manifest source credentials", () => {
 
   it("preserves the server-level proxyProvider capability through the extension", () => {
     const manifest = pluginServerManifestSchema.parse({
-      protocolVersion: "1.0",
+      protocolVersion: PROTOCOL_VERSION,
       pluginServerId: "dev.lynvo.test",
       displayName: "Test",
       auth: { type: "bearer" },

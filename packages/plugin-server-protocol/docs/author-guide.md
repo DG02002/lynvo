@@ -577,7 +577,7 @@ const sources = [
 
 const runtime = createPluginServerRuntime({
   manifest: {
-    protocolVersion: "1.0",
+    protocolVersion: "2.0",
     pluginServerId: "com.example.lynvo.plugin-server",
     displayName: "Example Plugin Server",
     auth: { type: "bearer" },

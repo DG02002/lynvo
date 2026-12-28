@@ -66,7 +66,7 @@ The runtime turns failures into protocol responses before and after your Plugin 
 - An unparseable JSON body, as `BAD_REQUEST` 400 with the message `Invalid JSON body.`
 - A body that fails the request schema, as `BAD_REQUEST` 400 with the message `Invalid request body.`
 - A URL or resource-ID target no matcher or Plugin accepts, as `UNSUPPORTED_URL` or `UNSUPPORTED_TARGET` 400 with the message `Unsupported extraction target by this Plugin Server: <target>`
-- A manifest that fails validation, as `PROTOCOL_MISMATCH` 500 with the message `Plugin Server Manifest does not match protocol v1.`
+- A manifest that fails validation, as `PROTOCOL_MISMATCH` 500 with the message `Plugin Server Manifest does not match protocol v2.`
 
 The extraction callback receives a URL target or an opaque `resourceId` target. The starter handles URL targets only; add the Source-specific resource-ID branch if your Plugin emits unresolved items with `resourceId`.
 

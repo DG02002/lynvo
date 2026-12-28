@@ -1,9 +1,17 @@
 import { createRouter } from "@tanstack/react-router"
-import type { RouterHistory } from "@tanstack/react-router"
+import type { ParsedLocation, RouterHistory } from "@tanstack/react-router"
 
+import { isDocsRoutePathname } from "~/lib/paths"
 import { parseSearchValues, stringifySearchValues } from "~/lib/search-params"
 
 import { routeTree } from "./routeTree.gen"
+
+const isInstantNavigation = (
+  from: ParsedLocation,
+  to: ParsedLocation
+): boolean =>
+  (isDocsRoutePathname(from.pathname) && isDocsRoutePathname(to.pathname)) ||
+  (from.pathname === to.pathname && from.searchStr === to.searchStr)
 
 export const createAppRouter = ({
   history,
@@ -21,8 +29,7 @@ export const createAppRouter = ({
     defaultPreloadDelay: 0,
     defaultViewTransition: hasViewTransitions && {
       types: ({ fromLocation, toLocation }) =>
-        fromLocation?.pathname === toLocation.pathname &&
-        fromLocation.searchStr === toLocation.searchStr
+        fromLocation && isInstantNavigation(fromLocation, toLocation)
           ? false
           : [],
     },

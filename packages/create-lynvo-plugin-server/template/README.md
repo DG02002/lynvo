@@ -77,8 +77,8 @@ Plugins run as routing fallbacks and must not use wildcard matchers.
 - [Compatibility checklist](https://github.com/DG02002/lynvo/blob/main/packages/plugin-server-protocol/docs/compatibility-checklist.md)
 
 The generated project uses `@dg02002/lynvo-plugin-server-protocol` version
-`__LYNVO_PROTOCOL_VERSION__`. Keep it on a compatible protocol version when
-upgrading the Worker.
+`__LYNVO_PROTOCOL_VERSION__`. Lynvo accepts only the current protocol
+version, so upgrade this package when Lynvo changes it.
 
 ## License
 

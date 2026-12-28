@@ -3,7 +3,6 @@ import {
   literal,
   numeric,
   struct,
-  union,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import type { ExtractedLink } from "~/features/links/types"
@@ -110,10 +109,9 @@ const mapGroupNode = (
   ),
 })
 
-const copyOnlyExtension = union([
-  struct({ "lynvo.copyOnly": literal(true) }),
-  struct({ lynvo: struct({ copyOnly: literal(true) }) }),
-])
+const copyOnlyExtension = struct({
+  lynvo: struct({ copyOnly: literal(true) }),
+})
 
 const mapResolvableNode = (
   node: Extract<MediaNode, { kind: "resolvable" }>,

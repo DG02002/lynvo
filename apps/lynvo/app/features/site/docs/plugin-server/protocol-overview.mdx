@@ -7,7 +7,7 @@ contentType: Reference
 
 <DocSection id="protocol-version">
 
-The Plugin Server Protocol is the versioned contract every Plugin Server follows when identifying Plugins, reporting usage, and returning Media Nodes. Protocol version `1.0` runs over HTTPS and JSON, and defines four required endpoints plus one optional discovery endpoint:
+The Plugin Server Protocol is the versioned contract every Plugin Server follows when identifying Plugins, reporting usage, and returning Media Nodes. Protocol version `2.0` runs over HTTPS and JSON, and defines four required endpoints plus one optional discovery endpoint:
 
 | Method | Route       | Authentication | Purpose                                            |
 | ------ | ----------- | -------------- | -------------------------------------------------- |
@@ -17,7 +17,7 @@ The Plugin Server Protocol is the versioned contract every Plugin Server follows
 | `POST` | `/extract`  | Bearer         | Resolves a Source URL or unresolved item           |
 | `POST` | `/discover` | Bearer         | Optionally identifies a Plugin for a Source URL    |
 
-Lynvo accepts any `1.x` manifest: minor protocol versions are additive by contract, and a major-version mismatch is reported as `PROTOCOL_MISMATCH`. Lynvo sends its own protocol version on every request in the `X-Lynvo-Protocol-Version` header, so the server can adapt responses if it needs to.
+The manifest must declare protocol version `2.0`. Lynvo reports any other version as `PROTOCOL_MISMATCH`. Lynvo sends its own protocol version on every request in the `X-Lynvo-Protocol-Version` header.
 
 JSON endpoints use `Content-Type: application/json`, and failures return protocol error envelopes instead of unstructured error strings. See the [error reference](/developer/errors) for the codes and their HTTP statuses.
 

@@ -351,7 +351,7 @@ export interface PluginServerRuntime<Env> {
   handleExtract: (request: Request, env: Env) => Promise<Response>
 }
 
-export const PROTOCOL_VERSION = "1.0" as const
+export const PROTOCOL_VERSION = "2.0" as const
 
 export const UNSUPPORTED_URL_CODE = "UNSUPPORTED_URL" as const
 
@@ -375,9 +375,3 @@ export const ERROR_CODES = [
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
-
-export const isCompatibleProtocolVersion = (version: string): boolean => {
-  const parsed = /^(\d+)\.(\d+)$/.exec(version)
-  const current = /^(\d+)\.(\d+)$/.exec(PROTOCOL_VERSION)
-  return parsed !== null && current !== null && parsed[1] === current[1]
-}

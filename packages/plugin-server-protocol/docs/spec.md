@@ -3,7 +3,7 @@
 ## Status
 
 - Protocol owner: Lynvo
-- Version: `1.0`
+- Version: `2.0`
 - Transport: `HTTPS + JSON`
 - Recommended runtime: Cloudflare Workers
 - Recommended framework: Hono
@@ -205,7 +205,7 @@ Auth:
 
 ```json
 {
-  "protocolVersion": "1.0",
+  "protocolVersion": "2.0",
   "pluginServerId": "com.example.lynvo.source-alpha",
   "displayName": "Example source-alpha Plugin Server",
   "homepage": "https://example.com",
@@ -236,18 +236,14 @@ Auth:
 
 ### Manifest field rules
 
-- `protocolVersion`: required string in `MAJOR.MINOR` form. A manifest is
-  wire-compatible when its major version matches the protocol major Lynvo
-  implements; minor versions are additive by contract, so Lynvo accepts any
-  `1.x` manifest and must ignore fields it does not know. Lynvo enforces
-  compatibility at add-time and refresh-time and sends its own version on
-  every request via the `X-Lynvo-Protocol-Version` header so servers can
-  adapt responses. A major-version mismatch is reported as
-  `PROTOCOL_MISMATCH`.
+- `protocolVersion`: required. It must be exactly `"2.0"`. Lynvo checks it when
+  a Plugin Server is added and each time its manifest is refreshed, and reports
+  any other version as `PROTOCOL_MISMATCH`. Lynvo sends its own version on every
+  request in the `X-Lynvo-Protocol-Version` header.
 - `pluginServerId`: required stable identifier. Do not use `displayName` as the stable id.
 - `displayName`: required human-readable name.
 - `homepage`: optional HTTPS URL.
-- `auth.type`: required. v1 supports only `bearer`.
+- `auth.type`: required. Only `bearer` is supported.
 - `usage.endpoint`: required and must be `/usage`.
 - `matchers`: required non-empty array.
 - `features.password`: whether the Plugin Server may return `PASSWORD_REQUIRED`.
@@ -439,9 +435,7 @@ node fields.
 Lynvo recognizes `extensions.lynvo.copyOnly: true` on a `resolvable` node that
 has a `nodeUrl`. It tells Lynvo to offer that URL for copying without treating
 the node as a folder to resolve or as a playable link to open in a player.
-New Plugin Servers should use the nested vendor-scoped form shown below.
-Lynvo also accepts the earlier flat `"lynvo.copyOnly": true` spelling for
-compatibility with already deployed Plugin Servers. Other clients may ignore
+Other clients may ignore
 this extension and handle the node according to the standard resolvable-node
 contract.
 

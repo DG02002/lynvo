@@ -39,7 +39,7 @@ const node = (id: string, url: string): MediaNode => ({
 export default class ManagedPluginServer extends WorkerEntrypoint {
   manifest() {
     return {
-      protocolVersion: "1.0",
+      protocolVersion: "2.0",
       pluginServerId: source.pluginServerId,
       auth: { type: "bearer" },
       usage: { endpoint: "/usage" },

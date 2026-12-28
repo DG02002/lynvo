@@ -7,9 +7,9 @@ import {
   createPlayableNode,
   createResolvableNode,
   extractSuccessSchema,
-  isCompatibleProtocolVersion,
   isProtocolError,
   mediaNodeSchema,
+  parsePluginServerManifestContract,
   toProtocolErrorResponse,
   usageResponseSchema,
   validExtractPendingFixture,
@@ -247,13 +247,15 @@ describe("usage deltas and node extensions", () => {
   })
 })
 
-describe("protocol version compatibility", () => {
-  it("accepts any minor within the current major", () => {
-    expect(isCompatibleProtocolVersion("1.0")).toBe(true)
-    expect(isCompatibleProtocolVersion("1.4")).toBe(true)
-    expect(isCompatibleProtocolVersion("2.0")).toBe(false)
-    expect(isCompatibleProtocolVersion("1")).toBe(false)
-    expect(isCompatibleProtocolVersion("1.x")).toBe(false)
+describe("protocol version", () => {
+  it("accepts only the current version", () => {
+    const accepts = (protocolVersion: string) =>
+      parsePluginServerManifestContract({
+        ...validPluginServerManifestFixture,
+        protocolVersion,
+      }).ok
+    expect(accepts("2.0")).toBe(true)
+    expect(["1.0", "1.4", "2.1", "2", "2.x"].filter(accepts)).toEqual([])
   })
 })
 

@@ -20,7 +20,6 @@ import type { Decoder } from "./decoder.js"
 import {
   ERROR_CODES,
   hasNodeIdentity,
-  isCompatibleProtocolVersion,
   NODE_IDENTITY_ERROR,
   PROTOCOL_VERSION,
 } from "./models.js"
@@ -57,8 +56,8 @@ const urlStringSchema = text.refine(
   "Must be a valid URL"
 )
 const protocolVersionSchema = text.refine(
-  isCompatibleProtocolVersion,
-  `protocolVersion must be a ${PROTOCOL_VERSION.split(".")[0]}.x version`
+  (version) => version === PROTOCOL_VERSION,
+  `protocolVersion must be "${PROTOCOL_VERSION}"`
 )
 export const pluginServerManifestSchema = struct({
   protocolVersion: protocolVersionSchema,

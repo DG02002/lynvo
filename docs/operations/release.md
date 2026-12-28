@@ -23,8 +23,8 @@ do not hard-code current version numbers in this guide.
 Increment a service's package version in the pull request when its public
 behavior changes. Use patch versions for compatible fixes, minor versions for
 compatible features, and major versions for incompatible behavior. Protocol
-breaking changes require a new supported protocol version and a compatibility
-migration before either service is promoted.
+breaking changes require a new protocol version, and Lynvo accepts only that
+version. Update every Plugin Server in the same release.
 
 ## Required one-time setup
 
