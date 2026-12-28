@@ -801,6 +801,7 @@
     "THME" 1,
     "DPTH" 100;
   letter-spacing: normal;
+  -webkit-text-stroke: 0.02em currentColor;
 }
 
 .docs-code code {
@@ -809,6 +810,7 @@
 }
 
 .dark .docs-code {
+  -webkit-text-stroke-width: 0;
   font-palette: dark;
 }
 

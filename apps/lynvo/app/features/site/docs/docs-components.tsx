@@ -617,7 +617,7 @@ export const docsComponents: MDXComponents = {
       aria-label="Code example"
       tabIndex={0}
       className={cn(
-        "docs-code min-w-0 overflow-x-auto p-4 text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+        "docs-code min-w-0 overflow-x-auto p-4 text-base leading-7 font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
         className
       )}
     />
