@@ -57,7 +57,6 @@ export interface ChangelogChart {
     now: number
     unit: string
   }>
-  note: string
 }
 
 interface ChangelogInlineText {
@@ -121,7 +120,6 @@ export const changelogEntries: Array<ChangelogEntry> = [
         { label: "Home page code", before: 329, now: 141, unit: "KB" },
         { label: "Library code", before: 350, now: 209, unit: "KB" },
       ],
-      note: "Before is the live site and now is this release, both measured between December 26 and 28, 2026. Each full column is the old version and the bright part is what is left.",
     },
     description: [
       "We rebuilt the app so pages arrive ready to show, instead of being made on a server for every visit. After the first visit, your Library opens from your device and catches up in the background.",
@@ -250,6 +248,10 @@ export const changelogEntries: Array<ChangelogEntry> = [
           {
             area: "Library",
             text: "Shows use their TMDB name, with a year only when two saved shows share a name. Folders inside a show no longer repeat the show name and season.",
+          },
+          {
+            area: "Library",
+            text: "When TMDB has no picture for an episode, Lynvo now looks for one on TVmaze.",
           },
           {
             area: "Library",

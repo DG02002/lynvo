@@ -61,7 +61,7 @@ const ChartColumn = ({
 }
 
 export const ChangelogChartView = ({
-  chart: { headline, rows, note },
+  chart: { headline, rows },
   className,
 }: {
   readonly chart: ChangelogChart
@@ -97,8 +97,5 @@ export const ChangelogChartView = ({
         ))}
       </ul>
     </div>
-    <figcaption className="mt-3 text-sm text-muted-foreground">
-      {note}
-    </figcaption>
   </figure>
 )
