@@ -28,9 +28,20 @@ const incompleteExtension = struct({
   lynvo: struct({ isIncomplete: literal(true) }),
 })
 
+const EMOJI =
+  /\s*(?:[\p{RGI_Emoji}[\p{Extended_Pictographic}--[©®™]]]\u{FE0F}?)+\s*/gv
+
+const cleanName = (value: string): string => {
+  const name = decodeHtmlEntities(value)
+  const plainName = name
+    .replaceAll(EMOJI, (match) => (/\s/.test(match) ? " " : ""))
+    .trim()
+  return plainName || name
+}
+
 const normalizeNode = (node: MediaNode): MediaNode => {
   const text = {
-    label: decodeHtmlEntities(node.label),
+    label: cleanName(node.label),
     ...(node.badge && { badge: decodeHtmlEntities(node.badge) }),
     ...(node.size && { size: decodeHtmlEntities(node.size) }),
     ...(node.sourceName && { sourceName: decodeHtmlEntities(node.sourceName) }),
@@ -159,7 +170,7 @@ const addExtractionSourceDetails = (
     metadata.sourceCredentialKind = source.credential.kind
   }
   if (plugin.pageTitle) {
-    metadata.pageTitle = decodeHtmlEntities(plugin.pageTitle)
+    metadata.pageTitle = cleanName(plugin.pageTitle)
   }
   if (plugin.audio) {
     metadata.audio = decodeHtmlEntities(plugin.audio)

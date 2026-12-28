@@ -384,7 +384,7 @@ it("resolves the only mirror ahead of the first tap", async () => {
 it("runs a tapped mirror and reports failures the client can read", async () => {
   const account = await openCustomAccount((call) =>
     call.body.input?.nodeUrl?.endsWith("/server-1")
-      ? extracted([playable("film.mkv")])
+      ? extracted([playable("film.mkv", { label: "🔥 480p⚡ HEVC" })])
       : Response.json(
           { ok: false, error: { code: "NODE_EXPIRED", message: "Expired." } },
           { status: 410 }
@@ -397,7 +397,7 @@ it("runs a tapped mirror and reports failures the client can read", async () => 
     })
   const played = await tap("server-1")
   expect(await played.json()).toMatchObject({
-    links: [{ url: "https://cdn.example/film.mkv" }],
+    links: [{ url: "https://cdn.example/film.mkv", label: "480p HEVC" }],
   })
   const expired = await tap("server-2")
   expect(expired.status).toBe(422)

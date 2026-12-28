@@ -65,8 +65,11 @@ const countNotWorking = () => page.textContent.split("Not working").length - 1
 const clickRow = () =>
   act(async () => page.querySelector<HTMLElement>("[data-nav-key]")?.click())
 
-const openRow = async (servers: Array<ExtractedLink> = SERVERS) => {
-  const play = vi.fn<LinkItemActions["play"]>(async () => ({ accepted: false }))
+const openRow = async (
+  servers: Array<ExtractedLink> = SERVERS,
+  accepted = false
+) => {
+  const play = vi.fn<LinkItemActions["play"]>(async () => ({ accepted }))
   const actions: LinkItemActions = {
     play,
     expandMirror: async () => servers,
@@ -144,7 +147,26 @@ it("asks for the ranked servers in order and plays the one that works", async ()
       ],
     },
   ])
-  expect(page.textContent).not.toContain("Not working")
+  expect(page.textContent).not.toContain("telegram")
+})
+
+it("opens the server list when the picked server turns out broken", async () => {
+  vi.stubGlobal("fetch", async (input: string) =>
+    Response.json(
+      input.includes("/pick")
+        ? {
+            picked: {
+              url: "https://first.example/film.mkv",
+              rangeRequest: "supported",
+            },
+          }
+        : { problem: "SOURCE_NOT_FOUND" }
+    )
+  )
+  await openRow(SERVERS, true)
+  await act(() =>
+    vi.waitFor(() => expect(page.textContent).toContain("telegram"))
+  )
 })
 
 it("plays the same server again without checking it twice", async () => {

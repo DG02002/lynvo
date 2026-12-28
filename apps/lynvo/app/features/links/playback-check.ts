@@ -43,7 +43,8 @@ const whenPageIsVisible = (): Promise<void> =>
 
 export const confirmPlayback = async (
   url: string,
-  onPlayed: () => void
+  onPlayed: () => void,
+  onProblem?: () => void
 ): Promise<void> => {
   const problem = await findPlaybackProblem(url)
   if (problem === undefined) {
@@ -56,4 +57,5 @@ export const confirmPlayback = async (
     title: "This link can’t play right now",
     description: problem,
   })
+  onProblem?.()
 }

@@ -431,13 +431,14 @@ export const ResolvableContainerRow = ({
     link,
     actions,
     isResolving,
-    onPlay: (mirror) =>
+    onPlay: (mirror, onProblem) =>
       void openPlayableAndMarkOpened({
         actions,
         itemUrl: item.url,
         playableLink: mirror,
         markOpenedLink: link,
         open: () => actions.play({ ...mirror, label: link.label }),
+        onProblem,
       }),
   })
   const prefetchHandlers = useMirrorPrefetch(() =>

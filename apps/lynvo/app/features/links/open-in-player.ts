@@ -10,11 +10,12 @@ export interface OpenInPlayerOptions {
   readonly url: string | undefined
   readonly itemLabel: string
   readonly markOpened: () => void
+  readonly onProblem?: () => void
 }
 
 const openInPlayerAndMarkOpened = async (
   open: OpenPlayer,
-  { url, itemLabel, markOpened }: OpenInPlayerOptions
+  { url, itemLabel, markOpened, onProblem }: OpenInPlayerOptions
 ): Promise<void> => {
   const { accepted } = await open()
   if (!accepted) {
@@ -25,7 +26,7 @@ const openInPlayerAndMarkOpened = async (
     finish()
     return
   }
-  void confirmPlayback(url, finish)
+  void confirmPlayback(url, finish, onProblem)
 }
 
 export const openInPlayerAndLogError = (
@@ -41,6 +42,7 @@ interface OpenPlayableAndMarkOpenedOptions {
   readonly open: OpenPlayer
   readonly markOpenedLink?: ExtractedLink
   readonly shouldPropagateError?: boolean
+  readonly onProblem?: () => void
 }
 
 export const openPlayableAndMarkOpened = ({
@@ -50,6 +52,7 @@ export const openPlayableAndMarkOpened = ({
   open,
   markOpenedLink = playableLink,
   shouldPropagateError = false,
+  onProblem,
 }: OpenPlayableAndMarkOpenedOptions): Promise<void> => {
   const target = getMediaNodeTargetOrUndefined(markOpenedLink)
   const options: OpenInPlayerOptions = {
@@ -60,6 +63,7 @@ export const openPlayableAndMarkOpened = ({
         actions.markOpened(itemUrl, target)
       }
     },
+    onProblem,
   }
 
   return shouldPropagateError

@@ -28,7 +28,7 @@ interface UseResolvableContainerStateOptions {
   link: ExtractedLink
   actions: LinkItemActions
   isResolving: boolean
-  onPlay: (mirror: ExtractedLink) => void
+  onPlay: (mirror: ExtractedLink, onProblem: () => void) => void
 }
 
 const getResolvableContainerState = (
@@ -89,6 +89,11 @@ const useIsMountedRef = () => {
   return ref
 }
 
+const useExpansion = () => {
+  const [isExpanded, setIsExpanded] = useState(false)
+  return { isExpanded, setIsExpanded, showServers: () => setIsExpanded(true) }
+}
+
 export const useResolvableContainerState = ({
   item,
   link,
@@ -108,7 +113,7 @@ export const useResolvableContainerState = ({
     mirrorOverride?.savedMirrorsAtCapture === savedMirrors
       ? mirrorOverride.mirrors
       : keepFreshMirrors(savedMirrors)
-  const [isExpanded, setIsExpanded] = useState(false)
+  const { isExpanded, setIsExpanded, showServers } = useExpansion()
   const [resolutionFailureMetadata, setResolutionFailureMetadata] =
     useState<LinkMetadata | null>(null)
   const [isResolving, setIsResolving] = useState(false)
@@ -158,20 +163,26 @@ export const useResolvableContainerState = ({
     candidates: ReadonlyArray<ExtractedLink>,
     canReload: boolean
   ): Promise<void> => {
+    if (candidates.length === 0) {
+      return
+    }
     const singleMirror = getSinglePlayableMirror(candidates)
     if (singleMirror) {
-      onPlay(singleMirror)
+      onPlay(singleMirror, showServers)
       return
     }
-    if (!getPlayerPreferences().autoPickServer) {
+    const pick = getPlayerPreferences().autoPickServer
+      ? await pickServer(candidates)
+      : undefined
+    if (!isMountedRef.current) {
       return
     }
-    const pick = await pickServer(candidates)
-    if (!pick || !isMountedRef.current) {
+    if (!pick) {
+      showServers()
       return
     }
     if (pick.kind === "picked") {
-      onPlay(pick.server)
+      onPlay(pick.server, showServers)
       return
     }
     if (pick.kind === "none" && canReload) {
@@ -179,6 +190,7 @@ export const useResolvableContainerState = ({
       return
     }
     setFailedPick(pick)
+    showServers()
   }
 
   const resolveLink = async ({
@@ -192,12 +204,13 @@ export const useResolvableContainerState = ({
     localResolveInFlight.current = true
     setResolutionFailureMetadata(null)
     setFailedPick(null)
-    setIsExpanded(true)
     setIsResolving(true)
     try {
       const loadedMirrors = await loadMirrors(bypassCache)
       if (shouldPlay) {
         await playBestMirror(loadedMirrors, mirrors.length > 0)
+      } else if (loadedMirrors.length > 0) {
+        showServers()
       }
     } catch (error) {
       console.error("Failed to resolve playable links", error)
@@ -215,8 +228,7 @@ export const useResolvableContainerState = ({
     const knownServer =
       pick?.kind === "picked" ? pick.server : getSinglePlayableMirror(mirrors)
     if (knownServer) {
-      setIsExpanded(true)
-      onPlay(knownServer)
+      onPlay(knownServer, showServers)
       return
     }
     if (mirrors.length && isExpanded) {
