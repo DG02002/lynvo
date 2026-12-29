@@ -122,8 +122,9 @@ const SavedLinkRow = memo(
     const directLinkTarget = directLink
       ? getMediaNodeTargetOrUndefined(directLink)
       : undefined
-    const resolving = useIsExtracting(directLinkTarget)
+
     const extractionState = getItemExtractionState(item, isExtracting)
+    const completedState = directLink?.opened ? "opened" : "idle"
     const isExtractionIncomplete = isPendingExtractionState(extractionState)
     const isRootItemNew =
       extractionState === "complete" && interactionState.isNew
@@ -148,7 +149,7 @@ const SavedLinkRow = memo(
           item={item}
           link={directLink}
           actions={actions}
-          isResolving={resolving}
+
           onRemove={() => actions.remove(item.url, item.id)}
         />
       )
@@ -161,9 +162,7 @@ const SavedLinkRow = memo(
           SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
         )}
         data-row-state={
-          extractionState === "complete" && !directLink?.opened
-            ? "idle"
-            : extractionState
+          extractionState === "complete" ? completedState : extractionState
         }
         data-highlighted={isHighlighted ? true : undefined}
         data-preview-title={

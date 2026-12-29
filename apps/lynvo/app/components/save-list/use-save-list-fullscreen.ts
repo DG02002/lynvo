@@ -50,9 +50,12 @@ export const useSaveListFullscreen = (
 ) => {
   const pageScrollPositionRef = useRef(restoredScrollPosition ?? 0)
 
-  const rememberScrollPosition = useCallback(() => {
+  const prepareImmersiveNavigation = useCallback(() => {
     if (!isFullscreen) {
       pageScrollPositionRef.current = window.scrollY
+      if (getIsTvBroAndroidTv()) {
+        window.scrollTo(0, 0)
+      }
     }
   }, [isFullscreen])
   const getRememberedScrollPosition = useCallback(
@@ -80,5 +83,5 @@ export const useSaveListFullscreen = (
     }
   }, [isFullscreen, restoredScrollPosition])
 
-  return { getRememberedScrollPosition, rememberScrollPosition }
+  return { getRememberedScrollPosition, prepareImmersiveNavigation }
 }

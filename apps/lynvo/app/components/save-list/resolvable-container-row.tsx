@@ -83,7 +83,7 @@ interface ResolvableContainerRowProps {
   readonly item: LinkViewItem
   readonly link: ExtractedLink
   readonly actions: LinkItemActions
-  readonly isResolving: boolean
+
   readonly onRemove: () => void
   readonly rowKey?: string
   readonly episodeStill?: ResolvableContainerEpisodeStill
@@ -409,7 +409,6 @@ export const ResolvableContainerRow = ({
   item,
   link,
   actions,
-  isResolving,
   onRemove,
   rowKey = getMediaNodeKey(link),
   episodeStill,
@@ -446,7 +445,7 @@ export const ResolvableContainerRow = ({
     item,
     link,
     actions,
-    isResolving: isResolving || extracting,
+    isResolving: extracting,
     onPlay: (mirror, onProblem) =>
       void openPlayableAndMarkOpened({
         actions,
@@ -460,7 +459,7 @@ export const ResolvableContainerRow = ({
   const prefetchHandlers = useMirrorPrefetch(() =>
     actions.prefetchMirror?.(item.url, linkTarget)
   )
-  const shouldShowResolving = isResolving || extracting || isStateResolving
+  const shouldShowResolving = extracting || isStateResolving
   const resolutionState = shouldShowResolving ? "resolving" : resolvedState
   const { stateKey: containerIconStateKey, icon: containerIconDefinition } =
     getResolvableContainerIconState(

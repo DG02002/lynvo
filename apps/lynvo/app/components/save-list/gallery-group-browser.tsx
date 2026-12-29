@@ -259,17 +259,7 @@ export const GalleryGroupBrowser = ({
   onExit,
   onOpenItem,
 }: GalleryGroupBrowserProps) => {
-  const extractingItems = useExtractingKeys(
-    group.items.flatMap((item) => {
-      const { directLink } = getSavedLinkInteractionState(item, 0)
-      return [
-        item.url,
-        directLink
-          ? (getMediaNodeTargetOrUndefined(directLink) ?? item.url)
-          : item.url,
-      ]
-    })
-  )
+  const extractingItems = useExtractingKeys(group.items.map((item) => item.url))
   const { actions } = useSaveListSession()
   const currentTimeMs = useCurrentTimeMs(
     currentTimeMsInput,
@@ -385,7 +375,7 @@ export const GalleryGroupBrowser = ({
           <div
             data-immersive-content
             data-nav-region="list"
-            className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain"
+            className="min-h-0 scroll-py-4 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain"
           >
             <ChunkedItems
               items={sortedItemEntries}
@@ -420,7 +410,7 @@ export const GalleryGroupBrowser = ({
                       item={item}
                       link={directLink}
                       actions={actions}
-                      isResolving={extractingItems.has(directLinkTarget)}
+
                       onRemove={() => actions.remove(item.url, item.id)}
                       rowKey={item.url}
                       displayTitle={displayTitle}

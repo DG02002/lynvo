@@ -84,6 +84,7 @@ const mediaArtworkCacheSchema = list(cachedMediaArtworkEntrySchema)
 type CachedMediaArtworkEntry = typeof cachedMediaArtworkEntrySchema.Type
 
 let storedMediaArtwork: Map<string, CachedMediaArtworkEntry> | undefined
+const ARTWORK_CACHE_PERSIST_DELAY_MS = 2000
 let persistTimer: ReturnType<typeof setTimeout>
 
 const isUsableEntry = (entry: CachedMediaArtworkEntry): boolean =>
@@ -133,7 +134,10 @@ const writeCachedMediaArtwork = (
         : MEDIA_ARTWORK_NOT_FOUND_TTL_MS),
   })
   clearTimeout(persistTimer)
-  persistTimer = setTimeout(() => whenIdle(persistMediaArtworkCache), 2000)
+  persistTimer = setTimeout(
+    () => whenIdle(persistMediaArtworkCache),
+    ARTWORK_CACHE_PERSIST_DELAY_MS
+  )
 }
 
 const notifyMediaArtworkListeners = (key: string): void => {

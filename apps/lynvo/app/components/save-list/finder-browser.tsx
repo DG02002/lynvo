@@ -50,7 +50,7 @@ import {
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
-import { schedulePreload } from "~/lib/preload-intent"
+import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -217,7 +217,7 @@ const FinderEmptyState = ({
       data-immersive-content
       data-nav-region="list"
       ref={contentRef}
-      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-x-hidden px-6 py-10 text-center"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-x-hidden scroll-py-4 px-6 py-10 text-center"
     >
       <div className="flex flex-col gap-1">
         <p className="font-medium">No playable links</p>
@@ -243,9 +243,12 @@ interface FinderBrowserLinkRowProps {
   readonly shouldStackEpisodeStill: boolean
   readonly titleDisplay: FolderTitleDisplay
   readonly displayTitle: string
-  readonly onActivate: () => void
-  readonly onPreload: () => void
-  readonly onRefreshFolder: (linkKey: string, folderUrl: string) => void
+  readonly onActivateLink: (link: ExtractedLink) => Promise<void>
+  readonly onPreloadLink: (link: ExtractedLink) => void
+  readonly onRefreshFolder: (
+    linkKey: string,
+    folderUrl: string
+  ) => Promise<void>
 }
 
 const FinderBrowserLinkRow = memo(
@@ -260,8 +263,8 @@ const FinderBrowserLinkRow = memo(
     shouldStackEpisodeStill,
     titleDisplay,
     displayTitle,
-    onActivate,
-    onPreload,
+    onActivateLink,
+    onPreloadLink,
     onRefreshFolder,
   }: FinderBrowserLinkRowProps) => {
     const currentTimeMs = useMinuteTimeBucket(Boolean(link.expiry))
@@ -402,7 +405,7 @@ const FinderBrowserLinkRow = memo(
                   onOpenInPlayer={openLinkInPlayer}
                   onRefresh={
                     folderUrl
-                      ? () => onRefreshFolder(linkKey, folderUrl)
+                      ? () => void onRefreshFolder(linkKey, folderUrl)
                       : undefined
                   }
                   isPlayable={!isFolder && !link.copyOnly}
@@ -421,12 +424,11 @@ const FinderBrowserLinkRow = memo(
               )
         }
         onActivate={
-          link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
+          link.copyOnly
+            ? () => void copyFeedback.copyLink()
+            : () => void onActivateLink(link)
         }
-        preloadHandlers={{
-          onPointerEnter: () => schedulePreload(onPreload),
-          onFocus: () => schedulePreload(onPreload),
-        }}
+        preloadHandlers={createIntentPreloadHandlers(() => onPreloadLink(link))}
         isOpened={link.opened === true}
         shouldStackIconOnMobile={shouldStackIconOnMobile}
         buttonClassName={isExpired ? "text-muted-foreground" : undefined}
@@ -577,6 +579,14 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     navigateToParentFolder,
     selectRoot,
   } = useFinderBrowserState({ item, actions, onExit })
+  const preloadLink = (link: ExtractedLink) => {
+    if (shouldShowRowPosters && link.children?.length) {
+      preloadFolderArtwork(item, link.children, [
+        ...folderPath.map(({ label }) => label),
+        link.label,
+      ])
+    }
+  }
   const currentFolderLabel = folderPath.at(-1)?.label ?? getItemTitle(item)
   const {
     parentFolderName,
@@ -630,9 +640,17 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     keys: sortedCurrentLinks.map(getMediaNodeKey),
     containerRef: browserRef,
   })
-  const isSelecting = selection.selectedKeys !== undefined
-  useBackDismiss(isSelecting, selection.stop, BACK_DISMISS_PRIORITY.selection)
-  useBackKey(isSelecting ? selection.stop : navigateToParentFolder)
+
+  useBackDismiss(
+    selection.selectedKeys !== undefined,
+    selection.stop,
+    BACK_DISMISS_PRIORITY.selection
+  )
+  useBackKey(
+    selection.selectedKeys !== undefined
+      ? selection.stop
+      : navigateToParentFolder
+  )
 
   if (rootLinks.length === 0) {
     return (
@@ -657,7 +675,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           "flex h-svh flex-col overflow-hidden bg-background"
         )}
       >
-        {isSelecting ? (
+        {selection.selectedKeys !== undefined ? (
           <SelectionHeader
             selection={selection}
             deleteDescription={REMOVAL_DESCRIPTION}
@@ -750,7 +768,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             data-nav-region="list"
             ref={contentRef}
             className={cn(
-              "min-h-0 overscroll-x-none",
+              "min-h-0 scroll-py-4 overscroll-x-none",
               shouldShowArtworkPanel
                 ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
                 : "overflow-x-hidden overflow-y-auto overscroll-y-contain"
@@ -776,7 +794,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                       item={item}
                       link={link}
                       actions={actions}
-                      isResolving={false}
+
                       episodeStill={
                         isEpisodeListing &&
                         hasEpisodeMarker(link.label, parentFolderName)
@@ -823,16 +841,9 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                             parentFolderName
                           )
                     }
-                    onActivate={() => void openLink(link)}
-                    onPreload={() => {
-                      if (shouldShowRowPosters && link.children?.length) {
-                        preloadFolderArtwork(item, link.children, [
-                          ...folderPath.map(({ label }) => label),
-                          link.label,
-                        ])
-                      }
-                    }}
-                    onRefreshFolder={(key, url) => void refreshFolder(key, url)}
+                    onActivateLink={openLink}
+                    onPreloadLink={preloadLink}
+                    onRefreshFolder={refreshFolder}
                   />
                 )
               }}

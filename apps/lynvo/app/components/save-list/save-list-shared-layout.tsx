@@ -60,7 +60,9 @@ export const SeasonArtworkAside = ({
   children,
 }: SeasonArtworkAsideProps) =>
   as === "div" ? (
-    <div className={SEASON_ARTWORK_ASIDE_CLASS}>{children}</div>
+    <div data-immersive-aside className={SEASON_ARTWORK_ASIDE_CLASS}>
+      {children}
+    </div>
   ) : (
     <aside data-immersive-aside className={SEASON_ARTWORK_ASIDE_CLASS}>
       {children}

@@ -88,7 +88,6 @@ const openRow = async (
         item={item}
         link={container}
         actions={actions}
-        isResolving={false}
         onRemove={vi.fn()}
       />
     )

@@ -17,7 +17,7 @@ import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { prefersLessData } from "~/lib/prefers-less-data"
-import { schedulePreload } from "~/lib/preload-intent"
+import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 
 import {
   getLinksAtFolderPath,
@@ -114,11 +114,7 @@ export const createFolderPreload = (
   return () => void preloadItem()
 }
 export const getFolderPreloadHandlers = (
-  ...args: Parameters<typeof createFolderPreload>
-) => {
-  const preload = createFolderPreload(...args)
-  return {
-    onPointerEnter: () => schedulePreload(preload),
-    onFocus: () => schedulePreload(preload),
-  }
-}
+  item: LinkViewItem,
+  actions: LinkItemActions,
+  hasPosters: boolean
+) => createIntentPreloadHandlers(createFolderPreload(item, actions, hasPosters))

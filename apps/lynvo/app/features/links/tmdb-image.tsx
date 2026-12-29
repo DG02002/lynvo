@@ -32,30 +32,23 @@ const SRC_WIDTHS_PX = {
   still: TMDB_STILL_SRC_WIDTHS_PX,
 } as const
 
-const getSources = (path: string, imageType: TmdbImageType) =>
-  path.startsWith("http")
-    ? { src: path, srcSet: undefined }
-    : {
-        src: `${TMDB_IMAGE_BASE_URL}/w${DEFAULT_WIDTH_PX[imageType]}${path}`,
-        srcSet: SRC_WIDTHS_PX[imageType]
-          .map((width) => `${TMDB_IMAGE_BASE_URL}/w${width}${path} ${width}w`)
-          .join(", "),
-      }
-
-const smallSources = (path: string, type: TmdbImageType = "poster") => {
+const REDUCED_WIDTHS = { poster: [154, 185, 342], still: [300] } as const
+const getSources = (
+  path: string,
+  imageType: TmdbImageType = "poster",
+  widths: ReadonlyArray<number> = SRC_WIDTHS_PX[imageType]
+) => {
   if (path.startsWith("http")) {
-    return { src: path }
+    return { src: path, srcSet: undefined }
   }
-  if (type === "still") {
-    return { src: TMDB_IMAGE_BASE_URL + "/w300" + path }
-  }
+  const url = (width: number) => TMDB_IMAGE_BASE_URL + "/w" + width + path
+  const fallback = widths.length === 1 ? widths[0] : DEFAULT_WIDTH_PX[imageType]
   return {
-    src: TMDB_IMAGE_BASE_URL + "/w342" + path,
-    srcSet: [154, 185, 342]
-      .map(
-        (width) => TMDB_IMAGE_BASE_URL + "/w" + width + path + " " + width + "w"
-      )
-      .join(", "),
+    src: url(fallback),
+    srcSet:
+      widths.length === 1
+        ? undefined
+        : widths.map((width) => url(width) + " " + width + "w").join(", "),
   }
 }
 const loadedSources = new Map<string, string>()
@@ -82,9 +75,11 @@ export const preloadTmdbImage = (
   path: string,
   { sizes, imageType }: PreloadTmdbImageOptions
 ): void => {
-  const { src, srcSet = "" } = (
-    getReducedVisualEffectsEnabled() ? smallSources : getSources
-  )(path, imageType)
+  const { src, srcSet = "" } = getSources(
+    path,
+    imageType,
+    getReducedVisualEffectsEnabled() ? REDUCED_WIDTHS[imageType] : undefined
+  )
   Object.assign(new Image(), { sizes, srcset: srcSet, src })
 }
 
@@ -167,7 +162,11 @@ export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
     return path ? (
       <img
         key={path}
-        {...smallSources(path, props.imageType)}
+        {...getSources(
+          path,
+          props.imageType,
+          REDUCED_WIDTHS[props.imageType ?? "poster"]
+        )}
         alt={props.alt}
         sizes={props.sizes}
         width={props.width}

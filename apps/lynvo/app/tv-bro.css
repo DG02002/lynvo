@@ -9,10 +9,8 @@ html[data-lynvo-reduced-effects="true"]
   transform: none !important;
 }
 html[data-lynvo-reduced-effects="true"]
-  :is(
-    [data-row-state="idle"],
-    [data-folder-tree-button]:not([aria-current="page"])
-  ):is(:hover, :active):not(:focus-visible) {
+[data-row-state="idle"]:is(:hover,:active) [data-nav-key]:not(:focus-visible),
+html[data-lynvo-reduced-effects="true"] [data-folder-tree-button]:not([aria-current="page"]):is(:hover,:active):not(:focus-visible) {
   background-color: transparent !important;
 }
 

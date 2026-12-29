@@ -28,7 +28,6 @@ import {
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
 import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
-import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
 import { takeSavedLinkId } from "~/lib/shared-link"
@@ -76,23 +75,17 @@ export const SaveList = () => {
   const isGroupRoute = openGroupKey !== null
   const isImmersiveRoute = isFolderRoute || isGroupRoute
 
-  const { getRememberedScrollPosition, rememberScrollPosition } =
+  const { getRememberedScrollPosition, prepareImmersiveNavigation } =
     useSaveListFullscreen(
       isImmersiveRoute,
       getSaveListScrollPosition(location.state)
     )
   const openSavedFolderFromLibrary = (itemUrl: string) => {
-    rememberScrollPosition()
-    if (getIsTvBroAndroidTv()) {
-      window.scrollTo(0, 0)
-    }
+    prepareImmersiveNavigation()
     openSavedFolder(itemUrl, getRememberedScrollPosition())
   }
   const openGroupFromLibrary = (groupKey: string) => {
-    rememberScrollPosition()
-    if (getIsTvBroAndroidTv()) {
-      window.scrollTo(0, 0)
-    }
+    prepareImmersiveNavigation()
     openGroup(groupKey, getRememberedScrollPosition())
   }
   const linkInput = {
@@ -206,7 +199,6 @@ const SaveDialogs = () => {
   )
   return (
     <>
-      {" "}
       <LazyWhen
         part={LinkSelectionDialog}
         isNeeded={selectionDialog.state.open}

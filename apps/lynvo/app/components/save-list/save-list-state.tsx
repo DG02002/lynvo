@@ -266,23 +266,27 @@ export const SaveListFolderFailedState = ({
         title={<BrowserTitle title={title} />}
         menu={null}
       />
-      <SaveListState
-        title="Couldn’t open this folder"
-        titleId="save-list-folder-failed-title"
-        description="Check your connection, then try again."
-        icon={AlertCircleIcon}
-        role="alert"
-        action={
-          <Button
-            type="button"
-            className="mt-5"
-            data-nav-key="retry"
-            onClick={onRetry}
-          >
-            Try again
-          </Button>
-        }
-      />
+      <div data-immersive-body className="flex min-h-0 flex-1 flex-col">
+        <div data-immersive-content className="flex min-h-0 flex-1 flex-col">
+          <SaveListState
+            title="Couldn’t open this folder"
+            titleId="save-list-folder-failed-title"
+            description="Check your connection, then try again."
+            icon={AlertCircleIcon}
+            role="alert"
+            action={
+              <Button
+                type="button"
+                className="mt-5"
+                data-nav-key="retry"
+                onClick={onRetry}
+              >
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      </div>
     </section>
   )
 }
