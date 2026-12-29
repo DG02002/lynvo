@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useRef, useEffect } from "react"
 
 import { Link } from "~/components/app-link"
 import {
@@ -10,6 +10,7 @@ import { GoogleSignInButton } from "~/components/auth/google-sign-in-button"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Button } from "~/components/ui/button"
 import { authCopy } from "~/features/auth/auth.copy"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { normalizeReturnTo } from "~/lib/auth-cookie"
 import { useAppLocation } from "~/lib/navigation"
 import { authPaths, savePaths } from "~/lib/paths"
@@ -43,8 +44,11 @@ export const LogInPage = () => {
   useEffect(keepSharedLinkForSignIn, [])
   const errorMessage = getSignInErrorMessage(errorReason)
 
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: "log-in" })
   return (
     <div
+      ref={containerRef}
       data-google-sign-in-page
       className="mx-auto flex w-full max-w-md flex-col"
     >
@@ -67,7 +71,7 @@ export const LogInPage = () => {
             className="h-13.5 w-full max-w-xs self-center"
             nativeButton={false}
             render={
-              <Link to={authPaths.signInWithAnotherDevice}>
+              <Link data-nav-key="pair" to={authPaths.signInWithAnotherDevice}>
                 {authCopy.signin.qrButton}
               </Link>
             }

@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useEffect, useState } from "react"
 
 import { Button } from "~/components/ui/button"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { createDevicePairing } from "~/lib/device-pairing"
 import { useExternalStore } from "~/lib/external-store"
 
@@ -27,6 +28,12 @@ export const DeviceLoginQr = () => {
             : state.message}
         </p>
         <Button
+          ref={(button) => {
+            if (getIsTvBroAndroidTv()) {
+              button?.focus()
+            }
+          }}
+          data-nav-key="new-code"
           onClick={() => setPairing(createDevicePairing())}
           variant="outline"
           size="sm"

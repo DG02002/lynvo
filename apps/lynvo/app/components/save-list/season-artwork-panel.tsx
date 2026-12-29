@@ -6,6 +6,7 @@ import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 import { cn } from "~/lib/utils"
 
+import { GalleryCardArtworkGloss } from "./gallery-card-artwork-frame"
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
 import { SeasonArtworkFrame } from "./save-list-shared-layout"
 
@@ -76,10 +77,7 @@ export const SeasonArtworkPanel = ({
             imageType={imageType}
             isArtworkPending={isPending}
           />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 shadow-depth-gloss"
-          />
+          <GalleryCardArtworkGloss />
         </SeasonArtworkFrame>
         <div
           className={cn(

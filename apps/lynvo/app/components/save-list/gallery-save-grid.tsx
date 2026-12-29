@@ -161,6 +161,7 @@ const GallerySaveItemArtwork = ({
       <span>No poster found</span>
       {onChooseArtwork ? (
         <Button
+          data-nav-skip
           type="button"
           variant="outline"
           size="sm"

@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useRef } from "react"
 
 import { Link } from "~/components/app-link"
 import { FieldSet } from "~/components/field"
@@ -6,6 +6,7 @@ import { LoadErrorRetry } from "~/components/load-error-retry"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Spinner } from "~/components/spinner"
 import { Button } from "~/components/ui/button"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { authPaths } from "~/lib/paths"
 import { createResource, useResource } from "~/lib/resource"
 import { showErrorToast } from "~/lib/toast-notifications"
@@ -130,8 +131,14 @@ export const DeviceApproval = () => {
   }
   const heading = approvalPhaseHeadings[approvalPhase]
 
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({
+    containerRef,
+    viewKey: "device-approval",
+    isReady: !isCheckingCode,
+  })
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col">
+    <div ref={containerRef} className="mx-auto flex w-full max-w-md flex-col">
       <div className="flex-1 py-6 pb-16 md:py-8 md:pb-8">
         <FieldSet className="flex flex-col gap-6">
           <div className="flex flex-col gap-4 text-center">
@@ -170,6 +177,7 @@ export const DeviceApproval = () => {
                   <Button
                     type="button"
                     className="h-13.5 w-full"
+                    data-nav-key="approve"
                     disabled={isCheckingCode || isAuthorizing}
                     onClick={() => void authorize()}
                   >
