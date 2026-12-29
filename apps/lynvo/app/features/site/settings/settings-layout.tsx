@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
 import { SelectContent } from "~/components/ui/select"
 import { Skeleton } from "~/components/ui/skeleton"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 import { cn } from "~/lib/utils"
 
 import {
@@ -55,7 +56,11 @@ export function SettingsRow({
   ...props
 }: React.ComponentProps<"div">) {
   return (
-    <div className={cn(settingsRowClass, className)} {...props}>
+    <div
+      data-settings-row
+      className={cn(settingsRowClass, className)}
+      {...props}
+    >
       {children}
     </div>
   )
@@ -98,7 +103,8 @@ export function SettingsDisclosure({
   const contentId = providedContentId ?? generatedContentId
   const [uncontrolledExpanded, setUncontrolledExpanded] =
     React.useState(defaultExpanded)
-  const isExpanded = canExpand && (expanded ?? uncontrolledExpanded)
+  const isTv = useIsTvBroAndroidTv()
+  const isExpanded = canExpand && (isTv || (expanded ?? uncontrolledExpanded))
 
   const toggleExpanded = () => {
     const nextExpanded = !isExpanded
@@ -108,27 +114,28 @@ export function SettingsDisclosure({
     onExpandedChange?.(nextExpanded)
   }
 
-  const disclosureButton = canExpand ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="size-10"
-      aria-label={`${isExpanded ? "Collapse" : "Expand"} ${label}`}
-      aria-expanded={isExpanded}
-      aria-controls={contentId}
-      onClick={toggleExpanded}
-    >
-      <HugeiconsIcon
-        icon={ArrowDown01Icon}
-        className={cn(
-          settingsRowIconClass,
-          "transition-transform duration-200",
-          isExpanded ? "rotate-180" : "rotate-0"
-        )}
-      />
-    </Button>
-  ) : null
+  const disclosureButton =
+    canExpand && !isTv ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-10"
+        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${label}`}
+        aria-expanded={isExpanded}
+        aria-controls={contentId}
+        onClick={toggleExpanded}
+      >
+        <HugeiconsIcon
+          icon={ArrowDown01Icon}
+          className={cn(
+            settingsRowIconClass,
+            "transition-transform duration-200",
+            isExpanded ? "rotate-180" : "rotate-0"
+          )}
+        />
+      </Button>
+    ) : null
 
   return (
     <div className="flex flex-col">
@@ -353,7 +360,7 @@ export function SettingsUsageMeter({
   trailing: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div data-settings-meter className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         {title}
         <div className="flex shrink-0 items-center gap-2 text-base font-normal text-foreground">

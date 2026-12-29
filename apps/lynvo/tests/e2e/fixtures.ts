@@ -22,12 +22,15 @@ interface Fixtures {
 const sessionsSchema = record(text)
 const librarySchema = struct({ links: list(struct({ url: text })) })
 
-const createMeta = (files: ReadonlyArray<object>): string =>
+const createMeta = (
+  files: ReadonlyArray<object>,
+  openedUrls: ReadonlyArray<string> = []
+): string =>
   JSON.stringify({
     schemaVersion: 3,
     source: {},
     extraction: { extractedLinks: files },
-    playback: { openedUrls: [] },
+    playback: { openedUrls },
   })
 
 const cookie = { domain: "localhost", path: "/", secure: true } as const
@@ -76,6 +79,7 @@ export const readLibraryUrls = async (
 }
 
 interface SavedFolder {
+  readonly openedUrls?: ReadonlyArray<string>
   readonly title: string
   readonly files: ReadonlyArray<object>
 }
@@ -91,7 +95,7 @@ export const saveLink = async (
       operationId: crypto.randomUUID(),
       url,
       title: folder?.title ?? new URL(url).pathname.slice(1),
-      meta: createMeta(folder?.files ?? []),
+      meta: createMeta(folder?.files ?? [], folder?.openedUrls),
     },
   })
   if (!response.ok()) {

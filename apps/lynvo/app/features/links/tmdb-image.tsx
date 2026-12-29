@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import {
   TMDB_IMAGE_BASE_URL,
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
 import { isDataSaverOn, prefersLessData } from "~/lib/prefers-less-data"
-import {
-  getReducedVisualEffectsEnabled,
-  useReducedVisualEffects,
-} from "~/lib/settings/reduced-visual-effects-preference"
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 export type TmdbImageType = "poster" | "still"
@@ -34,10 +32,18 @@ const SRC_WIDTHS_PX = {
 } as const
 
 const REDUCED_WIDTHS = { poster: [154, 185, 342], still: [300] } as const
+const TV_WIDTHS = { poster: [342, 500, 780], still: [780, 1280] } as const
+const getWidths = (type: TmdbImageType = "poster") => {
+  if (isDataSaverOn()) {
+    return REDUCED_WIDTHS[type]
+  }
+  return getIsTvBroAndroidTv() ? TV_WIDTHS[type] : SRC_WIDTHS_PX[type]
+}
+
 const getSources = (
   path: string,
   imageType: TmdbImageType = "poster",
-  widths: ReadonlyArray<number> = SRC_WIDTHS_PX[imageType]
+  widths: ReadonlyArray<number> = getWidths(imageType)
 ) => {
   if (path.startsWith("http")) {
     return { src: path, srcSet: undefined }
@@ -82,7 +88,7 @@ export const preloadTmdbImage = (
   const { src, srcSet = "" } = getSources(
     path,
     imageType,
-    getReducedVisualEffectsEnabled() || prefersLessData()
+    prefersLessData() && !getIsTvBroAndroidTv()
       ? REDUCED_WIDTHS[imageType]
       : undefined
   )
@@ -172,11 +178,7 @@ export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
     return path ? (
       <img
         key={path}
-        {...getSources(
-          path,
-          props.imageType,
-          REDUCED_WIDTHS[props.imageType ?? "poster"]
-        )}
+        {...getSources(path, props.imageType)}
         alt={props.alt}
         sizes={props.sizes}
         width={props.width}

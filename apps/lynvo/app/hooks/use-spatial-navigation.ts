@@ -30,6 +30,19 @@ const DIRECTIONS = new Map<string, Direction>([
 ])
 const NAVIGABLE =
   "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button], input[type=radio],input[type=checkbox]"
+const READING_ROW =
+  "[data-settings-row], [data-settings-meter], [data-usage-group]"
+const SETTINGS_PANE = '[data-settings-panes] > [data-nav-region="list"]'
+const isReadingTarget = (element: HTMLElement) =>
+  element.hasAttribute("data-usage-group") ||
+  (!element.closest('[role="status"], [data-usage-group]') &&
+    !element.querySelector(NAVIGABLE + ",[data-settings-row]") &&
+    !(
+      element.hasAttribute("data-settings-meter") &&
+      element.closest("[data-settings-row]")
+    ))
+const CLOSED_SELECT_TRIGGER =
+  "[role=combobox][aria-haspopup=listbox][aria-expanded=false]"
 const CLOSED_MENU_TRIGGER = "[aria-haspopup=menu][aria-expanded=false]"
 const SKIPPED = "[data-nav-skip]"
 const OVERLAY = [DIALOG_OVERLAY_SELECTOR, MENU_OVERLAY_SELECTOR].join(",")
@@ -74,8 +87,22 @@ if (globalThis.window !== undefined) {
 }
 
 const focusItem = (element: HTMLElement): void => {
+  if (element.matches(READING_ROW)) {
+    element.tabIndex = -1
+  }
   element.focus({ preventScroll: true })
-  element.scrollIntoView({
+  const row = getIsTvBroAndroidTv()
+    ? element.closest<HTMLElement>("[data-settings-row]")
+    : null
+  if (row && element.matches('input[name="media-view"]')) {
+    const pane = row.closest("[data-nav-region=list]")
+    if (pane && pane.clientHeight >= row.clientHeight) {
+      pane.scrollTop = pane.scrollHeight
+      return
+    }
+  }
+  const target = row ?? element
+  target.scrollIntoView({
     behavior: "instant",
     block: "nearest",
     inline: "nearest",
@@ -87,18 +114,30 @@ const measure = (element: Element) =>
     ? (element.closest("label") ?? element)
     : element
   ).getBoundingClientRect()
-const candidatesIn = (container: HTMLElement, current: Element) =>
-  [...container.querySelectorAll<HTMLElement>(NAVIGABLE)].flatMap((element) => {
-    if (
-      element === current ||
-      element.closest(SKIPPED) ||
-      element.matches(DISABLED_SELECTOR)
-    ) {
-      return []
+const candidatesIn = (container: HTMLElement, current: Element) => {
+  const settings = container.matches(SETTINGS_PANE) && getIsTvBroAndroidTv()
+  let selector = NAVIGABLE
+  if (container.matches(DIALOG_OVERLAY_SELECTOR)) {
+    selector += ",input,textarea"
+  } else if (settings) {
+    selector += "," + READING_ROW
+  }
+  return [...container.querySelectorAll<HTMLElement>(selector)].flatMap(
+    (element) => {
+      if (
+        element === current ||
+        element.closest(SKIPPED) ||
+        (settings && element.matches(READING_ROW)
+          ? !isReadingTarget(element)
+          : element.matches(DISABLED_SELECTOR))
+      ) {
+        return []
+      }
+      const box = measure(element)
+      return box.width && box.height ? [{ element, box }] : []
     }
-    const box = measure(element)
-    return box.width && box.height ? [{ element, box }] : []
-  })
+  )
+}
 const measuredTarget = (
   container: HTMLElement,
   current: Element,
@@ -175,6 +214,9 @@ const sideTarget = ({
     current.closest("[data-nav-back],[data-nav-region=sidebar]")
   ) {
     return (
+      (viewKey === "settings" && getIsTvBroAndroidTv()
+        ? candidatesIn(list, current)[0]?.element
+        : undefined) ??
       findByKey(list, getRememberedFocusKey(viewKey)) ??
       nearestY(list, current) ??
       list.querySelector<HTMLElement>(ENABLED_ROW)
@@ -204,7 +246,47 @@ const preferOpenTab = (
     ) ?? target
   )
 }
+const openSettingsSelect = (current: Element, event: KeyboardEvent) => {
+  if (event.key !== "ArrowRight" || !current.matches(CLOSED_SELECT_TRIGGER)) {
+    return false
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  if (!event.repeat) {
+    current.closest<HTMLButtonElement>("button")?.click()
+  }
+  return true
+}
+
+const activeSettingsTab = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>("[aria-current=page]")].find(
+    (tab) => tab.getClientRects().length
+  )
+
 const resolveTarget = (options: MoveOptions) => {
+  const { current, direction } = options
+  if (
+    options.viewKey === "settings" &&
+    getIsTvBroAndroidTv() &&
+    (direction === "up" || direction === "down")
+  ) {
+    const region = current.closest<HTMLElement>("[data-nav-region]")
+    if (region) {
+      const origin = measure(current)
+      const candidates = candidatesIn(region, current)
+      const next =
+        direction === "down"
+          ? candidates.find(({ box }) => box.top >= origin.bottom - 2)
+          : candidates.findLast(({ box }) => box.bottom <= origin.top + 2)
+      if (next?.element.matches('input[name="media-view"]')) {
+        return measuredTarget(region, current, direction)
+      }
+      return next?.element
+    }
+  }
+  return resolveListTarget(options)
+}
+const resolveListTarget = (options: MoveOptions) => {
   const { navigationIndex, current, direction, page, container } = options
   const rowTarget =
     (direction === "up" || direction === "down") &&
@@ -237,10 +319,15 @@ const resolveTarget = (options: MoveOptions) => {
     current.closest("[data-immersive-header]") &&
     current.matches(CLOSED_MENU_TRIGGER)
   ) {
+    const subfolders = container.querySelector<HTMLElement>(
+      "[data-subfolder-tabs]"
+    )
     return (
+      (subfolders && candidatesIn(subfolders, current)[0]?.element) ??
       container.querySelector<HTMLElement>(
         "[data-nav-region=list] " + ENABLED_ROW
-      ) ?? measuredTarget(container, current, direction)
+      ) ??
+      measuredTarget(container, current, direction)
     )
   }
   const list = current.closest<HTMLElement>("[data-nav-region=list]")
@@ -326,9 +413,7 @@ export const useSpatialNavigation = ({
         prepareNextRow(container, target)
       }
     } else if (currentViewKey === "settings") {
-      const active = [
-        ...container.querySelectorAll<HTMLElement>("[aria-current=page]"),
-      ].find((element) => element.getClientRects().length)
+      const active = activeSettingsTab(container)
       if (active) {
         focusItem(active)
       }
@@ -357,9 +442,59 @@ export const useSpatialNavigation = ({
     const stopTracking = trackPlace(container, viewKey)
     const navigationIndex = createNavigationIndex(container)
     let frame = 0
-    const moveFocus = (event: KeyboardEvent) => {
+    const actions =
+      viewKey === "library" || viewKey === "settings"
+        ? document.querySelector<HTMLElement>("[data-tv-actions]")
+        : null
+    const returnTarget = () => {
+      if (viewKey === "settings") {
+        return activeSettingsTab(container)
+      }
+      return (
+        findByKey(container, getRememberedFocusKey(viewKey)) ??
+        container.querySelector<HTMLElement>(ENABLED_ROW)
+      )
+    }
+    const moveFromActions = (event: KeyboardEvent) => {
+      const current = document.activeElement
+      const direction = DIRECTIONS.get(event.key)
+      if (
+        !actions ||
+        !current ||
+        !actions.contains(current) ||
+        !direction ||
+        event.defaultPrevented
+      ) {
+        return
+      }
+      event.preventDefault()
+      const next =
+        direction === "down"
+          ? returnTarget()
+          : measuredTarget(actions, current, direction)
+      if (next) {
+        focusItem(next)
+      }
+    }
+    actions?.addEventListener("keydown", moveFromActions)
+    const captureSettingsKeys = viewKey === "settings" && getIsTvBroAndroidTv()
+    const navigationKey = (event: KeyboardEvent) => {
       const direction = DIRECTIONS.get(event.key)
       const current = document.activeElement
+      if (
+        captureSettingsKeys &&
+        event.key === "Enter" &&
+        current?.matches('input[name="media-view"]') &&
+        !event.defaultPrevented &&
+        container.contains(current)
+      ) {
+        event.preventDefault()
+        if (!event.repeat) {
+          const input = current as HTMLInputElement
+          input.click()
+        }
+        return undefined
+      }
       if (
         !direction ||
         event.defaultPrevented ||
@@ -368,58 +503,147 @@ export const useSpatialNavigation = ({
         event.metaKey ||
         !current ||
         !container.contains(current) ||
+        (captureSettingsKeys &&
+          (current.closest(OVERLAY) ||
+            current.matches("[aria-haspopup][aria-expanded=true]") ||
+            openSettingsSelect(current, event))) ||
         current.matches(EDITABLE)
       ) {
-        return
+        return undefined
+      }
+      const mediaView =
+        captureSettingsKeys && current.matches('input[name="media-view"]')
+      if (mediaView) {
+        event.preventDefault()
       }
       if (
+        !mediaView &&
         current.matches("input[type=radio]") &&
         (direction === "left" || direction === "right")
       ) {
+        return undefined
+      }
+      return { current, direction }
+    }
+    const scrollUsage = (
+      settingsPane: Element | null,
+      { current, direction }: Pick<MoveOptions, "current" | "direction">,
+      event: KeyboardEvent
+    ) => {
+      if (
+        settingsPane &&
+        current.hasAttribute("data-usage-group") &&
+        (direction === "up" || direction === "down")
+      ) {
+        const group = measure(current)
+        const pane = measure(settingsPane)
+        const remaining =
+          direction === "down"
+            ? group.bottom - pane.bottom
+            : pane.top - group.top
+        if (remaining > 1 && group.height > pane.height) {
+          event.preventDefault()
+          settingsPane.scrollBy(
+            0,
+            Math.min(remaining, pane.height * 0.8) *
+              (direction === "down" ? 1 : -1)
+          )
+          return true
+        }
+      }
+      return false
+    }
+    const focusNext = (
+      next: HTMLElement,
+      direction: Direction,
+      event: KeyboardEvent
+    ) => {
+      event.preventDefault()
+      if (frame && event.repeat) {
         return
       }
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0
+      })
+      if (
+        direction === "up" &&
+        viewKey === "library" &&
+        getIsTvBroAndroidTv() &&
+        navigationIndex.isFirstRow(next) &&
+        next.closest("[data-nav-grid]")
+      ) {
+        next.focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: "instant" })
+      } else {
+        focusItem(next)
+      }
+    }
+
+    const moveFocus = (event: KeyboardEvent) => {
+      const key = navigationKey(event)
+      if (!key) {
+        return
+      }
+      const { current, direction } = key
       const page = event.key.startsWith("Page")
-      const next = preferOpenTab(
-        current,
-        direction,
-        resolveTarget({
-          container,
+      const settingsPane = captureSettingsKeys
+        ? current.closest(SETTINGS_PANE)
+        : null
+      if (scrollUsage(settingsPane, key, event)) {
+        return
+      }
+      const next =
+        preferOpenTab(
           current,
           direction,
-          page,
-          viewKey,
-          navigationIndex,
-        }) ?? undefined
-      )
+          resolveTarget({
+            container,
+            current,
+            direction,
+            page,
+            viewKey,
+            navigationIndex,
+          }) ?? undefined
+        ) ??
+        (direction === "up" && !settingsPane
+          ? actions?.querySelector<HTMLElement>("button, a")
+          : undefined)
       if (
-        current.matches(CLOSED_MENU_TRIGGER) &&
-        (next ||
-          (event.key.startsWith("Arrow") &&
-            current.closest("[data-row-state],[data-immersive-header]")))
+        (captureSettingsKeys &&
+          event.key.startsWith("Arrow") &&
+          current.matches(CLOSED_SELECT_TRIGGER + "," + CLOSED_MENU_TRIGGER)) ||
+        (current.matches(CLOSED_MENU_TRIGGER) &&
+          (next ||
+            (event.key.startsWith("Arrow") &&
+              current.closest("[data-row-state],[data-immersive-header]"))))
       ) {
         event.preventDefault()
         event.stopPropagation()
       }
-      if (next) {
+      if (
+        settingsPane &&
+        !next &&
+        (direction === "up" || direction === "down")
+      ) {
         event.preventDefault()
-        if (frame && event.repeat) {
-          return
-        }
-        cancelAnimationFrame(frame)
-        frame = requestAnimationFrame(() => {
-          frame = 0
-        })
-        focusItem(next)
+        settingsPane.scrollTop =
+          direction === "up" ? 0 : settingsPane.scrollHeight
+        return
+      }
+      if (next) {
+        focusNext(next, direction, event)
       }
     }
     container.addEventListener("focusin", rememberFocus)
-    container.addEventListener("keydown", moveFocus)
+    container.addEventListener("keydown", moveFocus, captureSettingsKeys)
     return () => {
+      actions?.removeEventListener("keydown", moveFromActions)
       stopTracking()
       navigationIndex.disconnect()
       cancelAnimationFrame(frame)
       container.removeEventListener("focusin", rememberFocus)
-      container.removeEventListener("keydown", moveFocus)
+      container.removeEventListener("keydown", moveFocus, captureSettingsKeys)
     }
   }, [containerRef, isReady, viewKey])
 }
@@ -446,6 +670,27 @@ export const useBackKey = (onBack: () => void, enabled = true): void => {
   }, [])
 }
 
+const dialogTarget = (
+  dialog: HTMLElement,
+  current: Element,
+  direction: Direction
+) => {
+  if (
+    dialog.hasAttribute("data-remote-play-dialog") &&
+    (direction === "up" || direction === "down")
+  ) {
+    const buttons = candidatesIn(dialog, dialog).map(({ element }) => element)
+    const index = buttons.indexOf(
+      current.closest<HTMLElement>("button") ?? dialog
+    )
+    return buttons[index + (direction === "down" ? 1 : -1)]
+  }
+  if (current === dialog) {
+    return candidatesIn(dialog, current)[0]?.element
+  }
+  return measuredTarget(dialog, current, direction)
+}
+
 export const useDialogNavigation = () => {
   useEffect(() => {
     const move = (event: KeyboardEvent) => {
@@ -458,18 +703,34 @@ export const useDialogNavigation = () => {
         !dialog ||
         !direction ||
         event.defaultPrevented ||
-        current.matches(EDITABLE) ||
-        current.closest(MENU_OVERLAY_SELECTOR)
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        current.closest(MENU_OVERLAY_SELECTOR) ||
+        current.matches("[aria-haspopup][aria-expanded=true]") ||
+        (current.matches(EDITABLE) &&
+          !(
+            current.matches(
+              "input:is([type=text],[type=search],[type=url],[type=password],[type=email],:not([type]))"
+            ) &&
+            (direction === "up" || direction === "down")
+          ))
       ) {
         return
       }
-      const next = measuredTarget(dialog, current, direction)
-      if (next) {
+      const next = dialogTarget(dialog, current, direction)
+      if (
+        next ||
+        current.matches(CLOSED_SELECT_TRIGGER + "," + CLOSED_MENU_TRIGGER)
+      ) {
         event.preventDefault()
+        event.stopPropagation()
+      }
+      if (next) {
         focusItem(next)
       }
     }
-    document.addEventListener("keydown", move)
-    return () => document.removeEventListener("keydown", move)
+    document.addEventListener("keydown", move, true)
+    return () => document.removeEventListener("keydown", move, true)
   }, [])
 }

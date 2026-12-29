@@ -20,6 +20,7 @@ import {
   keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
 import { formatItemCount } from "~/lib/format-item-count"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
 import { FolderMenuItems } from "./folder-menu-items"
 import {
@@ -39,6 +40,7 @@ const GalleryGroupDropdown = ({
   folderOptions,
 }: GalleryGroupMenuProps) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const isTv = useIsTvBroAndroidTv()
   const { setArtwork } = actions
   const canChangeArtwork = useCanChangeArtwork(
     group.artworkRequest,
@@ -67,7 +69,7 @@ const GalleryGroupDropdown = ({
           className={folderOptions ? "w-60" : "w-48"}
         >
           {folderOptions && <FolderMenuItems {...folderOptions} />}
-          {setArtwork && canChangeArtwork && (
+          {!isTv && setArtwork && canChangeArtwork && (
             <>
               <DropdownMenuGroup>
                 <DropdownMenuItem

@@ -59,6 +59,7 @@ export const RemotePlayDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-tvbro-scrollable-dialog="full"
+        data-remote-play-dialog
         size="hero"
         showCloseButton={false}
         className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden max-h-[calc(100dvh-2rem)]"
@@ -71,7 +72,7 @@ export const RemotePlayDialog = ({
           title="Connect Remote Play"
           description="Open Lynvo in a browser on another device. Keep Lynvo open, then choose that device from the list."
         />
-        <div className="flex min-h-0 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
           <RemotePlayDevices />
         </div>
         <DialogClose

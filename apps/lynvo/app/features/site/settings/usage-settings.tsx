@@ -130,23 +130,25 @@ const UsageServerGroup = ({
   children: React.ReactNode
   name: string
 }) => (
-  <SettingsDisclosure
-    label={`${name} usage`}
-    contentClassName="flex flex-col gap-2 py-4"
-    renderHeader={(disclosureButton) => (
-      <SettingsRow className="gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          {avatar}
-          <SettingsHeadingText as="h3" className="truncate">
-            {name}
-          </SettingsHeadingText>
-        </div>
-        {disclosureButton}
-      </SettingsRow>
-    )}
-  >
-    {children}
-  </SettingsDisclosure>
+  <div data-usage-group role="group" aria-label={name}>
+    <SettingsDisclosure
+      label={`${name} usage`}
+      contentClassName="flex flex-col gap-2 py-4"
+      renderHeader={(disclosureButton) => (
+        <SettingsRow className="gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {avatar}
+            <SettingsHeadingText as="h3" className="truncate">
+              {name}
+            </SettingsHeadingText>
+          </div>
+          {disclosureButton}
+        </SettingsRow>
+      )}
+    >
+      {children}
+    </SettingsDisclosure>
+  </div>
 )
 
 const UsageLoading = () => (

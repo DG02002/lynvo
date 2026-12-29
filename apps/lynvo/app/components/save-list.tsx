@@ -72,6 +72,7 @@ const getLoadingRows = (
 }
 
 const getShellProps = (isImmersiveRoute: boolean) => ({
+  "data-library-shell": isImmersiveRoute ? undefined : "",
   "data-immersive-shell": isImmersiveRoute ? "" : undefined,
   className: cn(
     "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",

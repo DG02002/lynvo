@@ -29,6 +29,7 @@ import {
 import { notifyClipboardWrite } from "~/lib/clipboard-events"
 import { copyText } from "~/lib/copy-text"
 import { PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
 import { CopyMenuItem } from "./copy-menu-item"
 import type { LinkActionsDotMenuProps } from "./link-actions-dot-menu"
@@ -72,7 +73,8 @@ const LinkActionsDropdown = ({
   const copyLink = resolveCopyLink
     ? () => copyResolvedLink(resolveCopyLink())
     : onCopyLink
-  const hasLinkItems = Boolean(copyLink || onRefresh || isPlayable)
+  const showCopy = !useIsTvBroAndroidTv() && copyLink
+  const hasLinkItems = Boolean(showCopy || onRefresh || isPlayable)
 
   return (
     <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
@@ -86,7 +88,7 @@ const LinkActionsDropdown = ({
         }
       />
       <DropdownMenuContent {...getMenuPlacement(menu)} className="w-56">
-        {copyLink && (
+        {showCopy && (
           <CopyMenuItem label="Copy link" copy={copyLink} menuRef={menuRef} />
         )}
         {onRefresh && (

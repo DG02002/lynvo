@@ -51,3 +51,13 @@ it("keeps the small image when the browser saves data", async () => {
     { alt: "Still", widths: ["300"] },
   ])
 })
+
+it("keeps HD stills with reduced TV effects unless Data Saver is on", async () => {
+  vi.stubGlobal("TVBro", {})
+  expect(await showStill({ effectiveType: "4g" })).toEqual([
+    { alt: "Still", widths: ["780", "1280"] },
+  ])
+  expect(await showStill({ saveData: true })).toEqual([
+    { alt: "Still", widths: ["300"] },
+  ])
+})

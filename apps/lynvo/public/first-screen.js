@@ -12,7 +12,11 @@ const previewFrame = (item) => {
     image.decoding = "async"
     if (item.poster) {
       image.sizes = "(min-width: 1024px) 14vw, (min-width: 768px) 18vw, 45vw"
-      image.srcset = [154, 185, 342]
+      const widths =
+        "TVBro" in window && !navigator.connection?.saveData
+          ? [342, 500, 780]
+          : [154, 185, 342]
+      image.srcset = widths
         .map(
           (width) =>
             "https://image.tmdb.org/t/p/w" +
@@ -105,6 +109,9 @@ const render = (target, view, items) => {
   const heading = document.createElement("h2")
   heading.className = "font-heading text-2xl font-bold"
   heading.textContent = "Recent"
+  if (gallery) {
+    heading.id = "save-section-recent"
+  }
   const grid = document.createElement("div")
   grid.className = gallery
     ? "grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"

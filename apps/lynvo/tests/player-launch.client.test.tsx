@@ -82,3 +82,9 @@ it("offers MX Player once and keeps an old Pro choice", () => {
     playerPreferencesSchema.parse({ rangeSupportedPlayerId: "mx-pro" })
   ).toMatchObject({ rangeSupportedPlayerId: "mx" })
 })
+
+it("does not launch Android intents from a desktop TV layout preview", () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("TV Bro/1.0")
+  expect(open("mx").accepted).toBe(false)
+  expect(launched).toEqual([])
+})

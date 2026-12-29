@@ -435,6 +435,17 @@ test("folders open as tabs with the best quality first", async ({
   await tabs.filter({ hasText: "1080p NF AVC" }).click()
   await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
   await expect(page.locator("[data-media-list-row]")).toHaveCount(1)
+  const headerMenu = page.locator(
+    "[data-immersive-header] [aria-haspopup=menu]"
+  )
+  await headerMenu.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(openTabs.nth(1)).toBeFocused()
+  await expect(headerMenu).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("ArrowDown")
+  await expect(
+    page.locator("[data-media-list-row] [data-nav-key]").first()
+  ).toBeFocused()
   await page.reload()
   await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
   await tabs.filter({ hasText: "Season 2" }).click()
@@ -502,6 +513,7 @@ test("arrow keys move between cards in the TV browser", async ({
   page,
   signIn,
 }) => {
+  await page.setViewportSize({ width: 960, height: 540 })
   await signIn("e2e-remote-control")
   for (const name of ["first", "second", "third"]) {
     await saveLink(page, `https://files.example.com/${name}-film.mkv`)
@@ -516,9 +528,64 @@ test("arrow keys move between cards in the TV browser", async ({
   )
   const cards = page.locator("[data-nav-key]")
   await expect(cards).toHaveCount(3)
+  await expect(
+    page.locator("[data-nav-grid] [aria-haspopup=menu]:visible")
+  ).toHaveCount(0)
   await cards.nth(0).focus()
+  await page.keyboard.press("Tab")
+  await expect(cards.nth(1)).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(cards.nth(0)).toBeFocused()
+  const actions = page.getByRole("navigation", { name: "Library actions" })
+  await expect(actions).toBeInViewport()
+  await expect(page.locator("#save-section-recent")).toBeHidden()
+  await expect(page.locator("[data-library-shell]")).toHaveCSS(
+    "padding-top",
+    "8px"
+  )
+  await page.keyboard.press("ArrowUp")
+  await expect(
+    actions.getByRole("button", { name: "Remote Play" })
+  ).toBeFocused()
+  await page.keyboard.press("Enter")
+  const remote = page.getByRole("dialog", { name: "Connect Remote Play" })
+  const search = remote.getByRole("button", { name: "Search again" })
+  const close = remote.getByRole("button", { name: "Cancel" })
+  await expect(search).toBeVisible()
+  await search.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(close).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(search).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(
+    actions.getByRole("button", { name: "Remote Play" })
+  ).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(actions.getByRole("link", { name: "Settings" })).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  const signOut = actions.getByRole("button", { name: "Sign out" })
+  await expect(signOut).toBeFocused()
+  await expect(signOut).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)")
+  await expect(signOut).toHaveCSS("outline-style", "solid")
+  await page.keyboard.press("Enter")
+  const dialog = page.getByRole("alertdialog")
+  const cancel = dialog.getByRole("button", { name: "Cancel" })
+  await expect(cancel).toBeFocused()
+  await expect(cancel).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)")
+  await page.keyboard.press("ArrowUp")
+  await expect(dialog.getByRole("button", { name: "Sign out" })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(dialog).toBeHidden()
+  await expect(signOut).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(cards.nth(0)).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await expect(cards.nth(1)).toBeFocused()
+  await expect(cards.nth(1)).toHaveCSS("outline-style", "solid")
+  await expect(cards.nth(1)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   await page.keyboard.press("ArrowRight")
   await expect(cards.nth(2)).toBeFocused()
   await page.keyboard.press("ArrowRight")
@@ -1014,4 +1081,401 @@ test("a changed setting shows even when a later refresh fails", async ({
   await page.getByRole("option", { name: "7 days" }).click()
   await expect(period).toHaveText("7 days")
   await expect(period).toBeEnabled()
+})
+
+test("opening a TV folder keeps the scrolled gallery still until it leaves", async ({
+  page,
+  signIn,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await signIn("e2e-tv-folder")
+  await saveLink(page, "https://files.example.com/night-harbor", {
+    ...SHOW_FOLDER,
+    openedUrls: [SHOW_FOLDER.files[1].url],
+  })
+  for (let index = 0; index < 10; index += 1) {
+    await saveLink(page, `https://files.example.com/film-${index}.mkv`)
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "TVBro", { value: {} })
+  })
+  await page.goto("/save")
+  const card = page.getByRole("button", { name: /View Night Harbor/ })
+  await expect(page.locator("[data-library] [data-nav-key]")).toHaveCount(11)
+  const expectBottomGap = async () => {
+    const gap = await page
+      .locator("[data-library] [data-nav-key]:focus")
+      .evaluate(
+        (element) => window.innerHeight - element.getBoundingClientRect().bottom
+      )
+    expect(gap).toBeGreaterThanOrEqual(31)
+  }
+  await page.locator("[data-library] [data-nav-key]").first().focus()
+  await page.keyboard.press("ArrowDown")
+  await expectBottomGap()
+  await expect(
+    page.locator("[data-library] [data-nav-key]").nth(5)
+  ).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  await expect(
+    page.locator("[data-library] [data-nav-key]").nth(1)
+  ).toBeFocused()
+  await expect(page.locator("[data-site-header]")).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowDown")
+  await expect(card).toBeFocused()
+  await expectBottomGap()
+  const before = await page.evaluate(() => window.scrollY)
+  expect(before).toBeGreaterThan(0)
+  await expect(page.locator("[data-site-header]")).not.toBeInViewport()
+  await card.evaluate((element) => {
+    const start = element.getBoundingClientRect().top
+    const measure = () => {
+      if (!element.isConnected) {
+        return
+      }
+      const { top } = element.getBoundingClientRect()
+      if (top !== start) {
+        document.documentElement.dataset.galleryJump = String(top - start)
+      }
+      requestAnimationFrame(measure)
+    }
+    requestAnimationFrame(measure)
+  })
+  await page.keyboard.press("Enter")
+  await expect(page.locator("[data-immersive-browser]")).toBeVisible()
+  expect(
+    await page.locator("html").getAttribute("data-gallery-jump")
+  ).toBeNull()
+  await expect(
+    page.locator("[data-immersive-browser] [data-nav-key]").first()
+  ).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  const trigger = page.locator("[data-immersive-header] [aria-haspopup=menu]")
+  for (const attempt of ["first", "repeat"]) {
+    await test.step(attempt + " header menu open", async () => {
+      await trigger.press("Enter")
+      const items = page
+        .getByRole("menu")
+        .locator('[role^="menuitem"]:not([aria-disabled=true])')
+      await expect(items.first()).toBeFocused()
+      await expect(
+        page.getByRole("menuitem", {
+          name: /Copy Source link|Report issue|Change artwork/,
+        })
+      ).toHaveCount(0)
+      await page.keyboard.press("ArrowDown")
+      await expect(items.nth(1)).toBeFocused()
+      await page.keyboard.press("Escape")
+      await expect(trigger).toBeFocused()
+    })
+  }
+  const episode = page.locator("[data-media-list-row]").first()
+  const watched = page
+    .locator('[data-media-list-row][data-row-state="opened"] [data-nav-key]')
+    .first()
+  await episode.locator("[data-nav-key]").focus()
+  await expect(watched).toBeVisible()
+  const tint = await watched.evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  )
+  expect(tint).not.toBe("rgba(0, 0, 0, 0)")
+  await page.keyboard.press("ArrowDown")
+  await expect(watched).toBeFocused()
+  await watched.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)).then(
+      () => undefined
+    )
+  )
+  await expect(watched).toHaveCSS("outline-style", "solid")
+  await expect(watched).toHaveCSS("background-color", tint)
+  const episodeMenu = episode.locator("[aria-haspopup=menu]")
+  const background = await episode.evaluate(
+    (row) => getComputedStyle(row).backgroundColor
+  )
+  await episodeMenu.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await expect(
+    page.getByRole("menuitem", { name: "Copy link", exact: true })
+  ).toHaveCount(0)
+  await expect(episode).not.toHaveCSS("background-color", background)
+  await page.keyboard.press("Escape")
+  await expect(episodeMenu).toBeFocused()
+  await expect(episode).toHaveCSS("background-color", background)
+  await episodeMenu.press("Enter")
+  await page
+    .getByRole("menuitem", { name: "Select", exact: true })
+    .press("Enter")
+  const header = page.locator("[data-immersive-header]")
+  const selectAll = header.getByRole("button", { name: "Select all" })
+  const remove = header.getByRole("button", { name: /Delete/ })
+  await expect(selectAll).toBeVisible()
+  for (const button of [selectAll, remove]) {
+    await expect(button).toHaveCSS("border-radius", "0px")
+    expect(
+      await button.evaluate(
+        (element) =>
+          "offsetHeight" in element &&
+          element.offsetHeight === element.parentElement?.clientHeight &&
+          element.offsetWidth === element.parentElement?.clientWidth
+      )
+    ).toBe(true)
+  }
+  await selectAll.focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(remove).toBeFocused()
+  await header.getByRole("button", { name: "Cancel" }).press("Enter")
+  await expect(trigger).toBeVisible()
+  await page.goBack()
+  await expect(card).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(before)
+})
+
+test("TV settings use the header and two independently scrollable panes", async ({
+  page,
+  signIn,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await signIn("e2e-tv-settings")
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "TVBro", { value: {} })
+  })
+  await page.goto("/settings/general")
+  const actions = page.getByRole("navigation", { name: "Settings actions" })
+  const general = page.getByRole("link", { name: "General", exact: true })
+  const panel = page.locator('[data-settings-panes] > [data-nav-region="list"]')
+  await expect(actions.getByRole("link", { name: "Settings" })).toHaveCount(0)
+  await expect(page.locator("header h1")).toHaveText("Settings")
+  await expect(general).toBeFocused()
+  for (const width of [640, 1280, 960]) {
+    await page.setViewportSize({ width, height: 540 })
+    await expect(general).toBeInViewport()
+    await expect(panel).toBeInViewport({ ratio: 1 })
+    await expect(
+      actions.getByRole("button", { name: "Sign out" })
+    ).toBeInViewport({ ratio: 1 })
+    expect(
+      await panel.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth
+      )
+    ).toBe(true)
+  }
+  await page.keyboard.press("ArrowUp")
+  await expect(actions.getByRole("link", { name: "Save" })).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(
+    actions.getByRole("button", { name: "Remote Play" })
+  ).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(general).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(panel.locator(":focus")).toHaveCount(1)
+  const appearance = panel.getByRole("combobox", { name: "Appearance" })
+  const quality = panel.getByRole("combobox", { name: "Video quality" })
+  const popup = page.getByRole("listbox")
+  await expect(appearance).toBeFocused()
+  await expect(popup).toHaveCount(0)
+  await expect(
+    panel.locator("[data-settings-row]").filter({ hasText: "Appearance" })
+  ).toHaveCSS("outline-style", "solid")
+  await expect(appearance).toHaveCSS("outline-style", "none")
+  await page.keyboard.press("ArrowRight")
+  await expect(popup).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(appearance).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  const firstSwitch = panel.getByRole("switch").first()
+  await expect(firstSwitch).toBeFocused()
+  await expect(firstSwitch).toHaveCSS("outline-style", "none")
+  await expect(panel.locator("[data-settings-row]:focus-within")).toHaveCSS(
+    "outline-style",
+    "solid"
+  )
+  await page.keyboard.press("ArrowDown")
+  await expect(quality).toBeFocused()
+  await expect(popup).toHaveCount(0)
+  await page.keyboard.press("ArrowDown")
+  await expect(panel.getByRole("switch").nth(1)).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(quality).toBeFocused()
+  await expect(popup).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await expect(popup).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  await expect(popup).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(popup).toHaveCount(0)
+  await expect(quality).toBeFocused()
+  const tabPosition = await general.boundingBox()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  const gallery = panel.getByRole("radio", { name: "Gallery view" })
+  const list = panel.getByRole("radio", { name: "List view" })
+  await expect(gallery).toBeFocused()
+  const card = gallery.locator("..")
+  await expect(card).toBeInViewport({ ratio: 1 })
+  await expect(card).toHaveCSS("outline-style", "solid")
+  await page.keyboard.press("ArrowDown")
+  await expect(gallery).toBeFocused()
+  expect(
+    await panel.evaluate(
+      (pane) => pane.scrollHeight - pane.clientHeight - pane.scrollTop
+    )
+  ).toBeLessThanOrEqual(1)
+  const checked = await gallery.isChecked()
+  await page.keyboard.press("ArrowLeft")
+  await expect(list).toBeFocused()
+  expect(await gallery.isChecked()).toBe(checked)
+  await page.keyboard.press("Enter")
+  await expect(list).toBeChecked()
+  await page.keyboard.press("ArrowRight")
+  await expect(gallery).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(panel.getByRole("switch").nth(2)).toBeFocused()
+  expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(
+    0
+  )
+  expect(await general.boundingBox()).toEqual(tabPosition)
+  await page.keyboard.press("ArrowLeft")
+  await expect(general).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/settings\/account/)
+  await expect(
+    page.getByRole("link", { name: "Account", exact: true })
+  ).toHaveAttribute("aria-current", "page")
+})
+
+test("TV settings allow reading each pane with the D-pad", async ({
+  page,
+  signIn,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await signIn("e2e-tv-settings")
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "TVBro", { value: {} })
+  )
+  const pane = page.locator("[data-settings-panes] > [data-nav-region=list]")
+  for (const section of [
+    "usage",
+    "account",
+    "plugins",
+    "proxy",
+    "storage",
+    "player",
+    "security",
+    "security/active-sessions",
+    "general",
+  ]) {
+    await test.step(section, async () => {
+      await page.goto("/settings/" + section)
+      const active = page.locator(
+        "[data-nav-region=sidebar] [aria-current=page]"
+      )
+      if (section === "security/active-sessions") {
+        await expect(pane.locator("[data-nav-back]")).toBeFocused()
+        await page.keyboard.press("ArrowLeft")
+      }
+      await expect(active).toBeFocused()
+      if (section === "usage") {
+        await expect(
+          pane.locator("[data-settings-meter]").first()
+        ).toBeVisible()
+      }
+      await expect(
+        pane.getByRole("button", { name: /^(Expand|Collapse) / })
+      ).toHaveCount(0)
+      await page.keyboard.press("ArrowRight")
+      await expect(pane.locator(":focus")).toHaveCount(1)
+      if (section === "player") {
+        await page.keyboard.press("Enter")
+        const options = page.getByRole("option")
+        await page.keyboard.press("Home")
+        await expect(options.first()).toBeFocused()
+        await expect(options.first()).toHaveCSS("outline-offset", "-4px")
+        await page.keyboard.press("End")
+        await expect(options.last()).toBeFocused()
+        await expect(options.last()).toHaveCSS("outline-offset", "-4px")
+        await page.keyboard.press("Escape")
+        await expect(pane.getByRole("combobox").first()).toBeFocused()
+      }
+      if (section === "usage") {
+        const groups = pane.locator("[data-usage-group]")
+        await expect(groups.first()).toBeFocused()
+        await expect(groups.first()).toHaveCSS("outline-style", "solid")
+        await expect(
+          groups.first().locator("[data-settings-meter]")
+        ).toBeVisible()
+        await page.keyboard.press("ArrowDown")
+        await expect(pane.locator("[data-usage-group] :focus")).toHaveCount(0)
+      }
+      for (let i = 0; i < 50; i++) {
+        const previous = await pane.locator(":focus").elementHandle()
+        await page.keyboard.press("ArrowDown")
+        if (await previous?.evaluate((el) => el === document.activeElement)) {
+          break
+        }
+      }
+      await expect(pane.locator(":focus")).toHaveCount(1)
+      expect(
+        await pane.evaluate(
+          (el) => el.scrollHeight - el.scrollTop - el.clientHeight
+        )
+      ).toBeLessThanOrEqual(1)
+      for (
+        let i = 0;
+        i < 6 &&
+        !(await active.evaluate((el) => el === document.activeElement));
+        i++
+      ) {
+        await page.keyboard.press("ArrowLeft")
+      }
+      await expect(active).toBeFocused()
+    })
+  }
+})
+
+test("TV Proxy key actions only open on activation", async ({
+  page,
+  signIn,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await signIn("e2e-tv-settings")
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "TVBro", { value: {} })
+  })
+  await page.route("**/api/proxy", (route) =>
+    route.fulfill({
+      json: {
+        provider: "scrape-do",
+        hasKey: true,
+        balanceRemaining: 80,
+        balanceLimit: 100,
+        balanceCheckedAt: null,
+      },
+    })
+  )
+  await page.goto("/settings/proxy")
+  const trigger = page.getByRole("button", { name: "Scrape.do key actions" })
+  const menu = page.getByRole("menu")
+  await expect(trigger).toBeVisible()
+  await page.keyboard.press("ArrowRight")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(trigger).toBeFocused()
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press("ArrowDown")
+  await expect(
+    page.getByRole("button", { name: "Refresh Scrape.do credits" })
+  ).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(trigger).toBeFocused()
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menuitem", { name: "Change key" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
 })
