@@ -221,6 +221,10 @@ html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-header] {
   z-index: 20;
 }
 
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-folder-tabs] {
+  position: static;
+}
+
 html[data-lynvo-client-profile="tvbro-android-tv"]
   :is([data-immersive-body], [data-immersive-content]) {
   overflow: visible;

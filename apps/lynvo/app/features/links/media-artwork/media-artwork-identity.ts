@@ -14,6 +14,7 @@ import {
 } from "~shared/media-filename-parser"
 
 import { getMediaNodeInteractionState } from "../media-node-interaction"
+import { getReleaseFolderName } from "../release-folder-name"
 import type { ExtractedLink } from "../types"
 import { getCollectionSearchQueries } from "./collection-search-queries"
 import type { ShowLabel } from "./media-artwork-types"
@@ -136,7 +137,7 @@ export const getShowFolderName = (
       )
     : withoutShow
   const words = withoutSeason.split(/\s+/).filter(Boolean)
-  return (
+  return getReleaseFolderName(
     words.filter((word, index) => word !== words[index - 1]).join(" ") || label
   )
 }

@@ -365,6 +365,89 @@ test("pointing at a show folder loads its episode images before it opens", async
   await checkBrowserGestures(page)
 })
 
+const createQualityFolder = (season: number, label: string, size: string) => ({
+  label,
+  id: `s${season}-${label}`,
+  type: "folder",
+  mediaNodeKind: "group",
+  children: [
+    {
+      label: `Night.Harbor.S0${season}E01.${label.replaceAll(" ", ".")}.mkv`,
+      url: `https://files.example.com/s${season}/${encodeURIComponent(label)}.mkv`,
+      type: "file",
+      mediaNodeKind: "playable",
+      size,
+    },
+  ],
+})
+
+test("folders open as tabs with the best quality first", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-folder-tabs")
+  await saveLink(page, "https://files.example.com/night-harbor", {
+    title: "Night Harbor",
+    files: [
+      {
+        label: "Season 2",
+        id: "s2",
+        type: "folder",
+        mediaNodeKind: "group",
+        children: [createQualityFolder(2, "HEVC NF 1080p", "2 GB")],
+      },
+      {
+        label: "Season 1",
+        id: "s1",
+        type: "folder",
+        mediaNodeKind: "group",
+        children: [
+          createQualityFolder(1, "HEVC NF 1080p", "2 GB"),
+          createQualityFolder(1, "AVC NF 1080p", "4 GB"),
+          createQualityFolder(1, "HEVC NF 2160p DV HDR", "8 GB"),
+        ],
+      },
+    ],
+  })
+  await page.goto("/save")
+  await page
+    .getByRole("button", { name: /View Night Harbor/ })
+    .click({ position: { x: 20, y: 20 } })
+  await expect(page.getByRole("button", { name: /^Season 1/ })).toBeVisible()
+  const toggleTabs = async () => {
+    await page
+      .getByRole("button", { name: "Open menu for Night Harbor", exact: true })
+      .click()
+    await page.getByText("Show folders as tabs").click()
+    await page.keyboard.press("Escape")
+  }
+  await toggleTabs()
+  const tabs = page.locator("[data-folder-tabs] button")
+  const openTabs = page.locator("[data-folder-tabs] [aria-current=page]")
+  await expect(tabs).toHaveText([
+    "Season 1",
+    "Season 2",
+    "2160p NF DV-HDR",
+    "1080p NF AVC",
+    "1080p NF HEVC",
+  ])
+  await expect(openTabs).toHaveText(["Season 1", "2160p NF DV-HDR"])
+  await tabs.filter({ hasText: "1080p NF AVC" }).click()
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
+  await expect(page.locator("[data-media-list-row]")).toHaveCount(1)
+  await page.reload()
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
+  await tabs.filter({ hasText: "Season 2" }).click()
+  await expect(openTabs).toHaveText(["Season 2", "1080p NF HEVC"])
+  await toggleTabs()
+  await expect(tabs).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Season 2/ })).toBeVisible()
+  await toggleTabs()
+  await expect(openTabs).toHaveCount(2)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/save$/)
+})
+
 test("changing pages quickly raises no errors", async ({
   page,
   problems,

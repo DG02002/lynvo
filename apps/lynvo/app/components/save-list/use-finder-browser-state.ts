@@ -33,6 +33,13 @@ import {
   parseFolderPath,
 } from "./folder-path-url"
 import {
+  getFolderTabLevels,
+  hasFolderChoice,
+  isTabLevel,
+  openFirstTabs,
+} from "./folder-tab-levels"
+import { setFolderTabs, useFolderTabs } from "./folder-tabs-preference"
+import {
   getLinksAtFolderPath,
   getSingleFolderDescendPath,
   resolveFolderPath,
@@ -68,6 +75,31 @@ const isAutoDescendedWrapperLevel = (
 ) =>
   path.length < autoDescendPath.length &&
   path.every((folder, index) => folder.id === autoDescendPath[index]?.id)
+
+interface BackPathOptions {
+  readonly rootLinks: Array<ExtractedLink>
+  readonly folderPath: Array<FolderLevel>
+  readonly autoDescendPath: ReadonlyArray<FolderLevel>
+  readonly isShowingTabs: boolean
+}
+
+const getBackPath = ({
+  rootLinks,
+  folderPath,
+  autoDescendPath,
+  isShowingTabs,
+}: BackPathOptions): Array<FolderLevel> | undefined => {
+  for (let depth = folderPath.length - 1; depth >= 0; depth--) {
+    const parentPath = folderPath.slice(0, depth)
+    if (isAutoDescendedWrapperLevel(parentPath, autoDescendPath)) {
+      return undefined
+    }
+    if (!isShowingTabs || !isTabLevel(rootLinks, parentPath)) {
+      return parentPath
+    }
+  }
+  return undefined
+}
 
 export const useFinderBrowserState = ({
   item,
@@ -126,10 +158,31 @@ export const useFinderBrowserState = ({
     () => resolveFolderPath(rootLinks, parsedFolderPath.codes),
     [parsedFolderPath.codes, rootLinks]
   )
-  const visibleFolderPath =
+  const isShowingTabs = useFolderTabs()
+  const baseFolderPath =
     !parsedFolderPath.hasSearchParam && tree.initialKey === location.key
       ? autoDescendPath
       : urlFolderPath
+  const visibleFolderPath = useMemo(
+    () =>
+      isShowingTabs ? openFirstTabs(rootLinks, baseFolderPath) : baseFolderPath,
+    [baseFolderPath, isShowingTabs, rootLinks]
+  )
+  const tabLevels = useMemo(
+    () =>
+      isShowingTabs ? getFolderTabLevels(rootLinks, visibleFolderPath) : [],
+    [isShowingTabs, rootLinks, visibleFolderPath]
+  )
+  const backPath = useMemo(
+    () =>
+      getBackPath({
+        rootLinks,
+        folderPath: visibleFolderPath,
+        autoDescendPath,
+        isShowingTabs,
+      }),
+    [autoDescendPath, isShowingTabs, rootLinks, visibleFolderPath]
+  )
   const currentLinks = useMemo(
     () => getLinksAtFolderPath(rootLinks, visibleFolderPath),
     [rootLinks, visibleFolderPath]
@@ -189,48 +242,40 @@ export const useFinderBrowserState = ({
     }
   }, [])
 
-  const navigateToFallbackParent = (currentFolderPath: Array<FolderLevel>) => {
+  const navigateToFallbackParent = (parentFolderPath: Array<FolderLevel>) => {
     rememberScrollPosition()
-    applyFolderNavigation(currentFolderPath.slice(0, -1), true)
+    applyFolderNavigation(parentFolderPath, true)
   }
 
   const navigateToParentFolder = () => {
-    const parentFolderPath = visibleFolderPath.slice(0, -1)
-    if (
-      visibleFolderPath.length === 0 ||
-      isAutoDescendedWrapperLevel(parentFolderPath, autoDescendPath)
-    ) {
+    if (!backPath) {
       onExit()
       return
     }
 
     if (
       previousFolderCodes &&
-      areFolderCodesEqual(previousFolderCodes, getFolderCodes(parentFolderPath))
+      areFolderCodesEqual(previousFolderCodes, getFolderCodes(backPath))
     ) {
       rememberScrollPosition()
       router.history.back()
       return
     }
 
-    navigateToFallbackParent(visibleFolderPath)
+    navigateToFallbackParent(backPath)
   }
 
   const shouldBlockFolderExit = useCallback<ShouldBlockFn>(
     ({ current, next, action }) =>
       (action === "BACK" || action === "GO") &&
-      visibleFolderPath.length > 0 &&
-      !isAutoDescendedWrapperLevel(
-        visibleFolderPath.slice(0, -1),
-        autoDescendPath
-      ) &&
+      backPath !== undefined &&
       current.pathname.startsWith(savePaths.folderPrefix) &&
       !next.pathname.startsWith(savePaths.folderPrefix),
-    [visibleFolderPath, autoDescendPath]
+    [backPath]
   )
   useBackDismiss(
     true,
-    () => navigateToFallbackParent(visibleFolderPath),
+    () => navigateToFallbackParent(backPath ?? []),
     shouldBlockFolderExit
   )
   const openFolder = async (
@@ -264,7 +309,10 @@ export const useFinderBrowserState = ({
       setRootLinks(resolvedLinks)
     }
     rememberScrollPosition()
-    applyFolderNavigation(targetPath, false)
+    applyFolderNavigation(
+      targetPath,
+      isShowingTabs && isTabLevel(rootLinks, targetPath.slice(0, -1))
+    )
   }
 
   const refreshFolder = async (linkKey: string, folderUrl: string) => {
@@ -306,7 +354,21 @@ export const useFinderBrowserState = ({
     })
   }
 
+  const toggleFolderTabs = () => {
+    setFolderTabs(!isShowingTabs)
+    const [firstLevel] = tabLevels
+    if (firstLevel) {
+      rememberScrollPosition()
+      applyFolderNavigation(firstLevel.parentPath, true)
+    }
+  }
+
   return {
+    tabLevels,
+    hasTabs: tabLevels.length > 0,
+    folderTabs: hasFolderChoice(rootLinks, visibleFolderPath)
+      ? { isShown: isShowingTabs, onToggle: toggleFolderTabs }
+      : undefined,
     rootLinks,
     folderPath: visibleFolderPath,
     currentLinks,

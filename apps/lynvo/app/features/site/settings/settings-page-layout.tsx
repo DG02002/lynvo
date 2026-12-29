@@ -14,6 +14,7 @@ import { Outlet } from "@tanstack/react-router"
 import { useRef } from "react"
 
 import { Link } from "~/components/app-link"
+import { TAB_CLASS, TabStrip } from "~/components/tab-strip"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { getLinkPreload } from "~/lib/prefers-less-data"
@@ -39,39 +40,28 @@ const settingsTabs = [
     : []),
 ] as const
 
-const SettingsNavigation = ({ mobile = false }: { mobile?: boolean }) => (
-  <nav
-    aria-label="Settings sections"
-    className={cn(
-      "gap-1 bg-transparent",
-      mobile
-        ? "flex min-w-max flex-row gap-1.5"
-        : "flex w-full flex-col items-stretch"
-    )}
-  >
-    {settingsTabs.map((item) => (
-      <Link
-        key={item.value}
-        to={`/settings/${item.value}`}
-        preload={getLinkPreload()}
-        resetScroll={false}
-        className={cn(
-          "flex items-center text-foreground hover:text-foreground aria-[current=page]:bg-muted dark:text-foreground dark:hover:text-foreground",
-          mobile
-            ? "h-10 rounded-xl px-4 gap-2 text-sm"
-            : "h-11 justify-start rounded-2xl px-4 gap-2.5 text-base"
-        )}
-      >
-        <HugeiconsIcon
-          icon={item.icon}
-          data-icon="inline-start"
-          className={mobile ? "size-5" : "size-6"}
-        />
-        {item.label}
-      </Link>
-    ))}
-  </nav>
-)
+const SETTINGS_LABEL = "Settings sections"
+
+const SettingsLinks = ({ mobile = false }: { mobile?: boolean }) =>
+  settingsTabs.map((item) => (
+    <Link
+      key={item.value}
+      to={`/settings/${item.value}`}
+      preload={getLinkPreload()}
+      resetScroll={false}
+      className={cn(
+        TAB_CLASS,
+        !mobile && "h-11 justify-start gap-2.5 rounded-2xl text-base"
+      )}
+    >
+      <HugeiconsIcon
+        icon={item.icon}
+        data-icon="inline-start"
+        className={mobile ? "size-5" : "size-6"}
+      />
+      {item.label}
+    </Link>
+  ))
 
 export const SettingsLayout = () => {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -94,12 +84,17 @@ export const SettingsLayout = () => {
           data-nav-region="sidebar"
           className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col"
         >
-          <SettingsNavigation />
+          <nav
+            aria-label={SETTINGS_LABEL}
+            className="flex w-full flex-col items-stretch gap-1"
+          >
+            <SettingsLinks />
+          </nav>
         </aside>
         <div className="border-b py-4 md:hidden">
-          <div className="scroll-fade-x no-scrollbar overflow-x-auto">
-            <SettingsNavigation mobile />
-          </div>
+          <TabStrip label={SETTINGS_LABEL}>
+            <SettingsLinks mobile />
+          </TabStrip>
         </div>
         <div
           data-nav-region="list"

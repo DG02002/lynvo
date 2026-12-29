@@ -182,6 +182,12 @@ const sideTarget = ({
   }
   return undefined
 }
+const preferOpenTab = (current: Element, target: HTMLElement | undefined) => {
+  const tabs = target?.closest("[data-folder-tabs] nav")
+  return tabs && !tabs.contains(current)
+    ? (tabs.querySelector<HTMLElement>("[aria-current=page]") ?? target)
+    : target
+}
 const resolveTarget = (options: MoveOptions) => {
   const { navigationIndex, current, direction, page, container } = options
   const rowTarget =
@@ -278,7 +284,12 @@ export const useSpatialNavigation = ({
     ) {
       return
     }
-    if (!container) {
+    if (
+      !container ||
+      container
+        .querySelector("[data-folder-tabs]")
+        ?.contains(document.activeElement)
+    ) {
       return
     }
     const place = consumePlace(currentViewKey)
@@ -357,14 +368,17 @@ export const useSpatialNavigation = ({
         return
       }
       const page = event.key.startsWith("Page")
-      const next = resolveTarget({
-        container,
+      const next = preferOpenTab(
         current,
-        direction,
-        page,
-        viewKey,
-        navigationIndex,
-      })
+        resolveTarget({
+          container,
+          current,
+          direction,
+          page,
+          viewKey,
+          navigationIndex,
+        }) ?? undefined
+      )
       if (
         current.matches(CLOSED_MENU_TRIGGER) &&
         (next ||

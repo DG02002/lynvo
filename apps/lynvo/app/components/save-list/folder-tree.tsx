@@ -12,6 +12,7 @@ import {
   getMediaNodeKey,
   isMirrorResolvableMediaNode,
 } from "~/features/links/media-node-interaction"
+import { getReleaseFolderName } from "~/features/links/release-folder-name"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink } from "~/features/links/types"
 import { cn } from "~/lib/utils"
@@ -61,7 +62,9 @@ export const MobileFolderTreeToggle = ({
         className="size-6"
       />
     </SaveListRowIcon>
-    <span className="min-w-0 flex-1 truncate">{currentFolderLabel}</span>
+    <span className="min-w-0 flex-1 truncate">
+      {getReleaseFolderName(currentFolderLabel)}
+    </span>
     <span className="flex size-9 shrink-0 items-center justify-center">
       <HugeiconsIcon
         icon={ArrowDown01Icon}
@@ -119,7 +122,7 @@ export const FolderTree = ({
             <button
               data-folder-tree-button
               type="button"
-              aria-label={link.label}
+              aria-label={getReleaseFolderName(link.label)}
               aria-current={isCurrent ? "page" : undefined}
               data-folder-state={getFolderVisualState(link, isInPath)}
               className={cn(
@@ -139,7 +142,7 @@ export const FolderTree = ({
                 className="shrink-0"
               />
               <ExpandableFilename
-                value={link.label}
+                value={getReleaseFolderName(link.label)}
                 className="w-0 min-w-0 flex-1"
                 isInsideActivationOverlay
               />
