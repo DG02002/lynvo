@@ -6,8 +6,6 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 
 export interface SaveListSession {
   readonly actions: LinkItemActions
-  readonly extractingItems: ReadonlySet<string>
-  readonly highlightedId: string | null
   readonly isLoading: boolean
   readonly shouldShowRowPosters: boolean
 }
@@ -21,20 +19,16 @@ const SaveListSessionContext = createContext<SaveListSession | null>(null)
 export const SaveListSessionProvider = ({
   children,
   actions,
-  extractingItems,
-  highlightedId,
   isLoading,
   shouldShowRowPosters,
 }: SaveListSessionProviderProps) => {
   const session = useMemo(
     () => ({
       actions,
-      extractingItems,
-      highlightedId,
       isLoading,
       shouldShowRowPosters,
     }),
-    [actions, extractingItems, highlightedId, isLoading, shouldShowRowPosters]
+    [actions, isLoading, shouldShowRowPosters]
   )
 
   return (

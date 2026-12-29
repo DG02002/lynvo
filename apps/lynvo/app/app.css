@@ -5,6 +5,7 @@
 
 @source ".";
 @source "../index.html";
+@source "../public/first-screen.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -480,6 +481,10 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   width: min(100%, 20rem);
   aspect-ratio: 2 / 3;
   margin-inline: auto;
+}
+
+html:has([data-immersive-browser]) {
+  overscroll-behavior-y: none;
 }
 
 .save-list-browser-layout {

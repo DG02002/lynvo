@@ -20,6 +20,7 @@ import type { LinkOperation } from "~shared/link-operations"
 import { client, requestSameOrigin } from "~/lib/api/client"
 import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
+import { createUuid } from "~/lib/create-uuid"
 import { takeEarlyResponse } from "~/lib/early-responses"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
@@ -148,7 +149,9 @@ export const linksDataApi = {
     const httpResponse =
       (await takeEarlyResponse("links")) ??
       (await sendDataRequest("/api/data/links"))
-    const body = SavedLinkListResponseSchema.parse(await httpResponse.json())
+    const data =
+      window.lynvoEarlyLibrary?.get(httpResponse) ?? httpResponse.json()
+    const body = SavedLinkListResponseSchema.parse(await data)
     return {
       links: body.links,
       dataVersion: Number(
@@ -191,7 +194,7 @@ export const linksDataApi = {
     client.savedLinks.deleteMany({
       timeoutMs: DATA_API_TIMEOUT_MS,
       payload: {
-        operationId: crypto.randomUUID(),
+        operationId: createUuid(),
         ids: [...input.ids],
       },
     }),

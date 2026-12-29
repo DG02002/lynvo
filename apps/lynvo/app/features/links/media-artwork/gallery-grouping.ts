@@ -199,6 +199,28 @@ const sortGroups = (groups: ReadonlyArray<GalleryGroup>): Array<GalleryGroup> =>
     return firstGroup.displayTitle.localeCompare(secondGroup.displayTitle)
   })
 
+const previousGroups = new WeakMap<LinkListItem, GalleryGroup>()
+const reuseGroup = (group: GalleryGroup) => {
+  const [first] = group.items
+  if (!first) {
+    return group
+  }
+  const previous = previousGroups.get(first)
+  if (
+    previous &&
+    previous.key === group.key &&
+    previous.displayTitle === group.displayTitle &&
+    previous.lastAddedAt === group.lastAddedAt &&
+    previous.items.length === group.items.length &&
+    group.items.every((item, index) => previous.items[index] === item) &&
+    JSON.stringify([previous.show, previous.artworkRequest]) ===
+      JSON.stringify([group.show, group.artworkRequest])
+  ) {
+    return previous
+  }
+  previousGroups.set(first, group)
+  return group
+}
 const localCards = new WeakMap<LinkListItem, LinkCard>()
 
 const readCard = (item: LinkListItem): LinkCard => {
@@ -248,5 +270,7 @@ export const getGalleryGroups = (
 
   const groups = [...[...titleBuckets.values()].flat(), ...unmatchedGroups]
   const namesakes = getNamesakes(groups)
-  return sortGroups(groups.map((group) => toImmutableGroup(group, namesakes)))
+  return sortGroups(
+    groups.map((group) => reuseGroup(toImmutableGroup(group, namesakes)))
+  )
 }

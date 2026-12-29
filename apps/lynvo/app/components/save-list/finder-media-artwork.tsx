@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 
 import {
   getCollectionArtworkRequest,
+  getArtworkTitle,
   getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
@@ -16,6 +17,7 @@ import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { cn } from "~/lib/utils"
 
+import { GalleryCardArtworkGloss } from "./gallery-card-artwork-frame"
 import {
   GALLERY_GROUP_EPISODE_STILL_SLOT_CLASS,
   MEDIA_LIST_EPISODE_STILL_SLOT_CLASS,
@@ -71,11 +73,16 @@ export const useFinderMovieArtwork = ({
       }
     )
   }, [isEnabled, item])
-  const { imagePath } = useMediaArtworkLookup(
+  const { artwork, imagePath } = useMediaArtworkLookup(
     movie?.artworkRequest,
     item.artwork
   )
-  return imagePath ? movie : undefined
+  return movie && imagePath
+    ? {
+        artworkRequest: movie.artworkRequest,
+        displayTitle: getArtworkTitle(movie.displayTitle, artwork),
+      }
+    : undefined
 }
 
 interface FinderArtworkImageProps {
@@ -244,6 +251,7 @@ export const FinderArtworkDisplay = ({
         ]
           .filter(Boolean)
           .join(", ")}
+        data-watched-artwork={isWatched || undefined}
         className={cn(
           "relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-foreground/15 bg-muted/60 shadow-depth-s",
           isWatched && "grayscale"
@@ -257,10 +265,7 @@ export const FinderArtworkDisplay = ({
           hasNoEpisodeStill={hasNoEpisodeStill}
           fallbackIcon={fallbackIcon}
         />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 shadow-depth-gloss"
-        />
+        <GalleryCardArtworkGloss />
       </span>
       {isResolving && (
         <span

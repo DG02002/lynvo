@@ -1,5 +1,5 @@
+import { enqueuePreload } from "~/lib/preload-intent"
 import { showErrorToast } from "~/lib/toast-notifications"
-import { whenIdle } from "~/lib/when-idle"
 
 import type { commands as linkCommands } from "./commands"
 
@@ -15,7 +15,8 @@ const loadCommands = async (): Promise<Commands | undefined> => {
   }
 }
 
-export const preloadCommands = (): void => whenIdle(() => void loadCommands())
+export const preloadCommands = (): void =>
+  enqueuePreload(() => void loadCommands(), true)
 
 export const runCommand = async <Result>(
   command: (commands: Commands) => Result

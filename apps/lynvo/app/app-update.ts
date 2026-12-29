@@ -2,7 +2,10 @@ import {
   realtimeStatusStore,
   serverBuildTimeStore,
 } from "~/lib/realtime/client"
-import { activateWaitingWorker } from "~/lib/service-worker"
+import {
+  registerServiceWorker,
+  activateWaitingWorker,
+} from "~/lib/service-worker"
 import { showToast } from "~/lib/toast-notifications"
 
 const UPDATE_TOAST_ID = "app-update"
@@ -55,10 +58,12 @@ const checkServerBuild = async (): Promise<void> => {
   }
 }
 
+let isStarted = false
 export const startAppUpdates = async (): Promise<void> => {
-  if (!import.meta.env.PROD) {
+  if (isStarted || !import.meta.env.PROD) {
     return
   }
+  isStarted = true
   serverBuildTimeStore.subscribe(() => void checkServerBuild())
   if (!("serviceWorker" in navigator)) {
     return
@@ -68,9 +73,8 @@ export const startAppUpdates = async (): Promise<void> => {
       window.location.reload()
     }
   })
-  try {
-    registration = await navigator.serviceWorker.register("/sw.js")
-  } catch {
+  registration = await registerServiceWorker()
+  if (!registration) {
     return
   }
   if (registration.waiting && navigator.serviceWorker.controller) {

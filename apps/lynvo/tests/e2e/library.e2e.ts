@@ -1,7 +1,202 @@
-import type { Locator } from "playwright/test"
+import type { Locator, Page } from "playwright/test"
 
 import { E2E_ORIGIN } from "./environment.ts"
 import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
+
+const checkHeaderMenuNavigation = async (page: Page) => {
+  const first = page.locator("[data-nav-region=list] [data-nav-key]").first()
+  const trigger = page.locator("[data-immersive-header] [aria-haspopup=menu]")
+  await first.focus()
+  await page.keyboard.press("ArrowUp")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(first).toBeFocused()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await checkRowMenuNavigation(page)
+}
+
+const checkRowMenuNavigation = async (page: Page) => {
+  const rows = page.locator("[data-nav-region=list] [data-nav-key]")
+  const first = rows.first()
+  const rowMenu = page
+    .locator("[data-nav-region=list] [data-row-state] [aria-haspopup=menu]")
+    .first()
+  await page.keyboard.press("ArrowRight")
+  await expect(rowMenu).toBeFocused()
+  await expect(rowMenu).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("ArrowLeft")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(rowMenu).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(rows.nth(1)).toBeFocused()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  await expect(first).toBeFocused()
+}
+
+test("list menus return vertical focus to items and stay closed at the edges", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-list-navigation")
+  await saveLink(page, "https://files.example.com/first.mkv")
+  await saveLink(page, "https://files.example.com/second.mkv")
+  await page.addInitScript(() =>
+    localStorage.setItem("lynvo:settings:media-view", "list")
+  )
+  await page.goto("/save")
+  const rows = page.locator("[data-nav-region=list] [data-nav-key]")
+  await expect(rows).toHaveCount(2)
+  await rows.first().focus()
+  await checkRowMenuNavigation(page)
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  const menus = page.locator("[data-row-state] [aria-haspopup=menu]")
+  await expect(menus.first()).toBeFocused()
+  await expect(menus.first()).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menus.last()).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(menus.last()).toBeFocused()
+  await expect(menus.last()).toHaveAttribute("aria-expanded", "false")
+})
+
+for (const [view, user] of [
+  ["list", "e2e-list-layout"],
+  ["gallery", "e2e-gallery-layout"],
+] as const) {
+  test(`the ${view} reserves the live item bounds before data arrives`, async ({
+    page,
+    signIn,
+  }) => {
+    await signIn(user)
+    await saveLink(page, "https://files.example.com/first-film.mkv")
+    await saveLink(page, "https://files.example.com/second-film.mkv")
+    await page.addInitScript(
+      (mode) => localStorage.setItem("lynvo:settings:media-view", mode),
+      view
+    )
+    const data = Promise.withResolvers<undefined>()
+    await page.route("**/api/data/links", async (route) => {
+      await data.promise
+      await route.continue()
+    })
+    const bounds = async (rows: Locator, width: number) => {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(rows.first()).toBeVisible()
+      return rows.evaluateAll((elements) =>
+        elements.slice(0, 2).map((element) => {
+          const {
+            x,
+            y,
+            width: rowWidth,
+            height,
+          } = element.getBoundingClientRect()
+          return [x, y, rowWidth, height]
+        })
+      )
+    }
+    await page.goto("/save", { waitUntil: "domcontentloaded" })
+    const placeholders = page.locator(
+      "[data-library] [role=status] [aria-hidden=true] > div"
+    )
+    const desktop = await bounds(placeholders, 1440)
+    const mobile = await bounds(placeholders, 390)
+    data.resolve(undefined)
+    const live = page.locator(
+      view === "list" ? "[data-row-state]" : "[data-testid=gallery-save-item]"
+    )
+    await expect(live).toHaveCount(2)
+    const firstMobile = await bounds(live, 390)
+    const firstDesktop = await bounds(live, 1440)
+    expect(firstMobile[0]).toEqual(mobile[0])
+    expect(firstDesktop[0]).toEqual(desktop[0])
+    expect(firstMobile[1]?.[1]).toBe(mobile[1]?.[1])
+    expect(firstDesktop[1]?.[1]).toBe(desktop[1]?.[1])
+  })
+}
+
+test("season loading reserves the episode row and still across breakpoints", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-season-layout")
+  for (const episode of ["S01E01", "S01E02"]) {
+    await saveLink(
+      page,
+      `https://files.example.com/Night.Harbor.${episode}.mkv`
+    )
+  }
+  const data = Promise.withResolvers<undefined>()
+  await page.route("**/api/data/links", async (route) => {
+    await data.promise
+    await route.continue()
+  })
+  await page.goto("/save?group=tv%3Anight%20harbor%3AS01", {
+    waitUntil: "domcontentloaded",
+  })
+  const measure = async (row: Locator) => {
+    await expect(row).toBeVisible()
+    const sizes = []
+    for (const width of [1440, 900, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      const rect = await row.boundingBox()
+      const still = await row.locator(".aspect-video").first().boundingBox()
+      if (!rect || !still) {
+        throw new Error("Expected a visible episode row and still")
+      }
+      sizes.push([
+        rect.x,
+        rect.width,
+        rect.height,
+        still.x,
+        still.width,
+        still.height,
+        still.y - rect.y,
+      ])
+    }
+    return sizes
+  }
+  const content = page.locator("[data-immersive-content]")
+  const loading = await measure(
+    content.locator("[role=status] [aria-hidden=true] > div").first()
+  )
+  data.resolve(undefined)
+  expect(await measure(content.locator("[data-row-state]").first())).toEqual(
+    loading
+  )
+})
+
+const checkBrowserGestures = async (page: Page) => {
+  const content = page.locator("[data-immersive-content]").last()
+  await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
+  await expect(content).toHaveCSS("overscroll-behavior-y", "none")
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none")
+  const opened = page.url()
+  await page.goBack()
+  await expect(page).toHaveURL(new URL("/save", E2E_ORIGIN).href)
+  await expect(content).toHaveCount(0)
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "auto")
+  await page.goForward()
+  await expect(page).toHaveURL(opened)
+  await expect(content).toBeVisible()
+}
 
 const SHARED_URL = "https://files.example.com/shared-film.mkv"
 const SHOW_FOLDER = {
@@ -166,6 +361,115 @@ test("pointing at a show folder loads its episode images before it opens", async
   await expect(page.locator('img[src*="/still-"]')).toHaveCount(3)
   await expect(page.getByText("2. Tide 2").first()).toBeVisible()
   expect(asked).toHaveLength(4)
+  await checkHeaderMenuNavigation(page)
+  await checkBrowserGestures(page)
+})
+
+const createQualityFolder = (season: number, label: string, size: string) => ({
+  label,
+  id: `s${season}-${label}`,
+  type: "folder",
+  mediaNodeKind: "group",
+  children: [
+    {
+      label: `Night.Harbor.S0${season}E01.${label.replaceAll(" ", ".")}.mkv`,
+      url: `https://files.example.com/s${season}/${encodeURIComponent(label)}.mkv`,
+      type: "file",
+      mediaNodeKind: "playable",
+      size,
+    },
+  ],
+})
+
+test("folders open as tabs with the best quality first", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-folder-tabs")
+  await saveLink(page, "https://files.example.com/night-harbor", {
+    title: "Night Harbor",
+    files: [
+      {
+        label: "Season 2",
+        id: "s2",
+        type: "folder",
+        mediaNodeKind: "group",
+        children: [createQualityFolder(2, "HEVC NF 1080p", "2 GB")],
+      },
+      {
+        label: "Season 1",
+        id: "s1",
+        type: "folder",
+        mediaNodeKind: "group",
+        children: [
+          createQualityFolder(1, "HEVC NF 1080p", "2 GB"),
+          createQualityFolder(1, "AVC NF 1080p", "4 GB"),
+          createQualityFolder(1, "HEVC NF 2160p DV HDR", "8 GB"),
+        ],
+      },
+    ],
+  })
+  await page.goto("/save")
+  await page
+    .getByRole("button", { name: /View Night Harbor/ })
+    .click({ position: { x: 20, y: 20 } })
+  const toggleTabs = async () => {
+    await page
+      .getByRole("button", { name: "Open menu for Night Harbor", exact: true })
+      .click()
+    await page.getByText("Show folders as tabs").click()
+    await page.keyboard.press("Escape")
+  }
+  const tabs = page.locator("[data-folder-tabs] button:visible")
+  const openTabs = page.locator(
+    "[data-folder-tabs] [aria-current=page]:visible"
+  )
+  await expect(tabs).toHaveText([
+    "Season 1",
+    "Season 2",
+    "2160p NF DV-HDR",
+    "1080p NF AVC",
+    "1080p NF HEVC",
+  ])
+  await expect(openTabs).toHaveText(["Season 1", "2160p NF DV-HDR"])
+  await tabs.filter({ hasText: "1080p NF AVC" }).click()
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
+  await expect(page.locator("[data-media-list-row]")).toHaveCount(1)
+  await page.reload()
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
+  await tabs.filter({ hasText: "Season 2" }).click()
+  await expect(openTabs).toHaveText(["Season 2", "1080p NF HEVC"])
+  const desktopSize = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(tabs).toHaveCount(0)
+  await page.getByRole("button", { name: "Folder: Season 2" }).click()
+  await page.getByRole("menuitemradio", { name: "Season 1" }).click()
+  await page.getByRole("button", { name: "Folder: 2160p NF DV-HDR" }).click()
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    "2160p NF DV-HDR",
+    "1080p NF AVC",
+    "1080p NF HEVC",
+  ])
+  await page.getByRole("menuitemradio", { name: "1080p NF AVC" }).click()
+  await expect(
+    page.getByRole("button", { name: "Folder: 1080p NF AVC" })
+  ).toBeVisible()
+  await page.setViewportSize(desktopSize ?? { width: 1280, height: 720 })
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
+  await toggleTabs()
+  await expect(tabs).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Season 2/ })).toBeVisible()
+  await page.getByRole("button", { name: "Open menu for Season 2" }).click()
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Select",
+    "Remove folder",
+  ])
+  await expect(page.getByRole("separator")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await toggleTabs()
+  await expect(openTabs).toHaveCount(2)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/save$/)
 })
 
 test("changing pages quickly raises no errors", async ({
@@ -221,6 +525,35 @@ test("arrow keys move between cards in the TV browser", async ({
   await expect(cards.nth(2)).toBeFocused()
   await page.keyboard.press("ArrowLeft")
   await expect(cards.nth(1)).toBeFocused()
+  await page.reload()
+  await expect(
+    page.locator("[data-nav-chunk] [data-nav-key]").nth(1)
+  ).toBeFocused()
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-lynvo-reduced-effects",
+    "true"
+  )
+  const motion = await page.evaluate(() => {
+    const spinner = document.createElement("span")
+    spinner.className = "animate-spin"
+    document.body.insertAdjacentElement("beforeend", spinner)
+    const count = getComputedStyle(spinner).animationIterationCount
+    spinner.className = "animate-pulse"
+    const animation = getComputedStyle(spinner)
+    const result = {
+      count,
+      iterations: animation.animationIterationCount,
+      duration: animation.animationDuration,
+    }
+    spinner.remove()
+    return result
+  })
+  expect(motion.count).toBe("infinite")
+  expect(motion.iterations).toBe("1")
+  expect(
+    Number.parseFloat(motion.duration) *
+      (motion.duration.endsWith("ms") ? 1 : 1000)
+  ).toBeLessThanOrEqual(0.01)
 })
 
 test("a link added inside an open show joins it without leaving the page", async ({
@@ -244,6 +577,7 @@ test("a link added inside an open show joins it without leaving the page", async
   await page.getByRole("menuitem", { name: "Add link" }).click()
   const dialog = page.getByRole("dialog", { name: "Add link" })
   const input = dialog.getByRole("textbox", { name: "Link" })
+  await expect(input).toBeFocused()
   await input.fill("https://files.example.com/Tide.Watch.S01E03.mkv")
   await input.press("Enter")
   await expect(dialog.getByRole("status", { name: "Added link" })).toBeVisible()
@@ -253,6 +587,8 @@ test("a link added inside an open show joins it without leaving the page", async
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(openShow)
   await expect(page.locator("[data-nav-key]")).toHaveCount(3)
+  await checkHeaderMenuNavigation(page)
+  await checkBrowserGestures(page)
 })
 
 test.describe("on a touch screen", () => {
@@ -429,11 +765,56 @@ test("a link saved before the actions have loaded is kept", async ({
     page.getByRole("button", { name: "Open menu for early-film.mkv" })
   ).toBeVisible()
   await expect(
-    page
-      .locator('[data-slot="toast"]')
-      .filter({ hasText: "Couldn’t load the saved link" })
-  ).toHaveCount(1)
+    page.getByTestId("gallery-save-item").getByRole("alert")
+  ).toHaveText(/Unable to load links/)
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(0)
 })
+
+for (const view of ["gallery", "list"] as const) {
+  test(`a cold ${view} shows saved items before the app downloads and reuses the response`, async ({
+    page,
+    signIn,
+  }) => {
+    await signIn(`e2e-early-${view}`)
+    for (const episode of ["S01E01", "S01E02"]) {
+      await saveLink(
+        page,
+        `https://files.example.com/Night.Harbor.${episode}.mkv`
+      )
+    }
+    await page.addInitScript(
+      (mode) => localStorage.setItem("lynvo:settings:media-view", mode),
+      view
+    )
+    const scripts = Promise.withResolvers<undefined>()
+    let requests = 0
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/data/links") {
+        requests += 1
+      }
+    })
+    await page.route("**/assets/*.js", async (route) => {
+      await scripts.promise
+      await route.continue()
+    })
+    await page.goto("/save", { waitUntil: "commit" })
+    const buttons = page.locator("[data-library] [data-nav-key]")
+    try {
+      await expect(buttons).toHaveCount(view === "gallery" ? 1 : 2)
+      await expect(buttons.first()).toBeVisible()
+      await buttons.first().focus()
+      if (view === "list") {
+        await page.keyboard.press("ArrowDown")
+        await expect(buttons.last()).toBeFocused()
+      }
+    } finally {
+      scripts.resolve(undefined)
+    }
+    const live = page.locator("[data-nav-chunk] [data-nav-key]")
+    await expect(live.last()).toBeFocused()
+    expect(requests).toBe(1)
+  })
+}
 
 test("a link typed before the scripts have loaded is kept", async ({
   page,
@@ -441,15 +822,23 @@ test("a link typed before the scripts have loaded is kept", async ({
 }) => {
   await signIn("e2e-early-typing")
   const scripts = Promise.withResolvers<undefined>()
-  await page.route("**/assets/*.js", async (route) => {
+  await page.route("**/assets/*.{js,css}", async (route) => {
     await scripts.promise
     await route.continue()
   })
   await page.goto("/save", { waitUntil: "commit" })
   const input = page.getByLabel("Link", { exact: true })
+  await expect(input).toBeVisible()
+  const library = page.locator("[data-library]")
+  const top = await library.evaluate(
+    (element) => element.getBoundingClientRect().top
+  )
   await input.fill("https://files.example.com/typed-early.mkv")
   scripts.resolve(undefined)
   await expect(page.getByText("No saved links yet")).toBeVisible()
+  expect(
+    await library.evaluate((element) => element.getBoundingClientRect().top)
+  ).toBe(top)
   await expect(input).toHaveValue("https://files.example.com/typed-early.mkv")
   await expect(input).toBeFocused()
   await page.keyboard.press("Enter")
@@ -484,6 +873,19 @@ test("a save error is gone after leaving the page, and a link can be removed", a
   await page.getByRole("menuitem", { name: "Remove saved link" }).click()
   await page.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(page.getByText("No saved links yet")).toBeVisible()
+})
+
+test("settings tabs show the current page on a small screen", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-settings-current-tab")
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto("/settings/storage")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  await expect(tabs.getByRole("link", { name: "Storage" })).toBeInViewport({
+    ratio: 1,
+  })
 })
 
 test("settings tabs keep the scroll position", async ({ page, signIn }) => {

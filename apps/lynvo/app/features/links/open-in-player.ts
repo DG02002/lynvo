@@ -1,7 +1,12 @@
+import {
+  clearLinkFailure,
+  reportLinkFailure,
+} from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { confirmPlayback } from "~/features/links/playback-check"
 import type { ExtractedLink } from "~/features/links/types"
+import { beforePlayback } from "~/lib/last-place"
 import { markAfterPlayback } from "~/lib/opened-confirmation-events"
 
 type OpenPlayer = () => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
@@ -10,13 +15,21 @@ export interface OpenInPlayerOptions {
   readonly url: string | undefined
   readonly itemLabel: string
   readonly markOpened: () => void
-  readonly onProblem?: () => void
+  readonly sourceTarget?: string
+  readonly shouldBlameSource?: boolean
 }
 
 const openInPlayerAndMarkOpened = async (
   open: OpenPlayer,
-  { url, itemLabel, markOpened, onProblem }: OpenInPlayerOptions
+  {
+    url,
+    itemLabel,
+    markOpened,
+    sourceTarget,
+    shouldBlameSource = false,
+  }: OpenInPlayerOptions
 ): Promise<void> => {
+  beforePlayback()
   const { accepted } = await open()
   if (!accepted) {
     return
@@ -26,7 +39,15 @@ const openInPlayerAndMarkOpened = async (
     finish()
     return
   }
-  void confirmPlayback(url, finish, onProblem)
+  const problemTarget = (shouldBlameSource ? sourceTarget : undefined) ?? url
+  void confirmPlayback(
+    url,
+    () => {
+      clearLinkFailure(url)
+      finish()
+    },
+    (message) => reportLinkFailure(problemTarget, { message })
+  )
 }
 
 export const openInPlayerAndLogError = (
@@ -42,7 +63,7 @@ interface OpenPlayableAndMarkOpenedOptions {
   readonly open: OpenPlayer
   readonly markOpenedLink?: ExtractedLink
   readonly shouldPropagateError?: boolean
-  readonly onProblem?: () => void
+  readonly shouldBlameSource?: boolean
 }
 
 export const openPlayableAndMarkOpened = ({
@@ -52,7 +73,7 @@ export const openPlayableAndMarkOpened = ({
   open,
   markOpenedLink = playableLink,
   shouldPropagateError = false,
-  onProblem,
+  shouldBlameSource,
 }: OpenPlayableAndMarkOpenedOptions): Promise<void> => {
   const target = getMediaNodeTargetOrUndefined(markOpenedLink)
   const options: OpenInPlayerOptions = {
@@ -63,7 +84,8 @@ export const openPlayableAndMarkOpened = ({
         actions.markOpened(itemUrl, target)
       }
     },
-    onProblem,
+    sourceTarget: target,
+    shouldBlameSource,
   }
 
   return shouldPropagateError

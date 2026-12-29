@@ -83,6 +83,8 @@ A Media Node is a normalized playable item, folder, group, or unresolved item. P
 
 Every node also accepts an optional `id` (a stable identifier, recommended), `badge`, `size`, and `sourceName`.
 
+To show the audio of a release folder, end its `label` with the quality and languages in square brackets, such as `HEVC NF 1080p [DDP 5.1 · Hindi, English]`. Lynvo shows them under the folder name.
+
 ### Return a playable item
 
 Use `playable` when the URL points directly to a video or audio file. Lynvo can send this URL to the selected media player without another Extraction request:

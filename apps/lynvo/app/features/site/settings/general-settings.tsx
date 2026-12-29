@@ -1,5 +1,6 @@
 import { useId } from "react"
 
+import { Button } from "~/components/ui/button"
 import {
   Select,
   SelectGroup,
@@ -7,10 +8,15 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
+import { installApp, useCanInstallApp } from "~/lib/pwa-install"
 import {
   setShouldAskBeforeMarkingAsWatched,
   useShouldAskBeforeMarkingAsWatched,
 } from "~/lib/settings/opened-confirmation-preference"
+import {
+  useReducedVisualEffects,
+  setReducedVisualEffectsEnabled,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { setThemePreference, useThemePreference } from "~/lib/theme"
 
 import {
@@ -36,6 +42,9 @@ const appearanceOptions = [
 ] as const
 
 export const GeneralSettings = () => {
+  const reduced = useReducedVisualEffects()
+  const reducedVisualEffectsLabelId = useId()
+  const canInstall = useCanInstallApp()
   const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const shouldAskBeforeMarkingAsWatched = useShouldAskBeforeMarkingAsWatched()
@@ -58,6 +67,12 @@ export const GeneralSettings = () => {
   return (
     <SettingsPanel>
       <SettingsList>
+        {canInstall && (
+          <SettingsRow>
+            <SettingsRowInfo label="Install Lynvo app" />
+            <Button onClick={() => void installApp()}>Install</Button>
+          </SettingsRow>
+        )}
         <SettingsRow>
           <SettingsRowInfo label="Appearance" labelId={appearanceLabelId} />
           <Select value={theme} onValueChange={handleAppearanceChange}>
@@ -87,6 +102,18 @@ export const GeneralSettings = () => {
           />
         </SettingsRow>
         <VideoQualityRow />
+        <SettingsRow>
+          <SettingsRowInfo
+            label="Reduced visual effects"
+            labelId={reducedVisualEffectsLabelId}
+            description="Turn off animations, shadows, blur, and hover highlights for faster performance on TVs and older devices."
+          />
+          <Switch
+            checked={reduced}
+            onCheckedChange={setReducedVisualEffectsEnabled}
+            aria-labelledby={reducedVisualEffectsLabelId}
+          />
+        </SettingsRow>
         <SettingsRow>
           <SettingsRowInfo
             label="Ask before marking items as watched"

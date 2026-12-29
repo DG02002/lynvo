@@ -3,6 +3,7 @@ import type { ParsedLocation, RouterHistory } from "@tanstack/react-router"
 
 import { isDocsRoutePathname } from "~/lib/paths"
 import { parseSearchValues, stringifySearchValues } from "~/lib/search-params"
+import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 
 import { routeTree } from "./routeTree.gen"
 
@@ -29,7 +30,7 @@ export const createAppRouter = ({
     routeTree,
     history,
     defaultPreload: "intent",
-    defaultPreloadDelay: 0,
+    defaultPreloadDelay: getReducedVisualEffectsEnabled() ? 150 : 0,
     defaultViewTransition: hasViewTransitions && {
       types: ({ fromLocation, toLocation }) =>
         canFadePage() &&

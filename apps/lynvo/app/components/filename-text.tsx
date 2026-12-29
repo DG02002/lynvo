@@ -2,6 +2,7 @@ import React from "react"
 import type { ReactNode } from "react"
 
 import { getFilenameBreakSegments } from "~/components/filename-text-segments"
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 interface FilenameTextProps {
@@ -184,7 +185,7 @@ const useFilenameMeasurement = (
   return { collapsedValue, containerRef, isOverflowing }
 }
 
-export const FilenameText = ({
+const MeasuredFilenameText = ({
   value,
   className,
   textClassName,
@@ -201,6 +202,25 @@ export const FilenameText = ({
         <FilenameSegments value={isExpanded ? value : collapsedValue} />
       </span>
       {isOverflowing && toggle}
+    </span>
+  )
+}
+
+export const FilenameText = (props: FilenameTextProps) => {
+  const {
+    value,
+    className,
+    textClassName,
+    clampClassName = DEFAULT_CLAMP_CLASS_NAME,
+  } = props
+  if (!useReducedVisualEffects()) {
+    return <MeasuredFilenameText {...props} />
+  }
+  return (
+    <span className={cn("block min-w-0", clampClassName, className)}>
+      <span className={cn("break-words", textClassName)}>
+        <FilenameSegments value={value} />
+      </span>
     </span>
   )
 }

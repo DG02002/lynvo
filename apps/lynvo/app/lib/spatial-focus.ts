@@ -46,9 +46,22 @@ export const findNextIndex = (
   direction: Direction
 ): number => {
   const isVertical = direction === "up" || direction === "down"
+  const sharesColumn = (box: Box) =>
+    Math.min(box.right, current.right) - Math.max(box.left, current.left) >
+    EDGE_TOLERANCE_PX
+  const preferColumn =
+    isVertical &&
+    boxes.some(
+      (box) =>
+        sharesColumn(box) &&
+        getVerticalStep(current, box, direction === "down") !== undefined
+    )
   const from = getCenter(current)
   let best = { index: -1, step: Infinity, drift: Infinity }
   for (const [index, box] of boxes.entries()) {
+    if (preferColumn && !sharesColumn(box)) {
+      continue
+    }
     const step = isVertical
       ? getVerticalStep(current, box, direction === "down")
       : getHorizontalStep(current, box, direction === "right")

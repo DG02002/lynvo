@@ -98,6 +98,8 @@ const TECHNICAL_TOKEN_PATTERNS = [
   TECHNICAL_TOKEN_PATTERN,
   UPPERCASE_TECHNICAL_TOKEN_PATTERN,
 ]
+const EDITION_PHRASE_PATTERN =
+  /(?<=\S)\s+[[(]?(?:extended|theatrical|unrated|uncut|uncensored|special|ultimate|anniversary|international|director['’]?s)\s+(?:cut|edition|version)\b[\])]?/i
 const EDITION_TOKEN_PATTERN =
   /(?:^|\s)(?:PROPER|REPACK|RERIP|REMASTERED|EXTENDED|UNCUT|IMAX|COMBINED)\b|\bv\d+\b/
 const GENERIC_TITLE_PATTERN = /^(?:file|sample|video|movie|episode|untitled)$/i
@@ -226,11 +228,14 @@ const stripTechnicalAndEditionTokens = (value: string): string =>
   TECHNICAL_TOKEN_PATTERNS.reduce(
     (remainingValue, pattern) => remainingValue.replace(pattern, ""),
     value
-  ).replace(EDITION_TOKEN_PATTERN, "")
+  )
+    .replace(EDITION_PHRASE_PATTERN, "")
+    .replace(EDITION_TOKEN_PATTERN, "")
 
 const findTechnicalTokenStart = (value: string): number | undefined => {
   const starts = [
     ...TECHNICAL_TOKEN_PATTERNS.map((pattern) => pattern.exec(value)?.index),
+    EDITION_PHRASE_PATTERN.exec(value)?.index,
     EDITION_TOKEN_PATTERN.exec(value)?.index,
   ].filter((start): start is number => start !== undefined)
   return starts.length ? Math.min(...starts) : undefined

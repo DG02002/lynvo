@@ -1,12 +1,24 @@
+import { useRef } from "react"
+
 import { Link } from "~/components/app-link"
 import { DeviceLoginQr } from "~/components/auth/device-login-qr"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Button } from "~/components/ui/button"
+import {
+  useBackKey,
+  useSpatialNavigation,
+} from "~/hooks/use-spatial-navigation"
+import { useAppNavigate } from "~/lib/navigation"
 import { authPaths, policyPaths } from "~/lib/paths"
 
 export const SignInWithAnotherDevicePage = () => {
+  const navigate = useAppNavigate()
+  useBackKey(() => void navigate(authPaths.signIn))
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: "sign-in-with-another-device" })
   return (
     <div
+      ref={containerRef}
       data-device-sign-in-page
       className="mx-auto flex w-full max-w-md flex-col"
     >
@@ -39,7 +51,11 @@ export const SignInWithAnotherDevicePage = () => {
               variant="secondary"
               className="h-13.5 w-full"
               nativeButton={false}
-              render={<Link to={authPaths.signIn}>Back to sign in</Link>}
+              render={
+                <Link data-nav-back to={authPaths.signIn}>
+                  Back to sign in
+                </Link>
+              }
             />
           </div>
 

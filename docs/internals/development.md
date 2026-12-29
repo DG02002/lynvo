@@ -199,6 +199,11 @@ pnpm dev:seed --size full
 
 `apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
 
+For network testing, the development server loads individual icons and
+compresses JavaScript and CSS for browsers that advertise Brotli or gzip.
+Vite still sends development modules, source maps and hot reload code.
+Use `pnpm preview` for production bundle measurements.
+
 `pnpm dev:seed` signs you in like `pnpm dev:no-auth`, and the dev server keeps
 its port instead of moving to a free one. The launcher seeds the origin from
 `LYNVO_SEED_ORIGIN`, which defaults to `http://localhost:5173`. With `--port`,
@@ -305,8 +310,9 @@ show an old title.
 
 ### Icons
 
-`public/favicon.svg` is the only source. After changing it, run
-`pnpm --filter @lynvo/app images:icons` to draw the favicon and app icons. The
+`pnpm --filter @lynvo/app images:icons` renders the favicon and app icons from
+`public/favicon.svg`. It also creates the PWA install screenshots in
+`public/images/install/` from WebP images in `public/images/homepage/`. The
 iPhone icon must stay opaque: iOS fills transparent parts with black, which
 hides the mark.
 
@@ -338,8 +344,8 @@ pnpm test:e2e
 ```
 
 The tests serve the finished build with a temporary database and signed test
-sessions. Some problems appear only in the finished build, so run them before
-handing off a change to loading, routing or the service worker.
+sessions. CI does not run them, and some problems appear only in the finished
+build, so run them before opening a pull request and before tagging a release.
 
 ## Test without Google OAuth
 

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 
 import type { PluginDomainCredentials } from "~/components/links/add-plugin-domain-alert-dialog"
 import type { SavedLinkInteractionError } from "~/features/links/saved-link-interaction"
@@ -48,11 +48,10 @@ const dismissPluginDomain = (): void =>
   void runCommand((run) => run.dismissPluginDomain())
 
 export const useLinkActions = () => {
-  const extractingItems = useExternalStore(extractingItemsStore)
-  const highlightedId = useExternalStore(highlightedLinkStore)
-  const selection = useExternalStore(selectionDialogStore)
-  const status = useExternalStore(saveStatusStore)
-
+  const error = useStatusField("error")
+  const isSaving = useStatusField("isSaving")
+  const savedLinkId = useStatusField("savedLinkId")
+  const duplicateLinkId = useStatusField("duplicateLinkId")
   useEffect(() => {
     preloadCommands()
     return resetSaveStatus
@@ -60,15 +59,59 @@ export const useLinkActions = () => {
 
   return {
     input: {
-      error: status.error,
+      error,
       setError: setSaveError,
       saveLink,
-      isSaving: status.isSaving,
-      savedLinkId: status.savedLinkId ?? status.duplicateLinkId,
+      isSaving,
+      savedLinkId: savedLinkId ?? duplicateLinkId,
     },
-    extractingItems,
-    highlightedId,
     linkItemActions,
+  }
+}
+const useStatusField = <
+  Key extends keyof ReturnType<typeof saveStatusStore.getSnapshot>,
+>(
+  key: Key
+) => {
+  const snapshot = () => saveStatusStore.getSnapshot()[key]
+  return useSyncExternalStore(saveStatusStore.subscribe, snapshot, snapshot)
+}
+export const useIsExtracting = (key: string | undefined) => {
+  const snapshot = () =>
+    key !== undefined && extractingItemsStore.getSnapshot().has(key)
+  return useSyncExternalStore(
+    extractingItemsStore.subscribe,
+    snapshot,
+    snapshot
+  )
+}
+export const useIsHighlighted = (ids: ReadonlyArray<string | undefined>) => {
+  const snapshot = () => {
+    const id = highlightedLinkStore.getSnapshot()
+    return id !== null && ids.includes(id)
+  }
+  return useSyncExternalStore(
+    highlightedLinkStore.subscribe,
+    snapshot,
+    snapshot
+  )
+}
+export const useExtractingKeys = (keys: ReadonlyArray<string>) => {
+  const snapshot = () =>
+    keys
+      .map((key) => Number(extractingItemsStore.getSnapshot().has(key)))
+      .join("")
+  const flags = useSyncExternalStore(
+    extractingItemsStore.subscribe,
+    snapshot,
+    snapshot
+  )
+  return new Set(keys.filter((_, index) => flags[index] === "1"))
+}
+export const useSaveDialogs = () => {
+  const selection = useExternalStore(selectionDialogStore)
+  const status = useExternalStore(saveStatusStore)
+  return {
     selectionDialog: {
       state: selection,
       setOpen: setSelectionDialogOpen,

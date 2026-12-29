@@ -124,15 +124,36 @@ it("picks nothing when no server works and refuses long or private lists", async
   const cookie = await signIn()
   answerByServer({
     denied: async () => Response.json({ success: false }, { status: 403 }),
+    spent: async () =>
+      new Response("The download quota for this file has been exceeded.", {
+        status: 403,
+      }),
+    page: async () => Response.json({ success: false }),
     gone: () => Promise.reject(new Error("internal error")),
   })
   expect(
     await pick(cookie, [
       { url: "http://169.254.169.254/latest" },
       { url: server("denied") },
+      { url: server("spent") },
+      { url: server("page") },
       { url: server("gone") },
     ])
-  ).toEqual({ status: 200, body: {} })
+  ).toEqual({
+    status: 200,
+    body: {
+      problems: [
+        {
+          url: "http://169.254.169.254/latest",
+          code: "SOURCE_UNAVAILABLE",
+        },
+        { url: server("denied"), code: "SOURCE_DENIED" },
+        { url: server("spent"), code: "SOURCE_QUOTA_EXCEEDED" },
+        { url: server("page"), code: "SOURCE_UNAVAILABLE" },
+        { url: server("gone"), code: "SOURCE_UNAVAILABLE" },
+      ],
+    },
+  })
   expect((await pick(cookie, [])).status).toBe(400)
   expect(
     (

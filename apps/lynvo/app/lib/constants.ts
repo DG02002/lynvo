@@ -8,12 +8,10 @@ export const DATA_VERSION_RESPONSE_HEADER = "X-Lynvo-Data-Version"
 export const MEDIA_ARTWORK_API_TIMEOUT_MS = 15_000
 export const MEDIA_ARTWORK_BATCH_SIZE = 12
 export const MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS = 300
-export const TMDB_SITE_URL = "https://www.themoviedb.org"
-export const TMDB_LOGO_SHORT_SRC = "/images/tmdb-logo-blue-short.svg"
 export const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
 export const TMDB_POSTER_SRC_WIDTHS_PX = [154, 185, 342, 500, 780] as const
 export const TMDB_STILL_SRC_WIDTHS_PX = [300, 780, 1280] as const
-export const MEDIA_ARTWORK_CACHE_VERSION = 18
+export const MEDIA_ARTWORK_CACHE_VERSION = 19
 export const MEDIA_ARTWORK_CACHE_STORAGE_KEY = `lynvo:media-artwork-cache:v${MEDIA_ARTWORK_CACHE_VERSION}`
 export const MEDIA_ARTWORK_CACHE_ENTRY_LIMIT = 1000
 export const MEDIA_ARTWORK_FOUND_TTL_MS = 30 * DAY_MS
@@ -40,8 +38,6 @@ export const EXTRACTION_STATUS_MESSAGES = [
   "Checking the saved link…",
   "Assessing the available information…",
 ] as const
-export const FINDER_NAVIGATION_GESTURE_TRIGGER_DISTANCE_PX = 32
-export const FINDER_NAVIGATION_GESTURE_RESET_DELAY_MS = 160
 export const MOBILE_PRICING_CONTROLS_HEIGHT_PX = 112
 
 export const PRESS_TINT_CLASS = "active:bg-foreground/10"

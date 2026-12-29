@@ -14,6 +14,7 @@ import {
 } from "~shared/media-filename-parser"
 
 import { getMediaNodeInteractionState } from "../media-node-interaction"
+import { getReleaseFolderName, splitFolderAudio } from "../release-folder-name"
 import type { ExtractedLink } from "../types"
 import { getCollectionSearchQueries } from "./collection-search-queries"
 import type { ShowLabel } from "./media-artwork-types"
@@ -88,6 +89,19 @@ export const getMediaArtworkRequest = (
   return undefined
 }
 
+const YEAR_SUFFIX_PATTERN = /(?: \(\d{4}\))?$/
+
+const getLetters = (title: string): string =>
+  title.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, "")
+
+const withProviderSpelling = (title: string, providerTitle: string): string => {
+  const yearSuffix = YEAR_SUFFIX_PATTERN.exec(title)?.[0] ?? ""
+  return getLetters(title.replace(YEAR_SUFFIX_PATTERN, "")) ===
+    getLetters(providerTitle)
+    ? `${providerTitle}${yearSuffix}`
+    : title
+}
+
 export const getArtworkTitle = (
   title: string,
   artwork: MediaArtworkResult | undefined,
@@ -96,9 +110,12 @@ export const getArtworkTitle = (
   if (artwork?.collection) {
     return artwork.collection.title
   }
-  return show && artwork?.identity
+  if (!artwork?.identity) {
+    return title
+  }
+  return show
     ? getTvDisplayTitle(artwork.identity.title, show.seasonNumber, show.year)
-    : title
+    : withProviderSpelling(title, artwork.identity.title)
 }
 
 const NAME_PUNCTUATION = String.raw`[\s\-–:()\[\]._|]*`
@@ -109,7 +126,10 @@ const createShowNamePattern = (title: string): RegExp | undefined => {
   if (!words) {
     return undefined
   }
-  const start = words.length > 1 ? "" : String.raw`(?<![\p{L}\p{N}])`
+  const start =
+    words.length > 1
+      ? ""
+      : String.raw`(?:(?<![\p{L}\p{N}])|(?<=remux|blu-?ray|web-?dl|web-?rip))`
   const name = words.join(String.raw`[^\p{L}\p{N}]*`)
   const end = String.raw`(?![\p{L}\p{N}])`
   const year = String.raw`(?:(?:19|20)\d{2}\b)?`
@@ -124,11 +144,12 @@ export const getShowFolderName = (
   showTitles: ReadonlyArray<string>,
   parentLabels: ReadonlyArray<string>
 ): string => {
+  const { name: releaseName, audio } = splitFolderAudio(label)
   const parentSeason = SEASON_NAME_PATTERN.exec(parentLabels.join(" "))?.[1]
   const withoutShow = showTitles.reduce((name, title) => {
     const pattern = createShowNamePattern(title)
     return pattern ? name.replaceAll(pattern, " ") : name
-  }, label)
+  }, releaseName)
   const withoutSeason = parentSeason
     ? withoutShow.replaceAll(
         new RegExp(String.raw`\b(?:season\s*|s)0*${parentSeason}\b`, "gi"),
@@ -136,9 +157,11 @@ export const getShowFolderName = (
       )
     : withoutShow
   const words = withoutSeason.split(/\s+/).filter(Boolean)
-  return (
-    words.filter((word, index) => word !== words[index - 1]).join(" ") || label
+  const folderName = getReleaseFolderName(
+    words.filter((word, index) => word !== words[index - 1]).join(" ") ||
+      releaseName
   )
+  return audio ? `${folderName} · ${audio}` : folderName
 }
 
 const isYearPlausible = (

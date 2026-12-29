@@ -465,6 +465,7 @@ export class UserRealtimeRoom extends DurableObject<Env> {
       )
       return context.json({ links: this.library.list() }, 200, {
         "X-Lynvo-Data-Version": String(this.store.readVersion()),
+        "X-Lynvo-User-Id": this.store.userId,
       })
     })
     app.get("/api/data/links/files", (context) => {

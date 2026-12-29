@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useRef } from "react"
 
 import { Link } from "~/components/app-link"
 import { FieldSet } from "~/components/field"
@@ -6,7 +6,7 @@ import { LoadErrorRetry } from "~/components/load-error-retry"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Spinner } from "~/components/spinner"
 import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { authPaths } from "~/lib/paths"
 import { createResource, useResource } from "~/lib/resource"
 import { showErrorToast } from "~/lib/toast-notifications"
@@ -81,28 +81,20 @@ const DeviceApprovalStatusMessage = ({
     )
   }
 
-  if (isCheckingCode) {
-    return (
-      <div
-        aria-label="Checking code"
-        className="flex flex-col items-center gap-3"
-        role="status"
-      >
-        <span className="sr-only">Checking code…</span>
-        <Skeleton aria-hidden="true" className="h-4 w-40" />
-        <Skeleton aria-hidden="true" className="h-7 w-36" />
-      </div>
-    )
-  }
-
+  const instruction = canApprove
+    ? "Confirm this code is shown on your device."
+    : "Generate a new code on the device you want to sign in."
   return (
     <>
-      <p className="text-balance text-lg text-muted-foreground">
-        {canApprove
-          ? "Confirm this code is shown on your device."
-          : "Generate a new code on the device you want to sign in."}
+      <p
+        role={isCheckingCode ? "status" : undefined}
+        className="min-h-7 text-balance text-lg text-muted-foreground"
+      >
+        {isCheckingCode ? "Checking code…" : instruction}
       </p>
-      {canApprove && <DeviceVerificationCode code={code} />}
+      {(canApprove || isCheckingCode) && (
+        <DeviceVerificationCode code={isCheckingCode ? "" : code} />
+      )}
     </>
   )
 }
@@ -143,8 +135,14 @@ export const DeviceApproval = () => {
   }
   const heading = approvalPhaseHeadings[approvalPhase]
 
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({
+    containerRef,
+    viewKey: "device-approval",
+    isReady: !isCheckingCode,
+  })
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col">
+    <div ref={containerRef} className="mx-auto flex w-full max-w-md flex-col">
       <div className="flex-1 py-6 pb-16 md:py-8 md:pb-8">
         <FieldSet className="flex flex-col gap-6">
           <div className="flex flex-col gap-4 text-center">
@@ -179,11 +177,12 @@ export const DeviceApproval = () => {
               />
             ) : (
               <>
-                {canApprove && (
+                {(canApprove || isCheckingCode) && (
                   <Button
                     type="button"
                     className="h-13.5 w-full"
-                    disabled={isAuthorizing}
+                    data-nav-key="approve"
+                    disabled={isCheckingCode || isAuthorizing}
                     onClick={() => void authorize()}
                   >
                     {isAuthorizing && (

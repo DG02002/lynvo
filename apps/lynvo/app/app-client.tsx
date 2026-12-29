@@ -1,17 +1,21 @@
 import { RouterProvider } from "@tanstack/react-router"
+
+import "~/lib/pwa-install"
 import { StrictMode, useLayoutEffect } from "react"
 import type { ReactNode } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 
-import {
-  getIsTvBroAndroidTv,
-  syncClientProfileAttribute,
-} from "~/lib/client-profile"
+import { syncClientProfileAttribute } from "~/lib/client-profile"
 import { syncDevelopmentFreezeUsageCookie } from "~/lib/development-settings"
 import { keepEarlyLinkInput } from "~/lib/early-link-input"
 import { trackNavigation } from "~/lib/navigation"
 import { isAppRoutePathname } from "~/lib/paths"
+import { registerServiceWorker } from "~/lib/service-worker"
 import { getSessionUser } from "~/lib/session-store"
+import {
+  syncReducedVisualEffectsAttribute,
+  getReducedVisualEffectsEnabled,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { applyTheme, followSystemTheme } from "~/lib/theme"
 
 import { recoverFromMissingChunks } from "./missing-chunks"
@@ -63,17 +67,23 @@ const renderOverShell = (container: HTMLElement, app: ReactNode): void => {
   )
 }
 
-export const startApp = async (): Promise<void> => {
+const prepareClient = () => {
   recoverFromMissingChunks()
   applyTheme()
   followSystemTheme()
   syncClientProfileAttribute()
+  syncReducedVisualEffectsAttribute()
   syncDevelopmentFreezeUsageCookie()
   void startRuntimeEarly()
-
+  if (!isAppRoutePathname(window.location.pathname)) {
+    void registerServiceWorker()
+  }
+}
+export const startApp = async (): Promise<void> => {
+  prepareClient()
   const container = findRoot()
   const router = createAppRouter({
-    hasViewTransitions: !getIsTvBroAndroidTv(),
+    hasViewTransitions: !getReducedVisualEffectsEnabled(),
     hasScrollRestoration: true,
   })
   const app = (

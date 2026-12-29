@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react"
 
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 import { SAVE_LIST_FEEDBACK_RING_CLASSES } from "./save-list-feedback-ring-classes"
@@ -27,6 +28,7 @@ export const GalleryCardArtworkFrame = ({
   </div>
 )
 
-export const GalleryCardArtworkGloss = () => (
-  <div className="pointer-events-none absolute inset-0 shadow-depth-gloss" />
-)
+export const GalleryCardArtworkGloss = () =>
+  useReducedVisualEffects() ? null : (
+    <div className="pointer-events-none absolute inset-0 shadow-depth-gloss" />
+  )

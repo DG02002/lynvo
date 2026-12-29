@@ -6,9 +6,8 @@ import {
 import { describeSourceFailure } from "~shared/extraction-error-codes"
 
 import { requestJson } from "~/lib/api/client"
-import { showErrorToast } from "~/lib/toast-notifications"
 
-import { forgetPickedServer } from "./server-pick"
+import { forgetServer } from "./server-pick"
 
 const CHECK_TIMEOUT_MS = 4000
 
@@ -29,33 +28,16 @@ const findPlaybackProblem = async (
   }
 }
 
-const whenPageIsVisible = (): Promise<void> =>
-  new Promise((resolve) => {
-    const check = () => {
-      if (document.visibilityState === "visible") {
-        document.removeEventListener("visibilitychange", check)
-        resolve()
-      }
-    }
-    document.addEventListener("visibilitychange", check)
-    check()
-  })
-
 export const confirmPlayback = async (
   url: string,
   onPlayed: () => void,
-  onProblem?: () => void
+  onProblem: (message: string) => void
 ): Promise<void> => {
   const problem = await findPlaybackProblem(url)
   if (problem === undefined) {
     onPlayed()
     return
   }
-  forgetPickedServer(url)
-  await whenPageIsVisible()
-  showErrorToast({
-    title: "This link can’t play right now",
-    description: problem,
-  })
-  onProblem?.()
+  forgetServer(url)
+  onProblem(problem)
 }

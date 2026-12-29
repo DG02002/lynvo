@@ -17,7 +17,10 @@ import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { prefersLessData } from "~/lib/prefers-less-data"
+import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 
+import { openFirstTabs } from "./folder-tab-levels"
+import { getFolderTabs } from "./folder-tabs-preference"
 import {
   getLinksAtFolderPath,
   getSingleFolderDescendPath,
@@ -91,7 +94,10 @@ export const preloadFolderArtwork = (
 
 const preloadLandingArtwork = (item: LinkViewItem): void => {
   const links = toLinkViewModel(item).extractedLinks
-  const folderPath = getSingleFolderDescendPath(links)
+  const landingPath = getSingleFolderDescendPath(links)
+  const folderPath = getFolderTabs()
+    ? openFirstTabs(links, landingPath)
+    : landingPath
   preloadFolderArtwork(
     item,
     getLinksAtFolderPath(links, folderPath),
@@ -99,17 +105,24 @@ const preloadLandingArtwork = (item: LinkViewItem): void => {
   )
 }
 
-export const getFolderPreloadHandlers = (
+export const createFolderPreload = (
   item: LinkViewItem,
   { preloadFolder }: LinkItemActions,
   hasPosters: boolean
 ) => {
   const preloadItem = async () => {
+    if (prefersLessData()) {
+      return
+    }
     const readyItem = item.isMissingFiles ? await preloadFolder?.(item) : item
     if (readyItem && hasPosters) {
       preloadLandingArtwork(readyItem)
     }
   }
-  const preload = () => void preloadItem()
-  return { onPointerEnter: preload, onFocus: preload }
+  return () => void preloadItem()
 }
+export const getFolderPreloadHandlers = (
+  item: LinkViewItem,
+  actions: LinkItemActions,
+  hasPosters: boolean
+) => createIntentPreloadHandlers(createFolderPreload(item, actions, hasPosters))

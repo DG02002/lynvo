@@ -15,6 +15,7 @@ import {
   getMediaNodeTargetOrUndefined,
   getMediaNodeInteractionState,
 } from "~/features/links/media-node-interaction"
+import { getReleaseFolderName } from "~/features/links/release-folder-name"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink } from "~/features/links/types"
 import { PRESS_TINT_CLASS } from "~/lib/constants"
@@ -250,7 +251,7 @@ export const LinkSelectionTreeItem = ({
 
         <div id={labelId} className="min-w-0">
           <ExpandableFilename
-            value={link.label}
+            value={isFolder ? getReleaseFolderName(link.label) : link.label}
             className="block text-sm font-normal"
           />
         </div>

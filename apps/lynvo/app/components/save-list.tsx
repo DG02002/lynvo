@@ -21,11 +21,14 @@ import {
 import { FolderAddLink } from "~/components/send-link/folder-add-link"
 import { LinkInputSection } from "~/components/send-link/link-input-section"
 import { getItemTitle } from "~/features/links/episode-listing"
+import type { LinkListItem } from "~/features/links/types"
 import {
   highlightLink,
   useLinkActions,
+  useSaveDialogs,
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
 import { takeSavedLinkId } from "~/lib/shared-link"
@@ -52,6 +55,32 @@ const useHighlightedSavedLink = () => {
   }, [])
 }
 
+const getLoadingRows = (
+  gallery: boolean,
+  group: string | null,
+  item: LinkListItem | undefined | null
+) => {
+  if (!gallery) {
+    return "compact"
+  }
+  const identity = item?.card?.identity
+  const season =
+    group !== null
+      ? /^tv:.*:S\d+(?::\d*)?$/u.test(group)
+      : identity?.mediaKind === "tv" && identity.seasonNumber !== undefined
+  return season ? "episode" : undefined
+}
+
+const getShellProps = (isImmersiveRoute: boolean) => ({
+  "data-immersive-shell": isImmersiveRoute ? "" : undefined,
+  className: cn(
+    "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
+    isImmersiveRoute
+      ? "fixed inset-0 min-h-svh max-w-none gap-0 overflow-hidden bg-background"
+      : cn(PAGE_GUTTER_CLASS, "gap-6 py-8 md:py-12")
+  ),
+})
+
 export const SaveList = () => {
   const location = useAppLocation()
   const isTvBroSaveInputHidden = useIsTvBroAndroidTv()
@@ -59,14 +88,7 @@ export const SaveList = () => {
   const { selectedItem, isFolderRoute, openSavedFolder, closeSavedFolder } =
     useSaveFolderRoute(links, isLoading)
   const folderFiles = useLinkFiles(selectedItem)
-  const {
-    input,
-    extractingItems,
-    highlightedId,
-    linkItemActions,
-    selectionDialog,
-    pluginDomainDialog,
-  } = useLinkActions()
+  const { input, linkItemActions } = useLinkActions()
   useHighlightedSavedLink()
   useEffect(loadOtherViewsWhenIdle, [])
   const {
@@ -80,17 +102,17 @@ export const SaveList = () => {
   const isGroupRoute = openGroupKey !== null
   const isImmersiveRoute = isFolderRoute || isGroupRoute
 
-  const { getRememberedScrollPosition, rememberScrollPosition } =
+  const { getRememberedScrollPosition, prepareImmersiveNavigation } =
     useSaveListFullscreen(
       isImmersiveRoute,
       getSaveListScrollPosition(location.state)
     )
   const openSavedFolderFromLibrary = (itemUrl: string) => {
-    rememberScrollPosition()
+    prepareImmersiveNavigation()
     openSavedFolder(itemUrl, getRememberedScrollPosition())
   }
   const openGroupFromLibrary = (groupKey: string) => {
-    rememberScrollPosition()
+    prepareImmersiveNavigation()
     openGroup(groupKey, getRememberedScrollPosition())
   }
   const linkInput = {
@@ -102,45 +124,46 @@ export const SaveList = () => {
   }
   if (selectedItem && folderFiles.status === "failed") {
     return (
-      <SaveListFolderFailedState
-        title={getItemTitle(selectedItem)}
-        onNavigateBack={closeSavedFolder}
-        onRetry={folderFiles.retry}
-      />
+      <div {...getShellProps(isImmersiveRoute)}>
+        <SaveListFolderFailedState
+          title={getItemTitle(selectedItem)}
+          onNavigateBack={closeSavedFolder}
+          onRetry={folderFiles.retry}
+        />
+      </div>
     )
   }
   if (isImmersiveRoute && (isLoading || folderFiles.status === "loading")) {
     return (
-      <SaveListImmersiveLoadingState
-        onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
-        kind={isGroupRoute ? "gallery-group" : "folder"}
-      />
+      <div {...getShellProps(isImmersiveRoute)}>
+        <SaveListImmersiveLoadingState
+          title={selectedItem ? getItemTitle(selectedItem) : undefined}
+          rows={getLoadingRows(isGalleryMediaView, openGroupKey, selectedItem)}
+          savedArtwork={isGalleryMediaView ? selectedItem?.artwork : undefined}
+          onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
+          kind={isGroupRoute ? "gallery-group" : "folder"}
+        />
+      </div>
     )
   }
 
   return (
-    <div
-      className={cn(
-        "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
-        isImmersiveRoute
-          ? "fixed inset-0 min-h-svh max-w-none gap-0 overflow-hidden bg-background"
-          : cn(PAGE_GUTTER_CLASS, "gap-6 py-8 md:py-12")
-      )}
-    >
+    <div {...getShellProps(isImmersiveRoute)}>
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
-        <div className="mb-8 w-full">
+        <div data-save-link-input className="mb-8 w-full">
           <LinkInputSection {...linkInput} />
         </div>
       )}
 
       <SaveListSessionProvider
         actions={linkItemActions}
-        extractingItems={extractingItems}
-        highlightedId={highlightedId}
         isLoading={isLoading}
         shouldShowRowPosters={isGalleryMediaView}
       >
-        <div className="w-full">
+        <div
+          data-library={isImmersiveRoute ? undefined : ""}
+          className="w-full"
+        >
           {selectedItem && (
             <FinderBrowser
               key={selectedItem.url}
@@ -168,13 +191,12 @@ export const SaveList = () => {
         </div>
       </SaveListSessionProvider>
 
-      {isImmersiveRoute && (
+      {isImmersiveRoute && !isTvBroSaveInputHidden && (
         <FolderAddLink
           links={links}
           savedLinkId={input.savedLinkId}
           input={linkInput}
           actions={linkItemActions}
-          extractingItems={extractingItems}
           onOpenFolder={(itemUrl) =>
             openSavedFolder(itemUrl, getRememberedScrollPosition())
           }
@@ -183,6 +205,24 @@ export const SaveList = () => {
           }
         />
       )}
+      <SaveDialogs />
+    </div>
+  )
+}
+const SaveDialogs = () => {
+  const { selectionDialog, pluginDomainDialog } = useSaveDialogs()
+  useBackDismiss(
+    selectionDialog.state.open,
+    () => selectionDialog.setOpen(false),
+    BACK_DISMISS_PRIORITY.dialog
+  )
+  useBackDismiss(
+    pluginDomainDialog.suggestion !== null,
+    pluginDomainDialog.dismiss,
+    BACK_DISMISS_PRIORITY.dialog
+  )
+  return (
+    <>
       <LazyWhen
         part={LinkSelectionDialog}
         isNeeded={selectionDialog.state.open}
@@ -212,6 +252,6 @@ export const SaveList = () => {
           onDismiss={pluginDomainDialog.dismiss}
         />
       </LazyWhen>
-    </div>
+    </>
   )
 }

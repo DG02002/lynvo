@@ -38,6 +38,7 @@ import { useShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-li
 import {
   getMenuPlacement,
   getMenuRootProps,
+  keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
@@ -82,6 +83,7 @@ const LinkItemDropdown = ({
   return (
     <DropdownMenu actionsRef={menuRef} {...getMenuRootProps(menu)}>
       <DropdownMenuTrigger
+        ref={keepFocusOnTrigger}
         render={
           <LinkItemMenuTrigger
             item={item}

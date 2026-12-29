@@ -11,8 +11,6 @@ interface ChunkRoot {
   readonly roots: ReadonlyArray<RegExp>
 }
 
-const SMALL_CHUNK_BYTES = 8000
-
 const APP_CORE: ChunkRoot = {
   name: "app-core",
   roots: [/\/app\/app-client\.tsx$/],
@@ -38,6 +36,11 @@ const LIBRARY: ChunkRoot = {
     /\/app\/routes\/_app\/save\.tsx\?tsr-split=component/,
     /\/app\/components\/save-list\.tsx$/,
   ],
+}
+
+const GALLERY: ChunkRoot = {
+  name: "gallery",
+  roots: [/\/app\/components\/save-list\/gallery-library\.tsx$/],
 }
 
 const staticClosure = (
@@ -89,7 +92,6 @@ export const createPageChunks = () => {
     debugName: name,
     ...(entriesAware && {
       entriesAware,
-      entriesAwareMergeThreshold: SMALL_CHUNK_BYTES,
       minSize: 0,
     }),
     priority,
@@ -114,6 +116,7 @@ export const createPageChunks = () => {
         entriesAware: true,
       }),
       groupOf({ name: "library", priority: 16, inside: [LIBRARY] }),
+      groupOf({ name: "gallery", priority: 15, inside: [GALLERY] }),
     ],
   }
 }

@@ -32,6 +32,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "monochrome"
+    },
+    {
+      "src": "/icons/brand/logo-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "share_target": {
@@ -66,6 +72,34 @@
           "type": "image/png"
         }
       ]
+    }
+  ],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "categories": ["entertainment", "utilities"],
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "/images/install/library-phone.jpg",
+      "sizes": "960x1857",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Lynvo Library on Android"
+    },
+    {
+      "src": "/images/install/gallery-phone.jpg",
+      "sizes": "960x1857",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Gallery view with posters on Android"
+    },
+    {
+      "src": "/images/install/library-wide.jpg",
+      "sizes": "1600x975",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Lynvo Library on wide screens"
     }
   ]
 }

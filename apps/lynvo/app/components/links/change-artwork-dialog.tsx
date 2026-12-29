@@ -44,6 +44,8 @@ import {
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { LinkViewItem } from "~/features/links/types"
+import { useBackDismiss, BACK_DISMISS_PRIORITY } from "~/hooks/use-back-dismiss"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS } from "~/lib/constants"
 
 interface ArtworkDialogProps {
@@ -476,7 +478,10 @@ const ArtworkSearchResults = ({
       <div className="sr-only" role="status">
         {searchStatus}
       </div>
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
+      <div
+        data-tvbro-dialog-body
+        className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1"
+      >
         {resultsContent}
       </div>
     </>
@@ -492,6 +497,11 @@ const ArtworkDialog = ({
   const [state, dispatch] = useReducer(
     changeArtworkDialogReducer,
     initialChangeArtworkDialogState
+  )
+  useBackDismiss(
+    open && state.selectedCandidate !== undefined,
+    () => dispatch({ type: "candidate-cleared" }),
+    BACK_DISMISS_PRIORITY.dialog
   )
   const itemKey = item?.id ?? item?.url
   const itemRef = useRef(item)
@@ -584,6 +594,15 @@ const ArtworkDialog = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
+          initialFocus={
+            getIsTvBroAndroidTv()
+              ? () =>
+                  document.querySelector<HTMLElement>(
+                    "[data-tvbro-scrollable-dialog] button"
+                  )
+              : undefined
+          }
+          data-tvbro-scrollable-dialog="full"
           size="wide"
           className="flex h-[min(90vh,52rem)] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"
         >

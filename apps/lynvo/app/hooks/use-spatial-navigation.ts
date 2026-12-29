@@ -2,26 +2,71 @@ import { useEffect, useEffectEvent, useLayoutEffect } from "react"
 import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+import {
+  returnPlace,
+  consumePlace,
+  trackPlace,
+  prepareNextRow,
+} from "~/lib/last-place"
+import {
+  getRootNavKey,
+  ENABLED_ROW,
+  DISABLED_SELECTOR,
+  MENU_OVERLAY_SELECTOR,
+  DIALOG_OVERLAY_SELECTOR,
+} from "~/lib/navigation-keys"
 import { findNextIndex } from "~/lib/spatial-focus"
 import type { Direction } from "~/lib/spatial-focus"
 
+import { createNavigationIndex } from "./navigation-index"
+
 const DIRECTIONS = new Map<string, Direction>([
+  ["PageUp", "up"],
+  ["PageDown", "down"],
   ["ArrowUp", "up"],
   ["ArrowDown", "down"],
   ["ArrowLeft", "left"],
   ["ArrowRight", "right"],
 ])
-const NAVIGABLE = "button:not(:disabled), a[href]"
+const NAVIGABLE =
+  "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button], input[type=radio],input[type=checkbox]"
+const CLOSED_MENU_TRIGGER = "[aria-haspopup=menu][aria-expanded=false]"
 const SKIPPED = "[data-nav-skip]"
-const OVERLAY =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
-const EDITABLE = "input, textarea, select, [contenteditable='true']"
+const OVERLAY = [DIALOG_OVERLAY_SELECTOR, MENU_OVERLAY_SELECTOR].join(",")
+const EDITABLE =
+  "input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable='true']"
 
+declare global {
+  interface Window {
+    lynvoEarlyPress?: string
+    lynvoEarlyFocus?: string
+  }
+}
+const replayEarlyPreviewAction = (container: HTMLElement) => {
+  const key = window.lynvoEarlyPress ?? window.lynvoEarlyFocus
+  const press = Boolean(window.lynvoEarlyPress)
+  delete window.lynvoEarlyPress
+  delete window.lynvoEarlyFocus
+  if (!key) {
+    return false
+  }
+  const target = [...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
+    (element) => element.dataset.navKey === key
+  )
+  if (!target) {
+    return false
+  }
+  focusItem(target)
+  if (press) {
+    target.click()
+  }
+  return true
+}
 const lastFocusedKeys = new Map<string, string>()
 let isUsingKeys = false
 
 export const getRememberedFocusKey = (viewKey: string): string | undefined =>
-  lastFocusedKeys.get(viewKey)
+  returnPlace(viewKey)?.focus ?? lastFocusedKeys.get(viewKey)
 
 if (globalThis.window !== undefined) {
   window.addEventListener("keydown", () => (isUsingKeys = true), true)
@@ -30,23 +75,205 @@ if (globalThis.window !== undefined) {
 
 const focusItem = (element: HTMLElement): void => {
   element.focus({ preventScroll: true })
-  element.scrollIntoView({ block: "nearest", inline: "nearest" })
+  element.scrollIntoView({
+    behavior: "instant",
+    block: "nearest",
+    inline: "nearest",
+  })
 }
 
-const getNavigableItems = (container: HTMLElement): Array<HTMLElement> =>
-  [...container.querySelectorAll<HTMLElement>(NAVIGABLE)].filter(
-    (element) => !element.closest(SKIPPED) && element.offsetParent !== null
+const measure = (element: Element) =>
+  (element.matches("input[type=radio]")
+    ? (element.closest("label") ?? element)
+    : element
+  ).getBoundingClientRect()
+const candidatesIn = (container: HTMLElement, current: Element) =>
+  [...container.querySelectorAll<HTMLElement>(NAVIGABLE)].flatMap((element) => {
+    if (
+      element === current ||
+      element.closest(SKIPPED) ||
+      element.matches(DISABLED_SELECTOR)
+    ) {
+      return []
+    }
+    const box = measure(element)
+    return box.width && box.height ? [{ element, box }] : []
+  })
+const measuredTarget = (
+  container: HTMLElement,
+  current: Element,
+  direction: Direction
+) => {
+  const candidates = candidatesIn(container, current)
+  return candidates[
+    findNextIndex(
+      candidates.map(({ box }) => box),
+      measure(current),
+      direction
+    )
+  ]?.element
+}
+interface MoveOptions {
+  container: HTMLElement
+  current: Element
+  direction: Direction
+  viewKey: string
+  page: boolean
+  navigationIndex: ReturnType<typeof createNavigationIndex>
+}
+const nearestY = (region: HTMLElement, current: Element) => {
+  const origin = measure(current)
+  let distance = Infinity
+  let nearest: HTMLElement | undefined
+  for (const candidate of candidatesIn(region, current)) {
+    const difference = Math.abs(
+      candidate.box.top + candidate.box.bottom - origin.top - origin.bottom
+    )
+    if (difference < distance) {
+      distance = difference
+      nearest = candidate.element
+    }
+  }
+  return nearest
+}
+const sideTarget = ({
+  container,
+  current,
+  direction,
+  viewKey,
+}: MoveOptions) => {
+  const sidebar = container.querySelector<HTMLElement>(
+    "[data-nav-region=sidebar]"
   )
-
+  const list = container.querySelector<HTMLElement>("[data-nav-region=list]")
+  if (direction === "left" && current.closest("[data-nav-region]")) {
+    if (
+      sidebar &&
+      !sidebar.contains(current) &&
+      sidebar.getClientRects().length
+    ) {
+      const selected = sidebar.querySelector<HTMLElement>(
+        "[aria-current=page],[aria-selected=true]"
+      )
+      if (
+        selected &&
+        !selected.matches(DISABLED_SELECTOR) &&
+        measure(selected).height
+      ) {
+        return selected
+      }
+      const nearest = nearestY(sidebar, current)
+      if (nearest) {
+        return nearest
+      }
+    }
+    return container.querySelector<HTMLElement>("[data-nav-back]")
+  }
+  if (
+    direction === "right" &&
+    list &&
+    current.closest("[data-nav-back],[data-nav-region=sidebar]")
+  ) {
+    return (
+      findByKey(list, getRememberedFocusKey(viewKey)) ??
+      nearestY(list, current) ??
+      list.querySelector<HTMLElement>(ENABLED_ROW)
+    )
+  }
+  return undefined
+}
+const TAB_SCOPE = "[data-folder-tabs] nav,[data-immersive-header]"
+const OPEN_TAB = "[data-folder-tabs] [aria-current=page]"
+const preferOpenTab = (
+  current: Element,
+  direction: Direction,
+  target: HTMLElement | undefined
+) => {
+  const scope = target?.closest(TAB_SCOPE)
+  if (
+    !scope ||
+    scope.contains(current) ||
+    direction === "left" ||
+    direction === "right"
+  ) {
+    return target
+  }
+  return (
+    [...scope.querySelectorAll<HTMLElement>(OPEN_TAB)].find(
+      (tab) => tab.getClientRects().length
+    ) ?? target
+  )
+}
+const resolveTarget = (options: MoveOptions) => {
+  const { navigationIndex, current, direction, page, container } = options
+  const rowTarget =
+    (direction === "up" || direction === "down") &&
+    current.matches(CLOSED_MENU_TRIGGER)
+      ? current
+          .closest("[data-row-state]")
+          ?.querySelector<HTMLElement>(ENABLED_ROW)
+      : undefined
+  const indexed = navigationIndex.target(rowTarget ?? current, direction, page)
+  if (page || indexed) {
+    return indexed
+  }
+  if (direction === "left" || direction === "right") {
+    const region = current.closest<HTMLElement>("[data-nav-region]")
+    const scope =
+      current.closest<HTMLElement>("[data-row-state],header") ??
+      region ??
+      container
+    if (
+      !region &&
+      current.matches("[data-nav-key]") &&
+      container.hasAttribute("data-nav-grid")
+    ) {
+      return undefined
+    }
+    return measuredTarget(scope, current, direction) ?? sideTarget(options)
+  }
+  if (
+    direction === "down" &&
+    current.closest("[data-immersive-header]") &&
+    current.matches(CLOSED_MENU_TRIGGER)
+  ) {
+    return (
+      container.querySelector<HTMLElement>(
+        "[data-nav-region=list] " + ENABLED_ROW
+      ) ?? measuredTarget(container, current, direction)
+    )
+  }
+  const list = current.closest<HTMLElement>("[data-nav-region=list]")
+  if (
+    (rowTarget || current.matches("[data-nav-key]")) &&
+    (list || container.hasAttribute("data-nav-grid"))
+  ) {
+    return direction === "up"
+      ? measuredTarget(container, current, direction)
+      : undefined
+  }
+  if (!list) {
+    return measuredTarget(container, current, direction)
+  }
+  return (
+    measuredTarget(list, current, direction) ??
+    (direction === "up"
+      ? measuredTarget(container, current, direction)
+      : undefined)
+  )
+}
 const findByKey = (
   container: HTMLElement,
   key: string | undefined
 ): HTMLElement | undefined =>
   key === undefined
     ? undefined
-    : [...container.querySelectorAll<HTMLElement>("[data-nav-key]")].find(
+    : ([...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
         (element) => element.dataset.navKey === key
-      )
+      ) ??
+      (getRootNavKey(key) !== key
+        ? findByKey(container, getRootNavKey(key))
+        : undefined))
 
 interface SpatialNavigationOptions {
   readonly containerRef: RefObject<HTMLElement | null>
@@ -66,15 +293,45 @@ export const useSpatialNavigation = ({
 }: SpatialNavigationOptions): void => {
   const restoreFocus = useEffectEvent((currentViewKey: string) => {
     const container = containerRef.current
-    if (!container || (!isUsingKeys && !getIsTvBroAndroidTv())) {
+    if (
+      container &&
+      currentViewKey === "library" &&
+      replayEarlyPreviewAction(container)
+    ) {
       return
+    }
+    if (!container || document.activeElement?.closest("[data-folder-tabs]")) {
+      return
+    }
+    const place = consumePlace(currentViewKey)
+    if (!place && !isUsingKeys && !getIsTvBroAndroidTv()) {
+      return
+    }
+    if (place) {
+      window.scrollTo(0, place.scroll)
+      lastFocusedKeys.set(currentViewKey, place.focus)
     }
     const target =
       findByKey(container, getRememberedFocusKey(currentViewKey)) ??
+      findByKey(container, place?.neighbor) ??
       findByKey(container, initialKey) ??
-      container.querySelector<HTMLElement>("[data-nav-key]")
+      container.querySelector<HTMLElement>(ENABLED_ROW + ",[data-nav-back]")
     if (target) {
       focusItem(target)
+      if (
+        place?.played &&
+        (target.dataset.navKey === place.focus ||
+          target.dataset.navKey === getRootNavKey(place.focus))
+      ) {
+        prepareNextRow(container, target)
+      }
+    } else if (currentViewKey === "settings") {
+      const active = [
+        ...container.querySelectorAll<HTMLElement>("[aria-current=page]"),
+      ].find((element) => element.getClientRects().length)
+      if (active) {
+        focusItem(active)
+      }
     }
   })
 
@@ -97,6 +354,9 @@ export const useSpatialNavigation = ({
         lastFocusedKeys.set(viewKey, key)
       }
     }
+    const stopTracking = trackPlace(container, viewKey)
+    const navigationIndex = createNavigationIndex(container)
+    let frame = 0
     const moveFocus = (event: KeyboardEvent) => {
       const direction = DIRECTIONS.get(event.key)
       const current = document.activeElement
@@ -112,34 +372,62 @@ export const useSpatialNavigation = ({
       ) {
         return
       }
-      const items = getNavigableItems(container).filter(
-        (element) => element !== current
+      if (
+        current.matches("input[type=radio]") &&
+        (direction === "left" || direction === "right")
+      ) {
+        return
+      }
+      const page = event.key.startsWith("Page")
+      const next = preferOpenTab(
+        current,
+        direction,
+        resolveTarget({
+          container,
+          current,
+          direction,
+          page,
+          viewKey,
+          navigationIndex,
+        }) ?? undefined
       )
-      const next =
-        items[
-          findNextIndex(
-            items.map((element) => element.getBoundingClientRect()),
-            current.getBoundingClientRect(),
-            direction
-          )
-        ]
+      if (
+        current.matches(CLOSED_MENU_TRIGGER) &&
+        (next ||
+          (event.key.startsWith("Arrow") &&
+            current.closest("[data-row-state],[data-immersive-header]")))
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
       if (next) {
         event.preventDefault()
+        if (frame && event.repeat) {
+          return
+        }
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+        })
         focusItem(next)
       }
     }
     container.addEventListener("focusin", rememberFocus)
     container.addEventListener("keydown", moveFocus)
     return () => {
+      stopTracking()
+      navigationIndex.disconnect()
+      cancelAnimationFrame(frame)
       container.removeEventListener("focusin", rememberFocus)
       container.removeEventListener("keydown", moveFocus)
     }
   }, [containerRef, isReady, viewKey])
 }
 
-export const useBackKey = (onBack: () => void): void => {
+export const useBackKey = (onBack: () => void, enabled = true): void => {
   const goBack = useEffectEvent((event: KeyboardEvent) => {
     if (
+      !enabled ||
       (event.key !== "Escape" && event.key !== "Backspace") ||
       event.defaultPrevented ||
       (isElement(event.target) &&
@@ -155,5 +443,33 @@ export const useBackKey = (onBack: () => void): void => {
     const handleKeyDown = (event: KeyboardEvent) => goBack(event)
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
+}
+
+export const useDialogNavigation = () => {
+  useEffect(() => {
+    const move = (event: KeyboardEvent) => {
+      const direction = DIRECTIONS.get(event.key)
+      const current = document.activeElement
+      const dialog = current?.closest<HTMLElement>(DIALOG_OVERLAY_SELECTOR)
+      if (
+        !getIsTvBroAndroidTv() ||
+        !current ||
+        !dialog ||
+        !direction ||
+        event.defaultPrevented ||
+        current.matches(EDITABLE) ||
+        current.closest(MENU_OVERLAY_SELECTOR)
+      ) {
+        return
+      }
+      const next = measuredTarget(dialog, current, direction)
+      if (next) {
+        event.preventDefault()
+        focusItem(next)
+      }
+    }
+    document.addEventListener("keydown", move)
+    return () => document.removeEventListener("keydown", move)
   }, [])
 }

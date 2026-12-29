@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react"
+import { useSyncExternalStore, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 
 import {
   EXTRACTION_STATUS_MESSAGES,
   EXTRACTION_STATUS_ROTATION_INTERVAL_MS,
 } from "~/lib/constants"
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 import type { ExtractionStatusInput } from "./extraction-status-utils"
 import { MEDIA_LIST_ROW_TITLE_CLASS } from "./media-list-row-constants"
-import { TVBRO_FILTER_FREE_ENTER_CLASS } from "./save-list-motion-constants"
 
 interface ExtractionStatusTitleProps {
   readonly status: ExtractionStatusInput
@@ -40,27 +40,30 @@ interface ExtractionStatusTextProps {
 const DEFAULT_FALLBACK_LABEL = "Loading links…"
 const PREFERS_REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)"
 
-const usePrefersReducedMotion = (): boolean => {
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-
-  useEffect(() => {
-    const reducedMotionQuery = window.matchMedia(
-      PREFERS_REDUCED_MOTION_MEDIA_QUERY
-    )
-    const updateReducedMotion = () => {
-      setPrefersReducedMotion(reducedMotionQuery.matches)
-    }
-
-    updateReducedMotion()
-    reducedMotionQuery.addEventListener?.("change", updateReducedMotion)
-    return () => {
-      reducedMotionQuery.removeEventListener?.("change", updateReducedMotion)
-    }
-  }, [])
-
-  return prefersReducedMotion
+const motion = globalThis.window?.matchMedia?.(
+  PREFERS_REDUCED_MOTION_MEDIA_QUERY
+)
+const listeners = new Set<() => void>()
+motion?.addEventListener?.("change", () => {
+  for (const listener of listeners) {
+    listener()
+  }
+})
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
 }
-
+const usePrefersReducedMotion = () => {
+  const reduced = useReducedVisualEffects()
+  const motionReduced = useSyncExternalStore(
+    subscribe,
+    () => motion?.matches ?? false,
+    () => false
+  )
+  return reduced || motionReduced
+}
 const useExtractionStatusLifecycle = ({
   status,
   fallbackLabel,
@@ -140,7 +143,6 @@ const ExtractionStatusText = ({
   >
     <span
       className={cn(
-        TVBRO_FILTER_FREE_ENTER_CLASS,
         "min-w-0 animate-in animation-duration-500 fade-in motion-reduce:animate-none"
       )}
     >
@@ -157,7 +159,6 @@ const renderExtractionStatusChildren = (
     return (
       <div
         className={cn(
-          TVBRO_FILTER_FREE_ENTER_CLASS,
           "min-w-0 animate-in animation-duration-300 fill-mode-both fade-in slide-in-from-bottom-1 motion-reduce:animate-none"
         )}
       >
@@ -168,7 +169,7 @@ const renderExtractionStatusChildren = (
   return children
 }
 
-export const ExtractionStatusTitle = ({
+const ActiveExtractionTitle = ({
   status,
   fallbackLabel = DEFAULT_FALLBACK_LABEL,
   titleClassName,
@@ -194,3 +195,10 @@ export const ExtractionStatusTitle = ({
     />
   )
 }
+
+export const ExtractionStatusTitle = (props: ExtractionStatusTitleProps) =>
+  props.status === "idle" ? (
+    props.children
+  ) : (
+    <ActiveExtractionTitle {...props} />
+  )

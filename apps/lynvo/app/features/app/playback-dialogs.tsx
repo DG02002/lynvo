@@ -2,6 +2,7 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
 import { LazyWhen } from "~/components/lazy-when"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import { OPENED_CONFIRMATION_EVENT } from "~/lib/opened-confirmation-events"
 import { subscribeToPlayerLaunchErrors } from "~/lib/player-launch-events"
 import type { PlayerLaunchErrorDetail } from "~/lib/player-launch-events"
@@ -41,7 +42,13 @@ const usePlayerLaunchError = () => {
 
 export const PlaybackDialogs = () => {
   const opened = useOpenedConfirmation()
+  useBackDismiss(
+    opened.confirmation !== null,
+    opened.close,
+    BACK_DISMISS_PRIORITY.dialog
+  )
   const failure = usePlayerLaunchError()
+  useBackDismiss(failure.isOpen, failure.close, BACK_DISMISS_PRIORITY.dialog)
   return (
     <>
       <LazyWhen

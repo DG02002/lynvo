@@ -6,11 +6,7 @@ import { UsageSettings } from "~/features/site/settings/usage-settings"
 
 const UsageSettingsRoute = () => {
   return (
-    <SettingsSection
-      title="Usage"
-      description="Track extraction usage within service limits."
-      screenshotTarget="usage-settings"
-    >
+    <SettingsSection title="Usage" screenshotTarget="usage-settings">
       <UsageSettings />
     </SettingsSection>
   )

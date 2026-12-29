@@ -10,6 +10,7 @@ import {
   useSettingsUser,
 } from "~/features/site/settings/settings-route"
 import { SettingsSection } from "~/features/site/settings/settings-section"
+import { useBackKey } from "~/hooks/use-spatial-navigation"
 import { useAppNavigate } from "~/lib/navigation"
 
 const SecuritySettingsRoute = () => {
@@ -19,6 +20,7 @@ const SecuritySettingsRoute = () => {
   const navigate = useAppNavigate()
   const closeActiveSessions = () =>
     void navigate(getSettingsPath("security"), { replace: true })
+  useBackKey(closeActiveSessions, showActiveSessions)
   return (
     <SettingsSection
       title={showActiveSessions ? "Active sessions" : "Security and sign-in"}
@@ -28,6 +30,7 @@ const SecuritySettingsRoute = () => {
             variant="ghost"
             size="icon"
             className="-ml-2 h-9 w-9"
+            data-nav-back
             onClick={closeActiveSessions}
             aria-label="Back to Security and sign-in"
           >

@@ -1,3 +1,5 @@
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+
 import { requestSameOrigin } from "./api/client"
 import { authPaths } from "./paths"
 import { stopRealtime } from "./realtime/client"
@@ -30,7 +32,7 @@ const revokeSession = async (): Promise<void> => {
 export const signOut = async (): Promise<void> => {
   try {
     await revokeSession()
-    await endSession("/")
+    await endSession(getIsTvBroAndroidTv() ? authPaths.signIn : "/")
   } catch {
     showErrorToast({
       title: "Couldn’t sign out",

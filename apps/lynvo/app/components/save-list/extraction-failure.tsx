@@ -26,6 +26,7 @@ export const ExtractionFailure = ({
     </span>
     {onRetry && (
       <Button
+        data-nav-skip
         type="button"
         variant="outline"
         size="sm"

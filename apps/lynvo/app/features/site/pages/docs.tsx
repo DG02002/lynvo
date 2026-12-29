@@ -1,5 +1,7 @@
 import { Suspense } from "react"
 
+import { MessagePage } from "~/components/message-page"
+
 import { docsCatalog } from "../docs/docs-catalog"
 import { docsComponents } from "../docs/docs-components"
 import { DocsDocumentLayout } from "../docs/docs-document-layout"
@@ -31,11 +33,7 @@ const DocsContentLoading = ({
 )
 
 export const DocsNotFoundPage = () => (
-  <section className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-3xl flex-col items-center justify-center px-4 py-16 text-center">
-    <h1 className="text-4xl font-normal text-balance sm:text-6xl">
-      This documentation page can’t be found.
-    </h1>
-  </section>
+  <MessagePage title="This documentation page can’t be found." />
 )
 
 export const DocsPage = ({

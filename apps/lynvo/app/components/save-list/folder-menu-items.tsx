@@ -1,4 +1,8 @@
-import { PlusSignIcon, SubtitleIcon } from "@hugeicons/core-free-icons"
+import {
+  Folder02Icon,
+  PlusSignIcon,
+  SubtitleIcon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import {
@@ -10,19 +14,23 @@ import {
 import { openAddLinkDialog } from "~/features/links/use-link-actions"
 import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
-export interface EpisodeNamesOption {
+export interface FolderSwitchOption {
   readonly isShown: boolean
   readonly onToggle: () => void
 }
 
 export interface FolderMenuOptions {
-  readonly episodeNames?: EpisodeNamesOption
+  readonly episodeNames?: FolderSwitchOption
+  readonly folderTabs?: FolderSwitchOption
 }
 
-export const FolderMenuItems = ({ episodeNames }: FolderMenuOptions) => {
+export const FolderMenuItems = ({
+  episodeNames,
+  folderTabs,
+}: FolderMenuOptions) => {
   const canAddLink = !useIsTvBroAndroidTv()
   return (
-    (canAddLink || episodeNames) && (
+    (canAddLink || episodeNames || folderTabs) && (
       <>
         <DropdownMenuGroup>
           {canAddLink && (
@@ -38,6 +46,15 @@ export const FolderMenuItems = ({ episodeNames }: FolderMenuOptions) => {
             >
               <HugeiconsIcon icon={SubtitleIcon} />
               Show episode names
+            </DropdownMenuSwitchItem>
+          )}
+          {folderTabs && (
+            <DropdownMenuSwitchItem
+              checked={folderTabs.isShown}
+              onCheckedChange={folderTabs.onToggle}
+            >
+              <HugeiconsIcon icon={Folder02Icon} />
+              Show folders as tabs
             </DropdownMenuSwitchItem>
           )}
         </DropdownMenuGroup>

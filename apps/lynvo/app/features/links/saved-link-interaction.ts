@@ -186,6 +186,8 @@ export const shouldOfferPluginDomainSuggestion = async (
   return isConfigured ? undefined : suggestion
 }
 
+export const hasExpiry = (item: LinkViewItem) =>
+  getDirectLink(toLinkViewModel(item).extractedLinks)?.expiry !== undefined
 export const getSavedLinkInteractionState = (
   item: LinkViewItem,
   currentTimeMs: number

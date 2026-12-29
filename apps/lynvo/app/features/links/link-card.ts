@@ -227,7 +227,7 @@ export const getSingleMovieIdentity = (
   return isNamedByFiles || identity.year !== undefined ? identity : undefined
 }
 
-export const LINK_CARD_REVISION = 5
+export const LINK_CARD_REVISION = 6
 
 export const createLinkCard = (item: LinkViewItem): LinkCard => {
   const label = getGalleryItemLabel(item)

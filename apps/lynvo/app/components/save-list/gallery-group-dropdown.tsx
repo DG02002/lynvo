@@ -17,6 +17,7 @@ import { useCanChangeArtwork } from "~/features/links/media-artwork"
 import {
   getMenuPlacement,
   getMenuRootProps,
+  keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
 import { formatItemCount } from "~/lib/format-item-count"
 
@@ -56,6 +57,7 @@ const GalleryGroupDropdown = ({
     <>
       <DropdownMenu {...getMenuRootProps(menu)}>
         <DropdownMenuTrigger
+          ref={keepFocusOnTrigger}
           render={
             <GalleryGroupMenuTrigger group={group} triggerLook={triggerLook} />
           }

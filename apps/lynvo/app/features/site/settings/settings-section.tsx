@@ -14,15 +14,17 @@ export const SettingsSection = ({
   children: ReactNode
 }) => (
   <section className="flex flex-col" data-screenshot-target={screenshotTarget}>
-    <header className="pb-4">
-      <div className="flex items-center gap-3">
+    {leading ? (
+      <header className="flex items-center gap-3 pb-4">
         {leading}
         <h1 className="text-2xl font-normal">{title}</h1>
-      </div>
-      {description && (
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      )}
-    </header>
+      </header>
+    ) : (
+      <h1 className="sr-only">{title}</h1>
+    )}
+    {description && (
+      <p className="pb-4 text-sm text-muted-foreground">{description}</p>
+    )}
     {children}
   </section>
 )

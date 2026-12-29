@@ -8,6 +8,7 @@ import {
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
+import { getGenreNames } from "./genres"
 import type { ArtworkReader, ArtworkReadResult } from "./reader"
 
 const TMDB_ATTRIBUTION = "TMDB"
@@ -66,6 +67,10 @@ interface TmdbDetailsPayload {
   readonly season_number?: number
   readonly episode_number?: number
   readonly genres?: ReadonlyArray<{ readonly name?: string | null }>
+  readonly keywords?: {
+    readonly results?: ReadonlyArray<{ readonly name?: string | null }> | null
+    readonly keywords?: ReadonlyArray<{ readonly name?: string | null }> | null
+  }
   readonly origin_country?: ReadonlyArray<string | null> | null
   readonly production_countries?: ReadonlyArray<{
     readonly iso_3166_1?: string | null
@@ -272,6 +277,8 @@ const collectionPayloadSchema = struct({
   ),
 })
 
+const namedListSchema = list(struct({ name: optional(nullable(text)) }))
+
 const detailsFields = {
   id: optional(numeric),
   title: optional(nullable(text)),
@@ -293,12 +300,12 @@ const detailsFields = {
       })
     )
   ),
-  genres: optional(
-    list(
-      struct({
-        name: optional(nullable(text)),
-      })
-    )
+  genres: optional(namedListSchema),
+  keywords: optional(
+    struct({
+      results: optional(nullable(namedListSchema)),
+      keywords: optional(nullable(namedListSchema)),
+    })
   ),
   origin_country: optional(nullable(list(nullable(text)))),
   production_countries: optional(
@@ -519,9 +526,7 @@ const toMediaMetadata = (
   if (!providerId || providerId <= 0 || !title) {
     return undefined
   }
-  const genres = (payload.genres ?? [])
-    .map((genre) => genre.name?.trim())
-    .filter((name): name is string => Boolean(name))
+  const genres = getGenreNames(payload)
   const preferredRegion =
     kind === "movie"
       ? ((payload.production_countries ?? []).find(
@@ -842,7 +847,7 @@ export const createTmdbAdapter = (read: ArtworkReader): TmdbAdapter => {
     },
     getMovieDetails: (providerId) =>
       details(
-        `/movie/${providerId}?append_to_response=release_dates`,
+        `/movie/${providerId}?append_to_response=release_dates,keywords`,
         "movie",
         providerId
       ),

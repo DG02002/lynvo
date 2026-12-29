@@ -10,9 +10,12 @@ import {
   UserCircleIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Outlet } from "@tanstack/react-router"
+import { Outlet, useLocation } from "@tanstack/react-router"
+import { useRef } from "react"
 
 import { Link } from "~/components/app-link"
+import { TAB_CLASS, TabStrip } from "~/components/tab-strip"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
@@ -37,61 +40,70 @@ const settingsTabs = [
     : []),
 ] as const
 
-const SettingsNavigation = ({ mobile = false }: { mobile?: boolean }) => (
-  <nav
-    aria-label="Settings sections"
-    className={cn(
-      "gap-1 bg-transparent",
-      mobile
-        ? "flex min-w-max flex-row gap-1.5"
-        : "flex w-full flex-col items-stretch"
-    )}
-  >
-    {settingsTabs.map((item) => (
-      <Link
-        key={item.value}
-        to={`/settings/${item.value}`}
-        preload={getLinkPreload()}
-        resetScroll={false}
-        className={cn(
-          "flex items-center text-foreground hover:text-foreground aria-[current=page]:bg-muted dark:text-foreground dark:hover:text-foreground",
-          mobile
-            ? "h-10 rounded-xl px-4 gap-2 text-sm"
-            : "h-11 justify-start rounded-2xl px-4 gap-2.5 text-base"
-        )}
-      >
-        <HugeiconsIcon
-          icon={item.icon}
-          data-icon="inline-start"
-          className={mobile ? "size-5" : "size-6"}
-        />
-        {item.label}
-      </Link>
-    ))}
-  </nav>
-)
+const SETTINGS_LABEL = "Settings sections"
 
-export const SettingsLayout = () => (
-  <div
-    className={cn(PAGE_GUTTER_CLASS, "mx-auto w-full max-w-4xl py-6 md:py-10")}
-  >
-    <div className="mb-6 text-center md:mb-10">
-      <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">
-        Settings
-      </h1>
-    </div>
-    <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
-      <aside className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col">
-        <SettingsNavigation />
-      </aside>
-      <div className="border-b py-4 md:hidden">
-        <div className="overflow-x-auto pb-1">
-          <SettingsNavigation mobile />
+const SettingsLinks = ({ mobile = false }: { mobile?: boolean }) =>
+  settingsTabs.map((item) => (
+    <Link
+      key={item.value}
+      to={`/settings/${item.value}`}
+      preload={getLinkPreload()}
+      resetScroll={false}
+      className={cn(
+        TAB_CLASS,
+        !mobile && "h-11 justify-start gap-2.5 rounded-2xl text-base"
+      )}
+    >
+      <HugeiconsIcon
+        icon={item.icon}
+        data-icon="inline-start"
+        className={mobile ? "size-5" : "size-6"}
+      />
+      {item.label}
+    </Link>
+  ))
+
+export const SettingsLayout = () => {
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: "settings" })
+  const pathname = useLocation({ select: (location) => location.pathname })
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        PAGE_GUTTER_CLASS,
+        "mx-auto w-full max-w-4xl py-6 md:py-10"
+      )}
+    >
+      <div className="mb-6 text-center md:mb-10">
+        <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">
+          Settings
+        </h1>
+      </div>
+      <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
+        <aside
+          data-nav-region="sidebar"
+          className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col"
+        >
+          <nav
+            aria-label={SETTINGS_LABEL}
+            className="flex w-full flex-col items-stretch gap-1"
+          >
+            <SettingsLinks />
+          </nav>
+        </aside>
+        <div className="py-4 md:hidden">
+          <TabStrip currentKey={pathname} label={SETTINGS_LABEL}>
+            <SettingsLinks mobile />
+          </TabStrip>
+        </div>
+        <div
+          data-nav-region="list"
+          className="min-w-0 flex-1 py-2 sm:px-4 md:px-8 md:py-0"
+        >
+          <Outlet />
         </div>
       </div>
-      <div className="min-w-0 flex-1 py-2 sm:px-4 md:px-8 md:py-0">
-        <Outlet />
-      </div>
     </div>
-  </div>
-)
+  )
+}

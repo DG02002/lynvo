@@ -2,6 +2,7 @@ import { sleep } from "@dg02002/lynvo-plugin-server-protocol"
 import type { Decoder } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 
 import { closeLibraryDatabase, LIBRARY_DATABASE_NAME } from "./library-database"
+import { REDUCED_VISUAL_EFFECTS_STORAGE_KEY } from "./storage-keys"
 
 type StorageKind = "localStorage" | "sessionStorage"
 
@@ -65,7 +66,11 @@ export const readStorageJson = <Value>(
   }
 }
 
-const DEVICE_KEYS = new Set(["theme", "lynvo-theme"])
+const DEVICE_KEYS = new Set([
+  "theme",
+  "lynvo-theme",
+  REDUCED_VISUAL_EFFECTS_STORAGE_KEY,
+])
 
 const isAccountKey = (key: string): boolean =>
   key.startsWith("lynvo") &&

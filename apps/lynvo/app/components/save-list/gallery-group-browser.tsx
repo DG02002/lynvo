@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react"
 
 import { LinkItemMenu } from "~/components/links/link-item-menu"
+import { useLinkFailure } from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
   getLinkFileCount,
@@ -17,21 +18,28 @@ import {
 import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
-import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import {
+  hasExpiry,
+  getSavedLinkInteractionState,
+} from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
+import { useExtractingKeys } from "~/features/links/use-link-actions"
 import { findNextUnwatched } from "~/features/links/watch-progress"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
   useBackKey,
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
+import { joinNavKey } from "~/lib/navigation-keys"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
-import { BrowserTitle } from "./browser-title"
+import { MobileBrowserTitle } from "./browser-title"
 import { ChunkedItems } from "./chunked-items"
 import {
   getExtractionStatusInput,
   getExtractionStatusTitleSpec,
+  withLinkFailure,
 } from "./extraction-status-utils"
 import {
   FinderArtworkDisplay,
@@ -98,6 +106,10 @@ const GalleryGroupItemRow = ({
 }: GalleryGroupItemRowProps) => {
   const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
   const { directLink, isDirectLinkExpired } = interactionState
+  const failure = useLinkFailure(
+    item.url,
+    directLink && getMediaNodeTargetOrUndefined(directLink)
+  )
   const extractionStatus = getExtractionStatusInput(item, isExtracting)
   const isExtractionVisual = extractionStatus !== "idle"
   const fallbackIconDescriptor = getSaveListItemFallbackIcon(
@@ -181,7 +193,10 @@ const GalleryGroupItemRow = ({
         value: rowDisplayTitle,
         isEpisodeName: isEpisodeRow && titleDisplay === "episode",
       }}
-      titleExtractionStatus={getExtractionStatusTitleSpec(item, isExtracting)}
+      titleExtractionStatus={withLinkFailure(
+        getExtractionStatusTitleSpec(item, isExtracting),
+        failure?.message
+      )}
       meta={
         <>
           <MediaListRowMeta
@@ -254,8 +269,12 @@ export const GalleryGroupBrowser = ({
   onExit,
   onOpenItem,
 }: GalleryGroupBrowserProps) => {
-  const { actions, extractingItems } = useSaveListSession()
-  const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
+  const extractingItems = useExtractingKeys(group.items.map((item) => item.url))
+  const { actions } = useSaveListSession()
+  const currentTimeMs = useCurrentTimeMs(
+    currentTimeMsInput,
+    group.items.some(hasExpiry)
+  )
   const itemLabels = useMemo(
     () => group.items.map((item) => getGalleryItemLabel(item)),
     [group.items]
@@ -306,7 +325,7 @@ export const GalleryGroupBrowser = ({
   )
   const { groupTitle, getListedShow } = useGroupShow(group)
   const browserRef = useRef<HTMLElement>(null)
-  const viewKey = `group\n${group.key}`
+  const viewKey = joinNavKey("group", group.key)
   useSpatialNavigation({
     containerRef: browserRef,
     viewKey,
@@ -318,6 +337,7 @@ export const GalleryGroupBrowser = ({
     containerRef: browserRef,
   })
   const isSelecting = selection.selectedKeys !== undefined
+  useBackDismiss(isSelecting, selection.stop, BACK_DISMISS_PRIORITY.selection)
   useBackKey(isSelecting ? selection.stop : onExit)
   const deleteItems = (keys: ReadonlySet<string>) => {
     void actions.removeMany(group.items.filter(({ url }) => keys.has(url)))
@@ -329,6 +349,7 @@ export const GalleryGroupBrowser = ({
   return (
     <RowSelectionContext value={selection}>
       <section
+        data-immersive-browser
         ref={browserRef}
         className="flex h-svh flex-col overflow-hidden bg-background"
       >
@@ -341,7 +362,7 @@ export const GalleryGroupBrowser = ({
         ) : (
           <ImmersiveBrowserHeader
             onNavigateBack={onExit}
-            title={<BrowserTitle title={groupTitle} />}
+            title={<MobileBrowserTitle title={groupTitle} />}
             menu={
               <GalleryGroupMenu
                 folderOptions={{ episodeNames }}
@@ -353,7 +374,7 @@ export const GalleryGroupBrowser = ({
             }
           />
         )}
-        <div className={GALLERY_GROUP_CONTENT_CLASS}>
+        <div data-immersive-body className={GALLERY_GROUP_CONTENT_CLASS}>
           <SeasonArtworkAside as="div">
             <SeasonArtworkPanel
               displayTitle={groupTitle}
@@ -361,7 +382,11 @@ export const GalleryGroupBrowser = ({
               savedArtwork={getGroupSavedArtwork(group)}
             />
           </SeasonArtworkAside>
-          <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
+          <div
+            data-immersive-content
+            data-nav-region="list"
+            className="min-h-0 scroll-py-4 md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-none"
+          >
             <ChunkedItems
               items={sortedItemEntries}
               viewKey={viewKey}
@@ -395,7 +420,7 @@ export const GalleryGroupBrowser = ({
                       item={item}
                       link={directLink}
                       actions={actions}
-                      isResolving={extractingItems.has(directLinkTarget)}
+
                       onRemove={() => actions.remove(item.url, item.id)}
                       rowKey={item.url}
                       displayTitle={displayTitle}

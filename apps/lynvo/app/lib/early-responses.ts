@@ -1,7 +1,8 @@
-type EarlyResponseName = "session" | "links"
+type EarlyResponseName = "session" | "links" | "deviceCode"
 
 declare global {
   interface Window {
+    lynvoEarlyLibrary?: WeakMap<Response, Promise<unknown>>
     lynvoEarlyResponses?: Partial<
       Record<EarlyResponseName, Promise<Response | undefined>>
     >
@@ -18,5 +19,5 @@ export const takeEarlyResponse = async (
   }
   delete early[name]
   const response = await pending
-  return response?.ok ? response : undefined
+  return name === "deviceCode" || response?.ok ? response : undefined
 }

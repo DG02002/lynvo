@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { cn } from "~/lib/utils"
 
 interface PluginInfoPopoverProps {
@@ -48,7 +49,7 @@ export function PluginInfoPopover({
   return (
     <Popover>
       <PopoverTrigger
-        openOnHover
+        openOnHover={!getIsTvBroAndroidTv()}
         render={
           <Button
             type="button"

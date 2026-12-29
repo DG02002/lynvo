@@ -28,6 +28,7 @@ import { getShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-li
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
+import { clearPendingShare } from "~/lib/shared-link"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
 import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
@@ -39,7 +40,6 @@ import {
   vibrateSaveSuccess,
 } from "./save-feedback"
 import {
-  addLinkDialogStore,
   highlightLink,
   openSelectionDialog,
   saveInputStore,
@@ -61,7 +61,7 @@ const showSaveIntentError = (errorKind: SaveIntentErrorKind): void => {
 
 const offerPluginDomain = async (
   suggestion: PluginDomainSuggestion | undefined
-): Promise<boolean> => {
+): Promise<void> => {
   try {
     const pluginDomainSuggestion = await shouldOfferPluginDomainSuggestion(
       suggestion,
@@ -69,22 +69,16 @@ const offerPluginDomain = async (
     )
     if (pluginDomainSuggestion) {
       updateSaveStatus({ pluginDomainSuggestion })
-      return true
     }
   } catch (error) {
     console.error(error)
   }
-  return false
 }
 
 const offerLinkChoice = async ({ id, url }: LinkViewItem): Promise<void> => {
   try {
     await loadLinkFiles(id ? [id] : [])
   } catch (error) {
-    showErrorToast({
-      title: "Couldn’t load this link’s files",
-      description: "Open the saved link to try again.",
-    })
     console.error(error)
     return
   }
@@ -99,10 +93,6 @@ const offerLinkChoice = async ({ id, url }: LinkViewItem): Promise<void> => {
     })
   }
 }
-
-const isShownInAddLinkDialog = ({ id }: LinkViewItem): boolean =>
-  addLinkDialogStore.getSnapshot() &&
-  saveStatusStore.getSnapshot().savedLinkId === id
 
 const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
   const failed = item.extractionStatus?.state === "failed"
@@ -124,17 +114,7 @@ const reportFinishedSave = async (item: LinkViewItem): Promise<void> => {
         getLinkViewItemFlatMeta(item)
       )
   const { pluginDomainSuggestion } = saveStatusStore.getSnapshot()
-  const wasOffered = await offerPluginDomain(
-    pluginDomainSuggestion ? undefined : suggestion
-  )
-  if (failed && !wasOffered && !isShownInAddLinkDialog(item)) {
-    showErrorToast({
-      title: "Couldn’t load the saved link",
-      description:
-        item.extractionStatus?.error ??
-        "Extraction failed. Open the link menu to refresh or remove it.",
-    })
-  }
+  await offerPluginDomain(pluginDomainSuggestion ? undefined : suggestion)
 }
 
 const isFinished = ({ extractionStatus }: LinkViewItem): boolean =>
@@ -190,6 +170,7 @@ export const saveLink = async (overrideUrl?: string): Promise<void> => {
       })
       return
     }
+    clearPendingShare(overrideUrl ?? currentUrl)
     saveInputStore.set("")
     updateSaveStatus({
       savedLinkId: result.linkId,
@@ -235,6 +216,7 @@ export const confirmSelection = async (
       })
     }
     setSelectionDialogOpen(false)
+    clearPendingShare(originalUrl)
     saveInputStore.set("")
     vibrateSaveSuccess()
     void offerPluginDomain(result.pluginDomainSuggestion)

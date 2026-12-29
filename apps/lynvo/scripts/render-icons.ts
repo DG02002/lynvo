@@ -97,6 +97,7 @@ const icons: ReadonlyArray<readonly [string, IconShape, number]> = [
   ["brand/logo-180x180", { mark, scale: 0.8, tile: "full" }, 180],
   ["brand/logo-192x192", appIcon, 192],
   ["brand/logo-512x512", appIcon, 512],
+  ["brand/logo-maskable-192x192", { mark, scale: 0.7, tile: "full" }, 192],
   ["brand/logo-maskable-512x512", { mark, scale: 0.7, tile: "full" }, 512],
   ["brand/logo-monochrome-512x512", { mark, scale: 0.7 }, 512],
   [
@@ -127,3 +128,25 @@ await Promise.all([
     writeFile(path.join(PUBLIC_DIRECTORY, "favicon.ico"), packFavicon(images))
   ),
 ])
+
+const directory = path.join(PUBLIC_DIRECTORY, "images/install")
+await mkdir(directory, { recursive: true })
+await Promise.all(
+  (
+    [
+      ["library-phone", "home-hero-app-phone-960"],
+      ["gallery-phone", "library-view-gallery-phone-960"],
+      ["library-wide", "home-hero-app-1600"],
+    ] as const
+  ).map(async ([name, source]) => {
+    const image = sharp(
+      path.join(PUBLIC_DIRECTORY, "images/homepage", source + ".webp")
+    )
+    if (name === "gallery-phone") {
+      image.extract({ top: 0, left: 0, width: 960, height: 1857 })
+    }
+    await image
+      .jpeg({ quality: 88 })
+      .toFile(path.join(directory, name + ".jpg"))
+  })
+)

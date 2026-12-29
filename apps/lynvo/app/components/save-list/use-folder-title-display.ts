@@ -1,6 +1,6 @@
 import { createBrowserPreference } from "~/lib/browser-preference"
 
-import type { EpisodeNamesOption } from "./folder-menu-items"
+import type { FolderSwitchOption } from "./folder-menu-items"
 
 declare global {
   type FolderTitleDisplay = "episode" | "filename"
@@ -14,7 +14,7 @@ const preference = createBrowserPreference<FolderTitleDisplay>({
 
 interface FolderTitleDisplayState {
   readonly titleDisplay: FolderTitleDisplay
-  readonly episodeNames?: EpisodeNamesOption
+  readonly episodeNames?: FolderSwitchOption
 }
 
 export const useFolderTitleDisplay = (

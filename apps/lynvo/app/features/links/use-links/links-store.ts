@@ -2,6 +2,7 @@ import type { LinkFiles, SavedLinkApiRecord } from "~shared/api-contracts"
 import type { SyncOp, SyncState } from "~shared/realtime-messages"
 
 import type { LinkViewItem } from "~/features/links/types"
+import { createUuid } from "~/lib/create-uuid"
 
 import { createRecordViews } from "./link-record"
 import { createLoadedFiles } from "./loaded-files"
@@ -285,7 +286,7 @@ export const createLinksStore = () => {
           item.url === url && (linkId === undefined || item.id === linkId)
       ) ?? state.items.find((item) => item.url === url),
     beginAdd: (item: LinkViewItem): string => {
-      const temporaryId = `${TEMPORARY_ID_PREFIX}${crypto.randomUUID()}`
+      const temporaryId = `${TEMPORARY_ID_PREFIX}${createUuid()}`
       adds.set(temporaryId, {
         item: { ...item, id: temporaryId },
         settledAt: UNSETTLED,
@@ -310,7 +311,7 @@ export const createLinksStore = () => {
       publish()
     },
     beginUpdate: (linkId: string, update: UpdateItem): string => {
-      const token = crypto.randomUUID()
+      const token = createUuid()
       updates.set(linkId, [
         ...(updates.get(linkId) ?? []),
         { token, update, settledAt: UNSETTLED },

@@ -1,4 +1,5 @@
 import { Link } from "~/components/app-link"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
 type LynvoLinkProps = {
   className?: string
@@ -7,6 +8,7 @@ type LynvoLinkProps = {
 export function LynvoLink({ className }: LynvoLinkProps) {
   return (
     <Link
+      data-nav-skip={useIsTvBroAndroidTv() ? true : undefined}
       to="/"
       aria-label="Lynvo home"
       className={

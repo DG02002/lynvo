@@ -1,5 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin"
 import { createDevLogger } from "@dg02002/lynvo-plugin-server-protocol/dev-logs"
+import compression from "@polka/compression"
 import { createLogger, defineConfig } from "vite"
 import type { Plugin } from "vite"
 
@@ -22,6 +23,22 @@ const servePagesFromTemplate = (): Plugin => ({
   apply: "serve",
   configureServer(server) {
     server.environments.client.addSafeModule(REACT_REFRESH_MODULE)
+    const compress = compression({
+      brotli: true,
+      level: 4,
+      mimes: /^(?:text\/(?:javascript|css)|application\/javascript)\b/iu,
+    })
+    server.middlewares.use((request, response, next) => {
+      if (
+        request.method !== "GET" ||
+        SERVER_PATH.test(request.url?.split("?", 1)[0] ?? "")
+      ) {
+        next()
+        return
+      }
+      response.appendHeader("Vary", "Accept-Encoding")
+      compress(request, response, next)
+    })
     server.middlewares.use((request, _response, next) => {
       const pathname = request.url?.split("?", 1)[0] ?? "/"
       const isPage =
@@ -47,7 +64,6 @@ export default defineConfig(async ({ command }) => ({
   optimizeDeps: {
     include: [
       "@base-ui/react/*",
-      "@hugeicons/core-free-icons",
       "@hugeicons/react",
       "class-variance-authority",
     ],

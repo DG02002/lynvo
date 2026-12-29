@@ -8,6 +8,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { MenuTriggerButton } from "~/components/menu-trigger-button"
+import { MobileBrowserTitle } from "~/components/save-list/browser-title"
 import { ExtractionStatusTitle } from "~/components/save-list/extraction-status"
 import {
   FolderTree,
@@ -310,7 +311,7 @@ const LibraryDemoGallery = ({
                 variant="quiet"
                 title="Enable clipboard suggestions"
                 aria-label="Enable clipboard suggestions"
-                className="active:scale-[0.96]"
+                className="-mr-3 active:scale-[0.96] sm:-mr-2"
               >
                 <ClipboardAccessIcon className="size-8" />
               </InputGroupButton>
@@ -499,7 +500,8 @@ const LibraryDemoFolder = ({
       <ImmersiveBrowserHeader
         onNavigateBack={noop}
         title={
-          <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
+          <div className="flex min-w-0 justify-center md:w-full md:items-center md:px-4 md:py-3">
+            <MobileBrowserTitle as="p" title={LIBRARY_DEMO_SAVED_TITLE} />
             <p
               aria-label={LIBRARY_DEMO_SAVED_TITLE}
               className="hidden w-full min-w-0 text-lg font-medium tracking-tight md:block"

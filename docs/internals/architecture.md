@@ -152,3 +152,39 @@ quotas are defined in the code that enforces them.
 
 When the code disagrees with this overview, check the code first and update this
 document in the same change.
+
+## Loading the Library
+
+The production Save shell includes the styles for the link field and preview.
+The browser downloads the full stylesheet in parallel and applies it after
+the shell. Keep the preview and loading layouts aligned with the live rows
+at phone and desktop widths. When the shape of a folder is unknown, show a
+loading message until its entries arrive.
+
+On constrained connections, Lynvo limits artwork sizes and parallel lookups
+and skips speculative folder requests. Data Saver, a 3G or slower estimate,
+a downlink of at most 2 Mbps or a round trip of at least 300 ms triggers
+this behavior. Browsers without connection estimates keep the default
+behavior. The visual effects setting stays independent.
+
+## Returning to the Library
+
+The Library preview uses structured data so local storage cannot inject HTML
+into the shell. Account, build and view checks prevent stale previews from
+crossing sessions or layouts. Only a matching live Saved link can handle
+an early press.
+
+Distant rows can leave the DOM to bound memory. Keep focused and expanded
+rows mounted. Find in page can only search mounted text.
+
+## Offline shells and Android sharing
+
+On app routes, library restoration and realtime sync take priority over
+service worker installation. Public pages can register immediately. Static
+asset routing uses a build-specific cache, so changes to the precache list
+must rotate its name even when shell HTML stays the same.
+
+Chrome sends an Android share as a navigation with `Sec-Fetch-Site: none`.
+Forwarding the POST through a worker can change that header and prevent
+direct saving. Only intercept the share when the browser reports offline.
+A network without internet access can still report online.

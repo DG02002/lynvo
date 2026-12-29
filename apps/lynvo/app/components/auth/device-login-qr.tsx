@@ -3,43 +3,18 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useEffect, useState } from "react"
 
 import { Button } from "~/components/ui/button"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { createDevicePairing } from "~/lib/device-pairing"
 import { useExternalStore } from "~/lib/external-store"
 
 import { DeviceVerificationCode } from "./auth-form-parts"
 import { QrCode } from "./qr-code"
 
-const DeviceLoginLoading = ({ label }: { label: string }) => (
-  <div
-    data-device-login-state="loading"
-    className="flex flex-col items-center justify-center gap-6 p-10 text-center"
-    role="status"
-  >
-    <span className="text-sm text-muted-foreground">{label}</span>
-    <div
-      aria-hidden="true"
-      className="loading-skeleton-pulse size-44 rounded-xl bg-muted"
-    />
-    <div
-      aria-hidden="true"
-      className="loading-skeleton-pulse h-8 w-48 rounded-md bg-muted"
-    />
-  </div>
-)
-
 export const DeviceLoginQr = () => {
   const [pairing, setPairing] = useState(createDevicePairing)
   const state = useExternalStore(pairing.store)
 
   useEffect(() => pairing.start(), [pairing])
-
-  if (state.phase === "loading") {
-    return <DeviceLoginLoading label="Creating activation code…" />
-  }
-
-  if (state.phase === "approved") {
-    return <DeviceLoginLoading label="Signing in…" />
-  }
 
   if (state.phase === "expired" || state.phase === "error") {
     return (
@@ -53,6 +28,12 @@ export const DeviceLoginQr = () => {
             : state.message}
         </p>
         <Button
+          ref={(button) => {
+            if (getIsTvBroAndroidTv()) {
+              button?.focus()
+            }
+          }}
+          data-nav-key="new-code"
           onClick={() => setPairing(createDevicePairing())}
           variant="outline"
           size="sm"
@@ -69,24 +50,39 @@ export const DeviceLoginQr = () => {
       data-device-login-qr
       className="flex flex-col items-center gap-6 text-center"
     >
-      <div data-device-login-qr-image>
-        <QrCode
-          value={`${window.location.origin}/auth/device?user_code=${state.code}`}
-          size={180}
-          bgColor="#ffffff"
-          fgColor="#000000"
-        />
+      <div
+        data-device-login-qr-image
+        className="flex size-45 items-center justify-center"
+      >
+        {state.phase === "pending" ? (
+          <QrCode
+            value={`${window.location.origin}/auth/device?user_code=${state.code}`}
+            size={180}
+            bgColor="#ffffff"
+            fgColor="#000000"
+          />
+        ) : (
+          <div className="size-full rounded-xl bg-muted" />
+        )}
       </div>
 
       <div
         data-device-login-code
         className="flex flex-col items-center gap-2 text-center"
       >
-        <p className="text-sm text-muted-foreground">
-          Confirm that the same activation code appears on the other device.
+        <p className="min-h-10 text-sm text-muted-foreground" role="status">
+          {caption[state.phase]}
         </p>
-        <DeviceVerificationCode code={state.code} />
+        <DeviceVerificationCode
+          code={state.phase === "pending" ? state.code : ""}
+        />
       </div>
     </div>
   )
+}
+
+const caption = {
+  loading: "Creating activation code…",
+  approved: "Signing in…",
+  pending: "Confirm that the same activation code appears on the other device.",
 }

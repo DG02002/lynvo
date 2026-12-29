@@ -25,14 +25,19 @@ it("asks for one pairing code in Strict Mode and leaves nothing behind", async (
   const requests: Array<string> = []
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.stubGlobal("WebSocket", FakeSocket)
+  const response = Promise.withResolvers<Response>()
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     requests.push(new URL(new Request(input).url).pathname)
-    return Response.json({
-      code: "ABCD-1234",
-      pollSecret: "secret",
-      expiresAt: Date.now() + 60_000,
-    })
+    return response.promise
   })
+  const reply = () =>
+    response.resolve(
+      Response.json({
+        code: "ABCD-1234",
+        pollSecret: "secret",
+        expiresAt: Date.now() + 60_000,
+      })
+    )
   const container = document.createElement("div")
   const root = createRoot(container)
   await act(async () =>
@@ -42,6 +47,17 @@ it("asks for one pairing code in Strict Mode and leaves nothing behind", async (
       </StrictMode>
     )
   )
+  const slots = [
+    "[data-device-login-qr]",
+    "[data-device-login-qr-image]",
+    "[data-device-login-code] p:last-child",
+  ]
+  const originals = slots.map((selector) => container.querySelector(selector))
+  await act(async () => reply())
+  slots.forEach((selector, index) => {
+    expect(originals[index]).not.toBeNull()
+    expect(container.querySelector(selector)).toBe(originals[index])
+  })
   expect(requests).toEqual(["/api/auth/device/code"])
   expect(FakeSocket.opened.map(({ isClosed }) => isClosed)).toEqual([false])
   expect(container.querySelector("[data-device-login-qr]")).not.toBeNull()

@@ -5,6 +5,11 @@ import {
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
+import { isDataSaverOn, prefersLessData } from "~/lib/prefers-less-data"
+import {
+  getReducedVisualEffectsEnabled,
+  useReducedVisualEffects,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 export type TmdbImageType = "poster" | "still"
@@ -28,17 +33,42 @@ const SRC_WIDTHS_PX = {
   still: TMDB_STILL_SRC_WIDTHS_PX,
 } as const
 
-const getSources = (path: string, imageType: TmdbImageType) =>
-  path.startsWith("http")
-    ? { src: path, srcSet: undefined }
-    : {
-        src: `${TMDB_IMAGE_BASE_URL}/w${DEFAULT_WIDTH_PX[imageType]}${path}`,
-        srcSet: SRC_WIDTHS_PX[imageType]
-          .map((width) => `${TMDB_IMAGE_BASE_URL}/w${width}${path} ${width}w`)
-          .join(", "),
-      }
+const REDUCED_WIDTHS = { poster: [154, 185, 342], still: [300] } as const
+const getSources = (
+  path: string,
+  imageType: TmdbImageType = "poster",
+  widths: ReadonlyArray<number> = SRC_WIDTHS_PX[imageType]
+) => {
+  if (path.startsWith("http")) {
+    return { src: path, srcSet: undefined }
+  }
+  const url = (width: number) => TMDB_IMAGE_BASE_URL + "/w" + width + path
+  const fallback = widths.length === 1 ? widths[0] : DEFAULT_WIDTH_PX[imageType]
+  return {
+    src: url(fallback),
+    srcSet:
+      widths.length === 1
+        ? undefined
+        : widths.map((width) => url(width) + " " + width + "w").join(", "),
+  }
+}
+const getFirstSource = (path: string, imageType: TmdbImageType): string =>
+  getSources(path, imageType, REDUCED_WIDTHS[imageType].slice(-1)).src
 
 const loadedSources = new Map<string, string>()
+if (globalThis.document !== undefined) {
+  for (const image of document.querySelectorAll<HTMLImageElement>(
+    "[data-prerendered] [data-library] img"
+  )) {
+    const source = image.currentSrc || image.src
+    if (source.startsWith(TMDB_IMAGE_BASE_URL + "/w")) {
+      loadedSources.set(
+        new URL(source).pathname.replace(/^\/t\/p\/w\d+/, ""),
+        source
+      )
+    }
+  }
+}
 
 interface PreloadTmdbImageOptions {
   readonly sizes: string
@@ -49,7 +79,13 @@ export const preloadTmdbImage = (
   path: string,
   { sizes, imageType }: PreloadTmdbImageOptions
 ): void => {
-  const { src, srcSet = "" } = getSources(path, imageType)
+  const { src, srcSet = "" } = getSources(
+    path,
+    imageType,
+    getReducedVisualEffectsEnabled() || prefersLessData()
+      ? REDUCED_WIDTHS[imageType]
+      : undefined
+  )
   Object.assign(new Image(), { sizes, srcset: srcSet, src })
 }
 
@@ -70,7 +106,10 @@ const TmdbPicture = ({
   useEffect(() => {
     waitStartRef.current = performance.now()
   }, [])
-  const preview = path && loadedSources.get(path)
+  const loadedSource = path && loadedSources.get(path)
+  const preview =
+    loadedSource ||
+    (path && prefersLessData() ? getFirstSource(path, imageType) : undefined)
   const isShown = path !== undefined && shownPath === path
 
   const showImage = async (element: HTMLImageElement) => {
@@ -88,19 +127,20 @@ const TmdbPicture = ({
 
   return (
     <>
-      {preview && (
-        <img
-          src={preview}
-          alt=""
-          decoding="sync"
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
-      {!preview && !isShown && (
+      {!loadedSource && !isShown && (
         <span
           role={pendingLabel ? "status" : undefined}
           aria-label={pendingLabel}
           className="slow-image-pulse absolute inset-0 bg-foreground/10"
+        />
+      )}
+      {preview && (
+        <img
+          src={preview}
+          alt=""
+          loading={loadedSource || isPriority ? "eager" : "lazy"}
+          decoding="sync"
+          className="absolute inset-0 size-full object-cover"
         />
       )}
       {path && (
@@ -127,7 +167,31 @@ const TmdbPicture = ({
   )
 }
 
-export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) =>
-  path || pendingLabel ? (
+export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
+  if (useReducedVisualEffects() || isDataSaverOn()) {
+    return path ? (
+      <img
+        key={path}
+        {...getSources(
+          path,
+          props.imageType,
+          REDUCED_WIDTHS[props.imageType ?? "poster"]
+        )}
+        alt={props.alt}
+        sizes={props.sizes}
+        width={props.width}
+        height={props.height}
+        className={cn("relative size-full object-cover", props.className)}
+        loading={props.isPriority ? "eager" : "lazy"}
+        fetchPriority={props.isPriority ? "high" : undefined}
+        decoding="async"
+        onError={(event) => {
+          event.currentTarget.hidden = true
+        }}
+      />
+    ) : null
+  }
+  return path || pendingLabel ? (
     <TmdbPicture path={path} pendingLabel={pendingLabel} {...props} />
   ) : null
+}

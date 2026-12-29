@@ -1,7 +1,11 @@
 import type { PlayerPreferences } from "~shared/player-preferences"
 
 import { client } from "./api/client"
-import { getPlayerPreferences, setPlayerPreferences } from "./player-utils"
+import {
+  getDefaultPlayerPreferences,
+  getPlayerPreferences,
+  setPlayerPreferences,
+} from "./player-utils"
 
 let pendingWrites = 0
 let lastWrite: Promise<unknown> = Promise.resolve()
@@ -10,7 +14,7 @@ export const receivePlayerPreferences = (
   preferences: PlayerPreferences | undefined
 ): void => {
   if (preferences && pendingWrites === 0) {
-    setPlayerPreferences(preferences)
+    setPlayerPreferences(preferences, getDefaultPlayerPreferences())
   }
 }
 

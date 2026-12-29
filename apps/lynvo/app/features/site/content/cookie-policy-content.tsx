@@ -80,9 +80,30 @@ const browserStorageRows = [
   },
   {
     source: "Lynvo",
+    name: "lynvo:reduced-visual-effects",
+    duration: "Until cleared",
+    purpose: "Remembering your visual effects preference on this device",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo-first-screen:v1",
+    duration: "Until replaced or signed out",
+    purpose: "Showing a preview of your Library while it loads",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo-last-place:v1",
+    duration: "Up to twelve hours, or until you sign out",
+    purpose: "Returning to the same Saved link or item after playback",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
     name: "lynvo:pending-share",
-    duration: "Until you sign in or close the tab",
-    purpose: "Keeping a shared link while you sign in",
+    duration: "Up to seven days",
+    purpose: "Keeping a shared link until you save or clear it",
     domain: "Lynvo origin",
   },
   {

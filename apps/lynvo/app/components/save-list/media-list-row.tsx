@@ -24,6 +24,8 @@ import type {
 } from "./extraction-status-utils"
 import { buildItemAriaLabel } from "./item-aria-label"
 import {
+  MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
+  MEDIA_LIST_ROW_FAILED_TINT_CLASS,
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_MENU_CELL_CLASS,
   MEDIA_LIST_ROW_META_CLASS,
@@ -31,6 +33,9 @@ import {
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_SELECTED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
+  MEDIA_ROW_ICON_CLASS,
+  EPISODE_ROW_CONTENT_CLASS,
+  COMPACT_ROW_CONTENT_CLASS,
 } from "./media-list-row-constants"
 import { NewBadge } from "./new-badge"
 import { RowSelectionContext, useRowSelection } from "./row-selection"
@@ -74,14 +79,7 @@ export const SaveListRowIcon = ({
   children,
   className,
 }: SaveListRowIconProps) => (
-  <span
-    className={cn(
-      "flex size-10 shrink-0 items-center justify-center text-foreground md:size-14",
-      className
-    )}
-  >
-    {children}
-  </span>
+  <span className={cn(MEDIA_ROW_ICON_CLASS, className)}>{children}</span>
 )
 
 export interface SaveListItemFallbackIconDescriptor {
@@ -167,6 +165,7 @@ interface MediaListRowProps {
     "onPointerEnter" | "onFocus"
   >
   readonly isOpened?: boolean
+  readonly isExpanded?: boolean
   readonly wrapperClassName?: string
   readonly buttonClassName?: string
   readonly contentClassName?: string
@@ -174,6 +173,15 @@ interface MediaListRowProps {
   readonly shouldStackIconOnMobile?: boolean
 }
 
+const getRowState = (selected: boolean, opened: boolean, state: string) => {
+  if (selected) {
+    return "selected"
+  }
+  if (state === "failed" || state === "expanded") {
+    return state
+  }
+  return opened ? "opened" : "idle"
+}
 export const MediaListRow = ({
   navKey,
   label,
@@ -186,6 +194,7 @@ export const MediaListRow = ({
   onActivate,
   preloadHandlers,
   isOpened = false,
+  isExpanded = false,
   wrapperClassName,
   buttonClassName,
   contentClassName,
@@ -220,6 +229,12 @@ export const MediaListRow = ({
         shouldStackIconOnMobile && "flex-col md:flex-row",
         wrapperClassName
       )}
+      data-media-list-row
+      data-row-state={getRowState(
+        isSelected,
+        isOpened,
+        buttonDataAttributes?.["data-resolution-state"] ?? status
+      )}
       {...buttonDataAttributes}
     >
       <button
@@ -242,6 +257,8 @@ export const MediaListRow = ({
           isOpened && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
           isOpened ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS : PRESS_TINT_CLASS,
           buttonClassName,
+          isExpanded && MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
+          status === "failed" && MEDIA_LIST_ROW_FAILED_TINT_CLASS,
           isSelected && MEDIA_LIST_ROW_SELECTED_TINT_CLASS
         )}
         onClick={handleClick}
@@ -252,11 +269,8 @@ export const MediaListRow = ({
         className={cn(
           "pointer-events-none relative flex min-h-24 flex-1",
           shouldStackIconOnMobile
-            ? "min-w-0 flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-3 md:p-0 md:px-4 md:py-6"
-            : cn(
-                "min-w-0 items-center gap-3 px-4 py-6",
-                isSelecting && "pe-0 md:pe-4"
-              ),
+            ? EPISODE_ROW_CONTENT_CLASS
+            : cn(COMPACT_ROW_CONTENT_CLASS, isSelecting && "pe-0 md:pe-4"),
           contentClassName
         )}
       >

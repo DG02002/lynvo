@@ -36,6 +36,8 @@ import {
   MEDIA_ARTWORK_FOUND_TTL_MS,
   MEDIA_ARTWORK_NOT_FOUND_TTL_MS,
 } from "~/lib/constants"
+import { prefersLessData } from "~/lib/prefers-less-data"
+import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 import { whenIdle } from "~/lib/when-idle"
 
 export const getMediaArtworkKey = (request: MediaArtworkRequest): string => {
@@ -83,7 +85,8 @@ const mediaArtworkCacheSchema = list(cachedMediaArtworkEntrySchema)
 type CachedMediaArtworkEntry = typeof cachedMediaArtworkEntrySchema.Type
 
 let storedMediaArtwork: Map<string, CachedMediaArtworkEntry> | undefined
-let isMediaArtworkWriteScheduled = false
+const ARTWORK_CACHE_PERSIST_DELAY_MS = 2000
+let persistTimer: ReturnType<typeof setTimeout>
 
 const isUsableEntry = (entry: CachedMediaArtworkEntry): boolean =>
   entry.expiresAt > Date.now() &&
@@ -105,7 +108,6 @@ const openMediaArtworkCache = (): Map<string, CachedMediaArtworkEntry> => {
 }
 
 const persistMediaArtworkCache = (): void => {
-  isMediaArtworkWriteScheduled = false
   writeStorageItem(
     MEDIA_ARTWORK_CACHE_STORAGE_KEY,
     JSON.stringify(
@@ -132,10 +134,11 @@ const writeCachedMediaArtwork = (
         ? MEDIA_ARTWORK_FOUND_TTL_MS
         : MEDIA_ARTWORK_NOT_FOUND_TTL_MS),
   })
-  if (!isMediaArtworkWriteScheduled) {
-    isMediaArtworkWriteScheduled = true
-    whenIdle(persistMediaArtworkCache)
-  }
+  clearTimeout(persistTimer)
+  persistTimer = setTimeout(
+    () => whenIdle(persistMediaArtworkCache),
+    ARTWORK_CACHE_PERSIST_DELAY_MS
+  )
 }
 
 const notifyMediaArtworkListeners = (key: string): void => {
@@ -298,6 +301,27 @@ const loadMediaArtworkBatch = async (
   })
 }
 
+let activeBatches = 0
+const waiting: Array<() => void> = []
+const loadBatch = async (
+  entries: ReadonlyArray<[string, MediaArtworkRequest]>
+) => {
+  if (
+    (getReducedVisualEffectsEnabled() || prefersLessData()) &&
+    activeBatches >= 2
+  ) {
+    await new Promise<void>((resolve) => {
+      waiting.push(resolve)
+    })
+  }
+  activeBatches += 1
+  try {
+    await loadMediaArtworkBatch(entries)
+  } finally {
+    activeBatches -= 1
+    waiting.shift()?.()
+  }
+}
 const flushPendingMediaArtwork = (): void => {
   const entries = [...pendingMediaArtworkRequests]
   pendingMediaArtworkRequests.clear()
@@ -309,8 +333,6 @@ const flushPendingMediaArtwork = (): void => {
     start < entries.length;
     start += MEDIA_ARTWORK_BATCH_SIZE
   ) {
-    void loadMediaArtworkBatch(
-      entries.slice(start, start + MEDIA_ARTWORK_BATCH_SIZE)
-    )
+    void loadBatch(entries.slice(start, start + MEDIA_ARTWORK_BATCH_SIZE))
   }
 }

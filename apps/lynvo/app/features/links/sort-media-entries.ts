@@ -1,9 +1,13 @@
-import { getMediaNodeInteractionState } from "./media-node-interaction"
+import {
+  getMediaNodeInteractionState,
+  isMirrorResolvableMediaNode,
+} from "./media-node-interaction"
 import type { ExtractedLink } from "./types"
 
 interface MediaSortEntry {
   readonly label: string
   readonly isFolder: boolean
+  readonly isFile?: boolean
   readonly sizeBytes: number
   readonly seasonNumber?: number
   readonly episodeNumber?: number
@@ -11,6 +15,7 @@ interface MediaSortEntry {
 
 interface MediaSortKey extends MediaSortEntry {
   readonly resolutionHeight?: number
+  readonly folderOrder?: number
 }
 
 const BYTES_PER_KIBIBYTE = 1024
@@ -65,17 +70,52 @@ const getResolutionHeight = (label: string): number | undefined => {
 }
 
 const SEASON_LABEL_PATTERN =
-  /\bseason\s*\d{1,3}\b|\bS\d{1,3}(?:\s*E\d{1,4})?\b/i
+  /\bseason\s*(\d{1,3})\b|\bS(\d{1,3})(?:\s*E(\d{1,4}))?\b/i
+const EPISODES_PER_SEASON = 10_000
 
-const toSortKey = (entry: MediaSortEntry): MediaSortKey => ({
-  ...entry,
-  resolutionHeight:
-    entry.isFolder && !SEASON_LABEL_PATTERN.test(entry.label)
-      ? getResolutionHeight(entry.label)
-      : undefined,
-})
+const getFolderOrder = (label: string): number | undefined => {
+  const match = SEASON_LABEL_PATTERN.exec(label)
+  if (!match) {
+    return undefined
+  }
+  const [, writtenSeason, shortSeason, episode = "0"] = match
+  return (
+    Number(writtenSeason ?? shortSeason) * EPISODES_PER_SEASON + Number(episode)
+  )
+}
+
+const toSortKey = (entry: MediaSortEntry): MediaSortKey => {
+  if (!entry.isFolder) {
+    return entry
+  }
+  const folderOrder = getFolderOrder(entry.label)
+  return entry.isFile && folderOrder !== undefined
+    ? entry
+    : {
+        ...entry,
+        folderOrder,
+        resolutionHeight: getResolutionHeight(entry.label),
+      }
+}
+
+const toSortKeys = (
+  entries: ReadonlyArray<MediaSortEntry>
+): ReadonlyArray<MediaSortKey> => {
+  const keys = entries.map(toSortKey)
+  const folderOrders = new Set(
+    keys.flatMap(({ folderOrder }) => folderOrder ?? [])
+  )
+  return folderOrders.size > 1
+    ? keys
+    : keys.map(({ folderOrder: _sharedOrder, ...key }) => key)
+}
 
 const compareFolderKeys = (first: MediaSortKey, second: MediaSortKey) => {
+  const firstOrder = first.folderOrder ?? Number.MAX_SAFE_INTEGER
+  const secondOrder = second.folderOrder ?? Number.MAX_SAFE_INTEGER
+  if (firstOrder !== secondOrder) {
+    return firstOrder - secondOrder
+  }
   const firstHeight = first.resolutionHeight
   const secondHeight = second.resolutionHeight
   if (firstHeight !== undefined && secondHeight !== undefined) {
@@ -124,16 +164,22 @@ const compareSortKeys = (first: MediaSortKey, second: MediaSortKey): number => {
 export const sortMediaEntries = <T>(
   entries: ReadonlyArray<T>,
   toEntry: (entry: T) => MediaSortEntry
-): Array<T> =>
-  entries
-    .map((entry) => ({ entry, key: toSortKey(toEntry(entry)) }))
+): Array<T> => {
+  const keys = toSortKeys(entries.map(toEntry))
+  return entries
+    .map((entry, index) => ({ entry, key: keys[index] }))
     .toSorted((first, second) => compareSortKeys(first.key, second.key))
     .map(({ entry }) => entry)
+}
 
 const getLeafSizeBytes = (link: ExtractedLink): number => {
   const children = link.children ?? []
-  if (children.length === 0) {
-    return parseSizeBytes(link.size)
+  const ownBytes = parseSizeBytes(link.size)
+  if (children.length === 0 || ownBytes > 0) {
+    return ownBytes
+  }
+  if (isMirrorResolvableMediaNode(link)) {
+    return Math.max(...children.map(getLeafSizeBytes))
   }
   return children.reduce(
     (totalBytes, child) => totalBytes + getLeafSizeBytes(child),
@@ -144,6 +190,7 @@ const getLeafSizeBytes = (link: ExtractedLink): number => {
 const toExtractedLinkSortEntry = (link: ExtractedLink): MediaSortEntry => ({
   label: link.label,
   isFolder: getMediaNodeInteractionState(link).isFolder,
+  isFile: isMirrorResolvableMediaNode(link),
   sizeBytes: getLeafSizeBytes(link),
 })
 

@@ -9,6 +9,7 @@ import {
   setDevelopmentTvBroUiEnabled,
   subscribeToDevelopmentSettings,
 } from "~/lib/development-settings"
+import { syncReducedVisualEffectsAttribute } from "~/lib/settings/reduced-visual-effects-preference"
 
 import {
   SettingsList,
@@ -20,6 +21,7 @@ import {
 const handleTvBroUiChange = (enabled: boolean) => {
   setDevelopmentTvBroUiEnabled(enabled)
   syncClientProfileAttribute()
+  syncReducedVisualEffectsAttribute()
 }
 
 export const DevelopmentSettings = () => {

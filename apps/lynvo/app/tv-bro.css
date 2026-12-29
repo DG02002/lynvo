@@ -1,86 +1,133 @@
-html[data-lynvo-client-profile="tvbro-android-tv"]
-  [data-slot="alert-dialog-overlay"],
-html[data-lynvo-client-profile="tvbro-android-tv"]
-  [data-slot="dialog-overlay"] {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+html[data-lynvo-client-profile="tvbro-android-tv"] {
+  scroll-padding-top: 5rem;
 }
-
-@keyframes tvbro-opacity-pulse {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 1;
-  }
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-save-link-input] {
+  display: none;
 }
-
-@keyframes tvbro-enter {
-  from {
-    opacity: var(--tw-enter-opacity, 1);
-    transform: translate3d(0, var(--tw-enter-translate-y, 0), 0)
-      scale3d(
-        var(--tw-enter-scale, 1),
-        var(--tw-enter-scale, 1),
-        var(--tw-enter-scale, 1)
-      );
-  }
+html[data-lynvo-reduced-effects="true"]
+  :is([data-slot="button"], [data-primary-nav-link]):active {
+  translate: none !important;
+  transform: none !important;
 }
-
-html[data-lynvo-client-profile="tvbro-android-tv"] .shimmer {
-  animation: tvbro-opacity-pulse var(--shimmer-duration, 2s) ease-in-out
-    infinite;
-  background-position: 50% 0;
-}
-
-html[data-lynvo-client-profile="tvbro-android-tv"] .clipboard-icon-shimmer {
-  -webkit-mask-image: none;
-  mask-image: none;
-  animation: tvbro-opacity-pulse 4s ease-in-out infinite;
-}
-
-html[data-lynvo-client-profile="tvbro-android-tv"] .tvbro-filter-free-enter {
-  animation-name: tvbro-enter;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-lynvo-client-profile="tvbro-android-tv"] .shimmer,
-  html[data-lynvo-client-profile="tvbro-android-tv"] .clipboard-icon-shimmer,
-  html[data-lynvo-client-profile="tvbro-android-tv"] .tvbro-filter-free-enter {
-    animation: none;
-  }
+html[data-lynvo-reduced-effects="true"]
+  [data-row-state="idle"]:is(:hover, :active)
+  [data-nav-key]:not(:focus-visible),
+html[data-lynvo-reduced-effects="true"]
+  [data-folder-tree-button]:not([aria-current="page"]):is(:hover, :active):not(
+    :focus-visible
+  ) {
+  background-color: transparent !important;
 }
 
 html[data-lynvo-client-profile="tvbro-android-tv"]
-  .stagger-children
-  > *:nth-child(n + 4) {
-  animation-delay: 80ms;
-}
-
-html[data-lynvo-client-profile="tvbro-android-tv"] [data-receiver-overlay] {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-html[data-lynvo-client-profile="tvbro-android-tv"]
-  :is(button, a, input, [role="menuitem"], [tabindex="0"]):focus-visible {
-  outline: 4px solid var(--color-foreground);
+  :is(
+    button,
+    a,
+    input,
+    [role="menuitem"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="button"],
+    [tabindex="0"]
+  ):focus-visible {
+  outline: 3px solid var(--color-foreground);
   outline-offset: 2px;
-  box-shadow: 0 0 0 8px var(--color-background);
+  box-shadow: none;
 }
 
 html[data-lynvo-client-profile="tvbro-android-tv"]
   [data-nav-key]:focus-visible {
-  outline-offset: -4px;
-  background-color: color-mix(
-    in oklab,
-    var(--color-foreground) 14%,
-    transparent
-  );
+  outline: 3px solid var(--color-foreground);
+  outline-offset: -3px;
+  background-color: var(--muted);
   box-shadow: none;
 }
 
+html[data-lynvo-reduced-effects="true"] {
+  --depth-shadow-s: none;
+  --depth-shadow-m: none;
+  --depth-shadow-gloss: none;
+  --docs-card-shadow: none;
+  --shadow-docs-card-hover: none;
+  --browser-window-shadow: none;
+  --browser-field-shadow: none;
+  --drop-shadow-cursor: none;
+}
+
+html[data-lynvo-reduced-effects="true"] *:not(.animate-spin),
+html[data-lynvo-reduced-effects="true"] *::before,
+html[data-lynvo-reduced-effects="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-lynvo-reduced-effects="true"] .navigation-progress {
+  animation: none !important;
+  opacity: 1;
+  transform: scaleX(0.5);
+}
+
+html[data-lynvo-reduced-effects="true"]
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-receiver-overlay],
+    [data-menu-trigger-look="gallery-overlay"]
+  ) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-lynvo-reduced-effects="true"]
+  :is(
+    [data-slot="dialog-content"]:not([data-tvbro-scrollable-dialog="full"]),
+    [data-slot="alert-dialog-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-receiver-overlay] > div
+  ) {
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+}
+
+html[data-lynvo-reduced-effects="true"]
+  [data-slot="dialog-content"][data-tvbro-scrollable-dialog="full"] {
+  box-shadow: none !important;
+}
+
+html[data-lynvo-reduced-effects="true"] [data-slot="toast"] {
+  box-shadow: none !important;
+  will-change: auto !important;
+}
+
+html[data-lynvo-reduced-effects="true"] :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: wrap;
+}
+
+html[data-lynvo-reduced-effects="true"]
+  :is([data-site-header], [data-site-footer]) {
+  view-transition-name: none;
+}
+
+html[data-lynvo-reduced-effects="true"] .shadow-depth-gloss {
+  display: none;
+}
+
+html[data-lynvo-reduced-effects="true"] [data-watched-artwork] {
+  filter: none !important;
+  opacity: 0.55;
+}
+
+html[data-lynvo-reduced-effects="true"]
+  :is([data-testid="gallery-save-item"], [data-media-list-row]) {
+  contain: layout style;
+}
 @media (orientation: landscape) {
   html[data-lynvo-client-profile="tvbro-android-tv"]
     [data-device-sign-in-page] {
@@ -153,9 +200,71 @@ html[data-lynvo-client-profile="tvbro-android-tv"]
     grid-column: 1 / -1;
     width: 100%;
   }
+}
 
-  html[data-lynvo-client-profile="tvbro-android-tv"] [data-auth-form-policies] {
-    grid-column: 1;
-    grid-row: 3;
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-shell] {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-browser] {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: visible;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-header] {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  :is([data-immersive-body], [data-immersive-content]) {
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-immersive-browser]
+  :is([data-nav-key], [data-immersive-content] :is(button, a)) {
+  scroll-margin-top: 5rem;
+}
+
+@media (min-width: 48rem) {
+  html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-aside] {
+    position: sticky;
+    top: 4rem;
+    max-height: calc(100vh - 4rem);
+    max-height: calc(100svh - 4rem);
+    align-self: start;
+    overscroll-behavior: auto;
   }
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-tvbro-scrollable-dialog] {
+  display: flex;
+  flex-direction: column;
+  max-height: 100vh;
+  max-height: 100svh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-tvbro-scrollable-dialog="full"] {
+  height: 100vh;
+  height: 100svh;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-tvbro-scrollable-dialog]
+  [data-tvbro-dialog-body] {
+  flex: 1 0 auto;
+  overflow: visible;
+  overscroll-behavior: auto;
 }
