@@ -9,6 +9,7 @@ import {
 import type { ReactNode, RefObject } from "react"
 
 import { getRememberedFocusKey } from "~/hooks/use-spatial-navigation"
+import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 import type { CSSVariableStyle } from "~/lib/style"
 import { cn } from "~/lib/utils"
 
@@ -82,7 +83,9 @@ const useIsNear = (
       },
       {
         root: findScrollContainer(placeholder),
-        rootMargin: MOUNT_DISTANCE,
+        rootMargin: getReducedVisualEffectsEnabled()
+          ? "600px 0px"
+          : MOUNT_DISTANCE,
       }
     )
     observer.observe(placeholder)

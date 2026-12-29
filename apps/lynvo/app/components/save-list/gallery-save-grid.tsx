@@ -18,6 +18,7 @@ import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -426,6 +427,7 @@ export const GallerySaveGrid = ({
   const { actions, extractingItems, isLoading, highlightedId } =
     useSaveListSession()
   const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
+  const priorityCount = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
   const gridRef = useRef<HTMLDivElement>(null)
   useSpatialNavigation({
     containerRef: gridRef,
@@ -459,7 +461,7 @@ export const GallerySaveGrid = ({
               isHighlighted={group.items.some(
                 (item) => item.id === highlightedId
               )}
-              isPriority={index < PRIORITY_CARD_COUNT}
+              isPriority={index < priorityCount}
               currentTimeMs={currentTimeMs}
               onOpenItem={onOpenItem}
               onOpenGroup={onOpenGroup}

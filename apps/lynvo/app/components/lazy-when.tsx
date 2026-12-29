@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 
 import { prefersLessData } from "~/lib/prefers-less-data"
-import { whenIdle } from "~/lib/when-idle"
+import { enqueuePreload } from "~/lib/preload-intent"
 
 export type LazyPart = Pick<AsyncRouteComponent<never>, "preload">
 
@@ -22,7 +22,7 @@ const loadWhenIdle = (part: LazyPart): void => {
     return
   }
   loadedWhenIdle.add(part)
-  whenIdle(() => void part.preload?.())
+  enqueuePreload(() => void part.preload?.())
 }
 
 export const LazyWhen = ({

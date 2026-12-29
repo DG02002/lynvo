@@ -1,3 +1,4 @@
+import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 interface NetworkNavigator extends Navigator {
   readonly connection?: { readonly saveData?: boolean }
 }
@@ -8,4 +9,6 @@ export const prefersLessData = (): boolean => {
 }
 
 export const getLinkPreload = (): "intent" | "viewport" =>
-  import.meta.env.SSR || prefersLessData() ? "intent" : "viewport"
+  import.meta.env.SSR || getReducedVisualEffectsEnabled() || prefersLessData()
+    ? "intent"
+    : "viewport"

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react"
 import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 
 import {
   getFinderWheelGestureUpdate,
@@ -48,9 +49,10 @@ export const useFinderWheelNavigation = ({
     }
   })
 
+  const reduced = useReducedVisualEffects()
   useEffect(() => {
     const contentElement = contentRef.current
-    if (getIsTvBroAndroidTv() || !contentElement) {
+    if (reduced || getIsTvBroAndroidTv() || !contentElement) {
       return undefined
     }
     const handleNativeWheel = (event: WheelEvent) => {
@@ -60,7 +62,7 @@ export const useFinderWheelNavigation = ({
       passive: false,
     })
     return () => contentElement.removeEventListener("wheel", handleNativeWheel)
-  }, [contentRef])
+  }, [contentRef, reduced])
 
   return { resetHorizontalGesture }
 }

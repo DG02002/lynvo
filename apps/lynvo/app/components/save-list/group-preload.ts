@@ -10,6 +10,7 @@ import type { GalleryGroup } from "~/features/links/media-artwork"
 import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import { prefersLessData } from "~/lib/prefers-less-data"
+import { schedulePreload } from "~/lib/preload-intent"
 
 import {
   getFolderPreloadHandlers,
@@ -63,7 +64,7 @@ export const getGroupPreloadHandlers = (
       ? getFolderPreloadHandlers(item, actions, true)
       : undefined
   const preload = () => {
-    folderHandlers?.onFocus()
+    folderHandlers?.preload()
     if (prefersLessData()) {
       return
     }
@@ -75,5 +76,9 @@ export const getGroupPreloadHandlers = (
     }
     preloadGroupRows(group)
   }
-  return { onPointerEnter: preload, onFocus: preload }
+  return {
+    onPointerEnter: () => schedulePreload(preload),
+    onFocus: () => schedulePreload(preload),
+    preload,
+  }
 }

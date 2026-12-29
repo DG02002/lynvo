@@ -49,6 +49,7 @@ import {
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
+import { schedulePreload } from "~/lib/preload-intent"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -421,7 +422,10 @@ const FinderBrowserLinkRow = memo(
         onActivate={
           link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
         }
-        preloadHandlers={{ onPointerEnter: onPreload, onFocus: onPreload }}
+        preloadHandlers={{
+          onPointerEnter: () => schedulePreload(onPreload),
+          onFocus: () => schedulePreload(onPreload),
+        }}
         isOpened={link.opened === true}
         shouldStackIconOnMobile={shouldStackIconOnMobile}
         buttonClassName={isExpired ? "text-muted-foreground" : undefined}

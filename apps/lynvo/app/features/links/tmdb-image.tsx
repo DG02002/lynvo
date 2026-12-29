@@ -5,6 +5,10 @@ import {
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
+import {
+  getReducedVisualEffectsEnabled,
+  useReducedVisualEffects,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { cn } from "~/lib/utils"
 
 export type TmdbImageType = "poster" | "still"
@@ -38,6 +42,22 @@ const getSources = (path: string, imageType: TmdbImageType) =>
           .join(", "),
       }
 
+const smallSources = (path: string, type: TmdbImageType = "poster") => {
+  if (path.startsWith("http")) {
+    return { src: path }
+  }
+  if (type === "still") {
+    return { src: TMDB_IMAGE_BASE_URL + "/w300" + path }
+  }
+  return {
+    src: TMDB_IMAGE_BASE_URL + "/w342" + path,
+    srcSet: [154, 185, 342]
+      .map(
+        (width) => TMDB_IMAGE_BASE_URL + "/w" + width + path + " " + width + "w"
+      )
+      .join(", "),
+  }
+}
 const loadedSources = new Map<string, string>()
 
 interface PreloadTmdbImageOptions {
@@ -49,7 +69,9 @@ export const preloadTmdbImage = (
   path: string,
   { sizes, imageType }: PreloadTmdbImageOptions
 ): void => {
-  const { src, srcSet = "" } = getSources(path, imageType)
+  const { src, srcSet = "" } = (
+    getReducedVisualEffectsEnabled() ? smallSources : getSources
+  )(path, imageType)
   Object.assign(new Image(), { sizes, srcset: srcSet, src })
 }
 
@@ -127,7 +149,27 @@ const TmdbPicture = ({
   )
 }
 
-export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) =>
-  path || pendingLabel ? (
+export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
+  if (useReducedVisualEffects()) {
+    return path ? (
+      <img
+        key={path}
+        {...smallSources(path, props.imageType)}
+        alt={props.alt}
+        sizes={props.sizes}
+        width={props.width}
+        height={props.height}
+        className={cn("relative size-full object-cover", props.className)}
+        loading={props.isPriority ? "eager" : "lazy"}
+        fetchPriority={props.isPriority ? "high" : undefined}
+        decoding="async"
+        onError={(event) => {
+          event.currentTarget.hidden = true
+        }}
+      />
+    ) : null
+  }
+  return path || pendingLabel ? (
     <TmdbPicture path={path} pendingLabel={pendingLabel} {...props} />
   ) : null
+}

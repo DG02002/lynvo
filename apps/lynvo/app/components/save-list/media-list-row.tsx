@@ -220,6 +220,8 @@ export const MediaListRow = ({
         shouldStackIconOnMobile && "flex-col md:flex-row",
         wrapperClassName
       )}
+      data-media-list-row
+      data-row-state={isSelected ? "selected" : undefined}
       {...buttonDataAttributes}
     >
       <button

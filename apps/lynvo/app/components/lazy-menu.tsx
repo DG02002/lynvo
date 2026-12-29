@@ -1,6 +1,8 @@
 import { useState } from "react"
 import type { ReactElement, ReactNode } from "react"
 
+import { schedulePreload } from "~/lib/preload-intent"
+
 import { LazyWhen } from "./lazy-when"
 import type { LazyPart } from "./lazy-when"
 
@@ -28,7 +30,7 @@ export const LazyMenu = ({
   children,
 }: LazyMenuProps) => {
   const [isActivated, setIsActivated] = useState(false)
-  const startLoading = () => void part.preload?.()
+  const startLoading = () => schedulePreload(() => void part.preload?.())
   const trigger = renderTrigger({
     "aria-haspopup": "menu",
     "aria-expanded": false,

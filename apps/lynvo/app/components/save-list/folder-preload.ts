@@ -17,6 +17,7 @@ import { preloadTmdbImage } from "~/features/links/tmdb-image"
 import type { TmdbImageType } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { prefersLessData } from "~/lib/prefers-less-data"
+import { schedulePreload } from "~/lib/preload-intent"
 
 import {
   getLinksAtFolderPath,
@@ -111,5 +112,9 @@ export const getFolderPreloadHandlers = (
     }
   }
   const preload = () => void preloadItem()
-  return { onPointerEnter: preload, onFocus: preload }
+  return {
+    onPointerEnter: () => schedulePreload(preload),
+    onFocus: () => schedulePreload(preload),
+    preload,
+  }
 }
