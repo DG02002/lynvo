@@ -18,7 +18,7 @@ const appendLabel = (button, title, gallery) => {
   const label = document.createElement("span")
   label.textContent = title
   if (!gallery) {
-    label.className = "min-w-0 truncate text-sm md:text-lg"
+    label.className = "min-w-0 flex-1 break-words pb-5 text-sm md:text-lg"
     button.append(label)
     return
   }
@@ -35,12 +35,12 @@ const renderPreviewItem = (item, gallery) => {
   button.dataset.navKey = item.key
   button.className = gallery
     ? "w-full"
-    : "flex items-center gap-2 px-3 py-4 text-left md:gap-3 md:px-4 md:py-5"
+    : "flex min-h-20 items-center gap-2 px-3 py-4 text-left md:gap-3 md:ps-4 md:pe-20 md:py-5"
   if (gallery) {
     button.append(previewFrame(item))
   } else {
     const icon = document.createElement("span")
-    icon.className = "h-12 w-10 shrink-0 md:size-14"
+    icon.className = "size-10 shrink-0 md:size-14"
     button.append(icon)
   }
   appendLabel(button, item.title, gallery)

@@ -21,6 +21,7 @@ import {
 import { FolderAddLink } from "~/components/send-link/folder-add-link"
 import { LinkInputSection } from "~/components/send-link/link-input-section"
 import { getItemTitle } from "~/features/links/episode-listing"
+import type { LinkListItem } from "~/features/links/types"
 import {
   highlightLink,
   useLinkActions,
@@ -53,6 +54,32 @@ const useHighlightedSavedLink = () => {
     }
   }, [])
 }
+
+const getLoadingRows = (
+  gallery: boolean,
+  group: string | null,
+  item: LinkListItem | undefined | null
+) => {
+  if (!gallery) {
+    return "compact"
+  }
+  const identity = item?.card?.identity
+  const season =
+    group !== null
+      ? /^tv:.*:S\d+(?::\d*)?$/u.test(group)
+      : identity?.mediaKind === "tv" && identity.seasonNumber !== undefined
+  return season ? "episode" : undefined
+}
+
+const getShellProps = (isImmersiveRoute: boolean) => ({
+  "data-immersive-shell": isImmersiveRoute ? "" : undefined,
+  className: cn(
+    "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
+    isImmersiveRoute
+      ? "fixed inset-0 min-h-svh max-w-none gap-0 overflow-hidden bg-background"
+      : cn(PAGE_GUTTER_CLASS, "gap-6 py-8 md:py-12")
+  ),
+})
 
 export const SaveList = () => {
   const location = useAppLocation()
@@ -97,34 +124,31 @@ export const SaveList = () => {
   }
   if (selectedItem && folderFiles.status === "failed") {
     return (
-      <SaveListFolderFailedState
-        title={getItemTitle(selectedItem)}
-        onNavigateBack={closeSavedFolder}
-        onRetry={folderFiles.retry}
-      />
+      <div {...getShellProps(isImmersiveRoute)}>
+        <SaveListFolderFailedState
+          title={getItemTitle(selectedItem)}
+          onNavigateBack={closeSavedFolder}
+          onRetry={folderFiles.retry}
+        />
+      </div>
     )
   }
   if (isImmersiveRoute && (isLoading || folderFiles.status === "loading")) {
     return (
-      <SaveListImmersiveLoadingState
-        title={selectedItem ? getItemTitle(selectedItem) : undefined}
-        savedArtwork={selectedItem?.artwork}
-        onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
-        kind={isGroupRoute ? "gallery-group" : "folder"}
-      />
+      <div {...getShellProps(isImmersiveRoute)}>
+        <SaveListImmersiveLoadingState
+          title={selectedItem ? getItemTitle(selectedItem) : undefined}
+          rows={getLoadingRows(isGalleryMediaView, openGroupKey, selectedItem)}
+          savedArtwork={isGalleryMediaView ? selectedItem?.artwork : undefined}
+          onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
+          kind={isGroupRoute ? "gallery-group" : "folder"}
+        />
+      </div>
     )
   }
 
   return (
-    <div
-      data-immersive-shell={isImmersiveRoute ? "" : undefined}
-      className={cn(
-        "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
-        isImmersiveRoute
-          ? "fixed inset-0 min-h-svh max-w-none gap-0 overflow-hidden bg-background"
-          : cn(PAGE_GUTTER_CLASS, "gap-6 py-8 md:py-12")
-      )}
-    >
+    <div {...getShellProps(isImmersiveRoute)}>
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
         <div data-save-link-input className="mb-8 w-full">
           <LinkInputSection {...linkInput} />

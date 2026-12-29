@@ -21,6 +21,7 @@ export const E2E_USERS = [
   "e2e-list-navigation",
   "e2e-gallery-layout",
   "e2e-list-layout",
+  "e2e-season-layout",
   "e2e-refresh",
   "e2e-episodes",
   "e2e-quick",

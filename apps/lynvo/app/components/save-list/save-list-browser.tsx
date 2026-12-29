@@ -48,6 +48,7 @@ import {
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
+  LIBRARY_ROW_CONTENT_CLASS,
 } from "./media-list-row-constants"
 import { ResolvableContainerRow } from "./resolvable-container-row"
 import {
@@ -170,7 +171,7 @@ const SavedLinkRow = memo(
         }
         data-extraction-state={extractionState}
       >
-        <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
+        <div className={LIBRARY_ROW_CONTENT_CLASS}>
           <button
             type="button"
             data-nav-key={item.url}

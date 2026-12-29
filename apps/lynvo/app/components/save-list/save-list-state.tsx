@@ -15,6 +15,14 @@ import { cn } from "~/lib/utils"
 
 import { BrowserTitle } from "./browser-title"
 import {
+  MEDIA_ROW_ICON_CLASS,
+  MEDIA_LIST_ROW_MENU_CELL_CLASS,
+  LIBRARY_ROW_CONTENT_CLASS,
+  EPISODE_ROW_CONTENT_CLASS,
+  COMPACT_ROW_CONTENT_CLASS,
+} from "./media-list-row-constants"
+import {
+  MEDIA_LIST_EPISODE_STILL_CLASS,
   GALLERY_CARD_RADIUS_CLASS,
   FINDER_FOLDER_CONTENT_GRID_CLASS,
   GALLERY_GROUP_CONTENT_CLASS,
@@ -39,17 +47,55 @@ interface SaveListStateProps {
 
 interface SaveListLoadingStateProps {
   readonly label: string
-  readonly variant?: "list" | "gallery" | "immersive"
+  readonly variant?: "list" | "gallery" | "immersive" | "episode" | "compact"
 }
 
-const SaveListSkeletonRow = () => (
-  <div className="flex items-center gap-2 px-3 py-4 md:gap-3 md:px-4 md:py-5">
-    <div className="flex h-12 shrink-0 items-center md:h-14">
-      <Skeleton radius="md" className="size-10 md:size-14" />
+const SaveListSkeletonRow = ({
+  variant,
+}: Pick<SaveListLoadingStateProps, "variant">) => (
+  <div className="flex border-b last:border-b-0">
+    <div
+      className={
+        variant === "list"
+          ? LIBRARY_ROW_CONTENT_CLASS
+          : cn(
+              "flex min-h-24 flex-1",
+              variant === "episode"
+                ? EPISODE_ROW_CONTENT_CLASS
+                : COMPACT_ROW_CONTENT_CLASS
+            )
+      }
+    >
+      {variant === "episode" ? (
+        <div className={MEDIA_LIST_EPISODE_STILL_CLASS}>
+          <Skeleton className="aspect-video w-full" />
+        </div>
+      ) : (
+        <div className={MEDIA_ROW_ICON_CLASS}>
+          <Skeleton radius="md" className="size-6" />
+        </div>
+      )}
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col gap-1",
+          variant === "list" && "ms-2 md:ms-0"
+        )}
+      >
+        <div className="flex h-5 items-center md:h-7">
+          <Skeleton className="h-3.5 w-3/5 max-w-sm md:h-4" />
+        </div>
+        <div className="flex h-4 items-center">
+          <Skeleton className="h-3 w-2/5 max-w-52" />
+        </div>
+      </div>
     </div>
-    <div className="flex w-full max-w-md flex-col gap-2">
-      <Skeleton className="h-4 w-3/5" />
-      <Skeleton className="h-3 w-2/5" />
+    <div
+      className={cn(
+        MEDIA_LIST_ROW_MENU_CELL_CLASS,
+        "hidden items-center justify-center md:flex"
+      )}
+    >
+      <Skeleton className="h-1 w-5" />
     </div>
   </div>
 )
@@ -129,7 +175,9 @@ export const SaveListLoadingState = ({
       </span>
       {visible && variant !== "immersive" && (
         <div className="flex flex-col gap-4">
-          <div aria-hidden="true" className="h-8" />
+          {(variant === "list" || variant === "gallery") && (
+            <div aria-hidden="true" className="h-8" />
+          )}
           {variant === "gallery" ? (
             <div className={GALLERY_GRID_CLASS} aria-hidden="true">
               {Array.from({ length: 12 }, (_, index) => (
@@ -137,12 +185,9 @@ export const SaveListLoadingState = ({
               ))}
             </div>
           ) : (
-            <div
-              className="flex flex-col divide-y divide-border/70"
-              aria-hidden="true"
-            >
+            <div className="flex flex-col" aria-hidden="true">
               {Array.from({ length: 4 }, (_, index) => (
-                <SaveListSkeletonRow key={index} />
+                <SaveListSkeletonRow key={index} variant={variant} />
               ))}
             </div>
           )}
@@ -165,6 +210,7 @@ interface SaveListImmersiveLoadingStateProps {
   readonly title?: string
   readonly savedArtwork?: SavedArtwork
   readonly onNavigateBack: () => void
+  readonly rows?: "episode" | "compact"
   readonly kind: "folder" | "gallery-group"
 }
 
@@ -180,6 +226,20 @@ const GalleryGroupAside = () => (
     <SeasonArtworkFrame>
       <SaveListCardSkeleton label="Loading artwork…" />
     </SeasonArtworkFrame>
+    <div
+      aria-hidden="true"
+      className="mt-3.75 flex flex-col items-center gap-1"
+    >
+      <div className="flex h-7 items-center md:hidden">
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className="flex h-5 items-center md:h-6">
+        <Skeleton className="h-3 w-48" />
+      </div>
+      <div className="flex h-4 items-end md:h-7">
+        <Skeleton className="h-3 w-20" />
+      </div>
+    </div>
   </SeasonArtworkAside>
 )
 
@@ -206,13 +266,27 @@ const immersiveLoadingPresets = {
   },
 } satisfies Record<"folder" | "gallery-group", ImmersiveLoadingPreset>
 
+const CompactAside = () => (
+  <aside
+    data-immersive-aside
+    className="border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
+  >
+    <div className="flex min-h-11 items-center">
+      <Skeleton className="h-4 w-2/3" />
+    </div>
+  </aside>
+)
+
 export const SaveListImmersiveLoadingState = ({
   onNavigateBack,
   kind,
+  rows,
   title,
   savedArtwork,
 }: SaveListImmersiveLoadingStateProps) => {
-  const preset = immersiveLoadingPresets[kind]
+  const preset =
+    immersiveLoadingPresets[rows === "episode" ? "gallery-group" : kind]
+  const Aside = rows === "compact" ? CompactAside : preset.Aside
   return (
     <section
       data-immersive-browser
@@ -236,18 +310,15 @@ export const SaveListImmersiveLoadingState = ({
             />
           </SeasonArtworkAside>
         ) : (
-          <preset.Aside />
+          <Aside />
         )}
         <div
           data-immersive-content
-          className={cn(
-            "min-h-0 px-4 py-3 md:px-6 md:py-5",
-            preset.contentScrollClass
-          )}
+          className={cn("min-h-0", preset.contentScrollClass)}
         >
           <SaveListLoadingState
-            variant="immersive"
-            label={preset.loadingLabel}
+            variant={rows ?? "immersive"}
+            label={immersiveLoadingPresets[kind].loadingLabel}
           />
         </div>
       </div>

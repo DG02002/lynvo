@@ -132,6 +132,57 @@ for (const [view, user] of [
   })
 }
 
+test("season loading reserves the episode row and still across breakpoints", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-season-layout")
+  for (const episode of ["S01E01", "S01E02"]) {
+    await saveLink(
+      page,
+      `https://files.example.com/Night.Harbor.${episode}.mkv`
+    )
+  }
+  const data = Promise.withResolvers<undefined>()
+  await page.route("**/api/data/links", async (route) => {
+    await data.promise
+    await route.continue()
+  })
+  await page.goto("/save?group=tv%3Anight%20harbor%3AS01", {
+    waitUntil: "domcontentloaded",
+  })
+  const measure = async (row: Locator) => {
+    await expect(row).toBeVisible()
+    const sizes = []
+    for (const width of [1440, 900, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      const rect = await row.boundingBox()
+      const still = await row.locator(".aspect-video").first().boundingBox()
+      if (!rect || !still) {
+        throw new Error("Expected a visible episode row and still")
+      }
+      sizes.push([
+        rect.x,
+        rect.width,
+        rect.height,
+        still.x,
+        still.width,
+        still.height,
+        still.y - rect.y,
+      ])
+    }
+    return sizes
+  }
+  const content = page.locator("[data-immersive-content]")
+  const loading = await measure(
+    content.locator("[role=status] [aria-hidden=true] > div").first()
+  )
+  data.resolve(undefined)
+  expect(await measure(content.locator("[data-row-state]").first())).toEqual(
+    loading
+  )
+})
+
 const checkBrowserGestures = async (page: Page) => {
   const content = page.locator("[data-immersive-content]").last()
   await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
