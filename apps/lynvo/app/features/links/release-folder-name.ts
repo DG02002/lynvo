@@ -6,6 +6,9 @@ const AVC_PATTERN = /^(?:avc|[hx]\.?264)$/i
 const DYNAMIC_RANGE_PATTERN = /^(?:dv|dovi|sdr|hlg|hdr(?:10(?:\+|p|plus)?)?)$/i
 const RELEASE_TYPE_PATTERN =
   /^(?:web(?:-?(?:dl|rip))?|blu-?ray|remux|b[dr]-?rip|hdtv|dvd(?:rip)?)$/i
+const REMUX_PATTERN = /^remux$/i
+const DISC_PATTERN = /^blu-?ray$/i
+const WEB_DOWNLOAD_PATTERN = /^web(?:-?dl)?$/i
 const SERVICE_PATTERN =
   /^(?:NF|AMZN|DSNP|HMAX|MAX|ATVP|HULU|PCOK|PMTP|CR|JHS|ZEE5|SONY)$/
 const UPPERCASE_TAG_PATTERN = /^(?!S\d)[A-Z][A-Z0-9]{1,5}$/
@@ -47,7 +50,20 @@ const findResolutionIndex = (words: ReadonlyArray<string>): number => {
 const isUltraHd = (resolution: string): boolean =>
   ULTRA_HD_PATTERN.test(resolution) || resolution.startsWith("2160")
 
-export const getReleaseFolderName = (label: string): string => {
+const AUDIO_PATTERN = /\s*\[([^[\]]+)\](?=\s*(?:\(\d+\)\s*)?$)/
+const AUDIO_DETAIL_PATTERN =
+  /\b(?:[1-9]\.[01]|hindi|english|tamil|telugu|malayalam|kannada|bengali|marathi|punjabi|gujarati|urdu|japanese|korean|chinese|mandarin|cantonese|thai|spanish|french|german|italian|portuguese|russian|turkish|arabic|dual|multi)\b/i
+
+export const splitFolderAudio = (
+  label: string
+): { readonly name: string; readonly audio?: string } => {
+  const audio = AUDIO_PATTERN.exec(label)?.[1]
+  return audio && AUDIO_DETAIL_PATTERN.test(audio)
+    ? { name: label.replace(AUDIO_PATTERN, ""), audio }
+    : { name: label }
+}
+
+const formatReleaseName = (label: string): string => {
   const words = label.split(/\s+/).filter(Boolean)
   const resolutionIndex = findResolutionIndex(words)
   const resolution = words[resolutionIndex]
@@ -78,14 +94,27 @@ export const getReleaseFolderName = (label: string): string => {
   const codecs = [...new Set(pick("codec").map(getCodec))].filter(
     (codec) => codec !== "HEVC" || !isHevcExpected
   )
+  const services = pick("service")
+  const allReleaseTypes = pick("releaseType")
+  const isRemux = allReleaseTypes.some((word) => REMUX_PATTERN.test(word))
+  const releaseTypes = allReleaseTypes.filter(
+    (word) =>
+      !(services.length > 0 && WEB_DOWNLOAD_PATTERN.test(word)) &&
+      !(isRemux && DISC_PATTERN.test(word))
+  )
   return [
     resolution,
-    ...pick("service"),
+    ...services,
     ...codecs,
     dynamicRange.join("-"),
-    ...pick("releaseType"),
+    ...releaseTypes,
     ...pick(undefined),
   ]
     .filter(Boolean)
     .join(" ")
+}
+
+export const getReleaseFolderName = (label: string): string => {
+  const { name, audio } = splitFolderAudio(label)
+  return [formatReleaseName(name), audio].filter(Boolean).join(" · ")
 }

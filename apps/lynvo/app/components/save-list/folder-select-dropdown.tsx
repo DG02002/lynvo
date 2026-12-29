@@ -26,6 +26,11 @@ const FolderSelectItem = ({ choice }: { readonly choice: FolderChoice }) => (
       )}
     >
       {choice.name}
+      {choice.audio && (
+        <span className="block text-xs text-muted-foreground">
+          {choice.audio}
+        </span>
+      )}
     </span>
   </DropdownMenuRadioItem>
 )

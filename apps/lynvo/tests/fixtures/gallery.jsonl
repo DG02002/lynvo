@@ -133,6 +133,7 @@
 {"name":"keeps a movie title as it is","fn":"getArtworkTitle","args":["Sample Movie (2022)",{"identity":{"providerId":1,"title":"Sample Movie"}}],"result":"Sample Movie (2022)"}
 {"name":"leaves only the release details in a season's folder name","fn":"getShowFolderName","args":["AVC AMZN 720p Re:ZERO -Starting Life in Another World- S04",["Re:ZERO -Starting Life in Another World-"],["Season 4"]],"result":"720p AMZN AVC"}
 {"name":"removes a show name written without a space before it","fn":"getShowFolderName","args":["HEVC S01 1080p BluRay BluRayRe:ZERO -Starting Life in Another World- 10bit",["Re:ZERO -Starting Life in Another World-"],["Season 1"]],"result":"1080p HEVC BluRay 10bit"}
+{"name":"removes a one-word show name glued to a release word","fn":"getShowFolderName","args":["AVC S01 1080p BluRay BluRay REMUX REMUXOverlord AMZN [5.1 · Hindi, English]",["Overlord"],["Season 1"]],"result":"1080p AMZN AVC REMUX · 5.1 · Hindi, English"}
 {"name":"removes a one-word show name only as a whole word","fn":"getShowFolderName","args":["AVC NF 1080p Dark S01 Darkness",["Dark"],["Season 1"]],"result":"1080p NF AVC Darkness"}
 {"name":"keeps the season when no parent folder names it","fn":"getShowFolderName","args":["Dark (2017) S02 1080p",["Dark"],[]],"result":"S02 1080p"}
 {"name":"keeps the full name when nothing else is left","fn":"getShowFolderName","args":["Dark S01",["Dark"],["Season 1"]],"result":"Dark S01"}

@@ -6,11 +6,13 @@ import {
   getMediaNodeKey,
   getMediaNodeTargetOrUndefined,
 } from "~/features/links/media-node-interaction"
+import { splitFolderAudio } from "~/features/links/release-folder-name"
 import type { ExtractedLink } from "~/features/links/types"
 import { useIsExtracting } from "~/features/links/use-link-actions"
 import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 import { cn } from "~/lib/utils"
 
+import { FolderLabel, getShortAudio } from "./folder-label"
 import { FolderSelect } from "./folder-select"
 import type { FolderChoice, FolderSelectProps } from "./folder-select-trigger"
 import type { FolderTabLevel } from "./folder-tab-levels"
@@ -36,7 +38,7 @@ interface FolderTabProps {
 }
 
 const FolderTab = ({
-  choice: { name, target, onSelect, onPreload },
+  choice: { name, audio, target, onSelect, onPreload },
   isSelected,
 }: FolderTabProps) => {
   const tabRef = useRef<HTMLButtonElement>(null)
@@ -53,7 +55,7 @@ const FolderTab = ({
     <button
       ref={tabRef}
       type="button"
-      title={name}
+      title={audio ? `${name} · ${audio}` : name}
       aria-current={isSelected ? "page" : undefined}
       aria-busy={isResolving}
       className={cn(
@@ -65,7 +67,11 @@ const FolderTab = ({
       onClick={onSelect}
       {...createIntentPreloadHandlers(onPreload)}
     >
-      <span className="max-w-32 truncate">{name}</span>
+      <FolderLabel
+        name={name}
+        audio={audio && getShortAudio(audio)}
+        className="max-w-32"
+      />
     </button>
   )
 }
@@ -109,9 +115,11 @@ export const getFolderSelects = ({
     selectedKey,
     choices: folders.map((link) => {
       const key = getMediaNodeKey(link)
+      const { name, audio } = splitFolderAudio(link.label)
       return {
         key,
-        name: getFolderName(link.label, parentPath),
+        name: getFolderName(name, parentPath),
+        audio,
         target: getMediaNodeTargetOrUndefined(link),
         onSelect: () =>
           onSelectFolder(link, [...parentPath, { id: key, label: link.label }]),

@@ -6,9 +6,12 @@ import { TAB_CLASS } from "~/components/tab-strip"
 import { useExtractingKeys } from "~/features/links/use-link-actions"
 import { cn } from "~/lib/utils"
 
+import { FolderLabel } from "./folder-label"
+
 export interface FolderChoice {
   readonly key: string
   readonly name: string
+  readonly audio?: string
   readonly target?: string
   readonly onSelect: () => void
   readonly onPreload: () => void
@@ -30,12 +33,13 @@ export const FolderSelectTrigger = ({
 }: FolderSelectProps & Omit<ComponentProps<"button">, "className">) => {
   const isResolving =
     useExtractingKeys(choices.flatMap(({ target }) => target ?? [])).size > 0
-  const name = choices.find(({ key }) => key === selectedKey)?.name ?? ""
+  const { name = "", audio } =
+    choices.find(({ key }) => key === selectedKey) ?? {}
   return (
     <button
       {...props}
       type="button"
-      aria-label={`Folder: ${name}`}
+      aria-label={`Folder: ${name}${audio ? `, ${audio}` : ""}`}
       aria-busy={isResolving}
       className={cn(
         TAB_CLASS,
@@ -44,7 +48,7 @@ export const FolderSelectTrigger = ({
         isResolving && "loading-skeleton-pulse"
       )}
     >
-      <span className="truncate">{name}</span>
+      <FolderLabel name={name} audio={audio} />
       <HugeiconsIcon
         icon={ArrowDown01Icon}
         strokeWidth={2}
