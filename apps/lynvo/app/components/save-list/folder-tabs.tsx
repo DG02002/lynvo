@@ -132,22 +132,10 @@ interface FolderTabsProps {
   readonly selects: ReadonlyArray<FolderSelectProps>
 }
 
-export const HeaderFolderSelect = ({ selects }: FolderTabsProps) => {
-  const [firstSelect] = selects
-  return firstSelect && selects.length === 1 ? (
-    <div
-      data-folder-selects
-      className="flex min-w-0 items-center justify-center md:hidden"
-    >
-      <FolderSelect {...firstSelect} />
-    </div>
-  ) : null
-}
-
 export const StackedFolderSelects = ({ selects }: FolderTabsProps) => (
   <div data-folder-selects className="flex flex-col gap-2">
     {selects.map((select) => (
-      <FolderSelect key={select.levelKey} {...select} isWide />
+      <FolderSelect key={select.levelKey} {...select} />
     ))}
   </div>
 )
@@ -168,7 +156,7 @@ export const FolderTabs = ({
   const strips = isFirstLevelInHeader ? selects.slice(1) : selects
   return (
     <div data-folder-tabs className="shrink-0">
-      {!isFirstLevelInHeader && selects.length > 1 && (
+      {!isFirstLevelInHeader && selects.length > 0 && (
         <div className="border-b px-4 py-3 md:hidden">
           <StackedFolderSelects selects={selects} />
         </div>

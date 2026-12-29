@@ -10,7 +10,7 @@ const tmdbPath =
 const mazePath =
   /^\/tvmaze\/(?:lookup\/shows|search\/shows|shows\/\d+(?:\/episodes)?)$/
 const details = new Set(
-  "id title original_title original_name name overview release_date first_air_date poster_path backdrop_path still_path season_number episode_number genres origin_country production_countries content_ratings release_dates episode_groups external_ids seasons belongs_to_collection".split(
+  "id title original_title original_name name overview release_date first_air_date poster_path backdrop_path still_path season_number episode_number genres keywords origin_country production_countries content_ratings release_dates episode_groups external_ids seasons belongs_to_collection".split(
     " "
   )
 )
@@ -57,7 +57,7 @@ const requestProvider = async (url: URL, token: string) => {
   if (!maze && /^\/tv\/\d+$/.test(path)) {
     target.searchParams.set(
       "append_to_response",
-      "content_ratings,episode_groups,external_ids"
+      "content_ratings,episode_groups,external_ids,keywords"
     )
   }
   const signal = AbortSignal.timeout(8000)

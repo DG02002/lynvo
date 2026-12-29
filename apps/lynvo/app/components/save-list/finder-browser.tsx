@@ -56,7 +56,7 @@ import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
-import { BrowserTitle } from "./browser-title"
+import { BrowserTitle, MobileBrowserTitle } from "./browser-title"
 import { ChunkedItems } from "./chunked-items"
 import { withLinkFailure } from "./extraction-status-utils"
 import {
@@ -70,7 +70,6 @@ import { preloadFolderArtwork } from "./folder-preload"
 import {
   FolderTabs,
   getFolderSelects,
-  HeaderFolderSelect,
   HeaderFolderTabs,
   StackedFolderSelects,
 } from "./folder-tabs"
@@ -725,23 +724,18 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           <ImmersiveBrowserHeader
             onNavigateBack={navigateToParentFolder}
             title={
-              <>
-                <HeaderFolderSelect selects={folderSelects} />
-                {shouldShowArtworkPanel ? (
+              shouldShowArtworkPanel ? (
+                <>
+                  <MobileBrowserTitle
+                    title={showTitle ?? movieTitle ?? currentFolderLabel}
+                  />
                   <HeaderFolderTabs selects={folderSelects} />
-                ) : (
-                  <div
-                    className={cn(
-                      "contents",
-                      folderSelects.length === 1 && "max-md:hidden"
-                    )}
-                  >
-                    <BrowserTitle
-                      title={showTitle ?? movieTitle ?? getItemTitle(item)}
-                    />
-                  </div>
-                )}
-              </>
+                </>
+              ) : (
+                <BrowserTitle
+                  title={showTitle ?? movieTitle ?? getItemTitle(item)}
+                />
+              )
             }
             menu={
               <LinkItemMenu
@@ -772,7 +766,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 }
                 savedArtwork={item.artwork}
               />
-              {folderSelects.length > 1 && (
+              {hasTabs && (
                 <div className="pt-4 md:hidden">
                   <StackedFolderSelects selects={folderSelects} />
                 </div>

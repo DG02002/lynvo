@@ -13,7 +13,7 @@ import {
 } from "~/hooks/use-spatial-navigation"
 import { cn } from "~/lib/utils"
 
-import { BrowserTitle } from "./browser-title"
+import { BrowserTitle, MobileBrowserTitle } from "./browser-title"
 import {
   MEDIA_ROW_ICON_CLASS,
   MEDIA_LIST_ROW_MENU_CELL_CLASS,
@@ -236,9 +236,6 @@ const GalleryGroupAside = () => (
       <div className="flex h-5 items-center md:h-6">
         <Skeleton className="h-3 w-48" />
       </div>
-      <div className="flex h-4 items-end md:h-7">
-        <Skeleton className="h-3 w-20" />
-      </div>
     </div>
   </SeasonArtworkAside>
 )
@@ -290,7 +287,10 @@ export const SaveListImmersiveLoadingState = ({
   const hasArtwork = Boolean(
     savedArtwork?.posterPath ?? savedArtwork?.stillPath
   )
-  const isTitleInHeader = !hasArtwork && Aside !== GalleryGroupAside
+  const Title =
+    hasArtwork || Aside === GalleryGroupAside
+      ? MobileBrowserTitle
+      : BrowserTitle
   return (
     <section
       data-immersive-browser
@@ -301,7 +301,7 @@ export const SaveListImmersiveLoadingState = ({
     >
       <ImmersiveBrowserHeader
         onNavigateBack={onNavigateBack}
-        title={title && isTitleInHeader ? <BrowserTitle title={title} /> : null}
+        title={title && <Title title={title} />}
         menu={null}
       />
       <div data-immersive-body className={preset.contentGridClass}>

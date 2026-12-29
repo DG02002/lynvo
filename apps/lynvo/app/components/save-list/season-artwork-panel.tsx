@@ -4,10 +4,13 @@ import type { SavedArtwork } from "~shared/api-contracts"
 import { getContentRatingLabel } from "~/features/links/content-rating"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
+import { cn } from "~/lib/utils"
 
 import { GalleryCardArtworkGloss } from "./gallery-card-artwork-frame"
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
 import { SeasonArtworkFrame } from "./save-list-shared-layout"
+
+const SHOWN_GENRES = 2
 
 interface SeasonArtworkPanelProps {
   readonly displayTitle: string
@@ -60,7 +63,7 @@ export const SeasonArtworkPanel = ({
     savedArtwork
   )
   const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
-  const genres = artwork?.genres
+  const genres = artwork?.genres?.slice(0, SHOWN_GENRES)
   const displayContentRating = getContentRatingLabel(artwork?.contentRating)
   const hasDetails = Boolean(genres?.length || displayContentRating)
 
@@ -75,8 +78,13 @@ export const SeasonArtworkPanel = ({
         />
         <GalleryCardArtworkGloss />
       </SeasonArtworkFrame>
-      <div className="flex shrink-0 flex-col gap-1">
-        <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere">
+      <div
+        className={cn(
+          "shrink-0 flex-col gap-1 md:flex",
+          hasDetails ? "flex" : "hidden"
+        )}
+      >
+        <h1 className="hidden text-center text-lg font-medium tracking-tight text-balance wrap-anywhere md:block">
           {displayTitle}
         </h1>
         {hasDetails ? (
