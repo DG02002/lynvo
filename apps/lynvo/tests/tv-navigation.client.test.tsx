@@ -5,6 +5,7 @@ import { it, expect, vi, afterEach } from "vitest"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { wipeAccountStorage } from "~/lib/browser-storage"
 import { schedulePreload } from "~/lib/preload-intent"
+import { installApp } from "~/lib/pwa-install"
 import {
   getReducedVisualEffectsEnabled,
   setReducedVisualEffectsEnabled,
@@ -80,4 +81,22 @@ it("moves by index and jumps five rows without measuring every button", async ()
   expect(document.activeElement).toBe(buttons[6])
   await act(async () => root.unmount())
   container.remove()
+})
+
+it("consumes the installation prompt once and clears it after installation", async () => {
+  const prompt = vi.fn().mockResolvedValue(undefined)
+  const offer = () =>
+    window.dispatchEvent(
+      Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+        prompt,
+        userChoice: Promise.resolve({ outcome: "accepted" }),
+      })
+    )
+  offer()
+  expect(await installApp()).toBe(true)
+  expect(await installApp()).toBe(false)
+  offer()
+  window.dispatchEvent(new Event("appinstalled"))
+  expect(await installApp()).toBe(false)
+  expect(prompt).toHaveBeenCalledTimes(1)
 })
