@@ -17,6 +17,7 @@ import {
 import {
   getMenuPlacement,
   getMenuRootProps,
+  keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
 
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
@@ -36,6 +37,7 @@ const ResolvableLinkDropdown = ({
     <>
       <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
         <DropdownMenuTrigger
+          ref={keepFocusOnTrigger}
           render={<RowMenuTrigger itemLabel={itemLabel} />}
         />
         <DropdownMenuContent {...getMenuPlacement(menu)} className="w-48">

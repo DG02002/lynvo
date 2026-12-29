@@ -570,6 +570,7 @@ test("a link added inside an open show joins it without leaving the page", async
   await page.getByRole("menuitem", { name: "Add link" }).click()
   const dialog = page.getByRole("dialog", { name: "Add link" })
   const input = dialog.getByRole("textbox", { name: "Link" })
+  await expect(input).toBeFocused()
   await input.fill("https://files.example.com/Tide.Watch.S01E03.mkv")
   await input.press("Enter")
   await expect(dialog.getByRole("status", { name: "Added link" })).toBeVisible()

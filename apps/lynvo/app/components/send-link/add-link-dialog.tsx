@@ -15,9 +15,8 @@ import {
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
@@ -25,6 +24,7 @@ import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import type { SavedLinkListItem } from "~/features/links/types"
 import { clearSaveInput } from "~/features/links/use-link-actions"
+import { LINK_INPUT_ID } from "~/lib/early-link-input"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
 import { LinkInputSection } from "./link-input-section"
@@ -43,7 +43,7 @@ const AddedLink = ({ item, actions, isExtracting, onOpen }: AddedLinkProps) => {
     <div
       role="status"
       aria-label="Added link"
-      className="flex items-center gap-4 rounded-2xl border p-4"
+      className="flex items-center gap-4 rounded-2xl border bg-background p-4"
     >
       <div className="min-w-0 flex-1 text-base">
         <ExtractionStatusTitle
@@ -103,17 +103,17 @@ export const AddLinkDialog = ({
       }
     }}
   >
-    <DialogContent className="sm:max-w-xl">
-      <DialogHeader>
-        <DialogTitle size="xl">Add link</DialogTitle>
-        <DialogDescription>
-          Save a link to your Library without leaving this folder.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="flex min-w-0 flex-col gap-4 pt-3">
-        <LinkInputSection {...input} />
-        {addedItem && <AddedLink item={addedItem} {...added} />}
-      </div>
+    <DialogContent
+      size="floating"
+      showCloseButton={false}
+      initialFocus={() => document.getElementById(LINK_INPUT_ID)}
+    >
+      <DialogTitle className="sr-only">Add link</DialogTitle>
+      <LinkInputSection {...input} />
+      {addedItem && <AddedLink item={addedItem} {...added} />}
+      <DialogClose data-nav-skip className="sr-only">
+        Close
+      </DialogClose>
     </DialogContent>
   </Dialog>
 )

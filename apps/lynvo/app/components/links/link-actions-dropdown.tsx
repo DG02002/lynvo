@@ -24,6 +24,7 @@ import {
 import {
   getMenuPlacement,
   getMenuRootProps,
+  keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
 import { notifyClipboardWrite } from "~/lib/clipboard-events"
 import { copyText } from "~/lib/copy-text"
@@ -75,6 +76,7 @@ const LinkActionsDropdown = ({
   return (
     <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
       <DropdownMenuTrigger
+        ref={keepFocusOnTrigger}
         render={
           <RowMenuTrigger
             itemLabel={itemLabel}

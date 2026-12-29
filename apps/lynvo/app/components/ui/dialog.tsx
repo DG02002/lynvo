@@ -29,7 +29,7 @@ function DialogOverlay({
   variant = "default",
   ...props
 }: DialogPrimitive.Backdrop.Props & {
-  variant?: "default" | "solid"
+  variant?: "default" | "frosted" | "solid"
 }) {
   return (
     <DialogPrimitive.Backdrop
@@ -37,6 +37,8 @@ function DialogOverlay({
       className={cn(
         "fixed inset-0 isolate z-50 bg-black/80 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         variant === "solid" && "bg-background backdrop-blur-none",
+        variant === "frosted" &&
+          "bg-background/90 supports-backdrop-filter:backdrop-blur-md",
         className
       )}
       {...props}
@@ -52,15 +54,17 @@ function DialogContent({
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
-  size?: "default" | "hero" | "sheet" | "wide"
+  size?: "default" | "floating" | "hero" | "sheet" | "wide"
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay variant={size === "floating" ? "frosted" : "default"} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/5 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          size === "floating" &&
+            "top-[28svh] translate-y-0 gap-4 rounded-none bg-transparent p-0 ring-0 sm:max-w-xl",
           size === "hero" && "p-10",
           size === "sheet" && "gap-0 rounded-none p-0 sm:rounded-4xl",
           size === "wide" && "gap-5 p-5 sm:p-7",

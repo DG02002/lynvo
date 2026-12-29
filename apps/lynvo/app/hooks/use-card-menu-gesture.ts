@@ -204,11 +204,19 @@ export const getMenuRootProps = (menu: MenuControls | undefined) =>
       }
     : { defaultOpen: true }
 
+export const keepFocusOnTrigger = (trigger: HTMLElement | null): void => {
+  if (document.activeElement === document.body) {
+    trigger?.focus({ preventScroll: true })
+  }
+}
+
+const OPEN_DIALOG = "[role=dialog][data-open],[role=alertdialog][data-open]"
 export const getMenuPlacement = (menu: MenuControls | undefined) =>
   ({
     align: menu?.anchor ? "start" : "end",
     anchor: menu?.anchor,
-    finalFocus: (closeType: string) => closeType !== "touch",
+    finalFocus: (closeType: string) =>
+      closeType !== "touch" && !document.querySelector(OPEN_DIALOG),
   }) as const
 
 interface CardMenuControls extends CardMenuGestureControls {
