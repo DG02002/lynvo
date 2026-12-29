@@ -19,10 +19,14 @@ const checkHeaderMenuNavigation = async (page: Page) => {
   await page.keyboard.press("ArrowDown")
   await expect(first).toBeFocused()
   await expect(page.getByRole("menu")).toHaveCount(0)
+  await checkRowMenuNavigation(page)
+}
+
+const checkRowMenuNavigation = async (page: Page) => {
+  const rows = page.locator("[data-nav-region=list] [data-nav-key]")
+  const first = rows.first()
   const rowMenu = page
-    .locator(
-      "[data-nav-region=list] [data-media-list-row] [aria-haspopup=menu]"
-    )
+    .locator("[data-nav-region=list] [data-row-state] [aria-haspopup=menu]")
     .first()
   await page.keyboard.press("ArrowRight")
   await expect(rowMenu).toBeFocused()
@@ -30,11 +34,48 @@ const checkHeaderMenuNavigation = async (page: Page) => {
   await page.keyboard.press("ArrowLeft")
   await expect(first).toBeFocused()
   await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(rowMenu).toBeFocused()
   await page.keyboard.press("ArrowDown")
-  await expect(
-    page.locator("[data-nav-region=list] [data-nav-key]").nth(1)
-  ).toBeFocused()
+  await expect(rows.nth(1)).toBeFocused()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  await expect(first).toBeFocused()
 }
+
+test("list menus return vertical focus to items and stay closed at the edges", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-list-navigation")
+  await saveLink(page, "https://files.example.com/first.mkv")
+  await saveLink(page, "https://files.example.com/second.mkv")
+  await page.addInitScript(() =>
+    localStorage.setItem("lynvo:settings:media-view", "list")
+  )
+  await page.goto("/save")
+  const rows = page.locator("[data-nav-region=list] [data-nav-key]")
+  await expect(rows).toHaveCount(2)
+  await rows.first().focus()
+  await checkRowMenuNavigation(page)
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  const menus = page.locator("[data-row-state] [aria-haspopup=menu]")
+  await expect(menus.first()).toBeFocused()
+  await expect(menus.first()).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menus.last()).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(menus.last()).toBeFocused()
+  await expect(menus.last()).toHaveAttribute("aria-expanded", "false")
+})
 
 const checkBrowserGestures = async (page: Page) => {
   const content = page.locator("[data-immersive-content]").last()

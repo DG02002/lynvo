@@ -188,7 +188,7 @@ const resolveTarget = (options: MoveOptions) => {
     (direction === "up" || direction === "down") &&
     current.matches(CLOSED_MENU_TRIGGER)
       ? current
-          .closest("[data-media-list-row]")
+          .closest("[data-row-state]")
           ?.querySelector<HTMLElement>(ENABLED_ROW)
       : undefined
   const indexed = navigationIndex.target(rowTarget ?? current, direction, page)
@@ -365,11 +365,17 @@ export const useSpatialNavigation = ({
         viewKey,
         navigationIndex,
       })
+      if (
+        current.matches(CLOSED_MENU_TRIGGER) &&
+        (next ||
+          (event.key.startsWith("Arrow") &&
+            current.closest("[data-row-state],[data-immersive-header]")))
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
       if (next) {
         event.preventDefault()
-        if (current.matches(CLOSED_MENU_TRIGGER)) {
-          event.stopPropagation()
-        }
         if (frame && event.repeat) {
           return
         }
