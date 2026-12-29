@@ -50,9 +50,13 @@ const rememberShare = (url: string) => {
 const takePendingShare = (): string | undefined => {
   const pending = new URLSearchParams(readStorageItem(PENDING_SHARE_KEY) ?? "")
 
-  return Number(pending.get("expires")) > Date.now()
-    ? parseSharedUrl(pending.get("url"))
-    : undefined
+  if (Number(pending.get("expires")) > Date.now()) {
+    return parseSharedUrl(pending.get("url"))
+  }
+  if (pending.has("url")) {
+    removeStorageItem(PENDING_SHARE_KEY)
+  }
+  return undefined
 }
 
 export const takeSharedLink = (): string | undefined => {

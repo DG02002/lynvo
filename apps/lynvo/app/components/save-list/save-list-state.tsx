@@ -43,7 +43,7 @@ interface SaveListLoadingStateProps {
 }
 
 const SaveListSkeletonRow = () => (
-  <div className="flex items-center gap-4 py-4">
+  <div className="flex min-h-20 items-center gap-4 px-3 py-4 md:px-4 md:py-5">
     <Skeleton radius="md" className="size-10 shrink-0 md:size-14" />
     <div className="flex w-full max-w-md flex-col gap-2">
       <Skeleton className="h-4 w-3/5" />
@@ -115,10 +115,13 @@ export const SaveListLoadingState = ({
       <span className="sr-only">{label}</span>
       {visible &&
         (variant === "gallery" ? (
-          <div className={GALLERY_GRID_CLASS} aria-hidden="true">
-            {Array.from({ length: 12 }, (_, index) => (
-              <SaveListSkeletonTile key={index} />
-            ))}
+          <div className="flex flex-col gap-4">
+            <div aria-hidden="true" className="h-8" />
+            <div className={GALLERY_GRID_CLASS} aria-hidden="true">
+              {Array.from({ length: 12 }, (_, index) => (
+                <SaveListSkeletonTile key={index} />
+              ))}
+            </div>
           </div>
         ) : (
           <div

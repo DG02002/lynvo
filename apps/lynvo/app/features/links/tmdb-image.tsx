@@ -59,6 +59,19 @@ const smallSources = (path: string, type: TmdbImageType = "poster") => {
   }
 }
 const loadedSources = new Map<string, string>()
+if (globalThis.document !== undefined) {
+  for (const image of document.querySelectorAll<HTMLImageElement>(
+    "[data-prerendered] [data-library] img"
+  )) {
+    const source = image.currentSrc || image.src
+    if (source.startsWith(TMDB_IMAGE_BASE_URL + "/w")) {
+      loadedSources.set(
+        new URL(source).pathname.replace(/^\/t\/p\/w\d+/, ""),
+        source
+      )
+    }
+  }
+}
 
 interface PreloadTmdbImageOptions {
   readonly sizes: string

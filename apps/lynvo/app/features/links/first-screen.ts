@@ -13,7 +13,7 @@ const capture = (container: HTMLElement, userId: string) => {
     return
   }
   const chunk = container.querySelector<HTMLElement>("[data-nav-chunk]")
-  if (!chunk || chunk.ariaHidden === "true") {
+  if (!chunk || chunk.getAttribute("aria-hidden") === "true") {
     return
   }
   const gallery = Boolean(chunk.querySelector("article"))
@@ -42,7 +42,11 @@ const capture = (container: HTMLElement, userId: string) => {
       {
         key: button.dataset.navKey,
         title,
-        image: image?.naturalWidth ? image.currentSrc : undefined,
+        image:
+          image?.naturalWidth &&
+          image.currentSrc.startsWith("https://image.tmdb.org/")
+            ? image.currentSrc
+            : undefined,
       },
     ]
   })
@@ -77,9 +81,32 @@ export const useFirstScreen = (items: ReadonlyArray<unknown>) => {
         capture(container, user.userId)
       }
     }
-    whenIdle(save)
+    let scheduled = false
+    const schedule = () => {
+      if (!scheduled) {
+        scheduled = true
+        whenIdle(() => {
+          scheduled = false
+          save()
+        })
+      }
+    }
+    const observer = new MutationObserver(schedule)
+    observer.observe(container, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: [
+        "data-extraction-state",
+        "data-preview-title",
+        "data-highlighted",
+      ],
+    })
+    container.addEventListener("load", schedule, true)
+    schedule()
     window.addEventListener("pagehide", save)
     return () => {
+      observer.disconnect()
+      container.removeEventListener("load", schedule, true)
       active = false
       window.removeEventListener("pagehide", save)
     }

@@ -16,6 +16,7 @@ import { getSessionUser } from "./session-store"
 const key = "lynvo-last-place:v1"
 const address = () => location.pathname + location.search
 const schema = struct({
+  userId: text,
   address: text,
   time: numeric,
   view: text,
@@ -32,6 +33,7 @@ const readPlace = (): Place | undefined => {
   const place = readStorageJson(key, schema)
   if (
     !place ||
+    place.userId !== getSessionUser()?.userId ||
     place.address !== address() ||
     place.time > Date.now() ||
     Date.now() - place.time > 43_200_000
@@ -71,6 +73,7 @@ const rememberPlace = () => {
   writeStorageItem(
     key,
     JSON.stringify({
+      userId: getSessionUser()?.userId,
       address: address(),
       view,
       focus,
@@ -103,6 +106,8 @@ export const trackPlace = (element: HTMLElement, view: string) => {
   }
   document.addEventListener("visibilitychange", prepareNext)
   element.dataset.placeView = view
+  active =
+    element.querySelector<HTMLElement>("[data-nav-key]:focus") ?? undefined
   const remember = (event: Event) => {
     const { target } = event
     if (target && "dataset" in target && "closest" in target) {

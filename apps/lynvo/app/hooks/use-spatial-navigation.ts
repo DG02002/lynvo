@@ -116,14 +116,35 @@ const createIndex = (container: HTMLElement) => {
   }
   update()
   resize()
-  const changes = new MutationObserver(update)
+  const changes = new MutationObserver((records) => {
+    if (
+      records.some(
+        (record) =>
+          record.type === "attributes" ||
+          [...record.removedNodes, ...record.addedNodes].some(
+            (node) =>
+              node.nodeType === 1 &&
+              ((node as Element).matches("[data-nav-key]") ||
+                (node as Element).querySelector("[data-nav-key]"))
+          )
+      )
+    ) {
+      update()
+    }
+  })
   changes.observe(container, {
     childList: true,
     subtree: true,
     attributes: true,
     attributeFilter: ["data-nav-key"],
   })
-  const sizes = new ResizeObserver(resize)
+  let width = container.clientWidth
+  const sizes = new ResizeObserver(() => {
+    if (width !== container.clientWidth) {
+      width = container.clientWidth
+      resize()
+    }
+  })
   sizes.observe(container)
   return {
     disconnect: () => {
@@ -249,6 +270,13 @@ export const useSpatialNavigation = ({
       )
     if (target) {
       focusItem(target)
+    } else if (currentViewKey === "settings") {
+      const active = [
+        ...container.querySelectorAll<HTMLElement>("[aria-current=page]"),
+      ].find((element) => element.getClientRects().length)
+      if (active) {
+        focusItem(active)
+      }
     }
   })
 
@@ -299,7 +327,9 @@ export const useSpatialNavigation = ({
       const next =
         model.target(current, direction, page) ??
         sideTarget(container, current, direction) ??
-        (page ? undefined : measuredTarget(container, current, direction))
+        (page || (current.closest("[data-nav-chunk]") && direction !== "up")
+          ? undefined
+          : measuredTarget(container, current, direction))
       if (next) {
         event.preventDefault()
         if (frame && event.repeat) {
@@ -343,5 +373,35 @@ export const useBackKey = (onBack: () => void, enabled = true): void => {
     const handleKeyDown = (event: KeyboardEvent) => goBack(event)
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
+}
+
+export const useDialogNavigation = () => {
+  useEffect(() => {
+    const move = (event: KeyboardEvent) => {
+      const direction = DIRECTIONS.get(event.key)
+      const current = document.activeElement
+      const dialog = current?.closest<HTMLElement>(
+        '[role="dialog"],[role="alertdialog"]'
+      )
+      if (
+        !getIsTvBroAndroidTv() ||
+        !current ||
+        !dialog ||
+        !direction ||
+        event.defaultPrevented ||
+        current.matches(EDITABLE) ||
+        current.closest("[role=menu],[role=listbox]")
+      ) {
+        return
+      }
+      const next = measuredTarget(dialog, current, direction)
+      if (next) {
+        event.preventDefault()
+        focusItem(next)
+      }
+    }
+    document.addEventListener("keydown", move)
+    return () => document.removeEventListener("keydown", move)
   }, [])
 }

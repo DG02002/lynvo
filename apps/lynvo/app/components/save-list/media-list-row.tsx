@@ -174,6 +174,15 @@ interface MediaListRowProps {
   readonly shouldStackIconOnMobile?: boolean
 }
 
+const getRowState = (selected: boolean, opened: boolean, state: string) => {
+  if (selected) {
+    return "selected"
+  }
+  if (state === "failed" || state === "expanded") {
+    return state
+  }
+  return opened ? "opened" : "idle"
+}
 export const MediaListRow = ({
   navKey,
   label,
@@ -221,7 +230,11 @@ export const MediaListRow = ({
         wrapperClassName
       )}
       data-media-list-row
-      data-row-state={isSelected ? "selected" : undefined}
+      data-row-state={getRowState(
+        isSelected,
+        isOpened,
+        buttonDataAttributes?.["data-resolution-state"] ?? status
+      )}
       {...buttonDataAttributes}
     >
       <button

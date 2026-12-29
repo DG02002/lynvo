@@ -160,6 +160,11 @@ const SavedLinkRow = memo(
           "group relative flex items-stretch select-none",
           SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
         )}
+        data-row-state={
+          extractionState === "complete" && !directLink?.opened
+            ? "idle"
+            : extractionState
+        }
         data-highlighted={isHighlighted ? true : undefined}
         data-preview-title={
           directLink?.expiry === undefined ? getItemShowTitle(item) : undefined

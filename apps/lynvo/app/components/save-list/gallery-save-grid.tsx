@@ -320,7 +320,9 @@ const GallerySaveItem = memo(
         data-testid="gallery-save-item"
         data-highlighted={isHighlighted ? true : undefined}
         data-preview-title={
-          directLink?.expiry === undefined ? cardTitle : undefined
+          !group.items.some(hasExpiry) && !isArtworkPending
+            ? cardTitle
+            : undefined
         }
         data-extraction-state={extractionState}
         className="group relative w-full"
