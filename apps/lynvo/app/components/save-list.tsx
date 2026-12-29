@@ -26,6 +26,7 @@ import {
   useLinkActions,
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
 import { takeSavedLinkId } from "~/lib/shared-link"
@@ -87,10 +88,16 @@ export const SaveList = () => {
     )
   const openSavedFolderFromLibrary = (itemUrl: string) => {
     rememberScrollPosition()
+    if (getIsTvBroAndroidTv()) {
+      window.scrollTo(0, 0)
+    }
     openSavedFolder(itemUrl, getRememberedScrollPosition())
   }
   const openGroupFromLibrary = (groupKey: string) => {
     rememberScrollPosition()
+    if (getIsTvBroAndroidTv()) {
+      window.scrollTo(0, 0)
+    }
     openGroup(groupKey, getRememberedScrollPosition())
   }
   const linkInput = {
@@ -120,6 +127,7 @@ export const SaveList = () => {
 
   return (
     <div
+      data-immersive-shell={isImmersiveRoute ? "" : undefined}
       className={cn(
         "flex min-h-[calc(100vh-4rem)] w-full flex-col overflow-x-hidden",
         isImmersiveRoute

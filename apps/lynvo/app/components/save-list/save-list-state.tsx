@@ -134,7 +134,10 @@ interface SaveListImmersiveLoadingStateProps {
 }
 
 const FolderAside = () => (
-  <aside className="min-w-0 overflow-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3">
+  <aside
+    data-immersive-aside
+    className="min-w-0 overflow-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
+  >
     <Skeleton aria-hidden="true" className="h-9 w-full md:hidden" />
     <div className="hidden flex-col gap-2 md:flex" aria-hidden="true">
       {Array.from({ length: 5 }, (_, index) => (
@@ -186,6 +189,7 @@ export const SaveListImmersiveLoadingState = ({
   const preset = immersiveLoadingPresets[kind]
   return (
     <section
+      data-immersive-browser
       className={cn(
         SAVE_LIST_BROWSER_LAYOUT_CLASS,
         "flex h-svh flex-col overflow-hidden bg-background"
@@ -201,9 +205,10 @@ export const SaveListImmersiveLoadingState = ({
         menuCellClassName="col-start-4 flex items-center justify-center border-l"
         menu={<Skeleton aria-hidden="true" radius="lg" className="size-9" />}
       />
-      <div className={preset.contentGridClass}>
+      <div data-immersive-body className={preset.contentGridClass}>
         <preset.Aside />
         <div
+          data-immersive-content
           className={cn(
             "min-h-0 px-4 py-3 md:px-6 md:py-5",
             preset.contentScrollClass
@@ -228,6 +233,7 @@ export const SaveListFolderFailedState = ({
   onRetry,
 }: SaveListFolderFailedStateProps) => (
   <section
+    data-immersive-browser
     className={cn(
       SAVE_LIST_BROWSER_LAYOUT_CLASS,
       "flex h-svh flex-col overflow-hidden bg-background"

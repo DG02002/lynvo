@@ -5,6 +5,7 @@ import type {
   TouchEvent as ReactTouchEvent,
 } from "react"
 
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import {
   CARD_MENU_LONG_PRESS_DURATION_MS,
   CARD_MENU_LONG_PRESS_MOVEMENT_TOLERANCE_PX,
@@ -82,6 +83,7 @@ const useCardMenuGesture = ({
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       if (
+        getIsTvBroAndroidTv() ||
         !enabled ||
         (event.pointerType !== "touch" && event.pointerType !== "pen")
       ) {

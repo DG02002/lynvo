@@ -56,6 +56,7 @@ export const RemotePlayDialog = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        data-tvbro-scrollable-dialog="full"
         size="hero"
         showCloseButton={false}
         className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden max-h-[calc(100dvh-2rem)]"

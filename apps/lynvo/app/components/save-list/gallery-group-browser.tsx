@@ -329,6 +329,7 @@ export const GalleryGroupBrowser = ({
   return (
     <RowSelectionContext value={selection}>
       <section
+        data-immersive-browser
         ref={browserRef}
         className="flex h-svh flex-col overflow-hidden bg-background"
       >
@@ -353,7 +354,7 @@ export const GalleryGroupBrowser = ({
             }
           />
         )}
-        <div className={GALLERY_GROUP_CONTENT_CLASS}>
+        <div data-immersive-body className={GALLERY_GROUP_CONTENT_CLASS}>
           <SeasonArtworkAside as="div">
             <SeasonArtworkPanel
               displayTitle={groupTitle}
@@ -361,7 +362,10 @@ export const GalleryGroupBrowser = ({
               savedArtwork={getGroupSavedArtwork(group)}
             />
           </SeasonArtworkAside>
-          <div className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain">
+          <div
+            data-immersive-content
+            className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain"
+          >
             <ChunkedItems
               items={sortedItemEntries}
               viewKey={viewKey}

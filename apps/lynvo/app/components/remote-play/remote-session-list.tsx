@@ -92,7 +92,10 @@ export const RemoteSessionList = ({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+    <div
+      data-tvbro-dialog-body
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
+    >
       <div className="flex flex-col gap-2">{sessionContent}</div>
     </div>
   )

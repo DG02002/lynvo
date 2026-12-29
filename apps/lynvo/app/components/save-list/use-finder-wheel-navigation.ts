@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef } from "react"
 import type { RefObject } from "react"
 
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+
 import {
   getFinderWheelGestureUpdate,
   RESET_FINDER_WHEEL_GESTURE_STATE,
@@ -48,7 +50,7 @@ export const useFinderWheelNavigation = ({
 
   useEffect(() => {
     const contentElement = contentRef.current
-    if (!contentElement) {
+    if (getIsTvBroAndroidTv() || !contentElement) {
       return undefined
     }
     const handleNativeWheel = (event: WheelEvent) => {

@@ -1,6 +1,7 @@
 import { text } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useCallback, useEffect, useRef } from "react"
 
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { savePaths } from "~/lib/paths"
 
 interface SaveListLocationState {
@@ -64,13 +65,11 @@ export const useSaveListFullscreen = (
       pageScrollPositionRef.current = restoredScrollPosition
     }
     if (!isFullscreen) {
-      rememberScrollPosition()
-      window.addEventListener("scroll", rememberScrollPosition, {
-        passive: true,
-      })
-      return () => window.removeEventListener("scroll", rememberScrollPosition)
+      return undefined
     }
-
+    if (getIsTvBroAndroidTv()) {
+      return () => window.scrollTo(0, pageScrollPositionRef.current)
+    }
     const previousBodyOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     window.scrollTo(0, 0)
@@ -79,7 +78,7 @@ export const useSaveListFullscreen = (
       document.body.style.overflow = previousBodyOverflow
       window.scrollTo(0, pageScrollPositionRef.current)
     }
-  }, [isFullscreen, rememberScrollPosition, restoredScrollPosition])
+  }, [isFullscreen, restoredScrollPosition])
 
   return { getRememberedScrollPosition, rememberScrollPosition }
 }

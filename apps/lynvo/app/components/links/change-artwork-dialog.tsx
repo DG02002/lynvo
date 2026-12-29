@@ -476,7 +476,10 @@ const ArtworkSearchResults = ({
       <div className="sr-only" role="status">
         {searchStatus}
       </div>
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
+      <div
+        data-tvbro-dialog-body
+        className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1"
+      >
         {resultsContent}
       </div>
     </>
@@ -584,6 +587,7 @@ const ArtworkDialog = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
+          data-tvbro-scrollable-dialog="full"
           size="wide"
           className="flex h-[min(90vh,52rem)] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"
         >

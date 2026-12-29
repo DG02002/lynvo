@@ -25,7 +25,10 @@ export const ImmersiveBrowserHeader = ({
   menu,
   menuCellClassName = MEDIA_LIST_HEADER_MENU_CELL_CLASS,
 }: ImmersiveBrowserHeaderProps) => (
-  <header className={SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS}>
+  <header
+    data-immersive-header
+    className={SAVE_LIST_IMMERSIVE_HEADER_GRID_CLASS}
+  >
     <div className="contents md:block md:h-full md:border-r">
       <ImmersiveBackButton look={back} onNavigateBack={onNavigateBack} />
     </div>
@@ -59,5 +62,7 @@ export const SeasonArtworkAside = ({
   as === "div" ? (
     <div className={SEASON_ARTWORK_ASIDE_CLASS}>{children}</div>
   ) : (
-    <aside className={SEASON_ARTWORK_ASIDE_CLASS}>{children}</aside>
+    <aside data-immersive-aside className={SEASON_ARTWORK_ASIDE_CLASS}>
+      {children}
+    </aside>
   )

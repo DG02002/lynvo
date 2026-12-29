@@ -186,6 +186,7 @@ const FinderEmptyState = ({
   contentRef,
 }: FinderEmptyStateProps) => (
   <section
+    data-immersive-browser
     className={cn(
       SAVE_LIST_BROWSER_LAYOUT_CLASS,
       "flex h-svh flex-col overflow-hidden bg-background"
@@ -207,6 +208,7 @@ const FinderEmptyState = ({
       }
     />
     <div
+      data-immersive-content
       ref={contentRef}
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-x-hidden px-6 py-10 text-center"
     >
@@ -640,6 +642,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
   return (
     <RowSelectionContext value={selection}>
       <section
+        data-immersive-browser
         ref={browserRef}
         className={cn(
           SAVE_LIST_BROWSER_LAYOUT_CLASS,
@@ -671,6 +674,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         )}
 
         <div
+          data-immersive-body
           className={
             shouldShowArtworkPanel
               ? GALLERY_GROUP_CONTENT_CLASS
@@ -690,7 +694,10 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
               />
             </SeasonArtworkAside>
           ) : (
-            <aside className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3">
+            <aside
+              data-immersive-aside
+              className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
+            >
               <MobileFolderTreeToggle
                 currentFolderLabel={currentFolderLabel}
                 isOpen={isMobileFolderTreeOpen}
@@ -726,6 +733,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           )}
 
           <div
+            data-immersive-content
             ref={contentRef}
             className={cn(
               "min-h-0 overscroll-x-none",

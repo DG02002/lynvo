@@ -186,6 +186,7 @@ export function LinkSelectionDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
+        data-tvbro-scrollable-dialog="full"
         showCloseButton={false}
         size="sheet"
         className="flex h-svh max-h-none w-screen min-w-0 max-w-none flex-col overflow-hidden sm:h-auto sm:max-h-[85vh] sm:w-[calc(100vw-2rem)] md:w-[calc(100vw-4rem)] md:max-w-[60rem]"
@@ -197,7 +198,10 @@ export function LinkSelectionDialog({
           audioInfo={audioInfo}
         />
 
-        <div className="min-w-0 flex-1 overflow-y-auto bg-popover px-4 py-4 md:px-8 md:py-6">
+        <div
+          data-tvbro-dialog-body
+          className="min-w-0 flex-1 overflow-y-auto bg-popover px-4 py-4 md:px-8 md:py-6"
+        >
           <LinkSelectionTree
             links={links}
             selectedIds={selectedIds}
