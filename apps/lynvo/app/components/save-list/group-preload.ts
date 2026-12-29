@@ -13,7 +13,7 @@ import { prefersLessData } from "~/lib/prefers-less-data"
 import { schedulePreload } from "~/lib/preload-intent"
 
 import {
-  getFolderPreloadHandlers,
+  createFolderPreload,
   preloadArtworkImage,
   preloadEpisodeStill,
   PRELOADED_ROW_COUNT,
@@ -61,10 +61,10 @@ export const getGroupPreloadHandlers = (
   const [item] = group.items
   const folderHandlers =
     item && group.items.length === 1
-      ? getFolderPreloadHandlers(item, actions, true)
+      ? createFolderPreload(item, actions, true)
       : undefined
   const preload = () => {
-    folderHandlers?.preload()
+    folderHandlers?.()
     if (prefersLessData()) {
       return
     }
@@ -79,6 +79,5 @@ export const getGroupPreloadHandlers = (
   return {
     onPointerEnter: () => schedulePreload(preload),
     onFocus: () => schedulePreload(preload),
-    preload,
   }
 }

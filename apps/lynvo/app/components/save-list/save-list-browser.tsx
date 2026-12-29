@@ -4,6 +4,7 @@ import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { NewBadge } from "~/components/save-list/new-badge"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
+import { useFirstScreen } from "~/features/links/first-screen"
 import {
   getLinkFileCount,
   isLinkIncomplete,
@@ -151,6 +152,9 @@ const SavedLinkRow = memo(
           SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
         )}
         data-highlighted={highlightedId === item.id ? true : undefined}
+        data-preview-title={
+          directLink?.expiry === undefined ? getItemShowTitle(item) : undefined
+        }
         data-extraction-state={extractionState}
       >
         <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
@@ -279,6 +283,7 @@ export const SaveListBrowser = ({
   const { isLoading } = useSaveListSession()
   const minuteTimeBucket = useMinuteTimeBucket()
   const listRef = useRef<HTMLElement>(null)
+  useFirstScreen(items)
   useSpatialNavigation({
     containerRef: listRef,
     viewKey: LIBRARY_VIEW_KEY,

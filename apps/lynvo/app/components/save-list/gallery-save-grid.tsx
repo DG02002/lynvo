@@ -5,6 +5,7 @@ import { memo, useRef } from "react"
 import { openLinkDialog } from "~/components/links/link-dialogs"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { Button } from "~/components/ui/button"
+import { useFirstScreen } from "~/features/links/first-screen"
 import { linkCopy } from "~/features/links/link-copy"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
@@ -309,6 +310,9 @@ const GallerySaveItem = memo(
       <article
         data-testid="gallery-save-item"
         data-highlighted={isHighlighted ? true : undefined}
+        data-preview-title={
+          directLink?.expiry === undefined ? cardTitle : undefined
+        }
         data-extraction-state={extractionState}
         className="group relative w-full"
       >
@@ -386,7 +390,7 @@ const GallerySaveItem = memo(
             </div>
           )}
         </GalleryCardArtworkFrame>
-        <div className="px-1 pt-3 text-center">
+        <div className="pointer-events-none px-1 pt-3 text-center">
           <ExtractionStatusTitle
             {...statusSpec}
             titleClassName="font-heading text-base font-normal"
@@ -429,6 +433,7 @@ export const GallerySaveGrid = ({
   const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
   const priorityCount = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
   const gridRef = useRef<HTMLDivElement>(null)
+  useFirstScreen(groups)
   useSpatialNavigation({
     containerRef: gridRef,
     viewKey: LIBRARY_VIEW_KEY,

@@ -151,7 +151,10 @@ export const SaveList = () => {
         isLoading={isLoading}
         shouldShowRowPosters={isGalleryMediaView}
       >
-        <div className="w-full">
+        <div
+          data-library={isImmersiveRoute ? undefined : ""}
+          className="w-full"
+        >
           {selectedItem && (
             <FinderBrowser
               key={selectedItem.url}

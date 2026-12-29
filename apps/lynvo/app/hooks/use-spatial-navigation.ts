@@ -21,6 +21,32 @@ const OVERLAY =
 const EDITABLE =
   "input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable='true']"
 
+declare global {
+  interface Window {
+    lynvoEarlyPress?: string
+    lynvoEarlyFocus?: string
+  }
+}
+const replay = (container: HTMLElement) => {
+  const key = window.lynvoEarlyPress ?? window.lynvoEarlyFocus
+  const press = Boolean(window.lynvoEarlyPress)
+  delete window.lynvoEarlyPress
+  delete window.lynvoEarlyFocus
+  if (!key) {
+    return false
+  }
+  const target = [
+    ...container.querySelectorAll<HTMLElement>("[data-nav-key]"),
+  ].find((element) => element.dataset.navKey === key)
+  if (!target) {
+    return false
+  }
+  focusItem(target)
+  if (press) {
+    target.click()
+  }
+  return true
+}
 const lastFocusedKeys = new Map<string, string>()
 let isUsingKeys = false
 
@@ -188,6 +214,9 @@ export const useSpatialNavigation = ({
 }: SpatialNavigationOptions): void => {
   const restoreFocus = useEffectEvent((currentViewKey: string) => {
     const container = containerRef.current
+    if (container && currentViewKey === "library" && replay(container)) {
+      return
+    }
     if (!container || (!isUsingKeys && !getIsTvBroAndroidTv())) {
       return
     }

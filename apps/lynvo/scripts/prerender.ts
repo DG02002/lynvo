@@ -223,7 +223,14 @@ const main = async (): Promise<void> => {
         () => `${head}${kind === "page" ? describeForSearch(app, page) : ""}`
       )
       .replace("<!--page-preload-->", () => preload)
-      .replace("<!--page-body-->", () => body)
+      .replace("<!--page-body-->", () =>
+        pagePath === "/save"
+          ? body +
+            '<script src="/first-screen.js" data-build="' +
+            process.env.LYNVO_BUILD_TIME +
+            '"></script>'
+          : body
+      )
       .replace("</head>", () => `${pageStyles}</head>`)
       .replace('<div id="root"', `<div id="root" data-prerendered="${kind}"`)
     return { html, assets, page }
@@ -273,6 +280,7 @@ const main = async (): Promise<void> => {
   const precache = unique([
     ...precacheShells.map(({ shellPath }) => shellPath),
     initScript,
+    "/first-screen.js",
     `/${fontFile}`,
     ...entryStyles,
     ...precacheShells.flatMap(({ assets }) => [

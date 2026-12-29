@@ -100,7 +100,7 @@ const preloadLandingArtwork = (item: LinkViewItem): void => {
   )
 }
 
-export const getFolderPreloadHandlers = (
+export const createFolderPreload = (
   item: LinkViewItem,
   { preloadFolder }: LinkItemActions,
   hasPosters: boolean
@@ -111,10 +111,14 @@ export const getFolderPreloadHandlers = (
       preloadLandingArtwork(readyItem)
     }
   }
-  const preload = () => void preloadItem()
+  return () => void preloadItem()
+}
+export const getFolderPreloadHandlers = (
+  ...args: Parameters<typeof createFolderPreload>
+) => {
+  const preload = createFolderPreload(...args)
   return {
     onPointerEnter: () => schedulePreload(preload),
     onFocus: () => schedulePreload(preload),
-    preload,
   }
 }
