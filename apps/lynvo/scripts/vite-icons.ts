@@ -9,7 +9,9 @@ const ICON_IMPORT =
   /import\s*\{(?<names>[^}]*)\}\s*from\s*["']@hugeicons\/core-free-icons["'];?/g
 
 const readIconFiles = (): ReadonlyMap<string, string> => {
-  const index = fileURLToPath(import.meta.resolve(ICON_PACKAGE))
+  const index = fileURLToPath(
+    new URL("index.barrel.js", import.meta.resolve(ICON_PACKAGE))
+  )
   const files = new Map<string, string>()
   const exports = readFileSync(index, "utf8").matchAll(
     /export\s*\{(?<names>[^}]*)\}\s*from\s*'\.\/(?<file>[^']+)'/g
