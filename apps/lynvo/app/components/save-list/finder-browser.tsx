@@ -41,6 +41,7 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { findNextUnwatched } from "~/features/links/watch-progress"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
   useBackKey,
   useSpatialNavigation,
@@ -626,6 +627,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     containerRef: browserRef,
   })
   const isSelecting = selection.selectedKeys !== undefined
+  useBackDismiss(isSelecting, selection.stop, 20)
   useBackKey(isSelecting ? selection.stop : navigateToParentFolder)
 
   if (rootLinks.length === 0) {

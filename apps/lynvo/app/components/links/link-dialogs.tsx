@@ -3,6 +3,7 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 import { LazyWhen } from "~/components/lazy-when"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import type { LinkViewItem } from "~/features/links/types"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import { createExternalStore, useExternalStore } from "~/lib/external-store"
 
 import type { RemovalCopy } from "./remove-link-alert-dialog"
@@ -51,6 +52,7 @@ const setOpen = (isOpen: boolean): void =>
 
 export const LinkDialogs = () => {
   const { dialog, isOpen } = useExternalStore(dialogStore)
+  useBackDismiss(isOpen, () => setOpen(false), 30)
   return (
     <>
       <LazyWhen

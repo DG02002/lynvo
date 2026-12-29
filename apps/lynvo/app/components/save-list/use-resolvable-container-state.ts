@@ -21,6 +21,7 @@ import type {
   LinkMetadata,
   LinkViewItem,
 } from "~/features/links/types"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import { getPlayerPreferences } from "~/lib/player-utils"
 
 interface UseResolvableContainerStateOptions {
@@ -91,6 +92,7 @@ const useIsMountedRef = () => {
 
 const useExpansion = () => {
   const [isExpanded, setIsExpanded] = useState(false)
+  useBackDismiss(isExpanded, () => setIsExpanded(false), 10)
   return { isExpanded, setIsExpanded, showServers: () => setIsExpanded(true) }
 }
 

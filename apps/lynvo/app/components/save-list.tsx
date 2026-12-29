@@ -26,6 +26,7 @@ import {
   useLinkActions,
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
@@ -191,6 +192,34 @@ export const SaveList = () => {
           }
         />
       )}
+      <SaveDialogs
+        selectionDialog={selectionDialog}
+        pluginDomainDialog={pluginDomainDialog}
+      />
+    </div>
+  )
+}
+
+const SaveDialogs = ({
+  selectionDialog,
+  pluginDomainDialog,
+}: Pick<
+  ReturnType<typeof useLinkActions>,
+  "selectionDialog" | "pluginDomainDialog"
+>) => {
+  useBackDismiss(
+    selectionDialog.state.open,
+    () => selectionDialog.setOpen(false),
+    30
+  )
+  useBackDismiss(
+    pluginDomainDialog.suggestion !== null,
+    pluginDomainDialog.dismiss,
+    30
+  )
+  return (
+    <>
+      {" "}
       <LazyWhen
         part={LinkSelectionDialog}
         isNeeded={selectionDialog.state.open}
@@ -220,6 +249,6 @@ export const SaveList = () => {
           onDismiss={pluginDomainDialog.dismiss}
         />
       </LazyWhen>
-    </div>
+    </>
   )
 }

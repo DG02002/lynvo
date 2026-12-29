@@ -6,6 +6,7 @@ import { HeaderAccountControls } from "~/components/header/account-controls"
 import { LazyWhen } from "~/components/lazy-when"
 import { NavigationProgress } from "~/components/navigation-progress"
 import { ToasterHost } from "~/components/toaster-host"
+import { useBackDismissBlocker } from "~/hooks/use-back-dismiss"
 import { useAppLocation } from "~/lib/navigation"
 import { hasSaveGroupSearchParam, savePaths } from "~/lib/paths"
 import { useRemotePlay } from "~/lib/remote-play"
@@ -27,6 +28,7 @@ const RemotePlayReceiver = () => {
 }
 
 export const AppLayout = () => {
+  useBackDismissBlocker()
   const { pathname, search } = useAppLocation()
   const isSaveRoute = pathname.replace(/\/+$/, "") === savePaths.root
   const isImmersive =

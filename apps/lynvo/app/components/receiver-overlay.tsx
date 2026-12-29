@@ -10,12 +10,14 @@ import {
   DialogPortal,
   DialogTitle,
 } from "~/components/ui/dialog"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import { remotePlay, useRemotePlay } from "~/lib/remote-play"
 
 export const ReceiverOverlay = () => {
   const { controllers } = useRemotePlay()
   const disconnectButtonRef = useRef<HTMLButtonElement>(null)
   const isOpen = controllers.length > 0
+  useBackDismiss(isOpen, () => remotePlay.releaseControllers(), 30)
 
   return (
     <Dialog open={isOpen}>

@@ -1,4 +1,4 @@
-import { useBlocker, useRouter } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import type { ShouldBlockFn } from "@tanstack/react-router"
 import {
   useCallback,
@@ -19,6 +19,7 @@ import {
 } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
   getNavigationType,
   useAppLocation,
@@ -257,34 +258,11 @@ export const useFinderBrowserState = ({
       !next.pathname.startsWith(savePaths.folderPrefix),
     [visibleFolderPath, autoDescendPath]
   )
-  const folderExitBlocker = useBlocker({
-    shouldBlockFn: shouldBlockFolderExit,
-    enableBeforeUnload: false,
-    withResolver: true,
-  })
-  const handleBlockedFolderExit = useEffectEvent(() => {
-    if (folderExitBlocker.status !== "blocked") {
-      return
-    }
-    folderExitBlocker.reset()
-    navigateToFallbackParent(visibleFolderPath)
-  })
-
-  useEffect(() => {
-    if (folderExitBlocker.status === "blocked") {
-      let active = true
-      queueMicrotask(() => {
-        if (active) {
-          handleBlockedFolderExit()
-        }
-      })
-      return () => {
-        active = false
-      }
-    }
-    return undefined
-  }, [folderExitBlocker.status])
-
+  useBackDismiss(
+    true,
+    () => navigateToFallbackParent(visibleFolderPath),
+    shouldBlockFolderExit
+  )
   const hasBrowserFolderForward =
     hasBrowserForwardEntry && visibleFolderPath.length > 0
 

@@ -21,6 +21,7 @@ import { getSavedLinkInteractionState } from "~/features/links/saved-link-intera
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
 import { findNextUnwatched } from "~/features/links/watch-progress"
+import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
   useBackKey,
   useSpatialNavigation,
@@ -318,6 +319,7 @@ export const GalleryGroupBrowser = ({
     containerRef: browserRef,
   })
   const isSelecting = selection.selectedKeys !== undefined
+  useBackDismiss(isSelecting, selection.stop, 20)
   useBackKey(isSelecting ? selection.stop : onExit)
   const deleteItems = (keys: ReadonlySet<string>) => {
     void actions.removeMany(group.items.filter(({ url }) => keys.has(url)))
