@@ -30,8 +30,7 @@ const buttonVariants = cva(
           "border-muted-foreground/30 bg-transparent hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent",
         overlay:
           "bg-background/80 text-foreground shadow-none hover:bg-background/80 hover:text-foreground aria-expanded:bg-background/80 dark:hover:bg-background/80",
-        "immersive-back":
-          "rounded-none text-lg text-foreground hover:bg-muted/70 hover:text-foreground",
+        "immersive-back": "rounded-none text-lg text-foreground",
         "finder-row":
           "rounded-lg text-left text-sm font-normal transition-colors hover:bg-muted/50 hover:text-foreground",
       },
