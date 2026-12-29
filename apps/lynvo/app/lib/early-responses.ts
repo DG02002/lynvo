@@ -2,6 +2,7 @@ type EarlyResponseName = "session" | "links" | "deviceCode"
 
 declare global {
   interface Window {
+    lynvoEarlyLibrary?: WeakMap<Response, Promise<unknown>>
     lynvoEarlyResponses?: Partial<
       Record<EarlyResponseName, Promise<Response | undefined>>
     >

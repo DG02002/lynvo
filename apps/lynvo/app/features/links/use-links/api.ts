@@ -149,7 +149,9 @@ export const linksDataApi = {
     const httpResponse =
       (await takeEarlyResponse("links")) ??
       (await sendDataRequest("/api/data/links"))
-    const body = SavedLinkListResponseSchema.parse(await httpResponse.json())
+    const data =
+      window.lynvoEarlyLibrary?.get(httpResponse) ?? httpResponse.json()
+    const body = SavedLinkListResponseSchema.parse(await data)
     return {
       links: body.links,
       dataVersion: Number(

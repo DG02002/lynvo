@@ -663,6 +663,52 @@ test("a link saved before the actions have loaded is kept", async ({
   ).toHaveCount(1)
 })
 
+for (const view of ["gallery", "list"] as const) {
+  test(`a cold ${view} shows saved items before the app downloads and reuses the response`, async ({
+    page,
+    signIn,
+  }) => {
+    await signIn(`e2e-early-${view}`)
+    for (const episode of ["S01E01", "S01E02"]) {
+      await saveLink(
+        page,
+        `https://files.example.com/Night.Harbor.${episode}.mkv`
+      )
+    }
+    await page.addInitScript(
+      (mode) => localStorage.setItem("lynvo:settings:media-view", mode),
+      view
+    )
+    const scripts = Promise.withResolvers<undefined>()
+    let requests = 0
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/data/links") {
+        requests += 1
+      }
+    })
+    await page.route("**/assets/*.js", async (route) => {
+      await scripts.promise
+      await route.continue()
+    })
+    await page.goto("/save", { waitUntil: "commit" })
+    const buttons = page.locator("[data-library] [data-nav-key]")
+    try {
+      await expect(buttons).toHaveCount(view === "gallery" ? 1 : 2)
+      await expect(buttons.first()).toBeVisible()
+      await buttons.first().focus()
+      if (view === "list") {
+        await page.keyboard.press("ArrowDown")
+        await expect(buttons.last()).toBeFocused()
+      }
+    } finally {
+      scripts.resolve(undefined)
+    }
+    const live = page.locator("[data-nav-chunk] [data-nav-key]")
+    await expect(live.last()).toBeFocused()
+    expect(requests).toBe(1)
+  })
+}
+
 test("a link typed before the scripts have loaded is kept", async ({
   page,
   signIn,

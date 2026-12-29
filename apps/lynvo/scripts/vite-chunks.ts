@@ -11,7 +11,7 @@ interface ChunkRoot {
   readonly roots: ReadonlyArray<RegExp>
 }
 
-const SMALL_CHUNK_BYTES = 8000
+const SMALL_CHUNK_BYTES = 32_000
 
 const APP_CORE: ChunkRoot = {
   name: "app-core",

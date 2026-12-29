@@ -70,7 +70,10 @@ export const styleLibraryShell = async (
       )
     )
   )
-  let shell = html
+  let shell = html.replaceAll(
+    '<link rel="modulepreload" crossorigin href=',
+    '<link rel="modulepreload" crossorigin fetchpriority="low" href='
+  )
   for (const [tag] of styles) {
     shell = shell.replace(
       tag,

@@ -90,6 +90,7 @@
       const early = {}
       const options = {
         cache: "no-store",
+        priority: "high",
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       }

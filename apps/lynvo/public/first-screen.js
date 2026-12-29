@@ -8,6 +8,22 @@ const previewFrame = (item) => {
     const image = new Image()
     image.alt = ""
     image.className = "size-full object-cover"
+    image.loading = "lazy"
+    image.decoding = "async"
+    if (item.poster) {
+      image.sizes = "(min-width: 1024px) 14vw, (min-width: 768px) 18vw, 45vw"
+      image.srcset = [154, 185, 342]
+        .map(
+          (width) =>
+            "https://image.tmdb.org/t/p/w" +
+            width +
+            item.poster +
+            " " +
+            width +
+            "w"
+        )
+        .join(", ")
+    }
     image.src = item.image
     frame.append(image)
   }
@@ -52,29 +68,38 @@ const renderPreviewItem = (item, gallery) => {
   })
   return button
 }
-const show = () => {
+const moveFocus = (event, grid, gallery) => {
   if (
-    location.pathname !== "/save" ||
-    location.search ||
-    !/(?:^|; )lynvo_signed_in=1(?:;|$)/.test(document.cookie)
+    !event.key.startsWith("Arrow") ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
   ) {
     return
   }
-  const user = JSON.parse(localStorage.getItem("lynvo-session:v1"))
-  const snapshot = JSON.parse(localStorage.getItem("lynvo-first-screen:v1"))
-  const view =
-    localStorage.getItem("lynvo:settings:media-view") === "list"
-      ? "list"
-      : "gallery"
-  if (
-    !user?.userId ||
-    user.userId !== snapshot?.userId ||
-    snapshot.build !== document.currentScript.dataset.build ||
-    snapshot.view !== view ||
-    !snapshot.items.length
-  ) {
+  const columns = gallery
+    ? getComputedStyle(grid).gridTemplateColumns.split(" ").length
+    : 1
+  const index = [...grid.children].indexOf(event.target)
+  const step = {
+    ArrowUp: -columns,
+    ArrowDown: columns,
+    ArrowLeft: -1,
+    ArrowRight: 1,
+  }[event.key]
+  if (!step || index < 0) {
     return
   }
+  event.preventDefault()
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (Math.floor(index / columns) !== Math.floor((index + step) / columns)) {
+      return
+    }
+  }
+  grid.children[index + step]?.focus()
+}
+const render = (target, view, items) => {
   const gallery = view === "gallery"
   const container = document.createElement("section")
   const heading = document.createElement("h2")
@@ -84,16 +109,128 @@ const show = () => {
   grid.className = gallery
     ? "grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
     : "flex flex-col divide-y divide-border/70"
-  grid.append(...snapshot.items.map((item) => renderPreviewItem(item, gallery)))
+  grid.addEventListener("keydown", (event) => moveFocus(event, grid, gallery))
+  grid.append(...items.map((item) => renderPreviewItem(item, gallery)))
   container.className = "flex flex-col gap-4"
   container.append(heading, grid)
-  document.querySelector("[data-library] [role=status]")?.replaceWith(container)
+  target.replaceWith(container)
 }
-const restore = () => {
-  try {
-    show()
-  } catch {
+
+const previewKey = (link, view) => {
+  if (view === "list") {
+    return link.url
+  }
+  const identity = link.card?.identity
+  if (!identity) {
+    return "item:" + link.id
+  }
+  const season =
+    identity.seasonNumber === undefined
+      ? ""
+      : ":S" + String(identity.seasonNumber).padStart(2, "0")
+  return identity.mediaKind + ":" + identity.normalizedTitle + season
+}
+
+const firstItems = (links, view) => {
+  const items = new Map()
+  for (const link of links) {
+    const key = previewKey(link, view)
+    const identity = link.card?.identity
+    const known = items.get(key)
+    if (known) {
+      if (known.year !== identity?.year) {
+        return []
+      }
+      continue
+    }
+    if (items.size >= 12) {
+      continue
+    }
+    const title = identity?.displayTitle || link.title
+    if (!title || !key || link.extractionState !== "complete" || !link.card) {
+      return []
+    }
+    const path = link.artwork?.posterPath
+    const image = /^\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp)$/u.test(path)
+      ? "https://image.tmdb.org/t/p/w185" + path
+      : undefined
+    items.set(key, {
+      key,
+      title,
+      image,
+      poster: image ? path : undefined,
+      year: identity?.year,
+    })
+  }
+  return [...items.values()]
+}
+
+const signedIn = () =>
+  location.pathname === "/save" &&
+  !location.search &&
+  /(?:^|; )lynvo_signed_in=1(?:;|$)/.test(document.cookie)
+const currentUser = () => JSON.parse(localStorage.getItem("lynvo-session:v1"))
+const currentView = () =>
+  localStorage.getItem("lynvo:settings:media-view") === "list"
+    ? "list"
+    : "gallery"
+
+const readEarlyLibrary = async (target, view, user) => {
+  const early = window.lynvoEarlyResponses
+  if (!early?.links) {
     return
   }
+  const [response, session] = await Promise.all([early.links, early.session])
+  if (!response?.ok || response.bodyUsed || !target.isConnected) {
+    return
+  }
+  const account = session?.ok ? await session.clone().json() : user
+  if (
+    response.bodyUsed ||
+    !account?.userId ||
+    (session && account.status !== "authenticated") ||
+    response.headers.get("X-Lynvo-User-Id") !== account.userId
+  ) {
+    return
+  }
+  const body = response.json()
+  window.lynvoEarlyLibrary = new WeakMap([[response, body]])
+  const { links } = await body
+  if (
+    !target.isConnected ||
+    !signedIn() ||
+    currentView() !== view ||
+    currentUser()?.userId !== user?.userId
+  ) {
+    return
+  }
+  const items = firstItems(links, view)
+  if (items.length) {
+    render(target, view, items)
+  }
 }
-restore()
+
+const restore = async () => {
+  if (!signedIn()) {
+    return
+  }
+  const target = document.querySelector("[data-library] [role=status]")
+  if (!target) {
+    return
+  }
+  const user = currentUser()
+  const view = currentView()
+  const snapshot = JSON.parse(localStorage.getItem("lynvo-first-screen:v1"))
+  if (
+    user?.userId &&
+    user.userId === snapshot?.userId &&
+    snapshot.build === document.currentScript.dataset.build &&
+    snapshot.view === view &&
+    snapshot.items.length
+  ) {
+    render(target, view, snapshot.items)
+    return
+  }
+  await readEarlyLibrary(target, view, user)
+}
+void restore().catch(() => undefined)

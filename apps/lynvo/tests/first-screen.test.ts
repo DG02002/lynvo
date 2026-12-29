@@ -52,3 +52,24 @@ it("only restores the same account and build on a signed-in library root", () =>
   expect(show({ path: "/save/folder/123" })).toBe(0)
   expect(show({ search: "?group=test" })).toBe(0)
 })
+
+it("leaves another account's response unread by the early preview", async () => {
+  const links = Response.json(
+    { links: [] },
+    { headers: { "X-Lynvo-User-Id": "other" } }
+  )
+  const early = {
+    links: Promise.resolve(links),
+    session: Promise.resolve(
+      Response.json({ status: "authenticated", userId: "owner" })
+    ),
+  }
+  await runInNewContext(
+    source + '\nreadEarlyLibrary({isConnected:true},"gallery",null)',
+    {
+      location: { pathname: "/" },
+      window: { lynvoEarlyResponses: early },
+    }
+  )
+  expect(links.bodyUsed).toBe(false)
+})
