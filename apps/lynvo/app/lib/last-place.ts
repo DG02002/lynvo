@@ -1,4 +1,5 @@
 import {
+  flag,
   struct,
   text,
   numeric,
@@ -25,10 +26,15 @@ const schema = struct({
   neighbor: optional(text),
   scroll: numeric,
   expanded: optional(text),
+  played: optional(flag),
 })
 type Place = typeof schema.Type
-const readPlace = (): Place | undefined => {
-  const place = readStorageJson(key, schema)
+let returning: Place | null | undefined
+const getReturning = (): Place | undefined => {
+  if (returning === undefined) {
+    returning = readStorageJson(key, schema) ?? null
+  }
+  const place = returning
   if (
     !place ||
     place.userId !== getSessionUser()?.userId ||
@@ -40,19 +46,21 @@ const readPlace = (): Place | undefined => {
   }
   return place
 }
-let returning = readPlace()
-export const returnPlace = (view: string) =>
-  returning?.view === view ? returning : undefined
-export const wasExpanded = (row: string) => returning?.expanded === row
+export const returnPlace = (view: string) => {
+  const place = getReturning()
+  return place?.view === view ? place : undefined
+}
+export const wasExpanded = (row: string) => getReturning()?.expanded === row
 export const consumePlace = (view: string) => {
   const place = returnPlace(view)
   if (place) {
     removeStorageItem(key)
-    returning = undefined
+    returning = null
   }
   return place
 }
 let active: HTMLElement | undefined
+let played: HTMLElement | undefined
 const rememberPlace = () => {
   if (!getSessionUser() || !active?.isConnected) {
     return
@@ -78,14 +86,14 @@ const rememberPlace = () => {
       neighbor,
       scroll: window.scrollY,
       expanded,
+      played: active === played || undefined,
       time: Date.now(),
     })
   )
 }
-let played: HTMLElement | undefined
 export const beforePlayback = () => {
-  rememberPlace()
   played = active
+  rememberPlace()
 }
 const prepareNext = () => {
   if (document.visibilityState !== "visible" || !played) {
@@ -97,8 +105,13 @@ const prepareNext = () => {
     return
   }
   const container = target.closest("[data-place-view]")
+  if (container) {
+    prepareNextRow(container, target)
+  }
+}
+export const prepareNextRow = (container: Element, target: HTMLElement) => {
   const parent = target.closest("[data-prefetch-row]")
-  if (!container || !parent) {
+  if (!parent) {
     return
   }
   const rows = [...container.querySelectorAll("[data-prefetch-row]")]

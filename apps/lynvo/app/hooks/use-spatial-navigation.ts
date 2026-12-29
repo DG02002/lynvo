@@ -2,7 +2,12 @@ import { useEffect, useEffectEvent, useLayoutEffect } from "react"
 import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
-import { returnPlace, consumePlace, trackPlace } from "~/lib/last-place"
+import {
+  returnPlace,
+  consumePlace,
+  trackPlace,
+  prepareNextRow,
+} from "~/lib/last-place"
 import {
   getRootNavKey,
   ENABLED_ROW,
@@ -272,6 +277,13 @@ export const useSpatialNavigation = ({
       container.querySelector<HTMLElement>(ENABLED_ROW + ",[data-nav-back]")
     if (target) {
       focusItem(target)
+      if (
+        place?.played &&
+        (target.dataset.navKey === place.focus ||
+          target.dataset.navKey === getRootNavKey(place.focus))
+      ) {
+        prepareNextRow(container, target)
+      }
     } else if (currentViewKey === "settings") {
       const active = [
         ...container.querySelectorAll<HTMLElement>("[aria-current=page]"),

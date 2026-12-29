@@ -62,6 +62,11 @@ it("prepares only the next sibling of a connected playback row", async ({
   document.dispatchEvent(new Event("visibilitychange"))
   expect(prepare).toHaveBeenCalledOnce()
   beforePlayback()
+  window.dispatchEvent(new Event("pagehide"))
+  expect(JSON.parse(localStorage.getItem(key) ?? "null")).toMatchObject({
+    played: true,
+    focus: "item",
+  })
   row.remove()
   document.dispatchEvent(new Event("visibilitychange"))
   expect(prepare).toHaveBeenCalledOnce()

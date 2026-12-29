@@ -6,7 +6,7 @@ import {
   PlayIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { AnimatedStateIcon } from "~/components/animated-state-icon"
 import { CopyIcon } from "~/components/links/copy-icon"
@@ -362,7 +362,7 @@ const PREFETCH_DELAY_MS = 200
 
 const useMirrorPrefetch = (prefetch: () => void) => {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const row = ref.current
     row?.addEventListener(PREPARE_NEXT_EVENT, prefetch)
     return () => row?.removeEventListener(PREPARE_NEXT_EVENT, prefetch)
