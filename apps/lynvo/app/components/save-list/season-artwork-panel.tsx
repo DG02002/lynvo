@@ -4,7 +4,6 @@ import type { SavedArtwork } from "~shared/api-contracts"
 import { getContentRatingLabel } from "~/features/links/content-rating"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
-import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
 
 import { GalleryCardArtworkGloss } from "./gallery-card-artwork-frame"
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
@@ -66,55 +65,35 @@ export const SeasonArtworkPanel = ({
   const hasDetails = Boolean(genres?.length || displayContentRating)
 
   return (
-    <div className="flex min-h-0 w-full flex-col">
-      <div className="flex min-h-0 flex-col gap-3.75">
-        <SeasonArtworkFrame>
-          <SeasonArtworkImage
-            displayTitle={artworkDisplayTitle}
-            imagePath={imagePath}
-            imageType={imageType}
-            isArtworkPending={isPending}
-          />
-          <GalleryCardArtworkGloss />
-        </SeasonArtworkFrame>
-        <div className="flex shrink-0 flex-col gap-1">
-          <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere">
-            {displayTitle}
-          </h1>
-          {hasDetails ? (
-            <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
-              {displayContentRating ? (
-                <span className="inline-flex max-w-full shrink-0 items-center rounded-sm border border-foreground/50 px-1 text-2xs font-medium leading-4 text-foreground">
-                  {displayContentRating}
-                </span>
-              ) : null}
-              {genres?.length ? (
-                <span className="max-w-full shrink-0 text-center text-sm font-normal text-foreground md:text-base md:font-medium">
-                  {genres.join(" · ")}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+    <div className="flex min-h-0 w-full flex-col gap-3.75">
+      <SeasonArtworkFrame>
+        <SeasonArtworkImage
+          displayTitle={artworkDisplayTitle}
+          imagePath={imagePath}
+          imageType={imageType}
+          isArtworkPending={isPending}
+        />
+        <GalleryCardArtworkGloss />
+      </SeasonArtworkFrame>
+      <div className="flex shrink-0 flex-col gap-1">
+        <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere">
+          {displayTitle}
+        </h1>
+        {hasDetails ? (
+          <div className="mx-auto flex w-full shrink-0 flex-wrap flex-row-reverse items-center justify-center gap-x-2 gap-y-1.5 md:-mx-2 md:w-[calc(100%+1rem)]">
+            {displayContentRating ? (
+              <span className="inline-flex max-w-full shrink-0 items-center rounded-sm border border-foreground/50 px-1 text-2xs font-medium leading-4 text-foreground">
+                {displayContentRating}
+              </span>
+            ) : null}
+            {genres?.length ? (
+              <span className="max-w-full shrink-0 text-center text-sm font-normal text-foreground md:text-base md:font-medium">
+                {genres.join(" · ")}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {imagePath ? (
-        <div className="flex shrink-0 justify-center pt-2 md:pt-4">
-          <a
-            data-nav-skip
-            href={TMDB_SITE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img
-              src={TMDB_LOGO_SHORT_SRC}
-              alt="The Movie Database (TMDB)"
-              width={123}
-              height={16}
-              className="h-3 w-auto md:h-4"
-            />
-          </a>
-        </div>
-      ) : null}
     </div>
   )
 }
