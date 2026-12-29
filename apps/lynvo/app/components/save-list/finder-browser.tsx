@@ -48,6 +48,7 @@ import {
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
 import { copyText } from "~/lib/copy-text"
+import { NAV_KEY_SEPARATOR } from "~/lib/navigation-keys"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
 import { createIntentPreloadHandlers } from "~/lib/preload-intent"
@@ -628,7 +629,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
   const refreshing = useIsExtracting(item.url)
   const browserRef = useRef<HTMLElement>(null)
   const viewKey = [item.url, ...folderPath.map((folder) => folder.id)].join(
-    "\n"
+    NAV_KEY_SEPARATOR
   )
   useSpatialNavigation({
     containerRef: browserRef,

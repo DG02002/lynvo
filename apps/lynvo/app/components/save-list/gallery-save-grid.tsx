@@ -463,7 +463,7 @@ export const GallerySaveGrid = ({
 
   return (
     <SaveDateGroupSection label="Recent">
-      <div ref={gridRef}>
+      <div ref={gridRef} data-nav-grid>
         <ChunkedItems
           items={groups}
           viewKey={LIBRARY_VIEW_KEY}

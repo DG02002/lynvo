@@ -11,8 +11,8 @@ import {
   writeStorageItem,
 } from "./browser-storage"
 import { PREPARE_NEXT_EVENT } from "./navigation-keys"
-const LAST_PLACE_MAX_AGE_MS = 12 * 60 * 60 * 1000
 import { getSessionUser } from "./session-store"
+const LAST_PLACE_MAX_AGE_MS = 12 * 60 * 60 * 1000
 
 const key = "lynvo-last-place:v1"
 const address = () => location.pathname + location.search

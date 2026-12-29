@@ -30,6 +30,7 @@ import {
   useBackKey,
   useSpatialNavigation,
 } from "~/hooks/use-spatial-navigation"
+import { joinNavKey } from "~/lib/navigation-keys"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
 import { BrowserTitle } from "./browser-title"
@@ -315,7 +316,7 @@ export const GalleryGroupBrowser = ({
   )
   const { groupTitle, getListedShow } = useGroupShow(group)
   const browserRef = useRef<HTMLElement>(null)
-  const viewKey = `group\n${group.key}`
+  const viewKey = joinNavKey("group", group.key)
   useSpatialNavigation({
     containerRef: browserRef,
     viewKey,

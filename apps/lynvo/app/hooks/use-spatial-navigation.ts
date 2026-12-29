@@ -181,7 +181,11 @@ const resolveTarget = (options: MoveOptions) => {
       current.closest<HTMLElement>("[data-row-state],header") ??
       region ??
       container
-    if (!region && current.closest("[data-nav-chunk]")) {
+    if (
+      !region &&
+      current.matches("[data-nav-key]") &&
+      container.hasAttribute("data-nav-grid")
+    ) {
       return undefined
     }
     return measuredTarget(scope, current, direction) ?? sideTarget(options)
