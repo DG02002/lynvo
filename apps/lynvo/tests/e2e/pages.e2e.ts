@@ -177,7 +177,12 @@ test("docs, manifest and old addresses are served", async ({ request }) => {
   const app = await manifest.json()
   expect(app).toMatchObject({
     start_url: "/save",
-    share_target: { action: "/api/share", method: "POST" },
+    share_target: {
+      action: "/api/share",
+      method: "POST",
+      enctype: "application/x-www-form-urlencoded",
+      params: { title: "title", text: "text", url: "url" },
+    },
   })
   expect(moved.status()).toBe(301)
   expect(moved.headers()["location"]).toBe("/developer/extract")

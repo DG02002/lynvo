@@ -62,6 +62,10 @@ export const createNavigationIndex = (container: HTMLElement) => {
   })
   sizes.observe(container)
   return {
+    isFirstRow: (element: Element) => {
+      const index = positions.get(element)
+      return index !== undefined && index < columns
+    },
     disconnect: () => {
       changes.disconnect()
       sizes.disconnect()

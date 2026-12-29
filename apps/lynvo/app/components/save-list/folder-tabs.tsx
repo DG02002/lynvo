@@ -132,7 +132,7 @@ export const FolderTabs = ({
 }: FolderTabsProps & { readonly isFirstLevelInHeader: boolean }) => {
   const strips = isFirstLevelInHeader ? selects.slice(1) : selects
   return (
-    <div data-folder-tabs className="shrink-0">
+    <div data-folder-tabs data-subfolder-tabs className="shrink-0">
       {!isFirstLevelInHeader && selects.length > 0 && (
         <div className="border-b px-4 py-3 md:hidden">
           <StackedFolderSelects selects={selects} />

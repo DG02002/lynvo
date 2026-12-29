@@ -69,18 +69,22 @@ export const SettingsLayout = () => {
   const pathname = useLocation({ select: (location) => location.pathname })
   return (
     <div
+      data-settings-layout
       ref={containerRef}
       className={cn(
         PAGE_GUTTER_CLASS,
         "mx-auto w-full max-w-4xl py-6 md:py-10"
       )}
     >
-      <div className="mb-6 text-center md:mb-10">
+      <div data-settings-title className="mb-6 text-center md:mb-10">
         <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">
           Settings
         </h1>
       </div>
-      <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
+      <div
+        data-settings-panes
+        className="min-h-svh bg-background md:flex md:flex-row md:gap-0"
+      >
         <aside
           data-nav-region="sidebar"
           className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col"
@@ -92,7 +96,7 @@ export const SettingsLayout = () => {
             <SettingsLinks />
           </nav>
         </aside>
-        <div className="py-4 md:hidden">
+        <div data-settings-strip className="py-4 md:hidden">
           <TabStrip currentKey={pathname} label={SETTINGS_LABEL}>
             <SettingsLinks mobile />
           </TabStrip>

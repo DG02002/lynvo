@@ -5,7 +5,11 @@ import { LogoLink } from "~/components/logo"
 import type { DocumentationSectionKey } from "~/features/site/docs/docs-sections"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
-import { isDeveloperDocsRoutePathname, isDocsRoutePathname } from "~/lib/paths"
+import {
+  isDeveloperDocsRoutePathname,
+  isDocsRoutePathname,
+  sitePaths,
+} from "~/lib/paths"
 import { cn } from "~/lib/utils"
 
 import {
@@ -93,6 +97,14 @@ export const Header = ({ accountControls }: { accountControls: ReactNode }) => {
             size="sm"
             className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
+          {pathname.startsWith(sitePaths.settings + "/") && (
+            <h1
+              data-tv-settings-title
+              className="hidden ml-4 border-l pl-4 text-lg font-medium"
+            >
+              Settings
+            </h1>
+          )}
           {isDocsRoute && (
             <>
               <span aria-hidden="true" className="h-5 w-0.5 bg-foreground/25" />

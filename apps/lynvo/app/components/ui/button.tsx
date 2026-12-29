@@ -45,6 +45,7 @@ const buttonVariants = cva(
         "icon-sm": "size-8",
         "icon-lg": "size-10",
         adaptive: "size-9 gap-2 p-0 sm:h-9 sm:w-auto sm:px-3",
+        "tv-selection": "h-full min-w-32 rounded-none px-4 text-base",
         "immersive-back": "h-full w-full gap-1.5 px-2 md:px-4",
         "finder-row": "h-auto min-h-11 w-full justify-start gap-3 px-0",
       },

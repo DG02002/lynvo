@@ -227,7 +227,8 @@ export const MediaListRow = ({
       className={cn(
         "group relative flex w-full items-stretch border-b select-none last:border-b-0",
         shouldStackIconOnMobile && "flex-col md:flex-row",
-        wrapperClassName
+        wrapperClassName,
+        menu.isOpen && "bg-muted"
       )}
       data-media-list-row
       data-row-state={getRowState(

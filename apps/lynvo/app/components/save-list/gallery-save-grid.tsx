@@ -29,6 +29,7 @@ import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { prefersLessData } from "~/lib/prefers-less-data"
 import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
 
@@ -108,6 +109,7 @@ const GallerySaveItemArtwork = ({
   onRetry,
   onChooseArtwork,
 }: GallerySaveItemArtworkProps) => {
+  const isTv = useIsTvBroAndroidTv()
   if (isExtractionVisual) {
     if (!isExtractionFailed) {
       return (
@@ -161,7 +163,7 @@ const GallerySaveItemArtwork = ({
   return (
     <div className="flex size-full flex-col items-center justify-center gap-3 bg-muted p-4 text-center text-sm text-muted-foreground">
       <span>No poster found</span>
-      {onChooseArtwork ? (
+      {!isTv && onChooseArtwork ? (
         <Button
           data-nav-skip
           type="button"

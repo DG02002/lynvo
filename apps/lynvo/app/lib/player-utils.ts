@@ -15,7 +15,6 @@ import {
   removeStorageItem,
   writeStorageItem,
 } from "~/lib/browser-storage"
-import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { createExternalStore } from "~/lib/external-store"
 import { showPlayerLaunchError } from "~/lib/player-launch-events"
 
@@ -166,7 +165,7 @@ const buildIntentUrl = (
 }
 
 const launchIntent = (intentUrl: string): boolean => {
-  if (!/android/i.test(navigator.userAgent) && !getIsTvBroAndroidTv()) {
+  if (!/android/i.test(navigator.userAgent) && !("TVBro" in window)) {
     return false
   }
   const anchor = document.createElement("a")

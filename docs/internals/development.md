@@ -191,11 +191,11 @@ pnpm dev:seed --size full
 | -------- | -----------: | ------------------------------------------------------ |
 | `empty`  |            0 | The empty library                                      |
 | `small`  |            3 | A new account                                          |
-| `docs`   |           45 | The default, and the scenario in the docs pictures     |
+| `docs`   |           46 | Default library with a multi-season sample series      |
 | `large`  |          250 | A busy account, a long season, deep folders            |
-| `full`   |  about 4,500 | A realistic library that fills the 3 MB of storage     |
+| `full`   |  about 4,700 | A realistic library that fills the 3 MB of storage     |
 | `most`   | about 11,800 | The most links that fit, each as small as possible     |
-| `widest` |            1 | The biggest single folder that fits, with 15,263 files |
+| `widest` |            1 | The biggest single folder that fits, with 18,297 files |
 
 `apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
 

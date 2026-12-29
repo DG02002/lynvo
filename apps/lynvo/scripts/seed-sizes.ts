@@ -91,14 +91,14 @@ const folderFixture = (
 })
 
 const filmFixture = (index: number): LinkFixture => {
-  const [title, year] = FILMS[index] ?? [
+  const [title] = FILMS[index] ?? [
     `Sample Film ${pad(index, 4)}`,
     1950 + (index % 75),
   ]
   return docsMediaFixture({
     slug: `film-${index}`,
     title,
-    filename: `${title.replaceAll(":", "")} (${year}) - 1080p Blu-ray HEVC.mkv`,
+    filename: `Video ${pad(index, 4)}.mkv`,
     daysAgo: index % DAYS_KEPT,
     size: `${1 + (index % 9)}.${index % 10} GB`,
   })
@@ -108,7 +108,7 @@ const folderFiles = (name: string, count: number): LinkFixture["nodes"] =>
   Array.from({ length: count }, (_, index) =>
     playableNode({
       key: `${name}-${index}`,
-      label: `Sample Film ${pad(index, 4)} (${1950 + (index % 75)}) - 1080p Blu-ray HEVC.mkv`,
+      label: `Video ${pad(index, 4)}.mkv`,
       url: playableUrl(`${name}-${index}`),
       size: `${1 + (index % 9)}.${index % 10} GB`,
     })
@@ -122,7 +122,7 @@ const longSeason = (episodes: number): LinkFixture =>
       Array.from({ length: episodes }, (_, index) =>
         playableNode({
           key: `long-season-${index}`,
-          label: `One Piece (1999) - S01E${pad(index + 1, 3)} - 1080p WEB-DL H.264.mkv`,
+          label: `S01E${pad(index + 1, 3)}.mkv`,
           url: playableUrl(`one-piece-s01e${pad(index + 1, 3)}`),
           size: "1.1 GB",
         })

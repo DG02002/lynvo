@@ -12,6 +12,8 @@ export const E2E_USERS = [
   "e2e-share",
   "e2e-offline",
   "e2e-remote-control",
+  "e2e-tv-folder",
+  "e2e-tv-settings",
   "e2e-sign-out",
   "e2e-chunk",
   "e2e-slow-sign-out",

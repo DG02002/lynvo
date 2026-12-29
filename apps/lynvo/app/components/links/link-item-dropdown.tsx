@@ -42,6 +42,7 @@ import {
 } from "~/hooks/use-card-menu-gesture"
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
 import { CopyMenuItem } from "./copy-menu-item"
 import { openLinkDialog } from "./link-dialogs"
@@ -60,6 +61,7 @@ const LinkItemDropdown = ({
   showChangeArtwork = true,
   folderOptions,
 }: LinkItemMenuProps) => {
+  const isTv = useIsTvBroAndroidTv()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const showRefreshAction = !isDirectMediaItem(item)
   const refreshActionLabel = shouldAutoSaveAllLinks
@@ -99,31 +101,38 @@ const LinkItemDropdown = ({
         <>
           {folderOptions && <FolderMenuItems {...folderOptions} />}
           <DropdownMenuGroup>
-            <CopyMenuItem
-              label="Copy Source link"
-              copy={() => copyText(item.url)}
-              menuRef={menuRef}
-            />
-            <DropdownMenuItem
-              onClick={() => openLinkDialog({ kind: "report", item })}
-            >
-              <HugeiconsIcon icon={Bug01Icon} />
-              {linkCopy.actions.reportIssue}
-            </DropdownMenuItem>
-            {actions.setArtwork && showChangeArtwork && canChangeArtwork && (
+            {!isTv && (
+              <CopyMenuItem
+                label="Copy Source link"
+                copy={() => copyText(item.url)}
+                menuRef={menuRef}
+              />
+            )}
+            {!isTv && (
               <DropdownMenuItem
-                onClick={() =>
-                  openLinkDialog({
-                    kind: "artwork",
-                    item,
-                    setArtwork: actions.setArtwork,
-                  })
-                }
+                onClick={() => openLinkDialog({ kind: "report", item })}
               >
-                <HugeiconsIcon icon={AiImageEditIcon} />
-                {linkCopy.actions.changeArtwork}
+                <HugeiconsIcon icon={Bug01Icon} />
+                {linkCopy.actions.reportIssue}
               </DropdownMenuItem>
             )}
+            {!isTv &&
+              actions.setArtwork &&
+              showChangeArtwork &&
+              canChangeArtwork && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    openLinkDialog({
+                      kind: "artwork",
+                      item,
+                      setArtwork: actions.setArtwork,
+                    })
+                  }
+                >
+                  <HugeiconsIcon icon={AiImageEditIcon} />
+                  {linkCopy.actions.changeArtwork}
+                </DropdownMenuItem>
+              )}
             {showRefreshAction && (
               <DropdownMenuItem onClick={() => refreshLink(item.url)}>
                 <HugeiconsIcon icon={Refresh01Icon} />

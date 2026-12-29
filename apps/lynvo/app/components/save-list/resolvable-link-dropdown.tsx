@@ -19,6 +19,7 @@ import {
   getMenuRootProps,
   keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
+import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
 import { SelectMenuItem } from "./select-menu-item"
@@ -31,6 +32,7 @@ const ResolvableLinkDropdown = ({
   onRemove,
 }: ResolvableLinkMenuProps) => {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false)
+  const isTv = useIsTvBroAndroidTv()
   const menuRef = useRef<Menu.Root.Actions>(null)
 
   return (
@@ -42,11 +44,13 @@ const ResolvableLinkDropdown = ({
         />
         <DropdownMenuContent {...getMenuPlacement(menu)} className="w-48">
           <DropdownMenuGroup>
-            <CopyMenuItem
-              label="Copy link"
-              copy={onCopyLink}
-              menuRef={menuRef}
-            />
+            {!isTv && (
+              <CopyMenuItem
+                label="Copy link"
+                copy={onCopyLink}
+                menuRef={menuRef}
+              />
+            )}
             <DropdownMenuItem onClick={onRefresh}>
               <HugeiconsIcon icon={Refresh01Icon} />
               Refresh
