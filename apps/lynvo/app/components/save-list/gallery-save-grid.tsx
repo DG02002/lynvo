@@ -14,9 +14,16 @@ import {
   useMediaArtworkLookup,
 } from "~/features/links/media-artwork"
 import type { GalleryGroup } from "~/features/links/media-artwork"
-import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import {
+  hasExpiry,
+  getSavedLinkInteractionState,
+} from "~/features/links/saved-link-interaction"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { ExtractedLink, LinkListItem } from "~/features/links/types"
+import {
+  useExtractingKeys,
+  useIsHighlighted,
+} from "~/features/links/use-link-actions"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
@@ -66,8 +73,6 @@ const PRIORITY_CARD_COUNT = 12
 interface GallerySaveItemProps {
   readonly group: GalleryGroup
   readonly actions: LinkItemActions
-  readonly extractingItems: ReadonlySet<string>
-  readonly isHighlighted: boolean
   readonly isPriority: boolean
   readonly currentTimeMs: number
   readonly onOpenItem: (itemUrl: string) => void
@@ -245,13 +250,16 @@ const GallerySaveItem = memo(
   ({
     group,
     actions,
-    extractingItems,
-    isHighlighted,
+
     isPriority,
     currentTimeMs,
     onOpenItem,
     onOpenGroup,
   }: GallerySaveItemProps) => {
+    const extractingItems = useExtractingKeys(
+      group.items.map((item) => item.url)
+    )
+    const isHighlighted = useIsHighlighted(group.items.map((item) => item.id))
     const {
       item,
       isSingleItem,
@@ -428,9 +436,11 @@ export const GallerySaveGrid = ({
   onOpenItem,
   onOpenGroup,
 }: GallerySaveGridProps) => {
-  const { actions, extractingItems, isLoading, highlightedId } =
-    useSaveListSession()
-  const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
+  const { actions, isLoading } = useSaveListSession()
+  const currentTimeMs = useCurrentTimeMs(
+    currentTimeMsInput,
+    groups.some((group) => group.items.some(hasExpiry))
+  )
   const priorityCount = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
   const gridRef = useRef<HTMLDivElement>(null)
   useFirstScreen(groups)
@@ -462,10 +472,6 @@ export const GallerySaveGrid = ({
               key={group.key}
               group={group}
               actions={actions}
-              extractingItems={extractingItems}
-              isHighlighted={group.items.some(
-                (item) => item.id === highlightedId
-              )}
               isPriority={index < priorityCount}
               currentTimeMs={currentTimeMs}
               onOpenItem={onOpenItem}

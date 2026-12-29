@@ -11,8 +11,15 @@ import {
 } from "~/features/links/link-metadata-accessors"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
-import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import {
+  hasExpiry,
+  getSavedLinkInteractionState,
+} from "~/features/links/saved-link-interaction"
 import type { LinkListItem } from "~/features/links/types"
+import {
+  useIsExtracting,
+  useIsHighlighted,
+} from "~/features/links/use-link-actions"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { useMinuteTimeBucket } from "~/lib/use-coarse-time-bucket"
@@ -106,14 +113,16 @@ interface SavedLinkRowProps {
 
 const SavedLinkRow = memo(
   ({ item, currentTimeMs, isNameRepeated, onOpenItem }: SavedLinkRowProps) => {
-    const { actions, extractingItems, highlightedId } = useSaveListSession()
+    const isHighlighted = useIsHighlighted([item.id])
+    const { actions } = useSaveListSession()
     const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
     const { directLink, isDirectLinkExpired, isResolvableContainer } =
       interactionState
-    const isExtracting = extractingItems.has(item.url)
+    const isExtracting = useIsExtracting(item.url)
     const directLinkTarget = directLink
       ? getMediaNodeTargetOrUndefined(directLink)
       : undefined
+    const resolving = useIsExtracting(directLinkTarget)
     const extractionState = getItemExtractionState(item, isExtracting)
     const isExtractionIncomplete = isPendingExtractionState(extractionState)
     const isRootItemNew =
@@ -139,7 +148,7 @@ const SavedLinkRow = memo(
           item={item}
           link={directLink}
           actions={actions}
-          isResolving={extractingItems.has(directLinkTarget)}
+          isResolving={resolving}
           onRemove={() => actions.remove(item.url, item.id)}
         />
       )
@@ -151,7 +160,7 @@ const SavedLinkRow = memo(
           "group relative flex items-stretch select-none",
           SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
         )}
-        data-highlighted={highlightedId === item.id ? true : undefined}
+        data-highlighted={isHighlighted ? true : undefined}
         data-preview-title={
           directLink?.expiry === undefined ? getItemShowTitle(item) : undefined
         }
@@ -281,7 +290,7 @@ export const SaveListBrowser = ({
   onOpenItem,
 }: SaveListBrowserProps) => {
   const { isLoading } = useSaveListSession()
-  const minuteTimeBucket = useMinuteTimeBucket()
+  const minuteTimeBucket = useMinuteTimeBucket(items.some(hasExpiry))
   const listRef = useRef<HTMLElement>(null)
   useFirstScreen(items)
   useSpatialNavigation({

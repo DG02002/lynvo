@@ -36,6 +36,7 @@ import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import type { ServerPick } from "~/features/links/server-pick"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { useIsExtracting } from "~/features/links/use-link-actions"
 import { copyText } from "~/lib/copy-text"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
@@ -421,6 +422,7 @@ export const ResolvableContainerRow = ({
       : (displayTitle ?? link.label)
   const shouldStackIconOnMobile = episodeStill?.stackOnMobile === true
   const linkTarget = getMediaNodeTarget(link)
+  const extracting = useIsExtracting(linkTarget)
   const {
     mirrors,
     isExpanded,
@@ -436,7 +438,7 @@ export const ResolvableContainerRow = ({
     item,
     link,
     actions,
-    isResolving,
+    isResolving: isResolving || extracting,
     onPlay: (mirror, onProblem) =>
       void openPlayableAndMarkOpened({
         actions,
@@ -450,7 +452,7 @@ export const ResolvableContainerRow = ({
   const prefetchHandlers = useMirrorPrefetch(() =>
     actions.prefetchMirror?.(item.url, linkTarget)
   )
-  const shouldShowResolving = isResolving || isStateResolving
+  const shouldShowResolving = isResolving || extracting || isStateResolving
   const resolutionState = shouldShowResolving ? "resolving" : resolvedState
   const { stateKey: containerIconStateKey, icon: containerIconDefinition } =
     getResolvableContainerIconState(

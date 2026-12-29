@@ -40,6 +40,7 @@ import {
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
 import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
+import { useIsExtracting } from "~/features/links/use-link-actions"
 import { findNextUnwatched } from "~/features/links/watch-progress"
 import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
@@ -100,7 +101,7 @@ interface FinderBrowserProps {
 interface FinderEmptyStateProps {
   item: LinkViewItem
   actions: LinkItemActions
-  extractingItems: ReadonlySet<string>
+  refreshing: boolean
   onExit: () => void
   contentRef: RefObject<HTMLDivElement | null>
 }
@@ -183,7 +184,7 @@ const SaveListBrowserItemIcon = ({
 const FinderEmptyState = ({
   item,
   actions,
-  extractingItems,
+  refreshing,
   onExit,
   contentRef,
 }: FinderEmptyStateProps) => (
@@ -203,7 +204,7 @@ const FinderEmptyState = ({
           actions={actions}
           showRemove
           onRemoved={onExit}
-          isRefreshing={extractingItems.has(item.url)}
+          isRefreshing={refreshing}
           triggerLook="media-row"
           folderOptions={{}}
         />
@@ -233,7 +234,6 @@ interface FinderBrowserLinkRowProps {
   readonly link: ExtractedLink
   readonly linkKey: string
   readonly actions: LinkItemActions
-  readonly extractingItems: ReadonlySet<string>
   readonly parentFolderName?: string
   readonly show?: ListedShow
   readonly isEpisodeListing: boolean
@@ -251,7 +251,6 @@ const FinderBrowserLinkRow = memo(
     link,
     linkKey,
     actions,
-    extractingItems,
     parentFolderName,
     show,
     isEpisodeListing,
@@ -274,8 +273,7 @@ const FinderBrowserLinkRow = memo(
     const isEpisodeRow =
       isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
     const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
-    const isResolving =
-      linkTarget !== undefined && extractingItems.has(linkTarget)
+    const isResolving = useIsExtracting(linkTarget)
     const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
       isEnabled: isEpisodeRow,
       show,
@@ -563,8 +561,7 @@ const useFinderListing = ({
 }
 
 export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
-  const { actions, extractingItems, shouldShowRowPosters } =
-    useSaveListSession()
+  const { actions, shouldShowRowPosters } = useSaveListSession()
   const [isMobileFolderTreeOpen, setIsMobileFolderTreeOpen] = useState(false)
   const {
     rootLinks,
@@ -615,6 +612,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         : undefined,
     [isEpisodeListing, sortedCurrentLinks]
   )
+  const refreshing = useIsExtracting(item.url)
   const browserRef = useRef<HTMLElement>(null)
   const viewKey = [item.url, ...folderPath.map((folder) => folder.id)].join(
     "\n"
@@ -639,14 +637,12 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
       <FinderEmptyState
         item={item}
         actions={actions}
-        extractingItems={extractingItems}
+        refreshing={refreshing}
         onExit={onExit}
         contentRef={contentRef}
       />
     )
   }
-
-  const headerTitle = showTitle ?? movieTitle ?? getItemTitle(item)
 
   return (
     <RowSelectionContext value={selection}>
@@ -667,7 +663,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
         ) : (
           <ImmersiveBrowserHeader
             onNavigateBack={navigateToParentFolder}
-            title={<BrowserTitle title={headerTitle} />}
+            title={
+              <BrowserTitle
+                title={showTitle ?? movieTitle ?? getItemTitle(item)}
+              />
+            }
             menu={
               <LinkItemMenu
                 folderOptions={{ episodeNames }}
@@ -675,7 +675,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 actions={actions}
                 showRemove
                 onRemoved={onExit}
-                isRefreshing={extractingItems.has(item.url)}
+                isRefreshing={refreshing}
                 triggerLook="media-row"
               />
             }
@@ -773,7 +773,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                       item={item}
                       link={link}
                       actions={actions}
-                      isResolving={extractingItems.has(linkTarget)}
+                      isResolving={false}
                       episodeStill={
                         isEpisodeListing &&
                         hasEpisodeMarker(link.label, parentFolderName)
@@ -804,7 +804,6 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                     link={link}
                     linkKey={linkKey}
                     actions={actions}
-                    extractingItems={extractingItems}
                     parentFolderName={parentFolderName}
                     show={listedShow}
                     isEpisodeListing={isEpisodeListing}

@@ -17,9 +17,13 @@ import {
 import type { GalleryGroup, ListedShow } from "~/features/links/media-artwork"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { openPlayableAndMarkOpened } from "~/features/links/open-in-player"
-import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
+import {
+  hasExpiry,
+  getSavedLinkInteractionState,
+} from "~/features/links/saved-link-interaction"
 import { sortMediaEntries } from "~/features/links/sort-media-entries"
 import type { LinkListItem } from "~/features/links/types"
+import { useExtractingKeys } from "~/features/links/use-link-actions"
 import { findNextUnwatched } from "~/features/links/watch-progress"
 import { useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
@@ -255,8 +259,22 @@ export const GalleryGroupBrowser = ({
   onExit,
   onOpenItem,
 }: GalleryGroupBrowserProps) => {
-  const { actions, extractingItems } = useSaveListSession()
-  const currentTimeMs = useCurrentTimeMs(currentTimeMsInput)
+  const extractingItems = useExtractingKeys(
+    group.items.flatMap((item) => {
+      const { directLink } = getSavedLinkInteractionState(item, 0)
+      return [
+        item.url,
+        directLink
+          ? (getMediaNodeTargetOrUndefined(directLink) ?? item.url)
+          : item.url,
+      ]
+    })
+  )
+  const { actions } = useSaveListSession()
+  const currentTimeMs = useCurrentTimeMs(
+    currentTimeMsInput,
+    group.items.some(hasExpiry)
+  )
   const itemLabels = useMemo(
     () => group.items.map((item) => getGalleryItemLabel(item)),
     [group.items]

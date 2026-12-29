@@ -24,6 +24,7 @@ import { getItemTitle } from "~/features/links/episode-listing"
 import {
   highlightLink,
   useLinkActions,
+  useSaveDialogs,
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
 import { useBackDismiss } from "~/hooks/use-back-dismiss"
@@ -61,14 +62,7 @@ export const SaveList = () => {
   const { selectedItem, isFolderRoute, openSavedFolder, closeSavedFolder } =
     useSaveFolderRoute(links, isLoading)
   const folderFiles = useLinkFiles(selectedItem)
-  const {
-    input,
-    extractingItems,
-    highlightedId,
-    linkItemActions,
-    selectionDialog,
-    pluginDomainDialog,
-  } = useLinkActions()
+  const { input, linkItemActions } = useLinkActions()
   useHighlightedSavedLink()
   useEffect(loadOtherViewsWhenIdle, [])
   const {
@@ -146,8 +140,6 @@ export const SaveList = () => {
 
       <SaveListSessionProvider
         actions={linkItemActions}
-        extractingItems={extractingItems}
-        highlightedId={highlightedId}
         isLoading={isLoading}
         shouldShowRowPosters={isGalleryMediaView}
       >
@@ -188,7 +180,6 @@ export const SaveList = () => {
           savedLinkId={input.savedLinkId}
           input={linkInput}
           actions={linkItemActions}
-          extractingItems={extractingItems}
           onOpenFolder={(itemUrl) =>
             openSavedFolder(itemUrl, getRememberedScrollPosition())
           }
@@ -197,21 +188,12 @@ export const SaveList = () => {
           }
         />
       )}
-      <SaveDialogs
-        selectionDialog={selectionDialog}
-        pluginDomainDialog={pluginDomainDialog}
-      />
+      <SaveDialogs />
     </div>
   )
 }
-
-const SaveDialogs = ({
-  selectionDialog,
-  pluginDomainDialog,
-}: Pick<
-  ReturnType<typeof useLinkActions>,
-  "selectionDialog" | "pluginDomainDialog"
->) => {
+const SaveDialogs = () => {
+  const { selectionDialog, pluginDomainDialog } = useSaveDialogs()
   useBackDismiss(
     selectionDialog.state.open,
     () => selectionDialog.setOpen(false),

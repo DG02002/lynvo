@@ -7,6 +7,7 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getSavedLinkInteractionState } from "~/features/links/saved-link-interaction"
 import type { SavedLinkListItem } from "~/features/links/types"
 import {
+  useIsExtracting,
   addLinkDialogStore,
   closeAddLinkDialog,
 } from "~/features/links/use-link-actions"
@@ -24,7 +25,7 @@ interface FolderAddLinkProps {
   readonly savedLinkId: string | null
   readonly input: ComponentProps<typeof LinkInputSection>
   readonly actions: LinkItemActions
-  readonly extractingItems: ReadonlySet<string>
+
   readonly onOpenFolder: (itemUrl: string) => void
   readonly onOpenMedia: (item: SavedLinkListItem) => void
 }
@@ -34,7 +35,7 @@ export const FolderAddLink = ({
   savedLinkId,
   input,
   actions,
-  extractingItems,
+
   onOpenFolder,
   onOpenMedia,
 }: FolderAddLinkProps) => {
@@ -45,6 +46,7 @@ export const FolderAddLink = ({
       ? undefined
       : links.find(({ id, url }) => (id || url) === savedLinkId)
 
+  const extracting = useIsExtracting(addedItem?.url)
   return (
     <LazyWhen part={AddLinkDialog} isNeeded={isOpen}>
       <AddLinkDialog
@@ -53,7 +55,7 @@ export const FolderAddLink = ({
         input={input}
         actions={actions}
         addedItem={addedItem}
-        isExtracting={addedItem ? extractingItems.has(addedItem.url) : false}
+        isExtracting={extracting}
         onOpen={(item) => {
           closeAddLinkDialog()
           if (getSavedLinkInteractionState(item, Date.now()).directLink) {
