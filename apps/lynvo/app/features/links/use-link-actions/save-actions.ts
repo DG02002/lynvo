@@ -28,6 +28,7 @@ import { getShouldAutoSaveAllLinks } from "~/features/site/settings/auto-save-li
 import { client } from "~/lib/api/client"
 import { parsePluginDomainCandidate } from "~/lib/plugin-domain"
 import type { PluginDomainSuggestion } from "~/lib/plugin-domain"
+import { clearPendingShare } from "~/lib/shared-link"
 import { showErrorToast } from "~/lib/toast-notifications"
 import { getSaveIntentErrorMessage } from "~/lib/user-facing-error"
 import type { SaveIntentErrorKind } from "~/lib/user-facing-error"
@@ -190,6 +191,7 @@ export const saveLink = async (overrideUrl?: string): Promise<void> => {
       })
       return
     }
+    clearPendingShare(overrideUrl ?? currentUrl)
     saveInputStore.set("")
     updateSaveStatus({
       savedLinkId: result.linkId,

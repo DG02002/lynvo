@@ -1,4 +1,6 @@
 import { RouterProvider } from "@tanstack/react-router"
+
+import "~/lib/pwa-install"
 import { StrictMode, useLayoutEffect } from "react"
 import type { ReactNode } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
@@ -8,6 +10,7 @@ import { syncDevelopmentFreezeUsageCookie } from "~/lib/development-settings"
 import { keepEarlyLinkInput } from "~/lib/early-link-input"
 import { trackNavigation } from "~/lib/navigation"
 import { isAppRoutePathname } from "~/lib/paths"
+import { registerServiceWorker } from "~/lib/service-worker"
 import { getSessionUser } from "~/lib/session-store"
 import {
   syncReducedVisualEffectsAttribute,
@@ -64,7 +67,7 @@ const renderOverShell = (container: HTMLElement, app: ReactNode): void => {
   )
 }
 
-export const startApp = async (): Promise<void> => {
+const prepareClient = () => {
   recoverFromMissingChunks()
   applyTheme()
   followSystemTheme()
@@ -72,7 +75,12 @@ export const startApp = async (): Promise<void> => {
   syncReducedVisualEffectsAttribute()
   syncDevelopmentFreezeUsageCookie()
   void startRuntimeEarly()
-
+  if (!isAppRoutePathname(window.location.pathname)) {
+    void registerServiceWorker()
+  }
+}
+export const startApp = async (): Promise<void> => {
+  prepareClient()
   const container = findRoot()
   const router = createAppRouter({
     hasViewTransitions: !getReducedVisualEffectsEnabled(),

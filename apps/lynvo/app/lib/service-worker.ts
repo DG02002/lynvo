@@ -31,3 +31,15 @@ export const switchToNewestWorker = async (): Promise<void> => {
   await promise
   newest.removeEventListener("statechange", activate)
 }
+
+let registration: Promise<ServiceWorkerRegistration | undefined> | undefined
+export const registerServiceWorker = () => {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) {
+    return Promise.resolve(undefined)
+  }
+  registration ??= navigator.serviceWorker.register("/sw.js").catch(() => {
+    registration = undefined
+    return undefined
+  })
+  return registration
+}

@@ -259,8 +259,13 @@ const main = async (): Promise<void> => {
     })
   )
 
-  const precacheShells = shells.filter(
-    ({ shellPath }) => shellPath === "/save" || shellPath === "/settings"
+  const precacheShells = shells.filter(({ shellPath }) =>
+    [
+      "/save",
+      "/settings",
+      "/auth/log-in",
+      "/auth/sign-in-with-another-device",
+    ].includes(shellPath)
   )
   const entryStyles = [
     ...template.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g),
@@ -278,7 +283,9 @@ const main = async (): Promise<void> => {
       (chunk) => `/${chunk.file}`
     ),
   ])
-  const buildId = hashOf(precacheShells.map(({ html }) => html).join("\n"))
+  const buildId = hashOf(
+    JSON.stringify(precache) + precacheShells.map(({ html }) => html).join("\n")
+  )
   const workerTemplate = await readFile(
     path.join(APP_DIRECTORY, "sw.js"),
     "utf8"

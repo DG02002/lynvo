@@ -1,5 +1,6 @@
 import { useId } from "react"
 
+import { Button } from "~/components/ui/button"
 import {
   Select,
   SelectGroup,
@@ -7,6 +8,7 @@ import {
   SelectValue,
 } from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
+import { installApp, useCanInstallApp } from "~/lib/pwa-install"
 import {
   setShouldAskBeforeMarkingAsWatched,
   useShouldAskBeforeMarkingAsWatched,
@@ -42,6 +44,7 @@ const appearanceOptions = [
 export const GeneralSettings = () => {
   const reduced = useReducedVisualEffects()
   const labelId = useId()
+  const canInstall = useCanInstallApp()
   const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const shouldAskBeforeMarkingAsWatched = useShouldAskBeforeMarkingAsWatched()
@@ -64,6 +67,12 @@ export const GeneralSettings = () => {
   return (
     <SettingsPanel>
       <SettingsList>
+        {canInstall && (
+          <SettingsRow>
+            <SettingsRowInfo label="Install Lynvo app" />
+            <Button onClick={() => void installApp()}>Install</Button>
+          </SettingsRow>
+        )}
         <SettingsRow>
           <SettingsRowInfo label="Appearance" labelId={appearanceLabelId} />
           <Select value={theme} onValueChange={handleAppearanceChange}>

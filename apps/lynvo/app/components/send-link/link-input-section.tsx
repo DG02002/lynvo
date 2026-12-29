@@ -17,7 +17,7 @@ import type { SavedLinkInteractionError } from "~/features/links/saved-link-inte
 import { saveInputStore } from "~/features/links/use-link-actions"
 import { LINK_INPUT_ID, takeEarlyLinkInput } from "~/lib/early-link-input"
 import { useExternalStore } from "~/lib/external-store"
-import { takeSharedLink } from "~/lib/shared-link"
+import { clearPendingShare, takeSharedLink } from "~/lib/shared-link"
 import { cn } from "~/lib/utils"
 
 import { ClipboardAccessIcon } from "./clipboard-access-icon"
@@ -156,6 +156,9 @@ export function LinkInputSection({
           data-url-field-input=""
           value={url}
           onChange={(event) => {
+            if (!event.target.value) {
+              clearPendingShare()
+            }
             saveInputStore.set(event.target.value)
             if (error) {
               setError(null)

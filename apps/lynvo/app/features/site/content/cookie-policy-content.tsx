@@ -80,9 +80,16 @@ const browserStorageRows = [
   },
   {
     source: "Lynvo",
+    name: "lynvo:reduced-visual-effects",
+    duration: "Until cleared",
+    purpose: "Remembering your visual effects preference on this device",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
     name: "lynvo:pending-share",
-    duration: "Until you sign in or close the tab",
-    purpose: "Keeping a shared link while you sign in",
+    duration: "Up to seven days",
+    purpose: "Keeping a shared link until you save or clear it",
     domain: "Lynvo origin",
   },
   {

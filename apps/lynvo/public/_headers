@@ -43,3 +43,8 @@
   Link: <https://lynvo.dg02002.workers.dev/developer/:splat>; rel="canonical"
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+
+/site.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: no-cache

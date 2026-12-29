@@ -1,119 +1,131 @@
-html[data-lynvo-client-profile="tvbro-android-tv"]{scroll-padding-top:5rem}
-html[data-lynvo-client-profile="tvbro-android-tv"] [data-save-link-input]{display:none}
-html[data-lynvo-reduced-effects="true"] :is([data-slot="button"],[data-primary-nav-link]):active{transform:none!important}
-html[data-lynvo-reduced-effects="true"] :is([data-row-state="idle"],[data-folder-tree-button]:not([aria-current="page"])):is(:hover,:active):not(:focus-visible){background-color:transparent!important}
+html[data-lynvo-client-profile="tvbro-android-tv"] {
+  scroll-padding-top: 5rem;
+}
+html[data-lynvo-client-profile="tvbro-android-tv"] [data-save-link-input] {
+  display: none;
+}
+html[data-lynvo-reduced-effects="true"]
+  :is([data-slot="button"], [data-primary-nav-link]):active {
+  transform: none !important;
+}
+html[data-lynvo-reduced-effects="true"]
+  :is(
+    [data-row-state="idle"],
+    [data-folder-tree-button]:not([aria-current="page"])
+  ):is(:hover, :active):not(:focus-visible) {
+  background-color: transparent !important;
+}
 
-     html[data-lynvo-client-profile="tvbro-android-tv"]
-       :is(
-         button,
-         a,
-         input,
-         [role="menuitem"],
-         [role="switch"],
-         [role="checkbox"],
-         [role="button"],
-         [tabindex="0"]
-       ):focus-visible {
-       outline: 3px solid var(--color-foreground);
-       outline-offset: 2px;
-       box-shadow: none;
-     }
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  :is(
+    button,
+    a,
+    input,
+    [role="menuitem"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="button"],
+    [tabindex="0"]
+  ):focus-visible {
+  outline: 3px solid var(--color-foreground);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 
-     html[data-lynvo-client-profile="tvbro-android-tv"]
-       [data-nav-key]:focus-visible {
-       outline: 3px solid var(--color-foreground);
-       outline-offset: -3px;
-       background-color: var(--muted);
-       box-shadow: none;
-     }
-     
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-nav-key]:focus-visible {
+  outline: 3px solid var(--color-foreground);
+  outline-offset: -3px;
+  background-color: var(--muted);
+  box-shadow: none;
+}
 
-     html[data-lynvo-reduced-effects="true"] {
-       --depth-shadow-s: none;
-       --depth-shadow-m: none;
-       --depth-shadow-gloss: none;
-       --docs-card-shadow: none;
-       --shadow-docs-card-hover: none;
-       --browser-window-shadow: none;
-       --browser-field-shadow: none;
-       --drop-shadow-cursor: none;
-     }
-     
+html[data-lynvo-reduced-effects="true"] {
+  --depth-shadow-s: none;
+  --depth-shadow-m: none;
+  --depth-shadow-gloss: none;
+  --docs-card-shadow: none;
+  --shadow-docs-card-hover: none;
+  --browser-window-shadow: none;
+  --browser-field-shadow: none;
+  --drop-shadow-cursor: none;
+}
 
-     html[data-lynvo-reduced-effects="true"] *:not(.animate-spin),
-     html[data-lynvo-reduced-effects="true"] *::before,
-     html[data-lynvo-reduced-effects="true"] *::after {
-       animation-duration: 0.01ms !important;
-       animation-delay: 0ms !important;
-       animation-iteration-count: 1 !important;
-       transition-duration: 0.01ms !important;
-       transition-delay: 0ms !important;
-       scroll-behavior: auto !important;
-     }
+html[data-lynvo-reduced-effects="true"] *:not(.animate-spin),
+html[data-lynvo-reduced-effects="true"] *::before,
+html[data-lynvo-reduced-effects="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
 
-     html[data-lynvo-reduced-effects="true"] .navigation-progress {
-       animation: none !important;
-       opacity: 1;
-       transform: scaleX(0.5);
-     }
-     
+html[data-lynvo-reduced-effects="true"] .navigation-progress {
+  animation: none !important;
+  opacity: 1;
+  transform: scaleX(0.5);
+}
 
-     html[data-lynvo-reduced-effects="true"]
-       :is(
-         [data-slot="dialog-overlay"],
-         [data-slot="alert-dialog-overlay"],
-         [data-receiver-overlay],
-         [data-menu-trigger-look="gallery-overlay"]
-       ) {
-       -webkit-backdrop-filter: none !important;
-       backdrop-filter: none !important;
-     }
+html[data-lynvo-reduced-effects="true"]
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-receiver-overlay],
+    [data-menu-trigger-look="gallery-overlay"]
+  ) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 
-     html[data-lynvo-reduced-effects="true"]
-       :is(
-         [data-slot="dialog-content"]:not([data-tvbro-scrollable-dialog="full"]),
-         [data-slot="alert-dialog-content"],
-         [data-slot="dropdown-menu-content"],
-         [data-slot="dropdown-menu-sub-content"],
-         [data-slot="select-content"],
-         [data-slot="popover-content"],
-         [data-receiver-overlay] > div
-       ) {
-       box-shadow: none !important;
-       border: 1px solid var(--border);
-     }
+html[data-lynvo-reduced-effects="true"]
+  :is(
+    [data-slot="dialog-content"]:not([data-tvbro-scrollable-dialog="full"]),
+    [data-slot="alert-dialog-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-receiver-overlay] > div
+  ) {
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+}
 
-     html[data-lynvo-reduced-effects="true"] [data-slot="dialog-content"][data-tvbro-scrollable-dialog="full"] {
-       box-shadow: none !important;
-     }
+html[data-lynvo-reduced-effects="true"]
+  [data-slot="dialog-content"][data-tvbro-scrollable-dialog="full"] {
+  box-shadow: none !important;
+}
 
-     html[data-lynvo-reduced-effects="true"] [data-slot="toast"] {
-       box-shadow: none !important;
-       will-change: auto !important;
-     }
-     
+html[data-lynvo-reduced-effects="true"] [data-slot="toast"] {
+  box-shadow: none !important;
+  will-change: auto !important;
+}
 
-     html[data-lynvo-reduced-effects="true"] :is(h1, h2, h3, h4, h5, h6) {
-       text-wrap: wrap;
-     }
+html[data-lynvo-reduced-effects="true"] :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: wrap;
+}
 
-     html[data-lynvo-reduced-effects="true"] :is([data-site-header], [data-site-footer]) {
-       view-transition-name: none;
-     }
+html[data-lynvo-reduced-effects="true"]
+  :is([data-site-header], [data-site-footer]) {
+  view-transition-name: none;
+}
 
-     html[data-lynvo-reduced-effects="true"] .shadow-depth-gloss {
-       display: none;
-     }
+html[data-lynvo-reduced-effects="true"] .shadow-depth-gloss {
+  display: none;
+}
 
-     html[data-lynvo-reduced-effects="true"] [data-watched-artwork] {
-       filter: none !important;
-       opacity: 0.55;
-     }
+html[data-lynvo-reduced-effects="true"] [data-watched-artwork] {
+  filter: none !important;
+  opacity: 0.55;
+}
 
-     html[data-lynvo-reduced-effects="true"] :is([data-testid="gallery-save-item"], [data-media-list-row]) {
-       contain: layout style;
-     }
-     @media (orientation: landscape) {
+html[data-lynvo-reduced-effects="true"]
+  :is([data-testid="gallery-save-item"], [data-media-list-row]) {
+  contain: layout style;
+}
+@media (orientation: landscape) {
   html[data-lynvo-client-profile="tvbro-android-tv"]
     [data-device-sign-in-page] {
     position: relative;
@@ -185,8 +197,6 @@ html[data-lynvo-reduced-effects="true"] :is([data-row-state="idle"],[data-folder
     grid-column: 1 / -1;
     width: 100%;
   }
-
-
 }
 
 html[data-lynvo-client-profile="tvbro-android-tv"] [data-immersive-shell] {
