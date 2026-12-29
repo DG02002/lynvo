@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@dg02002/lynvo-plugin-server-protocol": "^__LYNVO_PROTOCOL_VERSION__",
-    "hono": "^4.13.23"
+    "hono": "^4.13.26"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
