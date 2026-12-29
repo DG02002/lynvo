@@ -3,6 +3,39 @@ import type { Locator, Page } from "playwright/test"
 import { E2E_ORIGIN } from "./environment.ts"
 import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
 
+const checkHeaderMenuNavigation = async (page: Page) => {
+  const first = page.locator("[data-nav-region=list] [data-nav-key]").first()
+  const trigger = page.locator("[data-immersive-header] [aria-haspopup=menu]")
+  await first.focus()
+  await page.keyboard.press("ArrowUp")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(first).toBeFocused()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  const rowMenu = page
+    .locator(
+      "[data-nav-region=list] [data-media-list-row] [aria-haspopup=menu]"
+    )
+    .first()
+  await page.keyboard.press("ArrowRight")
+  await expect(rowMenu).toBeFocused()
+  await expect(rowMenu).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("ArrowLeft")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowDown")
+  await expect(
+    page.locator("[data-nav-region=list] [data-nav-key]").nth(1)
+  ).toBeFocused()
+}
+
 const checkBrowserGestures = async (page: Page) => {
   const content = page.locator("[data-immersive-content]").last()
   await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
@@ -181,6 +214,7 @@ test("pointing at a show folder loads its episode images before it opens", async
   await expect(page.locator('img[src*="/still-"]')).toHaveCount(3)
   await expect(page.getByText("2. Tide 2").first()).toBeVisible()
   expect(asked).toHaveLength(4)
+  await checkHeaderMenuNavigation(page)
   await checkBrowserGestures(page)
 })
 
@@ -298,6 +332,7 @@ test("a link added inside an open show joins it without leaving the page", async
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(openShow)
   await expect(page.locator("[data-nav-key]")).toHaveCount(3)
+  await checkHeaderMenuNavigation(page)
   await checkBrowserGestures(page)
 })
 

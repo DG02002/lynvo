@@ -30,6 +30,7 @@ const DIRECTIONS = new Map<string, Direction>([
 ])
 const NAVIGABLE =
   "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button], input[type=radio],input[type=checkbox]"
+const CLOSED_MENU_TRIGGER = "[aria-haspopup=menu][aria-expanded=false]"
 const SKIPPED = "[data-nav-skip]"
 const OVERLAY = [DIALOG_OVERLAY_SELECTOR, MENU_OVERLAY_SELECTOR].join(",")
 const EDITABLE =
@@ -183,7 +184,14 @@ const sideTarget = ({
 }
 const resolveTarget = (options: MoveOptions) => {
   const { navigationIndex, current, direction, page, container } = options
-  const indexed = navigationIndex.target(current, direction, page)
+  const rowTarget =
+    (direction === "up" || direction === "down") &&
+    current.matches(CLOSED_MENU_TRIGGER)
+      ? current
+          .closest("[data-media-list-row]")
+          ?.querySelector<HTMLElement>(ENABLED_ROW)
+      : undefined
+  const indexed = navigationIndex.target(rowTarget ?? current, direction, page)
   if (page || indexed) {
     return indexed
   }
@@ -202,9 +210,20 @@ const resolveTarget = (options: MoveOptions) => {
     }
     return measuredTarget(scope, current, direction) ?? sideTarget(options)
   }
+  if (
+    direction === "down" &&
+    current.closest("[data-immersive-header]") &&
+    current.matches(CLOSED_MENU_TRIGGER)
+  ) {
+    return (
+      container.querySelector<HTMLElement>(
+        "[data-nav-region=list] " + ENABLED_ROW
+      ) ?? measuredTarget(container, current, direction)
+    )
+  }
   const list = current.closest<HTMLElement>("[data-nav-region=list]")
   if (
-    current.matches("[data-nav-key]") &&
+    (rowTarget || current.matches("[data-nav-key]")) &&
     (list || container.hasAttribute("data-nav-grid"))
   ) {
     return direction === "up"
@@ -348,6 +367,9 @@ export const useSpatialNavigation = ({
       })
       if (next) {
         event.preventDefault()
+        if (current.matches(CLOSED_MENU_TRIGGER)) {
+          event.stopPropagation()
+        }
         if (frame && event.repeat) {
           return
         }
