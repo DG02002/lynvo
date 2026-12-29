@@ -344,8 +344,8 @@ pnpm test:e2e
 ```
 
 The tests serve the finished build with a temporary database and signed test
-sessions. Some problems appear only in the finished build, so run them before
-handing off a change to loading, routing or the service worker.
+sessions. CI does not run them, and some problems appear only in the finished
+build, so run them before opening a pull request and before tagging a release.
 
 ## Test without Google OAuth
 
