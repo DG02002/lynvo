@@ -483,6 +483,10 @@ html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   margin-inline: auto;
 }
 
+html:has([data-immersive-browser]) {
+  overscroll-behavior-y: none;
+}
+
 .save-list-browser-layout {
   --save-list-browser-side-column-width: 18rem;
 }

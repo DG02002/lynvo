@@ -178,15 +178,14 @@ interface ImmersiveLoadingPreset {
 const immersiveLoadingPresets = {
   folder: {
     contentGridClass: FINDER_FOLDER_CONTENT_GRID_CLASS,
-    contentScrollClass:
-      "overflow-x-hidden overflow-y-auto overscroll-y-contain",
+    contentScrollClass: "overflow-x-hidden overflow-y-auto overscroll-y-none",
     loadingLabel: "Loading folder…",
     Aside: FolderAside,
   },
   "gallery-group": {
     contentGridClass: GALLERY_GROUP_CONTENT_CLASS,
     contentScrollClass:
-      "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain",
+      "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-none",
     loadingLabel: "Loading gallery group…",
     Aside: GalleryGroupAside,
   },

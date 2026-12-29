@@ -728,7 +728,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             <aside
               data-immersive-aside
               data-nav-region="sidebar"
-              className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
+              className="min-w-0 overflow-x-hidden overscroll-y-none border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
             >
               <MobileFolderTreeToggle
                 currentFolderLabel={currentFolderLabel}
@@ -742,7 +742,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
               />
               <div
                 className={cn(
-                  "mt-2 max-h-[40svh] overflow-y-auto pr-1",
+                  "mt-2 max-h-[40svh] overflow-y-auto overscroll-y-none pr-1",
                   !isMobileFolderTreeOpen && "hidden",
                   "md:mt-0 md:block md:max-h-none md:overflow-visible md:pr-0"
                 )}
@@ -771,8 +771,8 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             className={cn(
               "min-h-0 scroll-py-4",
               shouldShowArtworkPanel
-                ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
-                : "overflow-x-hidden overflow-y-auto overscroll-y-contain"
+                ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-none"
+                : "overflow-x-hidden overflow-y-auto overscroll-y-none"
             )}
           >
             <ChunkedItems

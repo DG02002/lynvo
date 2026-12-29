@@ -376,7 +376,7 @@ export const GalleryGroupBrowser = ({
           <div
             data-immersive-content
             data-nav-region="list"
-            className="min-h-0 scroll-py-4 md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
+            className="min-h-0 scroll-py-4 md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-none"
           >
             <ChunkedItems
               items={sortedItemEntries}

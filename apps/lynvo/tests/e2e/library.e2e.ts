@@ -6,10 +6,13 @@ import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
 const checkBrowserGestures = async (page: Page) => {
   const content = page.locator("[data-immersive-content]").last()
   await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
+  await expect(content).toHaveCSS("overscroll-behavior-y", "none")
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none")
   const opened = page.url()
   await page.goBack()
   await expect(page).toHaveURL(new URL("/save", E2E_ORIGIN).href)
   await expect(content).toHaveCount(0)
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "auto")
   await page.goForward()
   await expect(page).toHaveURL(opened)
   await expect(content).toBeVisible()
