@@ -55,7 +55,7 @@ const assertMyPluginServerProject = async (destination, result) => {
     packageJson.dependencies["@dg02002/lynvo-plugin-server-protocol"],
     "^0.3.0"
   )
-  assert.equal(packageJson.dependencies.hono, "^4.13.23")
+  assert.equal(packageJson.dependencies.hono, "^4.13.26")
   assert.equal(packageJson.devDependencies.sharp, "^0.35.5")
   assert.equal(
     packageJson.scripts["images:optimize"],

@@ -18,6 +18,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 8
     groups:
       github-actions:
         patterns:

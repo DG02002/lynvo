@@ -13,7 +13,6 @@
         "app/entry.prerender.tsx!",
         "app/routes/**/*.tsx!",
         "workers/index.ts!",
-        "cloudflare.config.ts",
         "vite.prerender.config.ts",
         "scripts/*.{mjs,ts}",
         "playwright.config.ts",
@@ -38,7 +37,7 @@
       }
     },
     "apps/lynvo-plugin-server": {
-      "entry": ["src/index.ts!", "scripts/*.mjs", "cloudflare.config.ts"],
+      "entry": ["src/index.ts!", "scripts/*.mjs"],
       "project": ["src/**/*.ts!", "*.ts"]
     },
     "packages/plugin-server-protocol": {
@@ -57,7 +56,7 @@
       ]
     },
     "packages/create-lynvo-plugin-server/template": {
-      "entry": ["scripts/*.mjs", "cloudflare.config.ts", "src/index.ts!"],
+      "entry": ["scripts/*.mjs", "src/index.ts!"],
       "project": ["src/**/*.{ts,tsx}!", "*.ts"]
     }
   }
