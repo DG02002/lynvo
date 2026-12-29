@@ -1,5 +1,3 @@
-import { useLayoutEffect, useRef } from "react"
-
 import { TAB_CLASS, TabStrip } from "~/components/tab-strip"
 import { useLinkFailure } from "~/features/links/link-failures"
 import {
@@ -19,19 +17,6 @@ import type { FolderTabLevel } from "./folder-tab-levels"
 import { ItemFailureNote } from "./item-failure-note"
 import type { FolderLevel } from "./save-list-browser-model"
 
-const revealTab = (tab: HTMLElement): void => {
-  const scroller = tab.parentElement?.parentElement
-  if (!scroller) {
-    return
-  }
-  const tabBox = tab.getBoundingClientRect()
-  const scrollerBox = scroller.getBoundingClientRect()
-  if (tabBox.left < scrollerBox.left || tabBox.right > scrollerBox.right) {
-    scroller.scrollLeft +=
-      (tabBox.left + tabBox.right - scrollerBox.left - scrollerBox.right) / 2
-  }
-}
-
 interface FolderTabProps {
   readonly choice: FolderChoice
   readonly isSelected: boolean
@@ -41,19 +26,11 @@ const FolderTab = ({
   choice: { name, audio, target, onSelect, onPreload },
   isSelected,
 }: FolderTabProps) => {
-  const tabRef = useRef<HTMLButtonElement>(null)
   const isResolving = useIsExtracting(target)
   const hasFailed = useLinkFailure(target) !== undefined
 
-  useLayoutEffect(() => {
-    if (isSelected && tabRef.current) {
-      revealTab(tabRef.current)
-    }
-  }, [isSelected])
-
   return (
     <button
-      ref={tabRef}
       type="button"
       title={audio ? `${name} · ${audio}` : name}
       aria-current={isSelected ? "page" : undefined}
@@ -77,7 +54,7 @@ const FolderTab = ({
 }
 
 const FolderTabStrip = ({ choices, selectedKey }: FolderSelectProps) => (
-  <TabStrip label="Folders" className="px-4">
+  <TabStrip currentKey={selectedKey} label="Folders" className="px-4">
     {choices.map((choice) => (
       <FolderTab
         key={choice.key}

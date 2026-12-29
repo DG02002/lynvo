@@ -10,7 +10,7 @@ import {
   UserCircleIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Outlet } from "@tanstack/react-router"
+import { Outlet, useLocation } from "@tanstack/react-router"
 import { useRef } from "react"
 
 import { Link } from "~/components/app-link"
@@ -66,6 +66,7 @@ const SettingsLinks = ({ mobile = false }: { mobile?: boolean }) =>
 export const SettingsLayout = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   useSpatialNavigation({ containerRef, viewKey: "settings" })
+  const pathname = useLocation({ select: (location) => location.pathname })
   return (
     <div
       ref={containerRef}
@@ -91,8 +92,8 @@ export const SettingsLayout = () => {
             <SettingsLinks />
           </nav>
         </aside>
-        <div className="border-b py-4 md:hidden">
-          <TabStrip label={SETTINGS_LABEL}>
+        <div className="py-4 md:hidden">
+          <TabStrip currentKey={pathname} label={SETTINGS_LABEL}>
             <SettingsLinks mobile />
           </TabStrip>
         </div>

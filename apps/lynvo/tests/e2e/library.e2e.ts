@@ -868,6 +868,19 @@ test("a save error is gone after leaving the page, and a link can be removed", a
   await expect(page.getByText("No saved links yet")).toBeVisible()
 })
 
+test("settings tabs show the current page on a small screen", async ({
+  page,
+  signIn,
+}) => {
+  await signIn("e2e-settings-current-tab")
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto("/settings/storage")
+  const tabs = page.getByRole("navigation", { name: "Settings sections" })
+  await expect(tabs.getByRole("link", { name: "Storage" })).toBeInViewport({
+    ratio: 1,
+  })
+})
+
 test("settings tabs keep the scroll position", async ({ page, signIn }) => {
   await signIn("e2e-settings-tabs")
   await page.setViewportSize({ width: 1280, height: 700 })
