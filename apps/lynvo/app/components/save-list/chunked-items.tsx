@@ -54,7 +54,7 @@ const useIsNear = (
         near ||
         placeholder.contains(document.activeElement) ||
         placeholder.querySelector(
-          "[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
+          "[data-expanded-row],[aria-checked=true],[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
         ) ||
         (key &&
           placeholder.querySelector('[data-nav-key="' + CSS.escape(key) + '"]'))

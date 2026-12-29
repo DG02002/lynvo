@@ -22,9 +22,11 @@ import type {
   LinkViewItem,
 } from "~/features/links/types"
 import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { wasExpanded } from "~/lib/last-place"
 import { getPlayerPreferences } from "~/lib/player-utils"
 
 interface UseResolvableContainerStateOptions {
+  rowKey?: string
   item: LinkViewItem
   link: ExtractedLink
   actions: LinkItemActions
@@ -90,13 +92,16 @@ const useIsMountedRef = () => {
   return ref
 }
 
-const useExpansion = () => {
-  const [isExpanded, setIsExpanded] = useState(false)
+const useExpansion = (rowKey?: string) => {
+  const [isExpanded, setIsExpanded] = useState(() =>
+    Boolean(rowKey && wasExpanded(rowKey))
+  )
   useBackDismiss(isExpanded, () => setIsExpanded(false), 10)
   return { isExpanded, setIsExpanded, showServers: () => setIsExpanded(true) }
 }
 
 export const useResolvableContainerState = ({
+  rowKey,
   item,
   link,
   actions,
@@ -115,7 +120,7 @@ export const useResolvableContainerState = ({
     mirrorOverride?.savedMirrorsAtCapture === savedMirrors
       ? mirrorOverride.mirrors
       : keepFreshMirrors(savedMirrors)
-  const { isExpanded, setIsExpanded, showServers } = useExpansion()
+  const { isExpanded, setIsExpanded, showServers } = useExpansion(rowKey)
   const [resolutionFailureMetadata, setResolutionFailureMetadata] =
     useState<LinkMetadata | null>(null)
   const [isResolving, setIsResolving] = useState(false)

@@ -432,6 +432,7 @@ export const ResolvableContainerRow = ({
     openLink,
     refreshLink,
   } = useResolvableContainerState({
+    rowKey,
     item,
     link,
     actions,
@@ -472,6 +473,8 @@ export const ResolvableContainerRow = ({
   )
   return (
     <div
+      data-expanded-row={isExpanded ? rowKey : undefined}
+      data-prefetch-row=""
       {...prefetchHandlers}
       className="flex flex-col border-b last:border-b-0"
     >

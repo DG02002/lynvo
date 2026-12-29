@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent, useLayoutEffect } from "react"
 import type { RefObject } from "react"
+import { flushSync } from "react-dom"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+import { returnPlace, consumePlace, trackPlace } from "~/lib/last-place"
 import { findNextIndex } from "~/lib/spatial-focus"
 import type { Direction } from "~/lib/spatial-focus"
 
@@ -51,7 +53,7 @@ const lastFocusedKeys = new Map<string, string>()
 let isUsingKeys = false
 
 export const getRememberedFocusKey = (viewKey: string): string | undefined =>
-  lastFocusedKeys.get(viewKey)
+  returnPlace(viewKey)?.focus ?? lastFocusedKeys.get(viewKey)
 
 if (globalThis.window !== undefined) {
   window.addEventListener("keydown", () => (isUsingKeys = true), true)
@@ -129,6 +131,19 @@ const createIndex = (container: HTMLElement) => {
       sizes.disconnect()
     },
     target: (current: Element, direction: Direction, page: boolean) => {
+      if (direction === "up" || direction === "down") {
+        const chunk = current.closest("[data-nav-chunk]")
+        const adjacent =
+          direction === "up"
+            ? chunk?.previousElementSibling
+            : chunk?.nextElementSibling
+        if (adjacent?.getAttribute("aria-hidden") === "true") {
+          flushSync(() => {
+            adjacent.dispatchEvent(new Event("mountchunk"))
+          })
+          update()
+        }
+      }
       const index = positions.get(current)
       if (index === undefined) {
         return undefined
@@ -220,8 +235,14 @@ export const useSpatialNavigation = ({
     if (!container || (!isUsingKeys && !getIsTvBroAndroidTv())) {
       return
     }
+    const place = consumePlace(currentViewKey)
+    if (place) {
+      window.scrollTo(0, place.scroll)
+      lastFocusedKeys.set(currentViewKey, place.focus)
+    }
     const target =
       findByKey(container, getRememberedFocusKey(currentViewKey)) ??
+      findByKey(container, place?.neighbor) ??
       findByKey(container, initialKey) ??
       container.querySelector<HTMLElement>("[data-nav-key]")
     if (target) {
@@ -248,6 +269,7 @@ export const useSpatialNavigation = ({
         lastFocusedKeys.set(viewKey, key)
       }
     }
+    const stopTracking = trackPlace(container, viewKey)
     const model = createIndex(container)
     let frame = 0
     const moveFocus = (event: KeyboardEvent) => {
@@ -291,6 +313,7 @@ export const useSpatialNavigation = ({
     container.addEventListener("focusin", rememberFocus)
     container.addEventListener("keydown", moveFocus)
     return () => {
+      stopTracking()
       model.disconnect()
       cancelAnimationFrame(frame)
       container.removeEventListener("focusin", rememberFocus)

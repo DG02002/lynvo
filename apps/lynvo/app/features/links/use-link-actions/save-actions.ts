@@ -237,6 +237,7 @@ export const confirmSelection = async (
       })
     }
     setSelectionDialogOpen(false)
+    clearPendingShare(originalUrl)
     saveInputStore.set("")
     vibrateSaveSuccess()
     void offerPluginDomain(result.pluginDomainSuggestion)

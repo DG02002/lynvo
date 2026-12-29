@@ -2,6 +2,7 @@ import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { confirmPlayback } from "~/features/links/playback-check"
 import type { ExtractedLink } from "~/features/links/types"
+import { rememberPlace } from "~/lib/last-place"
 import { markAfterPlayback } from "~/lib/opened-confirmation-events"
 
 type OpenPlayer = () => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
@@ -17,6 +18,7 @@ const openInPlayerAndMarkOpened = async (
   open: OpenPlayer,
   { url, itemLabel, markOpened, onProblem }: OpenInPlayerOptions
 ): Promise<void> => {
+  rememberPlace()
   const { accepted } = await open()
   if (!accepted) {
     return
