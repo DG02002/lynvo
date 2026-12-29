@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { DialogHeroHeader } from "~/components/dialog-hero-header"
 import { Button } from "~/components/ui/button"
 import { Dialog, DialogClose, DialogContent } from "~/components/ui/dialog"
-import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import { useExternalStore } from "~/lib/external-store"
 import { realtimeStatusStore, refreshReceivers } from "~/lib/realtime/client"
 import { remotePlay, useRemotePlay } from "~/lib/remote-play"
@@ -53,7 +53,7 @@ export const RemotePlayDialog = ({
   onOpenChange: (open: boolean) => void
 }) => {
   const { target, controllers } = useRemotePlay()
-  useBackDismiss(open, () => onOpenChange(false), 30)
+  useBackDismiss(open, () => onOpenChange(false), BACK_DISMISS_PRIORITY.dialog)
   const isConnected = target !== null || controllers.length > 0
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

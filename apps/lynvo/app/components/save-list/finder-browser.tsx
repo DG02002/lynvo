@@ -42,7 +42,7 @@ import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { useIsExtracting } from "~/features/links/use-link-actions"
 import { findNextUnwatched } from "~/features/links/watch-progress"
-import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import {
   useBackKey,
   useSpatialNavigation,
@@ -631,7 +631,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     containerRef: browserRef,
   })
   const isSelecting = selection.selectedKeys !== undefined
-  useBackDismiss(isSelecting, selection.stop, 20)
+  useBackDismiss(isSelecting, selection.stop, BACK_DISMISS_PRIORITY.selection)
   useBackKey(isSelecting ? selection.stop : navigateToParentFolder)
 
   if (rootLinks.length === 0) {

@@ -2,7 +2,7 @@ import { Logout05Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 
 export const LogoutDialog = ({
   open,
@@ -15,7 +15,7 @@ export const LogoutDialog = ({
   email: string
   onLogout: () => void
 }) => {
-  useBackDismiss(open, () => onOpenChange(false), 30)
+  useBackDismiss(open, () => onOpenChange(false), BACK_DISMISS_PRIORITY.dialog)
   return (
     <ConfirmationAlertDialog
       open={open}

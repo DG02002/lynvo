@@ -21,7 +21,7 @@ import type {
   LinkMetadata,
   LinkViewItem,
 } from "~/features/links/types"
-import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import { wasExpanded } from "~/lib/last-place"
 import { getPlayerPreferences } from "~/lib/player-utils"
 
@@ -96,7 +96,11 @@ const useExpansion = (rowKey?: string) => {
   const [isExpanded, setIsExpanded] = useState(() =>
     Boolean(rowKey && wasExpanded(rowKey))
   )
-  useBackDismiss(isExpanded, () => setIsExpanded(false), 10)
+  useBackDismiss(
+    isExpanded,
+    () => setIsExpanded(false),
+    BACK_DISMISS_PRIORITY.expandedRow
+  )
   return { isExpanded, setIsExpanded, showServers: () => setIsExpanded(true) }
 }
 

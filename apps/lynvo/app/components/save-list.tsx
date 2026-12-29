@@ -27,7 +27,7 @@ import {
   useSaveDialogs,
 } from "~/features/links/use-link-actions"
 import { useLinkFiles, useLinks } from "~/features/links/use-links"
-import { useBackDismiss } from "~/hooks/use-back-dismiss"
+import { BACK_DISMISS_PRIORITY, useBackDismiss } from "~/hooks/use-back-dismiss"
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { useAppLocation } from "~/lib/navigation"
@@ -197,12 +197,12 @@ const SaveDialogs = () => {
   useBackDismiss(
     selectionDialog.state.open,
     () => selectionDialog.setOpen(false),
-    30
+    BACK_DISMISS_PRIORITY.dialog
   )
   useBackDismiss(
     pluginDomainDialog.suggestion !== null,
     pluginDomainDialog.dismiss,
-    30
+    BACK_DISMISS_PRIORITY.dialog
   )
   return (
     <>
