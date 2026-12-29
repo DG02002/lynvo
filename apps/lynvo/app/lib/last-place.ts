@@ -11,6 +11,7 @@ import {
   writeStorageItem,
 } from "./browser-storage"
 import { getIsTvBroAndroidTv } from "./client-profile"
+import { getSessionUser } from "./session-store"
 
 const key = "lynvo-last-place:v1"
 const address = () => location.pathname + location.search
@@ -52,8 +53,8 @@ export const consumePlace = (view: string) => {
   return place
 }
 let active: HTMLElement | undefined
-export const rememberPlace = () => {
-  if (!getIsTvBroAndroidTv() || !active?.isConnected) {
+const rememberPlace = () => {
+  if (!getSessionUser() || !getIsTvBroAndroidTv() || !active?.isConnected) {
     return
   }
   const container = active.closest<HTMLElement>("[data-place-view]")

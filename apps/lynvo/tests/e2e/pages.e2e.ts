@@ -189,6 +189,9 @@ interface AppIcon {
 }
 
 interface AppManifest {
+  readonly screenshots: ReadonlyArray<
+    AppIcon & { form_factor: string; type: string }
+  >
   readonly icons: ReadonlyArray<AppIcon>
   readonly shortcuts: ReadonlyArray<{ readonly icons: ReadonlyArray<AppIcon> }>
 }
@@ -197,6 +200,20 @@ test("every app icon has the size it promises", async ({ request }) => {
   const manifest: AppManifest = await (
     await request.get("/site.webmanifest")
   ).json()
+  const ratios = new Map<string, number>()
+  expect(manifest.screenshots.length).toBeGreaterThan(0)
+  for (const screenshot of manifest.screenshots) {
+    const { width, height, format } = await sharp(
+      await (await request.get(screenshot.src)).body()
+    ).metadata()
+    expect(["jpeg", "png"]).toContain(format)
+    expect(screenshot.type).toBe("image/" + format)
+    expect(width + "x" + height).toBe(screenshot.sizes)
+    const ratio = width / height
+    expect(Math.max(ratio, 1 / ratio)).toBeLessThanOrEqual(2.3)
+    expect(ratios.get(screenshot.form_factor) ?? ratio).toBe(ratio)
+    ratios.set(screenshot.form_factor, ratio)
+  }
   const icons = [
     ...manifest.icons,
     ...manifest.shortcuts.flatMap((shortcut) => shortcut.icons),

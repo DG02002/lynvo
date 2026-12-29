@@ -152,3 +152,33 @@ quotas are defined in the code that enforces them.
 
 When the code disagrees with this overview, check the code first and update this
 document in the same change.
+
+## Returning to the Library
+
+The root Library can paint a device-local preview before React starts.
+The preview stores titles, keys and loaded image references from complete
+rows. It omits transient badges, failed rows and expiring direct links.
+The separate script checks the sign-in hint, cached account, build and view.
+It creates text nodes and buttons so cached content cannot inject HTML.
+Only a matching live key can replay an early press. Signing out clears the
+preview and the twelve-hour player return location.
+
+The list keeps measured placeholders when distant chunks leave the DOM.
+Focused and expanded rows stay mounted. Find in page sees mounted text only.
+The navigation index tracks mounted keys and grid columns. Ordinary moves
+use offsets, leaving geometric searches for controls outside the grid.
+
+## Offline shells and Android sharing
+
+Public pages register the worker at startup. App routes start library and
+realtime restoration first and defer update work until idle. The precache
+contains public assets and generic Save, Settings and sign-in shells.
+Installs reuse unchanged hashed files. Where supported, static routing
+serves assets from the build cache and sends API reads directly to the
+network. IndexedDB and versioned realtime updates own account data.
+
+An online Android share must reach the server as the original browser POST.
+Forwarding it through a service worker can change Sec-Fetch-Site and prevent
+direct saving. Only an explicitly offline browser gets a redirect with the
+link in the fragment. The pending link remains local until saved, cleared
+or expired. A network without internet access can still report online.

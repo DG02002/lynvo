@@ -87,6 +87,20 @@ const browserStorageRows = [
   },
   {
     source: "Lynvo",
+    name: "lynvo-first-screen:v1",
+    duration: "Until replaced or signed out",
+    purpose: "Showing a preview of your Library while it loads",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
+    name: "lynvo-last-place:v1",
+    duration: "Used for up to twelve hours",
+    purpose: "Returning to the same TV episode after playback",
+    domain: "Lynvo origin",
+  },
+  {
+    source: "Lynvo",
     name: "lynvo:pending-share",
     duration: "Up to seven days",
     purpose: "Keeping a shared link until you save or clear it",

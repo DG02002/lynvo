@@ -6,23 +6,28 @@ native `window.TVBro` bridge. Development builds also recognize the `TV Bro/`
 user-agent and the per-browser **Use TV Bro-specific UI** setting. See
 [the development preview instructions](development.md#test-tv-bro-specific-ui).
 
-The Google sign-in page keeps its centered stacked layout in landscape. Its
-current max-width stack contains the brand link, heading, sign-in actions, and
-policy links; it does not need the obsolete generic auth-form grid. Revisit
-this only if a live TV review shows the stack is difficult to use.
+## Profile and effects
 
-## Where to add a difference
+The standard WebView build exposes the bridge even in Desktop Site View.
+On that profile, the root address redirects to the Library or sign-in before
+the public page renders. Use `data-lynvo-client-profile` for TV behavior.
+Use `data-lynvo-reduced-effects` for the independent device preference so
+turning effects back on preserves the TV layout and player handoff.
 
-| Kind of change                       | Mechanism                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------- |
-| Visual effect, spacing, or layout    | Add a scoped rule in `apps/lynvo/app/tv-bro.css`.                               |
-| Disable a navigation view transition | Use `useViewTransition()` at the link or navigation call site.                  |
-| Use a cheaper enter animation        | Apply `TVBRO_FILTER_FREE_ENTER_CLASS` to the animated element.                  |
-| Render or hide a control             | Use `useIsTvBroAndroidTv()` only when CSS cannot express the difference.        |
-| Change a default or device label     | Branch in the owning preference or device-name module, not in a leaf component. |
+Keep document scrolling available around `data-immersive-*` headers and
+sidebars. TV Bro can send wheel events to the very top of the viewport.
+A locked body strands those events above an inner scroll area. Full
+`data-tvbro-scrollable-dialog` panels scroll as one surface.
 
-Prefer CSS and shared constants over React conditionals. Every TV Bro CSS rule
-must retain the profile attribute prefix.
+## Remote navigation
+
+Give every row a stable `data-nav-key`. Mark sidebars and lists with
+`data-nav-region`, Back controls with `data-nav-back` and secondary targets
+with `data-nav-skip`. A single router blocker handles Back and Go. Register
+dismissals with `useBackDismiss` so dialogs close before selection, expanded
+rows and folder exits. The most recent entry wins within a priority.
+On a cold replacement navigation to `/save`, history length can be one.
+TV Bro has no previous entry there and cannot send a history Back event.
 
 ## Measuring navigation
 
