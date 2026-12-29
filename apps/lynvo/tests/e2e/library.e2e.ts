@@ -459,6 +459,13 @@ test("folders open as tabs with the best quality first", async ({
   await toggleTabs()
   await expect(tabs).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Season 2/ })).toBeVisible()
+  await page.getByRole("button", { name: "Open menu for Season 2" }).click()
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Select",
+    "Remove folder",
+  ])
+  await expect(page.getByRole("separator")).toHaveCount(0)
+  await page.keyboard.press("Escape")
   await toggleTabs()
   await expect(openTabs).toHaveCount(2)
   await page.goBack()

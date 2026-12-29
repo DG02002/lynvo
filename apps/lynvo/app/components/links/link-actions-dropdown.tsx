@@ -72,6 +72,7 @@ const LinkActionsDropdown = ({
   const copyLink = resolveCopyLink
     ? () => copyResolvedLink(resolveCopyLink())
     : onCopyLink
+  const hasLinkItems = Boolean(copyLink || onRefresh || isPlayable)
 
   return (
     <DropdownMenu {...getMenuRootProps(menu)} actionsRef={menuRef}>
@@ -114,7 +115,7 @@ const LinkActionsDropdown = ({
         )}
         {removeRequest && (
           <>
-            <DropdownMenuSeparator />
+            {hasLinkItems && <DropdownMenuSeparator />}
             <SelectMenuItem />
             <DropdownMenuItem
               variant="destructive"
