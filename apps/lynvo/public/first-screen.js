@@ -14,18 +14,36 @@ const previewFrame = (item) => {
   return frame
 }
 
+const appendLabel = (button, title, gallery) => {
+  const label = document.createElement("span")
+  label.textContent = title
+  if (!gallery) {
+    label.className = "min-w-0 truncate text-sm md:text-lg"
+    button.append(label)
+    return
+  }
+  const caption = document.createElement("span")
+  caption.className = "block px-1 pt-3 text-center"
+  label.className = "min-h-12 font-heading text-base break-words line-clamp-2"
+  caption.append(label)
+  button.append(caption)
+}
+
 const renderPreviewItem = (item, gallery) => {
   const button = document.createElement("button")
   button.type = "button"
   button.dataset.navKey = item.key
-  button.className = gallery ? "w-full" : "flex min-h-20 items-center px-4"
+  button.className = gallery
+    ? "w-full"
+    : "flex items-center gap-2 px-3 py-4 text-left md:gap-3 md:px-4 md:py-5"
   if (gallery) {
     button.append(previewFrame(item))
+  } else {
+    const icon = document.createElement("span")
+    icon.className = "h-12 w-10 shrink-0 md:size-14"
+    button.append(icon)
   }
-  const label = document.createElement("span")
-  label.className = "block min-h-12 pt-3 line-clamp-2"
-  label.textContent = item.title
-  button.append(label)
+  appendLabel(button, item.title, gallery)
   button.addEventListener("focus", () => {
     window.lynvoEarlyFocus = item.key
   })
@@ -65,7 +83,7 @@ const show = () => {
   const grid = document.createElement("div")
   grid.className = gallery
     ? "grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
-    : "flex flex-col"
+    : "flex flex-col divide-y divide-border/70"
   grid.append(...snapshot.items.map((item) => renderPreviewItem(item, gallery)))
   container.className = "flex flex-col gap-4"
   container.append(heading, grid)

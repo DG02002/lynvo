@@ -153,6 +153,20 @@ quotas are defined in the code that enforces them.
 When the code disagrees with this overview, check the code first and update this
 document in the same change.
 
+## Loading the Library
+
+The production Save shell includes the styles for the link field and preview.
+The browser downloads the full stylesheet in parallel and applies it after
+the shell. Keep the preview and loading layouts aligned with the live rows
+at phone and desktop widths. When the shape of a folder is unknown, show a
+loading message until its entries arrive.
+
+On constrained connections, Lynvo limits artwork sizes and parallel lookups
+and skips speculative folder requests. Data Saver, a 3G or slower estimate,
+a downlink of at most 2 Mbps or a round trip of at least 300 ms triggers
+this behavior. Browsers without connection estimates keep the default
+behavior. The visual effects setting stays independent.
+
 ## Returning to the Library
 
 The Library preview uses structured data so local storage cannot inject HTML

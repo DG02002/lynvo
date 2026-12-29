@@ -26,6 +26,7 @@ import {
 } from "~/features/links/use-link-actions"
 import { useCardMenu } from "~/hooks/use-card-menu-gesture"
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
+import { prefersLessData } from "~/lib/prefers-less-data"
 import { useReducedVisualEffects } from "~/lib/settings/reduced-visual-effects-preference"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 import { cn } from "~/lib/utils"
@@ -444,7 +445,8 @@ export const GallerySaveGrid = ({
     currentTimeMsInput,
     groups.some((group) => group.items.some(hasExpiry))
   )
-  const priorityCount = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
+  const priorityLimit = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
+  const priorityCount = prefersLessData() ? 2 : priorityLimit
   const gridRef = useRef<HTMLDivElement>(null)
   useFirstScreen(groups, "gallery")
   useSpatialNavigation({

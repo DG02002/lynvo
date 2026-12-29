@@ -39,12 +39,14 @@ interface SaveListStateProps {
 
 interface SaveListLoadingStateProps {
   readonly label: string
-  readonly variant?: "list" | "gallery"
+  readonly variant?: "list" | "gallery" | "immersive"
 }
 
 const SaveListSkeletonRow = () => (
-  <div className="flex min-h-20 items-center gap-4 px-3 py-4 md:px-4 md:py-5">
-    <Skeleton radius="md" className="size-10 shrink-0 md:size-14" />
+  <div className="flex items-center gap-2 px-3 py-4 md:gap-3 md:px-4 md:py-5">
+    <div className="flex h-12 shrink-0 items-center md:h-14">
+      <Skeleton radius="md" className="size-10 md:size-14" />
+    </div>
     <div className="flex w-full max-w-md flex-col gap-2">
       <Skeleton className="h-4 w-3/5" />
       <Skeleton className="h-3 w-2/5" />
@@ -62,7 +64,11 @@ const SaveListSkeletonTile = () => (
     >
       <Skeleton radius="none" className="size-full" />
     </div>
-    <Skeleton className="mx-auto mt-3 h-4 w-2/3" />
+    <div className="px-1 pt-3">
+      <div className="min-h-12">
+        <Skeleton className="mx-auto h-4 w-2/3" />
+      </div>
+    </div>
   </div>
 )
 
@@ -112,27 +118,36 @@ export const SaveListLoadingState = ({
       className="flex min-h-56 w-full flex-col justify-center"
       role="status"
     >
-      <span className="sr-only">{label}</span>
-      {visible &&
-        (variant === "gallery" ? (
-          <div className="flex flex-col gap-4">
-            <div aria-hidden="true" className="h-8" />
+      <span
+        className={
+          import.meta.env.SSR || (visible && variant === "immersive")
+            ? "text-center text-sm text-muted-foreground"
+            : "sr-only"
+        }
+      >
+        {label}
+      </span>
+      {visible && variant !== "immersive" && (
+        <div className="flex flex-col gap-4">
+          <div aria-hidden="true" className="h-8" />
+          {variant === "gallery" ? (
             <div className={GALLERY_GRID_CLASS} aria-hidden="true">
               {Array.from({ length: 12 }, (_, index) => (
                 <SaveListSkeletonTile key={index} />
               ))}
             </div>
-          </div>
-        ) : (
-          <div
-            className="flex flex-col divide-y divide-border/70"
-            aria-hidden="true"
-          >
-            {Array.from({ length: 4 }, (_, index) => (
-              <SaveListSkeletonRow key={index} />
-            ))}
-          </div>
-        ))}
+          ) : (
+            <div
+              className="flex flex-col divide-y divide-border/70"
+              aria-hidden="true"
+            >
+              {Array.from({ length: 4 }, (_, index) => (
+                <SaveListSkeletonRow key={index} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -230,7 +245,10 @@ export const SaveListImmersiveLoadingState = ({
             preset.contentScrollClass
           )}
         >
-          <SaveListLoadingState label={preset.loadingLabel} />
+          <SaveListLoadingState
+            variant="immersive"
+            label={preset.loadingLabel}
+          />
         </div>
       </div>
     </section>

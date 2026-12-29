@@ -15,7 +15,6 @@
           "theme",
           "lynvo-session:v1",
           "lynvo-library-saved",
-          "lynvo:settings:media-view",
           "lynvo:reduced-visual-effects",
         ].map((key) => [key, localStorage.getItem(key)])
       )
@@ -78,9 +77,6 @@
     const reduced = stored["lynvo:reduced-visual-effects"]
     if (reduced === "true" || (tv && reduced !== "false")) {
       root.dataset.lynvoReducedEffects = "true"
-    }
-    if (stored["lynvo:settings:media-view"] === "list") {
-      root.dataset.saveView = "list"
     }
     const check =
       isSavePage ||

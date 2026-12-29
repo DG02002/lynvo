@@ -5,6 +5,7 @@ import {
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
+import { prefersLessData } from "~/lib/prefers-less-data"
 import {
   getReducedVisualEffectsEnabled,
   useReducedVisualEffects,
@@ -78,7 +79,9 @@ export const preloadTmdbImage = (
   const { src, srcSet = "" } = getSources(
     path,
     imageType,
-    getReducedVisualEffectsEnabled() ? REDUCED_WIDTHS[imageType] : undefined
+    getReducedVisualEffectsEnabled() || prefersLessData()
+      ? REDUCED_WIDTHS[imageType]
+      : undefined
   )
   Object.assign(new Image(), { sizes, srcset: srcSet, src })
 }
@@ -158,7 +161,7 @@ const TmdbPicture = ({
 }
 
 export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
-  if (useReducedVisualEffects()) {
+  if (useReducedVisualEffects() || prefersLessData()) {
     return path ? (
       <img
         key={path}

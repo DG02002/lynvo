@@ -77,6 +77,61 @@ test("list menus return vertical focus to items and stay closed at the edges", a
   await expect(menus.last()).toHaveAttribute("aria-expanded", "false")
 })
 
+for (const [view, user] of [
+  ["list", "e2e-list-layout"],
+  ["gallery", "e2e-gallery-layout"],
+] as const) {
+  test(`the ${view} reserves the live item bounds before data arrives`, async ({
+    page,
+    signIn,
+  }) => {
+    await signIn(user)
+    await saveLink(page, "https://files.example.com/first-film.mkv")
+    await saveLink(page, "https://files.example.com/second-film.mkv")
+    await page.addInitScript(
+      (mode) => localStorage.setItem("lynvo:settings:media-view", mode),
+      view
+    )
+    const data = Promise.withResolvers<undefined>()
+    await page.route("**/api/data/links", async (route) => {
+      await data.promise
+      await route.continue()
+    })
+    const bounds = async (rows: Locator, width: number) => {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(rows.first()).toBeVisible()
+      return rows.evaluateAll((elements) =>
+        elements.slice(0, 2).map((element) => {
+          const {
+            x,
+            y,
+            width: rowWidth,
+            height,
+          } = element.getBoundingClientRect()
+          return [x, y, rowWidth, height]
+        })
+      )
+    }
+    await page.goto("/save", { waitUntil: "domcontentloaded" })
+    const placeholders = page.locator(
+      "[data-library] [role=status] [aria-hidden=true] > div"
+    )
+    const desktop = await bounds(placeholders, 1440)
+    const mobile = await bounds(placeholders, 390)
+    data.resolve(undefined)
+    const live = page.locator(
+      view === "list" ? "[data-row-state]" : "[data-testid=gallery-save-item]"
+    )
+    await expect(live).toHaveCount(2)
+    const firstMobile = await bounds(live, 390)
+    const firstDesktop = await bounds(live, 1440)
+    expect(firstMobile[0]).toEqual(mobile[0])
+    expect(firstDesktop[0]).toEqual(desktop[0])
+    expect(firstMobile[1]?.[1]).toBe(mobile[1]?.[1])
+    expect(firstDesktop[1]?.[1]).toBe(desktop[1]?.[1])
+  })
+}
+
 const checkBrowserGestures = async (page: Page) => {
   const content = page.locator("[data-immersive-content]").last()
   await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
@@ -563,15 +618,23 @@ test("a link typed before the scripts have loaded is kept", async ({
 }) => {
   await signIn("e2e-early-typing")
   const scripts = Promise.withResolvers<undefined>()
-  await page.route("**/assets/*.js", async (route) => {
+  await page.route("**/assets/*.{js,css}", async (route) => {
     await scripts.promise
     await route.continue()
   })
   await page.goto("/save", { waitUntil: "commit" })
   const input = page.getByLabel("Link", { exact: true })
+  await expect(input).toBeVisible()
+  const library = page.locator("[data-library]")
+  const top = await library.evaluate(
+    (element) => element.getBoundingClientRect().top
+  )
   await input.fill("https://files.example.com/typed-early.mkv")
   scripts.resolve(undefined)
   await expect(page.getByText("No saved links yet")).toBeVisible()
+  expect(
+    await library.evaluate((element) => element.getBoundingClientRect().top)
+  ).toBe(top)
   await expect(input).toHaveValue("https://files.example.com/typed-early.mkv")
   await expect(input).toBeFocused()
   await page.keyboard.press("Enter")

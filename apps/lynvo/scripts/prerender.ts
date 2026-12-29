@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url"
 import type { Manifest, ManifestChunk } from "vite"
 
 import type { PrerenderEntry, RenderedPage } from "../app/entry.prerender.tsx"
+import { styleLibraryShell } from "./library-shell-styles.ts"
 
 const APP_DIRECTORY = path.resolve(import.meta.dirname, "..")
 const OUTPUT_DIRECTORY = path.join(
@@ -118,12 +119,19 @@ const hashOf = (content: string): string =>
   createHash("sha256").update(content).digest("hex").slice(0, 16)
 
 const readTemplate = async () => {
-  const [html, init] = await Promise.all([
+  const [html, init, preview] = await Promise.all([
     readFile(path.join(OUTPUT_DIRECTORY, "index.html"), "utf8"),
     readFile(path.join(OUTPUT_DIRECTORY, "init.js"), "utf8"),
+    readFile(path.join(OUTPUT_DIRECTORY, "first-screen.js"), "utf8"),
   ])
   const initScript = `/init.js?v=${hashOf(init)}`
-  return { template: html.replace("/init.js", initScript), initScript }
+  const previewScript = "/first-screen.js?v=" + hashOf(preview)
+  return {
+    template: html.replace("/init.js", initScript),
+    initScript,
+    preview,
+    previewScript,
+  }
 }
 
 const describeForSearch = (
@@ -146,13 +154,17 @@ const describeForSearch = (
 }
 
 const main = async (): Promise<void> => {
-  const [app, manifest, routeFiles, { template, initScript }] =
-    await Promise.all([
-      importPrerenderModule(),
-      readManifest(),
-      readRouteFiles(),
-      readTemplate(),
-    ])
+  const [
+    app,
+    manifest,
+    routeFiles,
+    { template, initScript, preview, previewScript },
+  ] = await Promise.all([
+    importPrerenderModule(),
+    readManifest(),
+    readRouteFiles(),
+    readTemplate(),
+  ])
   const fontFile = Object.values(manifest)
     .flatMap((chunk) => chunk.assets ?? [])
     .find((file) => CORE_FONT.test(file))
@@ -203,6 +215,11 @@ const main = async (): Promise<void> => {
       ...(pagePath === "/save" ? [SAVE_LIBRARY_MODULE] : []),
     ])
     const preload = [
+      ...(pagePath === "/save"
+        ? [
+            `<link rel="preload" href="${previewScript}" as="script" fetchpriority="high" />`,
+          ]
+        : []),
       `<link rel="preload" href="/${fontFile}" as="font" type="font/woff2" crossorigin />`,
       ...(isApp
         ? ['<link rel="preconnect" href="https://image.tmdb.org" />']
@@ -210,7 +227,8 @@ const main = async (): Promise<void> => {
       ...assets.scripts
         .filter((href) => !template.includes(href))
         .map(
-          (href) => `<link rel="modulepreload" crossorigin href="${href}" />`
+          (href) =>
+            `<link rel="modulepreload" crossorigin${pagePath === "/save" ? ' fetchpriority="low"' : ""} href="${href}" />`
         ),
     ].join("\n    ")
     const pageStyles = assets.styles
@@ -226,13 +244,17 @@ const main = async (): Promise<void> => {
       .replace("<!--page-body-->", () =>
         pagePath === "/save"
           ? body +
-            '<script src="/first-screen.js" data-build="' +
+            `<script src="${previewScript}" data-build="` +
             process.env.LYNVO_BUILD_TIME +
             '"></script>'
           : body
       )
       .replace("</head>", () => `${pageStyles}</head>`)
       .replace('<div id="root"', `<div id="root" data-prerendered="${kind}"`)
+    if (pagePath === "/save") {
+      const shell = await styleLibraryShell(html, preview, OUTPUT_DIRECTORY)
+      return { html: shell, assets, page }
+    }
     return { html, assets, page }
   }
 
@@ -280,7 +302,7 @@ const main = async (): Promise<void> => {
   const precache = unique([
     ...precacheShells.map(({ shellPath }) => shellPath),
     initScript,
-    "/first-screen.js",
+    previewScript,
     `/${fontFile}`,
     ...entryStyles,
     ...precacheShells.flatMap(({ assets }) => [

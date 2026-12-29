@@ -147,7 +147,7 @@ export function LinkInputSection({
       <label htmlFor={LINK_INPUT_ID} className="sr-only">
         Link
       </label>
-      <InputGroup variant="url" className="w-full sm:flex-1">
+      <InputGroup variant="url" className="w-full sm:min-h-16 sm:flex-1">
         <InputGroupInput
           ref={inputRef}
           id={LINK_INPUT_ID}

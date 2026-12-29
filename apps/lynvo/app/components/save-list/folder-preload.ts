@@ -106,6 +106,9 @@ export const createFolderPreload = (
   hasPosters: boolean
 ) => {
   const preloadItem = async () => {
+    if (prefersLessData()) {
+      return
+    }
     const readyItem = item.isMissingFiles ? await preloadFolder?.(item) : item
     if (readyItem && hasPosters) {
       preloadLandingArtwork(readyItem)

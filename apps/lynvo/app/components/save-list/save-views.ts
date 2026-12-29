@@ -2,6 +2,7 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { getMediaView } from "~/features/site/settings/media-view-preference"
 import { savePaths } from "~/lib/paths"
+import { prefersLessData } from "~/lib/prefers-less-data"
 import { enqueuePreload } from "~/lib/preload-intent"
 
 import { GalleryGroupBrowser } from "./gallery-group-view"
@@ -41,6 +42,9 @@ export const loadOpenView = (
 }
 
 export const loadOtherViewsWhenIdle = () => {
+  if (prefersLessData()) {
+    return
+  }
   for (const view of [GalleryLibrary, GalleryGroupBrowser, FinderBrowser]) {
     enqueuePreload(() => void view.preload?.())
   }

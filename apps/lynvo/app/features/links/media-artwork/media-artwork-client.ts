@@ -36,6 +36,7 @@ import {
   MEDIA_ARTWORK_FOUND_TTL_MS,
   MEDIA_ARTWORK_NOT_FOUND_TTL_MS,
 } from "~/lib/constants"
+import { prefersLessData } from "~/lib/prefers-less-data"
 import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 import { whenIdle } from "~/lib/when-idle"
 
@@ -305,7 +306,10 @@ const waiting: Array<() => void> = []
 const loadBatch = async (
   entries: ReadonlyArray<[string, MediaArtworkRequest]>
 ) => {
-  if (getReducedVisualEffectsEnabled() && activeBatches >= 2) {
+  if (
+    (getReducedVisualEffectsEnabled() || prefersLessData()) &&
+    activeBatches >= 2
+  ) {
     await new Promise<void>((resolve) => {
       waiting.push(resolve)
     })

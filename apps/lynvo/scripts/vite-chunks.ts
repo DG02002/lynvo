@@ -40,6 +40,11 @@ const LIBRARY: ChunkRoot = {
   ],
 }
 
+const GALLERY: ChunkRoot = {
+  name: "gallery",
+  roots: [/\/app\/components\/save-list\/gallery-library\.tsx$/],
+}
+
 const staticClosure = (
   roots: ReadonlyArray<string>,
   graph: ModuleGraph
@@ -114,6 +119,7 @@ export const createPageChunks = () => {
         entriesAware: true,
       }),
       groupOf({ name: "library", priority: 16, inside: [LIBRARY] }),
+      groupOf({ name: "gallery", priority: 15, inside: [GALLERY] }),
     ],
   }
 }
