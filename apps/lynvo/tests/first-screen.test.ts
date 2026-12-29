@@ -13,15 +13,15 @@ const show = (options: {
   cookie?: string
   search?: string
 }) => {
-  const copy = {
+  const snapshot = {
     build: "one",
     userId: "owner",
     view: "gallery",
-    cards: [{ key: "link", title: "A link" }],
+    items: [{ key: "link", title: "A link" }],
   }
   const storage = new Map([
     ["lynvo-session:v1", JSON.stringify({ userId: options.user ?? "owner" })],
-    ["lynvo-first-screen:v1", JSON.stringify(copy)],
+    ["lynvo-first-screen:v1", JSON.stringify(snapshot)],
   ])
   const replaceWith = vi.fn()
   const document = {

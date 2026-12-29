@@ -305,8 +305,9 @@ show an old title.
 
 ### Icons
 
-`public/favicon.svg` is the only source. After changing it, run
-`pnpm --filter @lynvo/app images:icons` to draw the favicon and app icons. The
+`pnpm --filter @lynvo/app images:icons` renders the favicon and app icons from
+`public/favicon.svg`. It also creates the PWA install screenshots in
+`public/images/install/` from WebP images in `public/images/homepage/`. The
 iPhone icon must stay opaque: iOS fills transparent parts with black, which
 hides the mark.
 

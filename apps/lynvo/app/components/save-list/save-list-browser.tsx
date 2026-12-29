@@ -296,7 +296,7 @@ export const SaveListBrowser = ({
   const { isLoading } = useSaveListSession()
   const minuteTimeBucket = useMinuteTimeBucket(items.some(hasExpiry))
   const listRef = useRef<HTMLElement>(null)
-  useFirstScreen(items)
+  useFirstScreen(items, "list")
   useSpatialNavigation({
     containerRef: listRef,
     viewKey: LIBRARY_VIEW_KEY,

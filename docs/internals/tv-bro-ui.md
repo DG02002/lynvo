@@ -33,6 +33,6 @@ TV Bro has no previous entry there and cannot send a history Back event.
 
 Use a clean development profile at 960 × 540, enable the TV Bro preview,
 and count calls to `getBoundingClientRect` during one Right press from
-the first gallery card. Record the mounted card count with the result.
+the first gallery item. Record the mounted item count with the result.
 This isolates layout reads from device latency. Repeat timing and scrolling
 checks on the WebView build before drawing conclusions about TV performance.

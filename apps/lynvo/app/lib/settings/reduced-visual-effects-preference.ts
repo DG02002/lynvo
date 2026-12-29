@@ -3,10 +3,10 @@ import { useSyncExternalStore } from "react"
 import { readStorageItem, writeStorageItem } from "../browser-storage"
 import { getIsTvBroAndroidTv } from "../client-profile"
 import { subscribeToDevelopmentSettings } from "../development-settings"
-const key = "lynvo:reduced-visual-effects"
+import { REDUCED_VISUAL_EFFECTS_STORAGE_KEY } from "../storage-keys"
 const listeners = new Set<() => void>()
 export const getReducedVisualEffectsEnabled = () => {
-  const stored = readStorageItem(key)
+  const stored = readStorageItem(REDUCED_VISUAL_EFFECTS_STORAGE_KEY)
   return stored === "true" || (stored !== "false" && getIsTvBroAndroidTv())
 }
 export const syncReducedVisualEffectsAttribute = () => {
@@ -23,7 +23,7 @@ const notify = () => {
   }
 }
 export const setReducedVisualEffectsEnabled = (enabled: boolean) => {
-  writeStorageItem(key, String(enabled))
+  writeStorageItem(REDUCED_VISUAL_EFFECTS_STORAGE_KEY, String(enabled))
   notify()
 }
 const subscribe = (listener: () => void) => {
@@ -36,7 +36,7 @@ const subscribe = (listener: () => void) => {
 }
 if (globalThis.window !== undefined) {
   window.addEventListener("storage", (event) => {
-    if (!event.key || event.key === key) {
+    if (!event.key || event.key === REDUCED_VISUAL_EFFECTS_STORAGE_KEY) {
       notify()
     }
   })

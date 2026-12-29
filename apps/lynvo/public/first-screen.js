@@ -1,36 +1,36 @@
-const previewFrame = (card) => {
+const previewFrame = (item) => {
   const frame = document.createElement("div")
   frame.className = "relative aspect-2/3 overflow-hidden rounded-2xl bg-muted"
   if (
-    typeof card.image === "string" &&
-    card.image.startsWith("https://image.tmdb.org/")
+    typeof item.image === "string" &&
+    item.image.startsWith("https://image.tmdb.org/")
   ) {
     const image = new Image()
     image.alt = ""
     image.className = "size-full object-cover"
-    image.src = card.image
+    image.src = item.image
     frame.append(image)
   }
   return frame
 }
 
-const renderCard = (card, gallery) => {
+const renderPreviewItem = (item, gallery) => {
   const button = document.createElement("button")
   button.type = "button"
-  button.dataset.navKey = card.key
+  button.dataset.navKey = item.key
   button.className = gallery ? "w-full" : "flex min-h-20 items-center px-4"
   if (gallery) {
-    button.append(previewFrame(card))
+    button.append(previewFrame(item))
   }
   const label = document.createElement("span")
   label.className = "block min-h-12 pt-3 line-clamp-2"
-  label.textContent = card.title
+  label.textContent = item.title
   button.append(label)
   button.addEventListener("focus", () => {
-    window.lynvoEarlyFocus = card.key
+    window.lynvoEarlyFocus = item.key
   })
   button.addEventListener("click", () => {
-    window.lynvoEarlyPress = card.key
+    window.lynvoEarlyPress = item.key
   })
   return button
 }
@@ -43,17 +43,17 @@ const show = () => {
     return
   }
   const user = JSON.parse(localStorage.getItem("lynvo-session:v1"))
-  const copy = JSON.parse(localStorage.getItem("lynvo-first-screen:v1"))
+  const snapshot = JSON.parse(localStorage.getItem("lynvo-first-screen:v1"))
   const view =
     localStorage.getItem("lynvo:settings:media-view") === "list"
       ? "list"
       : "gallery"
   if (
     !user?.userId ||
-    user.userId !== copy?.userId ||
-    copy.build !== document.currentScript.dataset.build ||
-    copy.view !== view ||
-    !copy.cards.length
+    user.userId !== snapshot?.userId ||
+    snapshot.build !== document.currentScript.dataset.build ||
+    snapshot.view !== view ||
+    !snapshot.items.length
   ) {
     return
   }
@@ -66,7 +66,7 @@ const show = () => {
   grid.className = gallery
     ? "grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
     : "flex flex-col"
-  grid.append(...copy.cards.map((card) => renderCard(card, gallery)))
+  grid.append(...snapshot.items.map((item) => renderPreviewItem(item, gallery)))
   container.className = "flex flex-col gap-4"
   container.append(heading, grid)
   document.querySelector("[data-library] [role=status]")?.replaceWith(container)

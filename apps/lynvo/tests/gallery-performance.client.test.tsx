@@ -77,7 +77,7 @@ const show = async (index: number) => {
     vi.advanceTimersByTime(300)
   })
 }
-it("changes one gallery card, keeps focus and reclaims distant chunks", async () => {
+it("changes one gallery item, keeps focus and reclaims distant chunks", async () => {
   vi.useFakeTimers()
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.stubGlobal("IntersectionObserver", Visibility)

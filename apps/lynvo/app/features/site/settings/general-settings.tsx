@@ -43,7 +43,7 @@ const appearanceOptions = [
 
 export const GeneralSettings = () => {
   const reduced = useReducedVisualEffects()
-  const labelId = useId()
+  const reducedVisualEffectsLabelId = useId()
   const canInstall = useCanInstallApp()
   const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
@@ -105,13 +105,13 @@ export const GeneralSettings = () => {
         <SettingsRow>
           <SettingsRowInfo
             label="Reduced visual effects"
-            labelId={labelId}
+            labelId={reducedVisualEffectsLabelId}
             description="Turn off animations, shadows, blur, and hover highlights for faster performance on TVs and older devices."
           />
           <Switch
             checked={reduced}
             onCheckedChange={setReducedVisualEffectsEnabled}
-            aria-labelledby={labelId}
+            aria-labelledby={reducedVisualEffectsLabelId}
           />
         </SettingsRow>
         <SettingsRow>

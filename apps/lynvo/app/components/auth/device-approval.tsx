@@ -81,12 +81,16 @@ const DeviceApprovalStatusMessage = ({
     )
   }
 
+  const instruction = canApprove
+    ? "Confirm this code is shown on your device."
+    : "Generate a new code on the device you want to sign in."
   return (
     <>
-      <p className="text-balance text-lg text-muted-foreground">
-        {canApprove || isCheckingCode
-          ? "Confirm this code is shown on your device."
-          : "Generate a new code on the device you want to sign in."}
+      <p
+        role={isCheckingCode ? "status" : undefined}
+        className="min-h-7 text-balance text-lg text-muted-foreground"
+      >
+        {isCheckingCode ? "Checking code…" : instruction}
       </p>
       {(canApprove || isCheckingCode) && (
         <DeviceVerificationCode code={isCheckingCode ? "" : code} />

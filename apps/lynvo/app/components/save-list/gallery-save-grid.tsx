@@ -446,7 +446,7 @@ export const GallerySaveGrid = ({
   )
   const priorityCount = useReducedVisualEffects() ? 6 : PRIORITY_CARD_COUNT
   const gridRef = useRef<HTMLDivElement>(null)
-  useFirstScreen(groups)
+  useFirstScreen(groups, "gallery")
   useSpatialNavigation({
     containerRef: gridRef,
     viewKey: LIBRARY_VIEW_KEY,

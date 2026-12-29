@@ -155,30 +155,22 @@ document in the same change.
 
 ## Returning to the Library
 
-The root Library can paint a device-local preview before React starts.
-The preview stores titles, keys and loaded image references from complete
-rows. It omits transient badges, failed rows and expiring direct links.
-The separate script checks the sign-in hint, cached account, build and view.
-It creates text nodes and buttons so cached content cannot inject HTML.
-Only a matching live key can replay an early press. Signing out clears the
-preview and the twelve-hour player return location.
+The Library preview uses structured data so local storage cannot inject HTML
+into the shell. Account, build and view checks prevent stale previews from
+crossing sessions or layouts. Only a matching live Saved link can handle
+an early press.
 
-The list keeps measured placeholders when distant chunks leave the DOM.
-Focused and expanded rows stay mounted. Find in page sees mounted text only.
-The navigation index tracks mounted keys and grid columns. Ordinary moves
-use offsets, leaving geometric searches for controls outside the grid.
+Distant rows can leave the DOM to bound memory. Keep focused and expanded
+rows mounted. Find in page can only search mounted text.
 
 ## Offline shells and Android sharing
 
-Public pages register the worker at startup. App routes start library and
-realtime restoration first and defer update work until idle. The precache
-contains public assets and generic Save, Settings and sign-in shells.
-Installs reuse unchanged hashed files. Where supported, static routing
-serves assets from the build cache and sends API reads directly to the
-network. IndexedDB and versioned realtime updates own account data.
+On app routes, library restoration and realtime sync take priority over
+service worker installation. Public pages can register immediately. Static
+asset routing uses a build-specific cache, so changes to the precache list
+must rotate its name even when shell HTML stays the same.
 
-An online Android share must reach the server as the original browser POST.
-Forwarding it through a service worker can change Sec-Fetch-Site and prevent
-direct saving. Only an explicitly offline browser gets a redirect with the
-link in the fragment. The pending link remains local until saved, cleared
-or expired. A network without internet access can still report online.
+Chrome sends an Android share as a navigation with `Sec-Fetch-Site: none`.
+Forwarding the POST through a worker can change that header and prevent
+direct saving. Only intercept the share when the browser reports offline.
+A network without internet access can still report online.
