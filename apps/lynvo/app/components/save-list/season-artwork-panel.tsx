@@ -108,7 +108,12 @@ export const SeasonArtworkPanel = ({
       </div>
       {imagePath ? (
         <div className="flex shrink-0 justify-center pt-2 md:pt-4">
-          <a href={TMDB_SITE_URL} target="_blank" rel="noopener noreferrer">
+          <a
+            data-nav-skip
+            href={TMDB_SITE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <img
               src={TMDB_LOGO_SHORT_SRC}
               alt="The Movie Database (TMDB)"

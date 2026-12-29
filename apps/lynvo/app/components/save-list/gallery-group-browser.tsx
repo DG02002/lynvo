@@ -364,6 +364,7 @@ export const GalleryGroupBrowser = ({
           </SeasonArtworkAside>
           <div
             data-immersive-content
+            data-nav-region="list"
             className="min-h-0 md:overflow-x-hidden md:overflow-y-auto md:overscroll-x-none md:overscroll-y-contain"
           >
             <ChunkedItems

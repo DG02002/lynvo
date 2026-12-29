@@ -6,16 +6,20 @@ import { findNextIndex } from "~/lib/spatial-focus"
 import type { Direction } from "~/lib/spatial-focus"
 
 const DIRECTIONS = new Map<string, Direction>([
+  ["PageUp", "up"],
+  ["PageDown", "down"],
   ["ArrowUp", "up"],
   ["ArrowDown", "down"],
   ["ArrowLeft", "left"],
   ["ArrowRight", "right"],
 ])
-const NAVIGABLE = "button:not(:disabled), a[href]"
+const NAVIGABLE =
+  "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button][tabindex='0'], input[type=radio],input[type=checkbox]"
 const SKIPPED = "[data-nav-skip]"
 const OVERLAY =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
-const EDITABLE = "input, textarea, select, [contenteditable='true']"
+const EDITABLE =
+  "input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable='true']"
 
 const lastFocusedKeys = new Map<string, string>()
 let isUsingKeys = false
@@ -30,23 +34,141 @@ if (globalThis.window !== undefined) {
 
 const focusItem = (element: HTMLElement): void => {
   element.focus({ preventScroll: true })
-  element.scrollIntoView({ block: "nearest", inline: "nearest" })
+  element.scrollIntoView({
+    behavior: "instant",
+    block: "nearest",
+    inline: "nearest",
+  })
 }
 
-const getNavigableItems = (container: HTMLElement): Array<HTMLElement> =>
-  [...container.querySelectorAll<HTMLElement>(NAVIGABLE)].filter(
-    (element) => !element.closest(SKIPPED) && element.offsetParent !== null
-  )
-
+const measure = (element: Element) =>
+  (element.matches("input[type=radio]")
+    ? (element.closest("label") ?? element)
+    : element
+  ).getBoundingClientRect()
+const measuredTarget = (
+  container: HTMLElement,
+  current: Element,
+  direction: Direction
+) => {
+  const candidates = [
+    ...container.querySelectorAll<HTMLElement>(NAVIGABLE),
+  ].flatMap((element) => {
+    if (
+      element === current ||
+      element.closest(SKIPPED) ||
+      element.matches(":disabled,[aria-disabled=true]")
+    ) {
+      return []
+    }
+    const box = measure(element)
+    return box.width && box.height ? [{ element, box }] : []
+  })
+  return candidates[
+    findNextIndex(
+      candidates.map(({ box }) => box),
+      measure(current),
+      direction
+    )
+  ]?.element
+}
+const createIndex = (container: HTMLElement) => {
+  let rows: Array<HTMLElement> = []
+  const positions = new Map<Element, number>()
+  let columns = 1
+  const resize = () => {
+    const chunk = container.querySelector("[data-nav-chunk]:not([aria-hidden])")
+    const template = chunk && getComputedStyle(chunk).gridTemplateColumns
+    columns = template && template !== "none" ? template.split(" ").length : 1
+  }
+  const update = () => {
+    rows = [...container.querySelectorAll<HTMLElement>("[data-nav-key]")]
+    positions.clear()
+    rows.forEach((row, index) => positions.set(row, index))
+  }
+  update()
+  resize()
+  const changes = new MutationObserver(update)
+  changes.observe(container, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-nav-key"],
+  })
+  const sizes = new ResizeObserver(resize)
+  sizes.observe(container)
+  return {
+    disconnect: () => {
+      changes.disconnect()
+      sizes.disconnect()
+    },
+    target: (current: Element, direction: Direction, page: boolean) => {
+      const index = positions.get(current)
+      if (index === undefined) {
+        return undefined
+      }
+      if (direction === "left" || direction === "right") {
+        const next = index + (direction === "left" ? -1 : 1)
+        return Math.floor(index / columns) === Math.floor(next / columns)
+          ? rows[next]
+          : undefined
+      }
+      const jump = columns === 1 ? 5 : 2
+      const step = page ? jump : 1
+      const row = Math.floor(index / columns)
+      const last = Math.floor((rows.length - 1) / columns)
+      const next = Math.min(
+        last,
+        Math.max(0, row + (direction === "up" ? -step : step))
+      )
+      return next === row
+        ? undefined
+        : rows[Math.min(rows.length - 1, next * columns + (index % columns))]
+    },
+  }
+}
+const sideTarget = (
+  container: HTMLElement,
+  current: Element,
+  direction: Direction
+) => {
+  if (direction === "left" && current.closest("[data-nav-region]")) {
+    const sidebar = container.querySelector<HTMLElement>(
+      "[data-nav-region=sidebar]"
+    )
+    if (
+      sidebar &&
+      !sidebar.contains(current) &&
+      sidebar.getClientRects().length
+    ) {
+      return (
+        sidebar.querySelector<HTMLElement>(
+          "[aria-current], [aria-selected=true]"
+        ) ?? sidebar.querySelector<HTMLElement>(NAVIGABLE)
+      )
+    }
+    return container.querySelector<HTMLElement>("[data-nav-back]")
+  }
+  if (
+    direction === "right" &&
+    current.closest("[data-nav-back],[data-nav-region=sidebar]")
+  ) {
+    return container.querySelector<HTMLElement>("[data-nav-key]")
+  }
+  return undefined
+}
 const findByKey = (
   container: HTMLElement,
   key: string | undefined
 ): HTMLElement | undefined =>
   key === undefined
     ? undefined
-    : [...container.querySelectorAll<HTMLElement>("[data-nav-key]")].find(
+    : ([...container.querySelectorAll<HTMLElement>("[data-nav-key]")].find(
         (element) => element.dataset.navKey === key
-      )
+      ) ??
+      (key.includes("\n")
+        ? findByKey(container, key.split("\n")[0])
+        : undefined))
 
 interface SpatialNavigationOptions {
   readonly containerRef: RefObject<HTMLElement | null>
@@ -97,6 +219,8 @@ export const useSpatialNavigation = ({
         lastFocusedKeys.set(viewKey, key)
       }
     }
+    const model = createIndex(container)
+    let frame = 0
     const moveFocus = (event: KeyboardEvent) => {
       const direction = DIRECTIONS.get(event.key)
       const current = document.activeElement
@@ -112,25 +236,34 @@ export const useSpatialNavigation = ({
       ) {
         return
       }
-      const items = getNavigableItems(container).filter(
-        (element) => element !== current
-      )
+      if (
+        current.matches("input[type=radio]") &&
+        (direction === "left" || direction === "right")
+      ) {
+        return
+      }
+      const page = event.key.startsWith("Page")
       const next =
-        items[
-          findNextIndex(
-            items.map((element) => element.getBoundingClientRect()),
-            current.getBoundingClientRect(),
-            direction
-          )
-        ]
+        model.target(current, direction, page) ??
+        sideTarget(container, current, direction) ??
+        (page ? undefined : measuredTarget(container, current, direction))
       if (next) {
         event.preventDefault()
+        if (frame && event.repeat) {
+          return
+        }
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+        })
         focusItem(next)
       }
     }
     container.addEventListener("focusin", rememberFocus)
     container.addEventListener("keydown", moveFocus)
     return () => {
+      model.disconnect()
+      cancelAnimationFrame(frame)
       container.removeEventListener("focusin", rememberFocus)
       container.removeEventListener("keydown", moveFocus)
     }

@@ -209,6 +209,7 @@ const FinderEmptyState = ({
     />
     <div
       data-immersive-content
+      data-nav-region="list"
       ref={contentRef}
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-x-hidden px-6 py-10 text-center"
     >
@@ -698,6 +699,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           ) : (
             <aside
               data-immersive-aside
+              data-nav-region="sidebar"
               className="min-w-0 overflow-x-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
             >
               <MobileFolderTreeToggle
@@ -736,6 +738,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
 
           <div
             data-immersive-content
+            data-nav-region="list"
             ref={contentRef}
             className={cn(
               "min-h-0 overscroll-x-none",

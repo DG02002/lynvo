@@ -11,8 +11,10 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Outlet } from "@tanstack/react-router"
+import { useRef } from "react"
 
 import { Link } from "~/components/app-link"
+import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
 import { PAGE_GUTTER_CLASS } from "~/lib/constants"
 import { getLinkPreload } from "~/lib/prefers-less-data"
 import { cn } from "~/lib/utils"
@@ -71,27 +73,41 @@ const SettingsNavigation = ({ mobile = false }: { mobile?: boolean }) => (
   </nav>
 )
 
-export const SettingsLayout = () => (
-  <div
-    className={cn(PAGE_GUTTER_CLASS, "mx-auto w-full max-w-4xl py-6 md:py-10")}
-  >
-    <div className="mb-6 text-center md:mb-10">
-      <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">
-        Settings
-      </h1>
-    </div>
-    <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
-      <aside className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col">
-        <SettingsNavigation />
-      </aside>
-      <div className="border-b py-4 md:hidden">
-        <div className="overflow-x-auto pb-1">
-          <SettingsNavigation mobile />
+export const SettingsLayout = () => {
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: "settings" })
+  return (
+    <div
+      ref={containerRef}
+      className={cn(
+        PAGE_GUTTER_CLASS,
+        "mx-auto w-full max-w-4xl py-6 md:py-10"
+      )}
+    >
+      <div className="mb-6 text-center md:mb-10">
+        <h1 className="py-4 text-4xl font-normal text-balance md:py-6 md:text-6xl">
+          Settings
+        </h1>
+      </div>
+      <div className="min-h-svh bg-background md:flex md:flex-row md:gap-0">
+        <aside
+          data-nav-region="sidebar"
+          className="hidden w-64 shrink-0 border-r pr-4 md:flex md:flex-col"
+        >
+          <SettingsNavigation />
+        </aside>
+        <div className="border-b py-4 md:hidden">
+          <div className="overflow-x-auto pb-1">
+            <SettingsNavigation mobile />
+          </div>
+        </div>
+        <div
+          data-nav-region="list"
+          className="min-w-0 flex-1 py-2 sm:px-4 md:px-8 md:py-0"
+        >
+          <Outlet />
         </div>
       </div>
-      <div className="min-w-0 flex-1 py-2 sm:px-4 md:px-8 md:py-0">
-        <Outlet />
-      </div>
     </div>
-  </div>
-)
+  )
+}

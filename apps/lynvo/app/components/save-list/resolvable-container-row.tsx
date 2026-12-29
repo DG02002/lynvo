@@ -52,6 +52,8 @@ import {
 } from "./use-resolvable-container-state"
 
 interface ResolvedMirrorRowsProps {
+  readonly parentNavKey: string
+
   readonly mirrors: ReadonlyArray<ExtractedLink>
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
@@ -128,6 +130,8 @@ const getResolvedMirrorIcon = (mirror: ExtractedLink) => {
 }
 
 interface ResolvedMirrorRowProps {
+  readonly parentNavKey: string
+
   readonly mirror: ExtractedLink
   readonly sourceLink: ExtractedLink
   readonly itemUrl: string
@@ -136,6 +140,7 @@ interface ResolvedMirrorRowProps {
 }
 
 const ResolvedMirrorRow = ({
+  parentNavKey,
   mirror,
   sourceLink,
   itemUrl,
@@ -268,6 +273,7 @@ const ResolvedMirrorRow = ({
         wrapperClassName="border-b-0"
         buttonClassName="group-hover:bg-muted/80"
         contentClassName="min-h-20 py-4"
+        navKey={parentNavKey + "\n" + getMediaNodeKey(mirror)}
         label={mirror.label}
         icon={<SaveListRowIcon>{mirrorIcon}</SaveListRowIcon>}
         titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
@@ -295,6 +301,7 @@ const ResolvedMirrorRow = ({
       />
       {nestedMirrors && (
         <ResolvedMirrorRows
+          parentNavKey={parentNavKey + "\n" + getMediaNodeKey(mirror)}
           mirrors={nestedMirrors}
           sourceLink={sourceLink}
           itemUrl={itemUrl}
@@ -306,6 +313,7 @@ const ResolvedMirrorRow = ({
 }
 
 const ResolvedMirrorRows = ({
+  parentNavKey,
   mirrors,
   sourceLink,
   itemUrl,
@@ -332,6 +340,7 @@ const ResolvedMirrorRows = ({
       )}
       {(hasServerOrder ? mirrors : sortMediaNodes(mirrors)).map((mirror) => (
         <ResolvedMirrorRow
+          parentNavKey={parentNavKey}
           key={getMediaNodeKey(mirror)}
           mirror={mirror}
           sourceLink={sourceLink}
@@ -541,6 +550,7 @@ export const ResolvableContainerRow = ({
       />
       {mirrors.length > 0 && isExpanded && !isSelecting && (
         <ResolvedMirrorRows
+          parentNavKey={rowKey}
           mirrors={mirrors}
           sourceLink={link}
           itemUrl={item.url}

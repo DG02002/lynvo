@@ -21,6 +21,7 @@ export const ImmersiveBackButton = ({
   onNavigateBack,
 }: ImmersiveBackButtonProps) => (
   <Button
+    data-nav-back
     type="button"
     variant="immersive-back"
     size="immersive-back"

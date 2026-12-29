@@ -134,6 +134,7 @@ const SavedLinkRow = memo(
     ) {
       return (
         <ResolvableContainerRow
+          rowKey={item.url}
           item={item}
           link={directLink}
           actions={actions}
@@ -296,7 +297,11 @@ export const SaveListBrowser = ({
   const groupedItems = groupSaveListItems(items, minuteTimeBucket)
 
   return (
-    <section ref={listRef} className={SAVE_LIST_SECTION_STACK_CLASS}>
+    <section
+      data-nav-region="list"
+      ref={listRef}
+      className={SAVE_LIST_SECTION_STACK_CLASS}
+    >
       {groupedItems.map((group, groupIndex) => (
         <SaveDateGroupSection key={group.key} label={group.label}>
           <ChunkedItems
