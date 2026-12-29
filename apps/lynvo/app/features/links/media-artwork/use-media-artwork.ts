@@ -23,16 +23,30 @@ export interface MediaArtworkLookup {
 }
 const getServerMediaArtworkSnapshot = (): undefined => undefined
 
+const isSavedArtworkComplete = (
+  request: MediaArtworkRequest | undefined,
+  savedArtwork: MediaArtworkResult | undefined
+): boolean =>
+  savedArtwork !== undefined &&
+  (request?.mediaKind !== "tv" || savedArtwork.identity !== undefined)
+
+const chooseArtwork = (
+  request: MediaArtworkRequest | undefined,
+  snapshot: MediaArtworkSnapshot,
+  savedArtwork: MediaArtworkResult | undefined
+): MediaArtworkResult | undefined =>
+  isSavedArtworkComplete(request, savedArtwork) ||
+  snapshot === MEDIA_ARTWORK_LOOKUP_FAILED
+    ? savedArtwork
+    : (snapshot ?? savedArtwork)
+
 export const getKnownMediaArtwork = (
   request: MediaArtworkRequest | undefined,
   saved?: EpisodeArtwork
 ): MediaArtworkResult | undefined => {
   const snapshot =
     request && getMediaArtworkSnapshotForKey(getMediaArtworkKey(request))
-  return (
-    (snapshot === MEDIA_ARTWORK_LOOKUP_FAILED ? undefined : snapshot) ??
-    pickSavedArtwork(request, saved)
-  )
+  return chooseArtwork(request, snapshot, pickSavedArtwork(request, saved))
 }
 
 export const useMediaArtworkLookup = (
@@ -45,9 +59,7 @@ export const useMediaArtworkLookup = (
   )
 
   const savedArtwork = pickSavedArtwork(request, saved)
-  const hasSavedArtwork =
-    savedArtwork !== undefined &&
-    (request?.mediaKind !== "tv" || savedArtwork.identity !== undefined)
+  const hasSavedArtwork = isSavedArtworkComplete(request, savedArtwork)
 
   useEffect(() => {
     if (request && requestKey && !hasSavedArtwork) {
@@ -73,8 +85,7 @@ export const useMediaArtworkLookup = (
     getServerMediaArtworkSnapshot
   )
 
-  const isFailed = snapshot === MEDIA_ARTWORK_LOOKUP_FAILED
-  const artwork = (isFailed ? undefined : snapshot) ?? savedArtwork
+  const artwork = chooseArtwork(request, snapshot, savedArtwork)
   const isWaitingForStill = artwork?.canTryTvMaze === true
   return {
     artwork,
