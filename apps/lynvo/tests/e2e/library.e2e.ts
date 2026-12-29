@@ -1089,7 +1089,10 @@ test("opening a TV folder keeps the scrolled gallery still until it leaves", asy
 }) => {
   await page.setViewportSize({ width: 960, height: 540 })
   await signIn("e2e-tv-folder")
-  await saveLink(page, "https://files.example.com/night-harbor", SHOW_FOLDER)
+  await saveLink(page, "https://files.example.com/night-harbor", {
+    ...SHOW_FOLDER,
+    openedUrls: [SHOW_FOLDER.files[1].url],
+  })
   for (let index = 0; index < 10; index += 1) {
     await saveLink(page, `https://files.example.com/film-${index}.mkv`)
   }
@@ -1170,6 +1173,24 @@ test("opening a TV folder keeps the scrolled gallery still until it leaves", asy
     })
   }
   const episode = page.locator("[data-media-list-row]").first()
+  const watched = page
+    .locator('[data-media-list-row][data-row-state="opened"] [data-nav-key]')
+    .first()
+  await episode.locator("[data-nav-key]").focus()
+  await expect(watched).toBeVisible()
+  const tint = await watched.evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  )
+  expect(tint).not.toBe("rgba(0, 0, 0, 0)")
+  await page.keyboard.press("ArrowDown")
+  await expect(watched).toBeFocused()
+  await watched.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)).then(
+      () => undefined
+    )
+  )
+  await expect(watched).toHaveCSS("outline-style", "solid")
+  await expect(watched).toHaveCSS("background-color", tint)
   const episodeMenu = episode.locator("[aria-haspopup=menu]")
   const background = await episode.evaluate(
     (row) => getComputedStyle(row).backgroundColor

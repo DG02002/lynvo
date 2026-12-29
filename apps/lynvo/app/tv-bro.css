@@ -90,8 +90,15 @@ html[data-lynvo-client-profile="tvbro-android-tv"]
   [data-nav-key]:focus-visible {
   outline: 3px solid var(--color-foreground);
   outline-offset: -3px;
-  background-color: transparent;
   box-shadow: none;
+}
+
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-nav-key]:focus-visible:not([data-row-state] *),
+html[data-lynvo-client-profile="tvbro-android-tv"]
+  [data-row-state="idle"]
+  [data-nav-key]:focus-visible {
+  background-color: transparent;
 }
 
 html[data-lynvo-reduced-effects="true"] {
