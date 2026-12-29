@@ -199,6 +199,11 @@ pnpm dev:seed --size full
 
 `apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
 
+For network testing, the development server loads individual icons and
+compresses JavaScript and CSS for browsers that advertise Brotli or gzip.
+Vite still sends development modules, source maps and hot reload code.
+Use `pnpm preview` for production bundle measurements.
+
 `pnpm dev:seed` signs you in like `pnpm dev:no-auth`, and the dev server keeps
 its port instead of moving to a free one. The launcher seeds the origin from
 `LYNVO_SEED_ORIGIN`, which defaults to `http://localhost:5173`. With `--port`,

@@ -38,7 +38,6 @@ export const directIconImports = (): Plugin => {
   const files = readIconFiles()
   return {
     name: "lynvo-direct-icon-imports",
-    apply: "build",
     enforce: "pre",
     transform: {
       filter: { id: /\/app\/.*\.tsx?/, code: ICON_PACKAGE },
