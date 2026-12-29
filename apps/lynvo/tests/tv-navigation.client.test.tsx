@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { it, expect, vi, afterEach } from "vitest"
 
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
+import { joinNavKey, MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
 import { findNextIndex } from "~/lib/spatial-focus"
 afterEach(() => {
   vi.restoreAllMocks()
@@ -139,7 +140,7 @@ it("moves within rows before crossing regions and restores the remembered parent
   row("previous", 50)
   const parent = row("episode", 100)
   const menu = box(add(chunk, "button"), 160, 100)
-  const child = row("episode\nmirror", 150)
+  const child = row(joinNavKey("episode", "server"), 150)
   await act(async () => undefined)
   parent.focus()
   press("ArrowRight", menu)
@@ -178,7 +179,7 @@ it("wakes the next date section and skips disabled rows", async ({
   })
   const end = document.createElement("button")
   end.dataset.navKey = "four"
-  last.addEventListener("mountchunk", () => {
+  last.addEventListener(MOUNT_CHUNK_EVENT, () => {
     last.removeAttribute("aria-hidden")
     last.insertAdjacentElement("beforeend", end)
   })
@@ -188,4 +189,19 @@ it("wakes the next date section and skips disabled rows", async ({
   disabled.removeAttribute("disabled")
   await act(async () => undefined)
   press("ArrowUp", disabled)
+})
+
+it("moves down from a keyed approval button outside a list", async ({
+  onTestFinished,
+}) => {
+  const { container, add, box, cleanup } = await setup("approval")
+  onTestFinished(cleanup)
+  const approve = box(
+    add(container, "button", { "data-nav-key": "approve" }),
+    0,
+    0
+  )
+  const policy = box(add(container, "a", { href: "/privacy" }), 0, 60)
+  approve.focus()
+  press("ArrowDown", policy)
 })

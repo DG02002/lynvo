@@ -95,8 +95,8 @@ const browserStorageRows = [
   {
     source: "Lynvo",
     name: "lynvo-last-place:v1",
-    duration: "Used for up to twelve hours",
-    purpose: "Returning to the same TV episode after playback",
+    duration: "Up to twelve hours, or until you sign out",
+    purpose: "Returning to the same Saved link or item after playback",
     domain: "Lynvo origin",
   },
   {

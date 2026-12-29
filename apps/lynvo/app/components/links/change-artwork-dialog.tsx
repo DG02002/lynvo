@@ -44,6 +44,7 @@ import {
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { LinkViewItem } from "~/features/links/types"
+import { useBackDismiss, BACK_DISMISS_PRIORITY } from "~/hooks/use-back-dismiss"
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS } from "~/lib/constants"
 
@@ -496,6 +497,11 @@ const ArtworkDialog = ({
   const [state, dispatch] = useReducer(
     changeArtworkDialogReducer,
     initialChangeArtworkDialogState
+  )
+  useBackDismiss(
+    open && state.selectedCandidate !== undefined,
+    () => dispatch({ type: "candidate-cleared" }),
+    BACK_DISMISS_PRIORITY.dialog
   )
   const itemKey = item?.id ?? item?.url
   const itemRef = useRef(item)

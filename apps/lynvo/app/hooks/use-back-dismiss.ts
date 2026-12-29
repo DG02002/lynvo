@@ -3,12 +3,15 @@ import type { ShouldBlockFn } from "@tanstack/react-router"
 import { useLayoutEffect, useEffect, useEffectEvent } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+import {
+  MENU_OVERLAY_SELECTOR,
+  DIALOG_OVERLAY_SELECTOR,
+} from "~/lib/navigation-keys"
 
 export const BACK_DISMISS_PRIORITY = {
   subfolder: 0,
   expandedRow: 10,
   selection: 20,
-  menu: 25,
   dialog: 30,
 } as const
 export type BackDismissPriority =
@@ -54,8 +57,8 @@ const activeOverlay = (selector: string) => {
     [...document.querySelectorAll<HTMLElement>(selector)].at(-1)
   )
 }
-const activeMenu = () => activeOverlay("[role=menu],[role=listbox]")
-const activeDialog = () => activeOverlay("[role=dialog],[role=alertdialog]")
+const activeMenu = () => activeOverlay(MENU_OVERLAY_SELECTOR)
+const activeDialog = () => activeOverlay(DIALOG_OVERLAY_SELECTOR)
 const shouldBlock: ShouldBlockFn = (options) => {
   if (options.action !== "BACK" && options.action !== "GO") {
     return false

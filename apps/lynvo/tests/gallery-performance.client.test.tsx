@@ -216,5 +216,7 @@ it("defers recycling while dragging and mounts a late focus target", async () =>
   expect(first()).toBeNull()
   await render("0")
   expect(first()).toBeTruthy()
+  await show(9)
+  expect(first()).toBeNull()
   await act(async () => root.unmount())
 })

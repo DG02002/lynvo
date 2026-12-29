@@ -51,10 +51,19 @@ const trackDrag = (change: (active: boolean) => void) => {
 const useIsNear = (
   placeholderRef: RefObject<HTMLElement | null>,
   viewKey: string,
-  initiallyMounted: boolean
+  {
+    startsNear,
+    hasFocusKey,
+  }: Pick<ItemChunkProps<unknown>, "startsNear" | "hasFocusKey">
 ): boolean => {
-  const [wasNear, setWasNear] = useState(initiallyMounted)
-  const isNear = wasNear
+  const [wasNear, setWasNear] = useState(startsNear || hasFocusKey)
+  const [previousHasFocusKey, setPreviousHasFocusKey] = useState(hasFocusKey)
+  if (previousHasFocusKey !== hasFocusKey) {
+    setPreviousHasFocusKey(hasFocusKey)
+    if (hasFocusKey) {
+      setWasNear(true)
+    }
+  }
 
   useEffect(() => {
     const placeholder = placeholderRef.current
@@ -118,7 +127,7 @@ const useIsNear = (
     }
   }, [viewKey, placeholderRef])
 
-  return isNear
+  return wasNear
 }
 
 interface ItemChunkProps<Item> {
@@ -141,8 +150,7 @@ const ItemChunk = <Item,>({
   renderItem,
 }: ItemChunkProps<Item>) => {
   const chunkRef = useRef<HTMLDivElement>(null)
-  const isNear =
-    useIsNear(chunkRef, viewKey, startsNear || hasFocusKey) || hasFocusKey
+  const isNear = useIsNear(chunkRef, viewKey, { startsNear, hasFocusKey })
   const placeholderStyle: PlaceholderStyle = {
     "--chunk-share": String(items.length / CHUNK_SIZE),
   }

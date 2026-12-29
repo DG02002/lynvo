@@ -3,7 +3,13 @@ import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { returnPlace, consumePlace, trackPlace } from "~/lib/last-place"
-import { getRootNavKey, ENABLED_ROW } from "~/lib/navigation-keys"
+import {
+  getRootNavKey,
+  ENABLED_ROW,
+  DISABLED_SELECTOR,
+  MENU_OVERLAY_SELECTOR,
+  DIALOG_OVERLAY_SELECTOR,
+} from "~/lib/navigation-keys"
 import { findNextIndex } from "~/lib/spatial-focus"
 import type { Direction } from "~/lib/spatial-focus"
 
@@ -17,13 +23,10 @@ const DIRECTIONS = new Map<string, Direction>([
   ["ArrowLeft", "left"],
   ["ArrowRight", "right"],
 ])
-const DISABLED =
-  ":disabled,[aria-disabled=true],[data-disabled],[tabindex='-1']"
 const NAVIGABLE =
   "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button], input[type=radio],input[type=checkbox]"
 const SKIPPED = "[data-nav-skip]"
-const OVERLAY =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+const OVERLAY = [DIALOG_OVERLAY_SELECTOR, MENU_OVERLAY_SELECTOR].join(",")
 const EDITABLE =
   "input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable='true']"
 
@@ -83,7 +86,7 @@ const candidatesIn = (container: HTMLElement, current: Element) =>
     if (
       element === current ||
       element.closest(SKIPPED) ||
-      element.matches(DISABLED)
+      element.matches(DISABLED_SELECTOR)
     ) {
       return []
     }
@@ -146,7 +149,11 @@ const sideTarget = ({
       const selected = sidebar.querySelector<HTMLElement>(
         "[aria-current=page],[aria-selected=true]"
       )
-      if (selected && !selected.matches(DISABLED) && measure(selected).height) {
+      if (
+        selected &&
+        !selected.matches(DISABLED_SELECTOR) &&
+        measure(selected).height
+      ) {
         return selected
       }
       const nearest = nearestY(sidebar, current)
@@ -190,12 +197,15 @@ const resolveTarget = (options: MoveOptions) => {
     }
     return measuredTarget(scope, current, direction) ?? sideTarget(options)
   }
-  if (current.matches("[data-nav-key]")) {
+  const list = current.closest<HTMLElement>("[data-nav-region=list]")
+  if (
+    current.matches("[data-nav-key]") &&
+    (list || container.hasAttribute("data-nav-grid"))
+  ) {
     return direction === "up"
       ? measuredTarget(container, current, direction)
       : undefined
   }
-  const list = current.closest<HTMLElement>("[data-nav-region=list]")
   if (!list) {
     return measuredTarget(container, current, direction)
   }
@@ -375,9 +385,7 @@ export const useDialogNavigation = () => {
     const move = (event: KeyboardEvent) => {
       const direction = DIRECTIONS.get(event.key)
       const current = document.activeElement
-      const dialog = current?.closest<HTMLElement>(
-        '[role="dialog"],[role="alertdialog"]'
-      )
+      const dialog = current?.closest<HTMLElement>(DIALOG_OVERLAY_SELECTOR)
       if (
         !getIsTvBroAndroidTv() ||
         !current ||
@@ -385,7 +393,7 @@ export const useDialogNavigation = () => {
         !direction ||
         event.defaultPrevented ||
         current.matches(EDITABLE) ||
-        current.closest("[role=menu],[role=listbox]")
+        current.closest(MENU_OVERLAY_SELECTOR)
       ) {
         return
       }

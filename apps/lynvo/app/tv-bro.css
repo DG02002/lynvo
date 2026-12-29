@@ -6,6 +6,7 @@ html[data-lynvo-client-profile="tvbro-android-tv"] [data-save-link-input] {
 }
 html[data-lynvo-reduced-effects="true"]
   :is([data-slot="button"], [data-primary-nav-link]):active {
+  translate: none !important;
   transform: none !important;
 }
 html[data-lynvo-reduced-effects="true"]

@@ -11,7 +11,12 @@ export const PrimaryNavLink = ({
   readonly to: string
   readonly children: string
 }) => (
-  <Link to={to} preload={getLinkPreload()} className={PRIMARY_NAV_LINK_CLASS}>
+  <Link
+    data-primary-nav-link
+    to={to}
+    preload={getLinkPreload()}
+    className={PRIMARY_NAV_LINK_CLASS}
+  >
     {children}
   </Link>
 )
