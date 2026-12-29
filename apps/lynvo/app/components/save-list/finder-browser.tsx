@@ -769,7 +769,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             data-nav-region="list"
             ref={contentRef}
             className={cn(
-              "min-h-0 scroll-py-4 overscroll-x-none",
+              "min-h-0 scroll-py-4",
               shouldShowArtworkPanel
                 ? "md:overflow-x-hidden md:overflow-y-auto md:overscroll-y-contain"
                 : "overflow-x-hidden overflow-y-auto overscroll-y-contain"

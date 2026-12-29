@@ -1,7 +1,19 @@
-import type { Locator } from "playwright/test"
+import type { Locator, Page } from "playwright/test"
 
 import { E2E_ORIGIN } from "./environment.ts"
 import { expect, readLibraryUrls, saveLink, test } from "./fixtures.ts"
+
+const checkBrowserGestures = async (page: Page) => {
+  const content = page.locator("[data-immersive-content]").last()
+  await expect(content).toHaveCSS("overscroll-behavior-x", "auto")
+  const opened = page.url()
+  await page.goBack()
+  await expect(page).toHaveURL(new URL("/save", E2E_ORIGIN).href)
+  await expect(content).toHaveCount(0)
+  await page.goForward()
+  await expect(page).toHaveURL(opened)
+  await expect(content).toBeVisible()
+}
 
 const SHARED_URL = "https://files.example.com/shared-film.mkv"
 const SHOW_FOLDER = {
@@ -166,6 +178,7 @@ test("pointing at a show folder loads its episode images before it opens", async
   await expect(page.locator('img[src*="/still-"]')).toHaveCount(3)
   await expect(page.getByText("2. Tide 2").first()).toBeVisible()
   expect(asked).toHaveLength(4)
+  await checkBrowserGestures(page)
 })
 
 test("changing pages quickly raises no errors", async ({
@@ -282,6 +295,7 @@ test("a link added inside an open show joins it without leaving the page", async
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(openShow)
   await expect(page.locator("[data-nav-key]")).toHaveCount(3)
+  await checkBrowserGestures(page)
 })
 
 test.describe("on a touch screen", () => {

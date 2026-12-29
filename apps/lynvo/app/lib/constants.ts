@@ -40,8 +40,6 @@ export const EXTRACTION_STATUS_MESSAGES = [
   "Checking the saved link…",
   "Assessing the available information…",
 ] as const
-export const FINDER_NAVIGATION_GESTURE_TRIGGER_DISTANCE_PX = 32
-export const FINDER_NAVIGATION_GESTURE_RESET_DELAY_MS = 160
 export const MOBILE_PRICING_CONTROLS_HEIGHT_PX = 112
 
 export const PRESS_TINT_CLASS = "active:bg-foreground/10"

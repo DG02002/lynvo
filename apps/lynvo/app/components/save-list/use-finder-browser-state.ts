@@ -40,11 +40,9 @@ import {
 import type { FolderLevel } from "./save-list-browser-model"
 import {
   areFolderCodesEqual,
-  keepBrowserHistoryOffset,
   useFinderFolderHistory,
 } from "./use-finder-folder-history"
 import { useFinderScrollRestoration } from "./use-finder-scroll-restoration"
-import { useFinderWheelNavigation } from "./use-finder-wheel-navigation"
 
 interface UseFinderBrowserStateOptions {
   item: LinkViewItem
@@ -117,15 +115,8 @@ export const useFinderBrowserState = ({
     () => getSingleFolderDescendPath(rootLinks),
     [rootLinks]
   )
-  const [forwardFolderPaths, setForwardFolderPaths] = useState<
-    Array<Array<FolderLevel>>
-  >([])
   const contentRef = useRef<HTMLDivElement>(null)
-  const {
-    previousFolderCodes,
-    forwardFolderCodes: historyForwardFolderCodes,
-    hasBrowserForwardEntry,
-  } = useFinderFolderHistory({
+  const { previousFolderCodes } = useFinderFolderHistory({
     locationKey: location.key,
     navigationType,
     folderCodes: parsedFolderPath.codes,
@@ -168,7 +159,10 @@ export const useFinderBrowserState = ({
       {
         preventScrollReset: true,
         replace,
-        state: keepBrowserHistoryOffset(currentLocation.state),
+        state:
+          typeof currentLocation.state === "object" && currentLocation.state
+            ? { ...currentLocation.state }
+            : undefined,
       }
     )
   }
@@ -195,32 +189,8 @@ export const useFinderBrowserState = ({
     }
   }, [])
 
-  const beginFolderNavigation = () => {
-    rememberScrollPosition()
-  }
-
-  const resetFolderNavigation = () => {
-    setForwardFolderPaths([])
-    beginFolderNavigation()
-  }
-
-  const queueForwardFolderPath = (folderPathToQueue: Array<FolderLevel>) => {
-    setForwardFolderPaths((currentForwardFolderPaths) => [
-      folderPathToQueue,
-      ...currentForwardFolderPaths,
-    ])
-  }
-
-  const consumeForwardFolderPath = () => {
-    beginFolderNavigation()
-    setForwardFolderPaths((currentForwardFolderPaths) =>
-      currentForwardFolderPaths.slice(1)
-    )
-  }
-
   const navigateToFallbackParent = (currentFolderPath: Array<FolderLevel>) => {
-    beginFolderNavigation()
-    queueForwardFolderPath(currentFolderPath)
+    rememberScrollPosition()
     applyFolderNavigation(currentFolderPath.slice(0, -1), true)
   }
 
@@ -238,7 +208,7 @@ export const useFinderBrowserState = ({
       previousFolderCodes &&
       areFolderCodesEqual(previousFolderCodes, getFolderCodes(parentFolderPath))
     ) {
-      beginFolderNavigation()
+      rememberScrollPosition()
       router.history.back()
       return
     }
@@ -263,47 +233,12 @@ export const useFinderBrowserState = ({
     () => navigateToFallbackParent(visibleFolderPath),
     shouldBlockFolderExit
   )
-  const hasBrowserFolderForward =
-    hasBrowserForwardEntry && visibleFolderPath.length > 0
-
-  const navigateToNextFolder = () => {
-    if (historyForwardFolderCodes) {
-      resetFolderNavigation()
-      router.history.forward()
-      return
-    }
-
-    if (hasBrowserFolderForward) {
-      resetFolderNavigation()
-      router.history.forward()
-      return
-    }
-
-    const [nextFolderPath] = forwardFolderPaths
-    if (!nextFolderPath) {
-      return
-    }
-    consumeForwardFolderPath()
-    applyFolderNavigation(nextFolderPath, false)
-  }
-
-  const { resetHorizontalGesture } = useFinderWheelNavigation({
-    contentRef,
-    hasForwardFolderPaths:
-      forwardFolderPaths.length > 0 ||
-      historyForwardFolderCodes !== undefined ||
-      hasBrowserFolderForward,
-    navigateToParentFolder,
-    navigateToNextFolder,
-  })
-
   const openFolder = async (
     link: ExtractedLink,
     targetPath: Array<FolderLevel>
   ) => {
     const folderOpenRequest = ++folderOpenRequestRef.current
     const openedFromLocationKey = locationRef.current.key
-    resetHorizontalGesture()
     const linkKey = getMediaNodeKey(link)
     const linkTarget = getMediaNodeTargetOrUndefined(link)
     if (linkTarget !== undefined) {
@@ -328,7 +263,7 @@ export const useFinderBrowserState = ({
       }
       setRootLinks(resolvedLinks)
     }
-    resetFolderNavigation()
+    rememberScrollPosition()
     applyFolderNavigation(targetPath, false)
   }
 
@@ -381,8 +316,7 @@ export const useFinderBrowserState = ({
     refreshFolder,
     navigateToParentFolder,
     selectRoot: () => {
-      resetHorizontalGesture()
-      resetFolderNavigation()
+      rememberScrollPosition()
       applyFolderNavigation([], true)
     },
   }
