@@ -1,11 +1,14 @@
 import { libraryActions } from "~/features/links/library-actions"
+import {
+  clearLinkFailure,
+  reportLinkFailure,
+} from "~/features/links/link-failures"
 import { getLinkViewItemMetadata } from "~/features/links/link-metadata-accessors"
 import { keepFreshMirrors } from "~/features/links/link-playback-metadata"
 import { getSavedLinkRefreshErrorMessage } from "~/features/links/saved-link-interaction"
 import type { SavedLinkInteractionReporter } from "~/features/links/saved-link-interaction"
 import type { ExtractedLink } from "~/features/links/types"
 import { libraryStore } from "~/features/links/use-links"
-import { showErrorToast } from "~/lib/toast-notifications"
 
 import type { SoftRefreshOptions } from "./action-types"
 import {
@@ -20,10 +23,13 @@ import {
   runWithExtractingItem,
 } from "./stores"
 
-const reporter: SavedLinkInteractionReporter = {
+const createReporter = (
+  failureTarget: string
+): SavedLinkInteractionReporter => ({
   publish: (outcome) => {
     switch (outcome.kind) {
       case "selection-required":
+        clearLinkFailure(failureTarget)
         openSelectionDialog(outcome.selection)
         break
       case "links-updated":
@@ -40,18 +46,19 @@ const reporter: SavedLinkInteractionReporter = {
           linkUrl: outcome.linkUrl,
           children: outcome.children,
         })
+        clearLinkFailure(failureTarget)
         break
       case "error":
-        showErrorToast({
-          title: "Couldn’t refresh the link",
-          description: getSavedLinkRefreshErrorMessage(outcome.error),
+        reportLinkFailure(failureTarget, {
+          message: getSavedLinkRefreshErrorMessage(outcome.error),
         })
         break
       default:
+        clearLinkFailure(failureTarget)
         break
     }
   },
-}
+})
 
 const getLinks = () => libraryStore.getState().items
 
@@ -60,7 +67,11 @@ const runRefresh = (
   itemUrl: string
 ): Promise<void> =>
   runWithExtractingItem(itemUrl, () =>
-    refresh({ itemUrl, links: getLinks(), reporter })
+    refresh({
+      itemUrl,
+      links: getLinks(),
+      reporter: createReporter(itemUrl),
+    })
   )
 
 export const softRefresh = (itemUrl: string): Promise<void> =>
@@ -127,8 +138,8 @@ const resolveMirrors = (
 export const expandMirror = async (
   itemUrl: string,
   lazyItemUrl: string,
-  options: { bypassCache?: boolean; throwOnError?: boolean } = {}
-): Promise<Array<ExtractedLink> | null> => {
+  options: { bypassCache?: boolean } = {}
+): Promise<Array<ExtractedLink>> => {
   unusedPrefetches.clear()
   const key = getMirrorKey(itemUrl, lazyItemUrl)
   if (options.bypassCache) {
@@ -144,16 +155,6 @@ export const expandMirror = async (
     return await runWithExtractingItem(lazyItemUrl, () =>
       resolveMirrors(itemUrl, lazyItemUrl)
     )
-  } catch (error) {
-    if (options.throwOnError) {
-      throw error
-    }
-    console.error(error)
-    showErrorToast({
-      title: "Couldn’t refresh the link",
-      description: error instanceof Error ? error.message : undefined,
-    })
-    return null
   } finally {
     pendingMirrors.delete(key)
   }
@@ -187,6 +188,6 @@ export const expandFolder = async (
           linkId,
           linkUrl,
           links: getLinks(),
-          reporter,
+          reporter: createReporter(linkUrl),
         })
       )

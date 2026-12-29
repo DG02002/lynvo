@@ -1,7 +1,9 @@
 import { readSourceError } from "@dg02002/lynvo-plugin-server-protocol"
 import type { RangeRequestCapability } from "@dg02002/lynvo-plugin-server-protocol"
+import type { ServerProblem } from "~shared/server-pick"
 
 import { createOutboundHttpTransport } from "./outbound-http"
+import type { OutboundHttpRequestOptions } from "./outbound-http"
 
 const CHECK_TIMEOUT_MS = 3500
 const ERROR_PAGE_LIMIT_BYTES = 256 * 1024
@@ -22,51 +24,87 @@ interface PickedServer {
   readonly rangeRequest: RangeRequestCapability
 }
 
+interface ServerPick {
+  readonly picked?: PickedServer
+  readonly problems?: ReadonlyArray<ServerProblem>
+}
+
+type CheckedServer =
+  | { readonly kind: "working"; readonly server: PickedServer }
+  | { readonly kind: "down"; readonly problem: ServerProblem }
+
+const askForFirstByte = (
+  url: string,
+  options: Pick<
+    OutboundHttpRequestOptions,
+    "maximumResponseBytes" | "responseBodyMode"
+  >
+): Promise<Response> =>
+  createOutboundHttpTransport({
+    allowLocalDevelopment: import.meta.env.DEV,
+  }).fetch(url, {
+    ...options,
+    headers: { "Accept-Encoding": "identity", Range: "bytes=0-0" },
+    timeoutMs: CHECK_TIMEOUT_MS,
+  })
+
 const checkServer = async ({
   url,
   rangeRequest,
-}: ServerToCheck): Promise<PickedServer | undefined> => {
+}: ServerToCheck): Promise<CheckedServer> => {
+  const down = (code = "SOURCE_UNAVAILABLE"): CheckedServer => ({
+    kind: "down",
+    problem: { url, code },
+  })
   try {
-    const { status, headers } = await createOutboundHttpTransport({
-      allowLocalDevelopment: import.meta.env.DEV,
-    }).fetch(url, {
-      headers: { "Accept-Encoding": "identity", Range: "bytes=0-0" },
-      timeoutMs: CHECK_TIMEOUT_MS,
-      responseBodyMode: "discard",
+    const response = await askForFirstByte(url, {
+      maximumResponseBytes: Number.POSITIVE_INFINITY,
+      responseBodyMode: "stream",
     })
+    const { status, headers } = response
+    const error = await readSourceError(response)
+    if (!error) {
+      await response.body?.cancel()
+    }
     const isMedia = !PAGE_CONTENT_TYPE.test(headers.get("Content-Type") ?? "")
     if (!isMedia || (status !== 200 && status !== 206)) {
-      return undefined
+      return down(error?.code)
     }
     const measured = status === 206 ? "supported" : "unsupported"
     return {
-      url,
-      rangeRequest: rangeRequest === "supported" ? rangeRequest : measured,
+      kind: "working",
+      server: {
+        url,
+        rangeRequest: rangeRequest === "supported" ? rangeRequest : measured,
+      },
     }
   } catch {
-    return undefined
+    return down()
   }
 }
 
-const findFirstWorking = async ([first, ...rest]: ReadonlyArray<
-  Promise<PickedServer | undefined>
->): Promise<PickedServer | undefined> =>
-  (await first) ?? (rest.length > 0 ? findFirstWorking(rest) : undefined)
+const findFirstWorking = async (
+  checks: ReadonlyArray<Promise<CheckedServer>>,
+  problems: ReadonlyArray<ServerProblem> = []
+): Promise<ServerPick> => {
+  if (problems.length === checks.length) {
+    return { problems }
+  }
+  const checked = await checks[problems.length]
+  return checked.kind === "working"
+    ? { picked: checked.server }
+    : findFirstWorking(checks, [...problems, checked.problem])
+}
 
 export const pickServer = (
   servers: ReadonlyArray<ServerToCheck>
-): Promise<PickedServer | undefined> =>
-  findFirstWorking(servers.map(checkServer))
+): Promise<ServerPick> => findFirstWorking(servers.map(checkServer))
 
 export const findPlaybackProblem = async (
   url: string
 ): Promise<string | undefined> => {
   try {
-    const response = await createOutboundHttpTransport({
-      allowLocalDevelopment: import.meta.env.DEV,
-    }).fetch(url, {
-      headers: { "Accept-Encoding": "identity", Range: "bytes=0-0" },
-      timeoutMs: CHECK_TIMEOUT_MS,
+    const response = await askForFirstByte(url, {
       maximumResponseBytes: ERROR_PAGE_LIMIT_BYTES,
     })
     const code = (await readSourceError(response))?.code

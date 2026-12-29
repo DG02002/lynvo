@@ -657,10 +657,9 @@ test("a link saved before the actions have loaded is kept", async ({
     page.getByRole("button", { name: "Open menu for early-film.mkv" })
   ).toBeVisible()
   await expect(
-    page
-      .locator('[data-slot="toast"]')
-      .filter({ hasText: "Couldn’t load the saved link" })
-  ).toHaveCount(1)
+    page.getByTestId("gallery-save-item").getByRole("alert")
+  ).toHaveText(/Unable to load links/)
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(0)
 })
 
 for (const view of ["gallery", "list"] as const) {

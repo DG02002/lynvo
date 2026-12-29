@@ -7,6 +7,7 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { Button } from "~/components/ui/button"
 import { useFirstScreen } from "~/features/links/first-screen"
 import { linkCopy } from "~/features/links/link-copy"
+import { useLinkFailure } from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getLinkFileCount } from "~/features/links/link-metadata-accessors"
 import {
@@ -284,6 +285,7 @@ const GallerySaveItem = memo(
       imageType,
     })
     const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
+    const failure = useLinkFailure(isSingleItem ? item?.url : undefined)
     const isExtractionFailed = extractionState === "failed"
     const canOpenMenu = !isExtractionVisual || isExtractionFailed
     const { menu, menuGestureHandlers, consumeLongPress } =
@@ -414,6 +416,12 @@ const GallerySaveItem = memo(
               >
                 {cardTitle}
               </h3>
+              {failure && !isExtractionFailed && (
+                <ExtractionFailure
+                  message={failure.message}
+                  className="mt-1 justify-center"
+                />
+              )}
               {isSingleItem && directLink?.expiry !== undefined && (
                 <span className="mt-1 flex justify-center text-xs text-muted-foreground">
                   <PlayableExpiryBadge expiresAt={directLink.expiry} />

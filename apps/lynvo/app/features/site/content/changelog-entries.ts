@@ -227,7 +227,7 @@ export const changelogEntries: Array<ChangelogEntry> = [
           [
             {
               type: "text",
-              text: "When a file is on several servers, Lynvo can check them and open the first one that works. It remembers the result, so opening the file again starts at once, and it lists the servers only when none of them works. Turn on Pick the best server automatically in ",
+              text: "When a file is on several servers, Lynvo can check them and open the first one that works. It remembers the result, so opening the file again starts at once, and it says why when none of them works. Turn on Pick the best server automatically in ",
             },
             {
               type: "link",

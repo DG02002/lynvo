@@ -15,6 +15,7 @@ import {
   getItemTitle,
   getStoredArtworkRequest,
 } from "~/features/links/episode-listing"
+import { useLinkFailure } from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { isLinkIncomplete } from "~/features/links/link-metadata-accessors"
 import { isPlayableLinkFresh } from "~/features/links/link-playback-metadata"
@@ -57,6 +58,7 @@ import { cn } from "~/lib/utils"
 
 import { BrowserTitle } from "./browser-title"
 import { ChunkedItems } from "./chunked-items"
+import { withLinkFailure } from "./extraction-status-utils"
 import {
   EpisodeStillSlot,
   FinderArtworkDisplay,
@@ -183,6 +185,18 @@ const SaveListBrowserItemIcon = ({
   )
 }
 
+const ItemFailureNote = ({ target }: { readonly target: string }) => {
+  const failure = useLinkFailure(target)
+  return failure ? (
+    <p
+      role="alert"
+      className="border-b bg-destructive/15 px-4 py-4 text-sm text-pretty text-destructive"
+    >
+      {failure.message}
+    </p>
+  ) : null
+}
+
 const FinderEmptyState = ({
   item,
   actions,
@@ -220,6 +234,7 @@ const FinderEmptyState = ({
       ref={contentRef}
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-x-hidden scroll-py-4 px-6 py-10 text-center"
     >
+      <ItemFailureNote target={item.url} />
       <div className="flex flex-col gap-1">
         <p className="font-medium">No playable links</p>
         <p className="text-sm text-muted-foreground">
@@ -281,6 +296,7 @@ const FinderBrowserLinkRow = memo(
       isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
     const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
     const isResolving = useIsExtracting(linkTarget)
+    const failure = useLinkFailure(linkTarget)
     const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
       isEnabled: isEpisodeRow,
       show,
@@ -380,7 +396,10 @@ const FinderBrowserLinkRow = memo(
           value: rowDisplayTitle,
           isEpisodeName: isEpisodeRow && titleDisplay === "episode",
         }}
-        titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
+        titleExtractionStatus={withLinkFailure(
+          { status: isResolving ? "waiting" : "idle" },
+          failure?.message
+        )}
         meta={
           <>
             <MediaListRowMeta
@@ -775,6 +794,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 : "overflow-x-hidden overflow-y-auto overscroll-y-none"
             )}
           >
+            <ItemFailureNote target={item.url} />
             <ChunkedItems
               key={viewKey}
               items={sortedCurrentLinks}

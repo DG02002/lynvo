@@ -77,3 +77,11 @@ export const getExtractionStatusLabel = (
       return ""
   }
 }
+
+export const withLinkFailure = (
+  title: ExtractionStatusTitleSpec,
+  message: string | undefined
+): ExtractionStatusTitleSpec =>
+  title.status === "idle" && message !== undefined
+    ? { status: "failed", fallbackLabel: message }
+    : title

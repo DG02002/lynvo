@@ -25,7 +25,7 @@ export interface LinkItemActions {
   expandMirror: (
     itemUrl: string,
     lazyItemUrl: string,
-    options?: { bypassCache?: boolean; throwOnError?: boolean }
+    options?: { bypassCache?: boolean }
   ) => Promise<Array<ExtractedLink> | null>
   prefetchMirror?: (itemUrl: string, lazyItemUrl: string) => void
   preloadFolder?: (item: LinkViewItem) => Promise<LinkViewItem | undefined>

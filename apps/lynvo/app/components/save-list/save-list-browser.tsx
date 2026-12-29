@@ -5,6 +5,7 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { NewBadge } from "~/components/save-list/new-badge"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { useFirstScreen } from "~/features/links/first-screen"
+import { useLinkFailure } from "~/features/links/link-failures"
 import {
   getLinkFileCount,
   isLinkIncomplete,
@@ -34,6 +35,8 @@ import {
   getExtractionStatusTitleSpec,
   getItemExtractionState,
   isPendingExtractionState,
+  UNABLE_TO_LOAD_LABEL,
+  withLinkFailure,
 } from "./extraction-status-utils"
 import { getFolderPreloadHandlers } from "./folder-preload"
 import { getSaveListItemAriaLabel } from "./item-aria-label"
@@ -45,6 +48,7 @@ import {
   SaveListRowIcon,
 } from "./media-list-row"
 import {
+  MEDIA_LIST_ROW_FAILED_TINT_CLASS,
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
@@ -124,11 +128,17 @@ const SavedLinkRow = memo(
       ? getMediaNodeTargetOrUndefined(directLink)
       : undefined
 
+    const failure = useLinkFailure(item.url, directLinkTarget)
+    const titleStatus = withLinkFailure(
+      getExtractionStatusTitleSpec(item, isExtracting),
+      failure?.message
+    )
+    const didFail = titleStatus.status === "failed"
     const extractionState = getItemExtractionState(item, isExtracting)
     const completedState = directLink?.opened ? "opened" : "idle"
     const isExtractionIncomplete = isPendingExtractionState(extractionState)
     const isRootItemNew =
-      extractionState === "complete" && interactionState.isNew
+      extractionState === "complete" && !didFail && interactionState.isNew
     const { menu, menuGestureHandlers, consumeLongPress } = useCardMenu(
       !isExtractionIncomplete
     )
@@ -195,6 +205,7 @@ const SavedLinkRow = memo(
               directLink?.opened &&
                 !isExtractionIncomplete &&
                 MEDIA_LIST_ROW_OPENED_TINT_CLASS,
+              didFail && MEDIA_LIST_ROW_FAILED_TINT_CLASS,
               isExtractionIncomplete && "cursor-not-allowed"
             )}
             onClick={() => {
@@ -230,7 +241,7 @@ const SavedLinkRow = memo(
             />
             <span className="min-w-0 flex-1">
               <ExtractionStatusTitle
-                {...getExtractionStatusTitleSpec(item, isExtracting)}
+                {...titleStatus}
                 titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
               >
                 <ExpandableFilename
@@ -238,12 +249,9 @@ const SavedLinkRow = memo(
                   className={MEDIA_LIST_ROW_TITLE_CLASS}
                   isInsideActivationOverlay
                 />
-                {extractionState === "failed" ? (
+                {didFail ? (
                   <ExtractionFailure
-                    message={getExtractionStatusLabel(
-                      extractionState,
-                      item.extractionStatus?.error
-                    )}
+                    message={titleStatus.fallbackLabel ?? UNABLE_TO_LOAD_LABEL}
                     className="mt-1"
                   />
                 ) : (

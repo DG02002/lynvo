@@ -11,8 +11,6 @@ interface ChunkRoot {
   readonly roots: ReadonlyArray<RegExp>
 }
 
-const SMALL_CHUNK_BYTES = 32_000
-
 const APP_CORE: ChunkRoot = {
   name: "app-core",
   roots: [/\/app\/app-client\.tsx$/],
@@ -94,7 +92,6 @@ export const createPageChunks = () => {
     debugName: name,
     ...(entriesAware && {
       entriesAware,
-      entriesAwareMergeThreshold: SMALL_CHUNK_BYTES,
       minSize: 0,
     }),
     priority,

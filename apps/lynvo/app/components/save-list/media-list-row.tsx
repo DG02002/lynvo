@@ -24,6 +24,8 @@ import type {
 } from "./extraction-status-utils"
 import { buildItemAriaLabel } from "./item-aria-label"
 import {
+  MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
+  MEDIA_LIST_ROW_FAILED_TINT_CLASS,
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_MENU_CELL_CLASS,
   MEDIA_LIST_ROW_META_CLASS,
@@ -163,6 +165,7 @@ interface MediaListRowProps {
     "onPointerEnter" | "onFocus"
   >
   readonly isOpened?: boolean
+  readonly isExpanded?: boolean
   readonly wrapperClassName?: string
   readonly buttonClassName?: string
   readonly contentClassName?: string
@@ -191,6 +194,7 @@ export const MediaListRow = ({
   onActivate,
   preloadHandlers,
   isOpened = false,
+  isExpanded = false,
   wrapperClassName,
   buttonClassName,
   contentClassName,
@@ -253,6 +257,8 @@ export const MediaListRow = ({
           isOpened && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
           isOpened ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS : PRESS_TINT_CLASS,
           buttonClassName,
+          isExpanded && MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
+          status === "failed" && MEDIA_LIST_ROW_FAILED_TINT_CLASS,
           isSelected && MEDIA_LIST_ROW_SELECTED_TINT_CLASS
         )}
         onClick={handleClick}

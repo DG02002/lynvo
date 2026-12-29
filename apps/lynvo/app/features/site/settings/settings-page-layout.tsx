@@ -97,7 +97,7 @@ export const SettingsLayout = () => {
           <SettingsNavigation />
         </aside>
         <div className="border-b py-4 md:hidden">
-          <div className="overflow-x-auto pb-1">
+          <div className="scroll-fade-x no-scrollbar overflow-x-auto">
             <SettingsNavigation mobile />
           </div>
         </div>

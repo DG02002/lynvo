@@ -14,7 +14,7 @@ const SHOW = "https://films.example/show"
 const load = vi.mocked(expandMirrorLinks)
 
 const open = (name: string, bypassCache = false) =>
-  expandMirror(SHOW, name, { bypassCache, throwOnError: true })
+  expandMirror(SHOW, name, { bypassCache })
 
 beforeEach(async () => {
   load.mockReset().mockResolvedValue([])

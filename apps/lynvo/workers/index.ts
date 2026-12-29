@@ -572,9 +572,12 @@ app.post("/api/playback/pick", async (context) => {
   if (!input) {
     throw failure("ValidationError", "Send a valid request.")
   }
-  const picked = await pickServer(input.servers)
-  enrichEvent({ serversChecked: input.servers.length, serverPicked: !!picked })
-  return context.json({ picked })
+  const pick = await pickServer(input.servers)
+  enrichEvent({
+    serversChecked: input.servers.length,
+    serverPicked: !!pick.picked,
+  })
+  return context.json(pick)
 })
 
 app.all("/api/*", forwardToRoom)

@@ -18,12 +18,12 @@ interface OutboundHttpTransportOptions {
   allowLocalDevelopment?: boolean
 }
 
-interface OutboundHttpRequestOptions extends RequestInit {
+export interface OutboundHttpRequestOptions extends RequestInit {
   protectedOrigin?: string
   allowedProtocols?: ReadonlyArray<string>
   timeoutMs?: number
   maximumResponseBytes?: number
-  responseBodyMode?: Exclude<ValidatedFetchResponseBodyMode, "stream">
+  responseBodyMode?: ValidatedFetchResponseBodyMode
 }
 
 interface OutboundHttpTransport {

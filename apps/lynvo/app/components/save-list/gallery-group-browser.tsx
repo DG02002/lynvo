@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react"
 
 import { LinkItemMenu } from "~/components/links/link-item-menu"
+import { useLinkFailure } from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
   getLinkFileCount,
@@ -38,6 +39,7 @@ import { ChunkedItems } from "./chunked-items"
 import {
   getExtractionStatusInput,
   getExtractionStatusTitleSpec,
+  withLinkFailure,
 } from "./extraction-status-utils"
 import {
   FinderArtworkDisplay,
@@ -104,6 +106,10 @@ const GalleryGroupItemRow = ({
 }: GalleryGroupItemRowProps) => {
   const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
   const { directLink, isDirectLinkExpired } = interactionState
+  const failure = useLinkFailure(
+    item.url,
+    directLink && getMediaNodeTargetOrUndefined(directLink)
+  )
   const extractionStatus = getExtractionStatusInput(item, isExtracting)
   const isExtractionVisual = extractionStatus !== "idle"
   const fallbackIconDescriptor = getSaveListItemFallbackIcon(
@@ -187,7 +193,10 @@ const GalleryGroupItemRow = ({
         value: rowDisplayTitle,
         isEpisodeName: isEpisodeRow && titleDisplay === "episode",
       }}
-      titleExtractionStatus={getExtractionStatusTitleSpec(item, isExtracting)}
+      titleExtractionStatus={withLinkFailure(
+        getExtractionStatusTitleSpec(item, isExtracting),
+        failure?.message
+      )}
       meta={
         <>
           <MediaListRowMeta
