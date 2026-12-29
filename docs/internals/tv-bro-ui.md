@@ -23,3 +23,11 @@ this only if a live TV review shows the stack is difficult to use.
 
 Prefer CSS and shared constants over React conditionals. Every TV Bro CSS rule
 must retain the profile attribute prefix.
+
+## Measuring navigation
+
+Use a clean development profile at 960 × 540, enable the TV Bro preview,
+and count calls to `getBoundingClientRect` during one Right press from
+the first gallery card. Record the mounted card count with the result.
+This isolates layout reads from device latency. Repeat timing and scrolling
+checks on the WebView build before drawing conclusions about TV performance.
