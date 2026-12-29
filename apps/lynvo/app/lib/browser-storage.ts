@@ -65,7 +65,11 @@ export const readStorageJson = <Value>(
   }
 }
 
-const DEVICE_KEYS = new Set(["theme", "lynvo-theme"])
+const DEVICE_KEYS = new Set([
+  "theme",
+  "lynvo-theme",
+  "lynvo:reduced-visual-effects",
+])
 
 const isAccountKey = (key: string): boolean =>
   key.startsWith("lynvo") &&

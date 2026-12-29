@@ -3,15 +3,16 @@ import { StrictMode, useLayoutEffect } from "react"
 import type { ReactNode } from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 
-import {
-  getIsTvBroAndroidTv,
-  syncClientProfileAttribute,
-} from "~/lib/client-profile"
+import { syncClientProfileAttribute } from "~/lib/client-profile"
 import { syncDevelopmentFreezeUsageCookie } from "~/lib/development-settings"
 import { keepEarlyLinkInput } from "~/lib/early-link-input"
 import { trackNavigation } from "~/lib/navigation"
 import { isAppRoutePathname } from "~/lib/paths"
 import { getSessionUser } from "~/lib/session-store"
+import {
+  syncReducedVisualEffectsAttribute,
+  getReducedVisualEffectsEnabled,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { applyTheme, followSystemTheme } from "~/lib/theme"
 
 import { recoverFromMissingChunks } from "./missing-chunks"
@@ -68,12 +69,13 @@ export const startApp = async (): Promise<void> => {
   applyTheme()
   followSystemTheme()
   syncClientProfileAttribute()
+  syncReducedVisualEffectsAttribute()
   syncDevelopmentFreezeUsageCookie()
   void startRuntimeEarly()
 
   const container = findRoot()
   const router = createAppRouter({
-    hasViewTransitions: !getIsTvBroAndroidTv(),
+    hasViewTransitions: !getReducedVisualEffectsEnabled(),
     hasScrollRestoration: true,
   })
   const app = (

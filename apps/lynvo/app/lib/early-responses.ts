@@ -1,4 +1,4 @@
-type EarlyResponseName = "session" | "links"
+type EarlyResponseName = "session" | "links" | "deviceCode"
 
 declare global {
   interface Window {
@@ -18,5 +18,5 @@ export const takeEarlyResponse = async (
   }
   delete early[name]
   const response = await pending
-  return response?.ok ? response : undefined
+  return name === "deviceCode" || response?.ok ? response : undefined
 }

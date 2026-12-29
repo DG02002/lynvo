@@ -11,6 +11,10 @@ import {
   setShouldAskBeforeMarkingAsWatched,
   useShouldAskBeforeMarkingAsWatched,
 } from "~/lib/settings/opened-confirmation-preference"
+import {
+  useReducedVisualEffects,
+  setReducedVisualEffectsEnabled,
+} from "~/lib/settings/reduced-visual-effects-preference"
 import { setThemePreference, useThemePreference } from "~/lib/theme"
 
 import {
@@ -36,6 +40,8 @@ const appearanceOptions = [
 ] as const
 
 export const GeneralSettings = () => {
+  const reduced = useReducedVisualEffects()
+  const labelId = useId()
   const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
   const shouldAskBeforeMarkingAsWatched = useShouldAskBeforeMarkingAsWatched()
@@ -87,6 +93,18 @@ export const GeneralSettings = () => {
           />
         </SettingsRow>
         <VideoQualityRow />
+        <SettingsRow>
+          <SettingsRowInfo
+            label="Reduced visual effects"
+            labelId={labelId}
+            description="Turn off animations, shadows, blur, and hover highlights for faster performance on TVs and older devices."
+          />
+          <Switch
+            checked={reduced}
+            onCheckedChange={setReducedVisualEffectsEnabled}
+            aria-labelledby={labelId}
+          />
+        </SettingsRow>
         <SettingsRow>
           <SettingsRowInfo
             label="Ask before marking items as watched"

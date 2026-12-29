@@ -6,7 +6,6 @@ import { LoadErrorRetry } from "~/components/load-error-retry"
 import { LynvoLink } from "~/components/lynvo-link"
 import { Spinner } from "~/components/spinner"
 import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
 import { authPaths } from "~/lib/paths"
 import { createResource, useResource } from "~/lib/resource"
 import { showErrorToast } from "~/lib/toast-notifications"
@@ -81,28 +80,16 @@ const DeviceApprovalStatusMessage = ({
     )
   }
 
-  if (isCheckingCode) {
-    return (
-      <div
-        aria-label="Checking code"
-        className="flex flex-col items-center gap-3"
-        role="status"
-      >
-        <span className="sr-only">Checking code…</span>
-        <Skeleton aria-hidden="true" className="h-4 w-40" />
-        <Skeleton aria-hidden="true" className="h-7 w-36" />
-      </div>
-    )
-  }
-
   return (
     <>
       <p className="text-balance text-lg text-muted-foreground">
-        {canApprove
+        {canApprove || isCheckingCode
           ? "Confirm this code is shown on your device."
           : "Generate a new code on the device you want to sign in."}
       </p>
-      {canApprove && <DeviceVerificationCode code={code} />}
+      {(canApprove || isCheckingCode) && (
+        <DeviceVerificationCode code={isCheckingCode ? "" : code} />
+      )}
     </>
   )
 }
@@ -179,11 +166,11 @@ export const DeviceApproval = () => {
               />
             ) : (
               <>
-                {canApprove && (
+                {(canApprove || isCheckingCode) && (
                   <Button
                     type="button"
                     className="h-13.5 w-full"
-                    disabled={isAuthorizing}
+                    disabled={isCheckingCode || isAuthorizing}
                     onClick={() => void authorize()}
                   >
                     {isAuthorizing && (

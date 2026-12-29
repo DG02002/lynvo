@@ -9,6 +9,7 @@ import {
 import { readApiResponseError } from "./api-errors"
 import { requestSameOrigin } from "./api/client"
 import { getBrowserDeviceName } from "./device-name"
+import { takeEarlyResponse } from "./early-responses"
 import { createExternalStore } from "./external-store"
 import type { ExternalStore } from "./external-store"
 import { getUserFacingErrorMessage } from "./user-facing-error"
@@ -61,11 +62,16 @@ const postJson = async (
 }
 
 const createPairing = async () => {
-  const response = await postJson(
-    "/api/auth/device/code",
-    { deviceName: getBrowserDeviceName() },
-    CREATE_FAILURE
-  )
+  const response =
+    (await takeEarlyResponse("deviceCode")) ??
+    (await postJson(
+      "/api/auth/device/code",
+      { deviceName: getBrowserDeviceName() },
+      CREATE_FAILURE
+    ))
+  if (!response.ok) {
+    throw await readApiResponseError(response, CREATE_FAILURE)
+  }
   return pairingSchema.parse(await response.json())
 }
 

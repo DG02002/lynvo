@@ -1,7 +1,9 @@
 import { AlertCircleIcon, Archive04Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
+import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
+import type { SavedArtwork } from "~shared/api-contracts"
 
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
@@ -20,6 +22,7 @@ import {
   SeasonArtworkAside,
   SeasonArtworkFrame,
 } from "./save-list-shared-layout"
+import { SeasonArtworkPanel } from "./season-artwork-panel"
 
 interface SaveListStateProps {
   readonly title: string
@@ -37,7 +40,7 @@ interface SaveListLoadingStateProps {
 
 const SaveListSkeletonRow = () => (
   <div className="flex items-center gap-4 py-4">
-    <Skeleton radius="full" className="size-10 shrink-0" />
+    <Skeleton radius="md" className="size-10 shrink-0 md:size-14" />
     <div className="flex w-full max-w-md flex-col gap-2">
       <Skeleton className="h-4 w-3/5" />
       <Skeleton className="h-3 w-2/5" />
@@ -93,31 +96,39 @@ const SaveListState = ({
 export const SaveListLoadingState = ({
   label,
   variant = "list",
-}: SaveListLoadingStateProps) => (
-  <div
-    aria-label={label}
-    className="flex min-h-56 w-full flex-col justify-center"
-    role="status"
-  >
-    <span className="sr-only">{label}</span>
-    {variant === "gallery" ? (
-      <div className={GALLERY_GRID_CLASS} aria-hidden="true">
-        {Array.from({ length: 12 }, (_, index) => (
-          <SaveListSkeletonTile key={index} />
+}: SaveListLoadingStateProps) => {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 200)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <div
+      aria-label={label}
+      className="flex min-h-56 w-full flex-col justify-center"
+      role="status"
+    >
+      <span className="sr-only">{label}</span>
+      {visible &&
+        (variant === "gallery" ? (
+          <div className={GALLERY_GRID_CLASS} aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <SaveListSkeletonTile key={index} />
+            ))}
+          </div>
+        ) : (
+          <div
+            className="flex flex-col divide-y divide-border/70"
+            aria-hidden="true"
+          >
+            {Array.from({ length: 4 }, (_, index) => (
+              <SaveListSkeletonRow key={index} />
+            ))}
+          </div>
         ))}
-      </div>
-    ) : (
-      <div
-        className="flex flex-col divide-y divide-border/70"
-        aria-hidden="true"
-      >
-        {Array.from({ length: 4 }, (_, index) => (
-          <SaveListSkeletonRow key={index} />
-        ))}
-      </div>
-    )}
-  </div>
-)
+    </div>
+  )
+}
 
 export const SaveListCardSkeleton = ({ label }: { readonly label: string }) => (
   <Skeleton
@@ -129,6 +140,8 @@ export const SaveListCardSkeleton = ({ label }: { readonly label: string }) => (
 )
 
 interface SaveListImmersiveLoadingStateProps {
+  readonly title?: string
+  readonly savedArtwork?: SavedArtwork
   readonly onNavigateBack: () => void
   readonly kind: "folder" | "gallery-group"
 }
@@ -185,6 +198,8 @@ const immersiveLoadingPresets = {
 export const SaveListImmersiveLoadingState = ({
   onNavigateBack,
   kind,
+  title,
+  savedArtwork,
 }: SaveListImmersiveLoadingStateProps) => {
   const preset = immersiveLoadingPresets[kind]
   return (
@@ -197,16 +212,21 @@ export const SaveListImmersiveLoadingState = ({
     >
       <ImmersiveBrowserHeader
         onNavigateBack={onNavigateBack}
-        title={
-          <div className="min-w-0 md:flex md:w-full md:items-center md:px-4 md:py-3">
-            <Skeleton aria-hidden="true" className="hidden h-5 w-48 md:block" />
-          </div>
-        }
-        menuCellClassName="col-start-4 flex items-center justify-center border-l"
-        menu={<Skeleton aria-hidden="true" radius="lg" className="size-9" />}
+        title={title ? <BrowserTitle title={title} /> : null}
+        menu={null}
       />
       <div data-immersive-body className={preset.contentGridClass}>
-        <preset.Aside />
+        {savedArtwork?.posterPath || savedArtwork?.stillPath ? (
+          <SeasonArtworkAside>
+            <SeasonArtworkPanel
+              savedArtwork={savedArtwork}
+              displayTitle={title ?? ""}
+              artworkRequest={undefined}
+            />
+          </SeasonArtworkAside>
+        ) : (
+          <preset.Aside />
+        )}
         <div
           data-immersive-content
           className={cn(

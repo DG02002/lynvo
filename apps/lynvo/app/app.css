@@ -332,6 +332,7 @@
 }
 
 html[data-save-shell="item"] [data-prerendered="shell"],
+html[data-save-view="list"] [data-prerendered="shell"] [role="status"],
 html[data-save-shell="library"] [data-prerendered="shell"] [role="status"] {
   visibility: hidden;
 }

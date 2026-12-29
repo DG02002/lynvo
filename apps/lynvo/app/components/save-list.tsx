@@ -120,6 +120,8 @@ export const SaveList = () => {
   if (isImmersiveRoute && (isLoading || folderFiles.status === "loading")) {
     return (
       <SaveListImmersiveLoadingState
+        title={selectedItem ? getItemTitle(selectedItem) : undefined}
+        savedArtwork={selectedItem?.artwork}
         onNavigateBack={isGroupRoute ? exitGroup : closeSavedFolder}
         kind={isGroupRoute ? "gallery-group" : "folder"}
       />
@@ -137,7 +139,7 @@ export const SaveList = () => {
       )}
     >
       {!isImmersiveRoute && !isTvBroSaveInputHidden && (
-        <div className="mb-8 w-full">
+        <div data-save-link-input className="mb-8 w-full">
           <LinkInputSection {...linkInput} />
         </div>
       )}
@@ -177,7 +179,7 @@ export const SaveList = () => {
         </div>
       </SaveListSessionProvider>
 
-      {isImmersiveRoute && (
+      {isImmersiveRoute && !isTvBroSaveInputHidden && (
         <FolderAddLink
           links={links}
           savedLinkId={input.savedLinkId}
