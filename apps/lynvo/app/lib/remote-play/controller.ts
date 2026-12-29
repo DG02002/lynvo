@@ -5,6 +5,7 @@ import type {
   ServerMessage,
 } from "~shared/realtime-messages"
 
+import { createUuid } from "~/lib/create-uuid"
 import { createExternalStore } from "~/lib/external-store"
 
 const HANDLED_COMMAND_LIMIT = 50
@@ -191,7 +192,7 @@ export const createRemotePlayController = ({
       if (!target) {
         return
       }
-      const commandId = crypto.randomUUID()
+      const commandId = createUuid()
       sentCommands.add(commandId)
       try {
         await postPlay({ commandId, targetId: target.id, intent })

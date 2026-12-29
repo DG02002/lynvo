@@ -11,6 +11,7 @@ import type {
   LinkViewItem,
   MetaData,
 } from "~/features/links/types"
+import { createUuid } from "~/lib/create-uuid"
 import { showErrorToast } from "~/lib/toast-notifications"
 
 import type { LinksActions } from "./actions"
@@ -155,7 +156,7 @@ export const createLinksMutations = ({
     try {
       return await runExclusive(async () => {
         const result = await linksDataApi.createOrUpdate({
-          operationId: crypto.randomUUID(),
+          operationId: createUuid(),
           url: sourceUrl,
           title: item.title ?? targetUrl,
           meta: JSON.stringify(toJsonMetadata(item.metadata)),
@@ -204,7 +205,7 @@ export const createLinksMutations = ({
     try {
       await runExclusive(async () => {
         const result = await linksDataApi.applyOperation({
-          operationId: crypto.randomUUID(),
+          operationId: createUuid(),
           id,
           operation,
         })

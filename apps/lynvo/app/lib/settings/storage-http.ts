@@ -1,3 +1,5 @@
+import { createUuid } from "~/lib/create-uuid"
+
 import {
   ClearLinksResponseSchema,
   LynvoUsageSnapshotSchema,
@@ -42,7 +44,7 @@ export const updateStorageRetention = async (input: {
 export const clearSavedLinksOverHttp = async (): Promise<ClearLinksResponse> =>
   await requestJson(
     "/api/data/links/clear",
-    { method: "POST", payload: { operationId: crypto.randomUUID() } },
+    { method: "POST", payload: { operationId: createUuid() } },
     ClearLinksResponseSchema
   )
 

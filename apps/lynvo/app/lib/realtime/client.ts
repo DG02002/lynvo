@@ -5,6 +5,7 @@ import type {
   ServerMessage,
 } from "~shared/realtime-messages"
 
+import { createUuid } from "~/lib/create-uuid"
 import { getBrowserDeviceName } from "~/lib/device-name"
 import { createExternalStore } from "~/lib/external-store"
 import { bindSessionIdentityToUrl } from "~/lib/session-identity"
@@ -23,7 +24,7 @@ interface ExtractionProgress {
   readonly resolvedCount: number
 }
 
-export const pageReceiverId = crypto.randomUUID()
+export const pageReceiverId = createUuid()
 
 export const realtimeStatusStore =
   createExternalStore<RealtimeStatus>("connecting")

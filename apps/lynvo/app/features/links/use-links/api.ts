@@ -20,6 +20,7 @@ import type { LinkOperation } from "~shared/link-operations"
 import { client, requestSameOrigin } from "~/lib/api/client"
 import type { RequestOptions } from "~/lib/api/client"
 import { DATA_VERSION_RESPONSE_HEADER } from "~/lib/constants"
+import { createUuid } from "~/lib/create-uuid"
 import { takeEarlyResponse } from "~/lib/early-responses"
 
 import { SavedLinkCommandError } from "../saved-link-command-failure"
@@ -191,7 +192,7 @@ export const linksDataApi = {
     client.savedLinks.deleteMany({
       timeoutMs: DATA_API_TIMEOUT_MS,
       payload: {
-        operationId: crypto.randomUUID(),
+        operationId: createUuid(),
         ids: [...input.ids],
       },
     }),
