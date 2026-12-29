@@ -70,8 +70,9 @@ import { preloadFolderArtwork } from "./folder-preload"
 import {
   FolderTabs,
   getFolderSelects,
-  HeaderFolderSelects,
+  HeaderFolderSelect,
   HeaderFolderTabs,
+  StackedFolderSelects,
 } from "./folder-tabs"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import { ItemFailureNote } from "./item-failure-note"
@@ -725,11 +726,16 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
             onNavigateBack={navigateToParentFolder}
             title={
               <>
-                {hasTabs && <HeaderFolderSelects selects={folderSelects} />}
+                <HeaderFolderSelect selects={folderSelects} />
                 {shouldShowArtworkPanel ? (
                   <HeaderFolderTabs selects={folderSelects} />
                 ) : (
-                  <div className={cn("contents", hasTabs && "max-md:hidden")}>
+                  <div
+                    className={cn(
+                      "contents",
+                      folderSelects.length === 1 && "max-md:hidden"
+                    )}
+                  >
                     <BrowserTitle
                       title={showTitle ?? movieTitle ?? getItemTitle(item)}
                     />
@@ -766,6 +772,11 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
                 }
                 savedArtwork={item.artwork}
               />
+              {folderSelects.length > 1 && (
+                <div className="pt-4 md:hidden">
+                  <StackedFolderSelects selects={folderSelects} />
+                </div>
+              )}
             </SeasonArtworkAside>
           )}
           {!shouldShowArtworkPanel && !hasTabs && (

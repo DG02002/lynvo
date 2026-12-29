@@ -36,7 +36,7 @@ const FolderSelectDropdown = (props: FolderSelectProps) => (
     <DropdownMenuContent
       {...getMenuPlacement(undefined)}
       align="center"
-      className="w-max max-w-[calc(100vw-2rem)]"
+      className="w-max max-w-[calc(100vw-2rem)] min-w-[max(12rem,var(--anchor-width))]"
     >
       <DropdownMenuRadioGroup
         value={props.selectedKey}
