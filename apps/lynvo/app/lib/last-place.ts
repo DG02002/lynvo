@@ -10,7 +10,8 @@ import {
   removeStorageItem,
   writeStorageItem,
 } from "./browser-storage"
-import { getIsTvBroAndroidTv } from "./client-profile"
+import { PREPARE_NEXT_EVENT } from "./navigation-keys"
+const LAST_PLACE_MAX_AGE_MS = 12 * 60 * 60 * 1000
 import { getSessionUser } from "./session-store"
 
 const key = "lynvo-last-place:v1"
@@ -27,16 +28,13 @@ const schema = struct({
 })
 type Place = typeof schema.Type
 const readPlace = (): Place | undefined => {
-  if (!getIsTvBroAndroidTv()) {
-    return undefined
-  }
   const place = readStorageJson(key, schema)
   if (
     !place ||
     place.userId !== getSessionUser()?.userId ||
     place.address !== address() ||
     place.time > Date.now() ||
-    Date.now() - place.time > 43_200_000
+    Date.now() - place.time > LAST_PLACE_MAX_AGE_MS
   ) {
     return undefined
   }
@@ -56,7 +54,7 @@ export const consumePlace = (view: string) => {
 }
 let active: HTMLElement | undefined
 const rememberPlace = () => {
-  if (!getSessionUser() || !getIsTvBroAndroidTv() || !active?.isConnected) {
+  if (!getSessionUser() || !active?.isConnected) {
     return
   }
   const container = active.closest<HTMLElement>("[data-place-view]")
@@ -93,17 +91,23 @@ const prepareNext = () => {
   if (document.visibilityState !== "visible" || !played) {
     return
   }
-  const parent = played.closest("[data-prefetch-row]")
+  const target = played
   played = undefined
-  const rows = [...document.querySelectorAll("[data-prefetch-row]")]
-  if (parent) {
-    rows[rows.indexOf(parent) + 1]?.dispatchEvent(new Event("prepare-next"))
+  if (!target.isConnected) {
+    return
+  }
+  const container = target.closest("[data-place-view]")
+  const parent = target.closest("[data-prefetch-row]")
+  if (!container || !parent) {
+    return
+  }
+  const rows = [...container.querySelectorAll("[data-prefetch-row]")]
+  const index = rows.indexOf(parent)
+  if (index >= 0) {
+    rows[index + 1]?.dispatchEvent(new Event(PREPARE_NEXT_EVENT))
   }
 }
 export const trackPlace = (element: HTMLElement, view: string) => {
-  if (!getIsTvBroAndroidTv()) {
-    return () => undefined
-  }
   document.addEventListener("visibilitychange", prepareNext)
   element.dataset.placeView = view
   active =
@@ -121,6 +125,12 @@ export const trackPlace = (element: HTMLElement, view: string) => {
   element.addEventListener("click", remember, true)
   window.addEventListener("pagehide", rememberPlace)
   return () => {
+    if (played && element.contains(played)) {
+      played = undefined
+    }
+    if (active && element.contains(active)) {
+      active = undefined
+    }
     document.removeEventListener("visibilitychange", prepareNext)
     element.removeEventListener("focusin", remember)
     element.removeEventListener("click", remember, true)

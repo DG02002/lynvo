@@ -2,17 +2,20 @@ import {
   startTransition,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react"
 import type { ReactNode, RefObject } from "react"
 
 import { getRememberedFocusKey } from "~/hooks/use-spatial-navigation"
+import { getRootNavKey, MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
 import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 import type { CSSVariableStyle } from "~/lib/style"
 import { cn } from "~/lib/utils"
 
+const CHUNK_RECLAIM_DELAY_MS = 250
+const ACTIVE_CONTENT =
+  "[data-expanded-row],[aria-checked=true],[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
 const CHUNK_SIZE = 30
 const MOUNT_DISTANCE = "1500px 0px"
 const CHUNK_HEIGHT_VARIABLE = "--chunk-height"
@@ -33,12 +36,24 @@ const findScrollContainer = (element: HTMLElement): HTMLElement | null => {
   return null
 }
 
+const trackDrag = (change: (active: boolean) => void) => {
+  const start = () => change(true)
+  const end = () => change(false)
+  window.addEventListener("pointerdown", start, true)
+  window.addEventListener("pointerup", end, true)
+  window.addEventListener("pointercancel", end, true)
+  return () => {
+    window.removeEventListener("pointerdown", start, true)
+    window.removeEventListener("pointerup", end, true)
+    window.removeEventListener("pointercancel", end, true)
+  }
+}
 const useIsNear = (
   placeholderRef: RefObject<HTMLElement | null>,
   viewKey: string,
-  isNeededNow: boolean
+  initiallyMounted: boolean
 ): boolean => {
-  const [wasNear, setWasNear] = useState(isNeededNow)
+  const [wasNear, setWasNear] = useState(initiallyMounted)
   const isNear = wasNear
 
   useEffect(() => {
@@ -48,14 +63,14 @@ const useIsNear = (
     }
     let timer: ReturnType<typeof setTimeout>
     let near = true
+    let dragging = false
     const remove = () => {
-      const key = getRememberedFocusKey(viewKey)?.split("\n")[0]
+      const key = getRootNavKey(getRememberedFocusKey(viewKey) ?? "")
       if (
         near ||
+        dragging ||
         placeholder.contains(document.activeElement) ||
-        placeholder.querySelector(
-          "[data-expanded-row],[aria-checked=true],[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
-        ) ||
+        placeholder.querySelector(ACTIVE_CONTENT) ||
         (key &&
           placeholder.querySelector('[data-nav-key="' + CSS.escape(key) + '"]'))
       ) {
@@ -65,12 +80,16 @@ const useIsNear = (
     }
     const postpone = () => {
       clearTimeout(timer)
-      if (!near) {
-        timer = setTimeout(remove, 250)
+      if (!near && !dragging) {
+        timer = setTimeout(remove, CHUNK_RECLAIM_DELAY_MS)
       }
     }
+    const stopTracking = trackDrag((active) => {
+      dragging = active
+      postpone()
+    })
     const show = () => setWasNear(true)
-    placeholder.addEventListener("mountchunk", show)
+    placeholder.addEventListener(MOUNT_CHUNK_EVENT, show)
     window.addEventListener("scroll", postpone, true)
     window.addEventListener("keydown", postpone)
     const observer = new IntersectionObserver(
@@ -90,9 +109,10 @@ const useIsNear = (
     )
     observer.observe(placeholder)
     return () => {
+      stopTracking()
       observer.disconnect()
       clearTimeout(timer)
-      placeholder.removeEventListener("mountchunk", show)
+      placeholder.removeEventListener(MOUNT_CHUNK_EVENT, show)
       window.removeEventListener("scroll", postpone, true)
       window.removeEventListener("keydown", postpone)
     }
@@ -106,7 +126,8 @@ interface ItemChunkProps<Item> {
   readonly startIndex: number
   readonly className?: string
   readonly viewKey: string
-  readonly isNeededNow: boolean
+  readonly startsNear: boolean
+  readonly hasFocusKey: boolean
   readonly renderItem: (item: Item, index: number) => ReactNode
 }
 
@@ -114,12 +135,14 @@ const ItemChunk = <Item,>({
   items,
   startIndex,
   className,
-  isNeededNow,
+  startsNear,
+  hasFocusKey,
   viewKey,
   renderItem,
 }: ItemChunkProps<Item>) => {
   const chunkRef = useRef<HTMLDivElement>(null)
-  const isNear = useIsNear(chunkRef, viewKey, isNeededNow)
+  const isNear =
+    useIsNear(chunkRef, viewKey, startsNear || hasFocusKey) || hasFocusKey
   const placeholderStyle: PlaceholderStyle = {
     "--chunk-share": String(items.length / CHUNK_SIZE),
   }
@@ -196,11 +219,9 @@ export const ChunkedItems = <Item,>({
       }
     }
   )
-  const focusKey = useMemo(
-    () => getRememberedFocusKey(viewKey) ?? initialKey,
-    [viewKey, initialKey]
+  const focusKey = getRootNavKey(
+    getRememberedFocusKey(viewKey) ?? initialKey ?? ""
   )
-
   return (
     <div ref={containerRef} className={cn("flex flex-col", className)}>
       {chunks.map((chunk) => (
@@ -210,12 +231,10 @@ export const ChunkedItems = <Item,>({
           items={chunk.items}
           startIndex={chunk.startIndex}
           className={chunkClassName}
-          isNeededNow={
-            (startsNear && chunk.startIndex === 0) ||
-            (focusKey !== undefined &&
-              chunk.items.some(
-                (item) => getKey(item) === focusKey.split("\n")[0]
-              ))
+          startsNear={startsNear && chunk.startIndex === 0}
+          hasFocusKey={
+            Boolean(focusKey) &&
+            chunk.items.some((item) => getKey(item) === focusKey)
           }
           renderItem={renderItem}
         />

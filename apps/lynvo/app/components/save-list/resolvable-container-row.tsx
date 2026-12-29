@@ -38,6 +38,7 @@ import { sortMediaNodes } from "~/features/links/sort-media-entries"
 import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { useIsExtracting } from "~/features/links/use-link-actions"
 import { copyText } from "~/lib/copy-text"
+import { joinNavKey, PREPARE_NEXT_EVENT } from "~/lib/navigation-keys"
 import { openInSpecificPlayer } from "~/lib/player-utils"
 import type { PlayerDefinition } from "~/lib/player-utils"
 import { showErrorToast } from "~/lib/toast-notifications"
@@ -274,7 +275,7 @@ const ResolvedMirrorRow = ({
         wrapperClassName="border-b-0"
         buttonClassName="group-hover:bg-muted/80"
         contentClassName="min-h-20 py-4"
-        navKey={parentNavKey + "\n" + getMediaNodeKey(mirror)}
+        navKey={joinNavKey(parentNavKey, getMediaNodeKey(mirror))}
         label={mirror.label}
         icon={<SaveListRowIcon>{mirrorIcon}</SaveListRowIcon>}
         titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
@@ -302,7 +303,7 @@ const ResolvedMirrorRow = ({
       />
       {nestedMirrors && (
         <ResolvedMirrorRows
-          parentNavKey={parentNavKey + "\n" + getMediaNodeKey(mirror)}
+          parentNavKey={joinNavKey(parentNavKey, getMediaNodeKey(mirror))}
           mirrors={nestedMirrors}
           sourceLink={sourceLink}
           itemUrl={itemUrl}
@@ -363,8 +364,8 @@ const useMirrorPrefetch = (prefetch: () => void) => {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const row = ref.current
-    row?.addEventListener("prepare-next", prefetch)
-    return () => row?.removeEventListener("prepare-next", prefetch)
+    row?.addEventListener(PREPARE_NEXT_EVENT, prefetch)
+    return () => row?.removeEventListener(PREPARE_NEXT_EVENT, prefetch)
   }, [prefetch])
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const cancel = () => clearTimeout(timer.current)

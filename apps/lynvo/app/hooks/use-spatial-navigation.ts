@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect } from "react"
 import type { RefObject } from "react"
-import { flushSync } from "react-dom"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { returnPlace, consumePlace, trackPlace } from "~/lib/last-place"
+import { getRootNavKey, ENABLED_ROW } from "~/lib/navigation-keys"
 import { findNextIndex } from "~/lib/spatial-focus"
 import type { Direction } from "~/lib/spatial-focus"
+
+import { createNavigationIndex } from "./navigation-index"
 
 const DIRECTIONS = new Map<string, Direction>([
   ["PageUp", "up"],
@@ -15,8 +17,10 @@ const DIRECTIONS = new Map<string, Direction>([
   ["ArrowLeft", "left"],
   ["ArrowRight", "right"],
 ])
+const DISABLED =
+  ":disabled,[aria-disabled=true],[data-disabled],[tabindex='-1']"
 const NAVIGABLE =
-  "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button][tabindex='0'], input[type=radio],input[type=checkbox]"
+  "button:not(:disabled), a[href], [role=switch], [role=checkbox], [role=button], input[type=radio],input[type=checkbox]"
 const SKIPPED = "[data-nav-skip]"
 const OVERLAY =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
@@ -29,7 +33,7 @@ declare global {
     lynvoEarlyFocus?: string
   }
 }
-const replay = (container: HTMLElement) => {
+const replayEarlyPreviewAction = (container: HTMLElement) => {
   const key = window.lynvoEarlyPress ?? window.lynvoEarlyFocus
   const press = Boolean(window.lynvoEarlyPress)
   delete window.lynvoEarlyPress
@@ -37,9 +41,9 @@ const replay = (container: HTMLElement) => {
   if (!key) {
     return false
   }
-  const target = [
-    ...container.querySelectorAll<HTMLElement>("[data-nav-key]"),
-  ].find((element) => element.dataset.navKey === key)
+  const target = [...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
+    (element) => element.dataset.navKey === key
+  )
   if (!target) {
     return false
   }
@@ -74,24 +78,24 @@ const measure = (element: Element) =>
     ? (element.closest("label") ?? element)
     : element
   ).getBoundingClientRect()
-const measuredTarget = (
-  container: HTMLElement,
-  current: Element,
-  direction: Direction
-) => {
-  const candidates = [
-    ...container.querySelectorAll<HTMLElement>(NAVIGABLE),
-  ].flatMap((element) => {
+const candidatesIn = (container: HTMLElement, current: Element) =>
+  [...container.querySelectorAll<HTMLElement>(NAVIGABLE)].flatMap((element) => {
     if (
       element === current ||
       element.closest(SKIPPED) ||
-      element.matches(":disabled,[aria-disabled=true]")
+      element.matches(DISABLED)
     ) {
       return []
     }
     const box = measure(element)
     return box.width && box.height ? [{ element, box }] : []
   })
+const measuredTarget = (
+  container: HTMLElement,
+  current: Element,
+  direction: Direction
+) => {
+  const candidates = candidatesIn(container, current)
   return candidates[
     findNextIndex(
       candidates.map(({ box }) => box),
@@ -100,124 +104,103 @@ const measuredTarget = (
     )
   ]?.element
 }
-const createIndex = (container: HTMLElement) => {
-  let rows: Array<HTMLElement> = []
-  const positions = new Map<Element, number>()
-  let columns = 1
-  const resize = () => {
-    const chunk = container.querySelector("[data-nav-chunk]:not([aria-hidden])")
-    const template = chunk && getComputedStyle(chunk).gridTemplateColumns
-    columns = template && template !== "none" ? template.split(" ").length : 1
-  }
-  const update = () => {
-    rows = [...container.querySelectorAll<HTMLElement>("[data-nav-key]")]
-    positions.clear()
-    rows.forEach((row, index) => positions.set(row, index))
-  }
-  update()
-  resize()
-  const changes = new MutationObserver((records) => {
-    if (
-      records.some(
-        (record) =>
-          record.type === "attributes" ||
-          [...record.removedNodes, ...record.addedNodes].some(
-            (node) =>
-              node.nodeType === 1 &&
-              ((node as Element).matches("[data-nav-key]") ||
-                (node as Element).querySelector("[data-nav-key]"))
-          )
-      )
-    ) {
-      update()
-    }
-  })
-  changes.observe(container, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["data-nav-key"],
-  })
-  let width = container.clientWidth
-  const sizes = new ResizeObserver(() => {
-    if (width !== container.clientWidth) {
-      width = container.clientWidth
-      resize()
-    }
-  })
-  sizes.observe(container)
-  return {
-    disconnect: () => {
-      changes.disconnect()
-      sizes.disconnect()
-    },
-    target: (current: Element, direction: Direction, page: boolean) => {
-      if (direction === "up" || direction === "down") {
-        const chunk = current.closest("[data-nav-chunk]")
-        const adjacent =
-          direction === "up"
-            ? chunk?.previousElementSibling
-            : chunk?.nextElementSibling
-        if (adjacent?.getAttribute("aria-hidden") === "true") {
-          flushSync(() => {
-            adjacent.dispatchEvent(new Event("mountchunk"))
-          })
-          update()
-        }
-      }
-      const index = positions.get(current)
-      if (index === undefined) {
-        return undefined
-      }
-      if (direction === "left" || direction === "right") {
-        const next = index + (direction === "left" ? -1 : 1)
-        return Math.floor(index / columns) === Math.floor(next / columns)
-          ? rows[next]
-          : undefined
-      }
-      const jump = columns === 1 ? 5 : 2
-      const step = page ? jump : 1
-      const row = Math.floor(index / columns)
-      const last = Math.floor((rows.length - 1) / columns)
-      const next = Math.min(
-        last,
-        Math.max(0, row + (direction === "up" ? -step : step))
-      )
-      return next === row
-        ? undefined
-        : rows[Math.min(rows.length - 1, next * columns + (index % columns))]
-    },
-  }
-}
-const sideTarget = (
-  container: HTMLElement,
-  current: Element,
+interface MoveOptions {
+  container: HTMLElement
+  current: Element
   direction: Direction
-) => {
-  if (direction === "left" && current.closest("[data-nav-region]")) {
-    const sidebar = container.querySelector<HTMLElement>(
-      "[data-nav-region=sidebar]"
+  viewKey: string
+  page: boolean
+  navigationIndex: ReturnType<typeof createNavigationIndex>
+}
+const nearestY = (region: HTMLElement, current: Element) => {
+  const origin = measure(current)
+  let distance = Infinity
+  let nearest: HTMLElement | undefined
+  for (const candidate of candidatesIn(region, current)) {
+    const difference = Math.abs(
+      candidate.box.top + candidate.box.bottom - origin.top - origin.bottom
     )
+    if (difference < distance) {
+      distance = difference
+      nearest = candidate.element
+    }
+  }
+  return nearest
+}
+const sideTarget = ({
+  container,
+  current,
+  direction,
+  viewKey,
+}: MoveOptions) => {
+  const sidebar = container.querySelector<HTMLElement>(
+    "[data-nav-region=sidebar]"
+  )
+  const list = container.querySelector<HTMLElement>("[data-nav-region=list]")
+  if (direction === "left" && current.closest("[data-nav-region]")) {
     if (
       sidebar &&
       !sidebar.contains(current) &&
       sidebar.getClientRects().length
     ) {
-      return (
-        sidebar.querySelector<HTMLElement>(
-          "[aria-current], [aria-selected=true]"
-        ) ?? sidebar.querySelector<HTMLElement>(NAVIGABLE)
+      const selected = sidebar.querySelector<HTMLElement>(
+        "[aria-current=page],[aria-selected=true]"
       )
+      if (selected && !selected.matches(DISABLED) && measure(selected).height) {
+        return selected
+      }
+      const nearest = nearestY(sidebar, current)
+      if (nearest) {
+        return nearest
+      }
     }
     return container.querySelector<HTMLElement>("[data-nav-back]")
   }
   if (
     direction === "right" &&
+    list &&
     current.closest("[data-nav-back],[data-nav-region=sidebar]")
   ) {
-    return container.querySelector<HTMLElement>("[data-nav-key]")
+    return (
+      findByKey(list, getRememberedFocusKey(viewKey)) ??
+      nearestY(list, current) ??
+      list.querySelector<HTMLElement>(ENABLED_ROW)
+    )
   }
   return undefined
+}
+const resolveTarget = (options: MoveOptions) => {
+  const { navigationIndex, current, direction, page, container } = options
+  const indexed = navigationIndex.target(current, direction, page)
+  if (page || indexed) {
+    return indexed
+  }
+  if (direction === "left" || direction === "right") {
+    const region = current.closest<HTMLElement>("[data-nav-region]")
+    const scope =
+      current.closest<HTMLElement>("[data-row-state],header") ??
+      region ??
+      container
+    if (!region && current.closest("[data-nav-chunk]")) {
+      return undefined
+    }
+    return measuredTarget(scope, current, direction) ?? sideTarget(options)
+  }
+  if (current.matches("[data-nav-key]")) {
+    return direction === "up"
+      ? measuredTarget(container, current, direction)
+      : undefined
+  }
+  const list = current.closest<HTMLElement>("[data-nav-region=list]")
+  if (!list) {
+    return measuredTarget(container, current, direction)
+  }
+  return (
+    measuredTarget(list, current, direction) ??
+    (direction === "up"
+      ? measuredTarget(container, current, direction)
+      : undefined)
+  )
 }
 const findByKey = (
   container: HTMLElement,
@@ -225,11 +208,11 @@ const findByKey = (
 ): HTMLElement | undefined =>
   key === undefined
     ? undefined
-    : ([...container.querySelectorAll<HTMLElement>("[data-nav-key]")].find(
+    : ([...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
         (element) => element.dataset.navKey === key
       ) ??
-      (key.includes("\n")
-        ? findByKey(container, key.split("\n")[0])
+      (getRootNavKey(key) !== key
+        ? findByKey(container, getRootNavKey(key))
         : undefined))
 
 interface SpatialNavigationOptions {
@@ -250,13 +233,20 @@ export const useSpatialNavigation = ({
 }: SpatialNavigationOptions): void => {
   const restoreFocus = useEffectEvent((currentViewKey: string) => {
     const container = containerRef.current
-    if (container && currentViewKey === "library" && replay(container)) {
+    if (
+      container &&
+      currentViewKey === "library" &&
+      replayEarlyPreviewAction(container)
+    ) {
       return
     }
-    if (!container || (!isUsingKeys && !getIsTvBroAndroidTv())) {
+    if (!container) {
       return
     }
     const place = consumePlace(currentViewKey)
+    if (!place && !isUsingKeys && !getIsTvBroAndroidTv()) {
+      return
+    }
     if (place) {
       window.scrollTo(0, place.scroll)
       lastFocusedKeys.set(currentViewKey, place.focus)
@@ -265,9 +255,7 @@ export const useSpatialNavigation = ({
       findByKey(container, getRememberedFocusKey(currentViewKey)) ??
       findByKey(container, place?.neighbor) ??
       findByKey(container, initialKey) ??
-      container.querySelector<HTMLElement>(
-        "[data-nav-key]:not(:disabled),[data-nav-back]"
-      )
+      container.querySelector<HTMLElement>(ENABLED_ROW + ",[data-nav-back]")
     if (target) {
       focusItem(target)
     } else if (currentViewKey === "settings") {
@@ -300,7 +288,7 @@ export const useSpatialNavigation = ({
       }
     }
     const stopTracking = trackPlace(container, viewKey)
-    const model = createIndex(container)
+    const navigationIndex = createNavigationIndex(container)
     let frame = 0
     const moveFocus = (event: KeyboardEvent) => {
       const direction = DIRECTIONS.get(event.key)
@@ -324,12 +312,14 @@ export const useSpatialNavigation = ({
         return
       }
       const page = event.key.startsWith("Page")
-      const next =
-        model.target(current, direction, page) ??
-        sideTarget(container, current, direction) ??
-        (page || (current.closest("[data-nav-chunk]") && direction !== "up")
-          ? undefined
-          : measuredTarget(container, current, direction))
+      const next = resolveTarget({
+        container,
+        current,
+        direction,
+        page,
+        viewKey,
+        navigationIndex,
+      })
       if (next) {
         event.preventDefault()
         if (frame && event.repeat) {
@@ -346,7 +336,7 @@ export const useSpatialNavigation = ({
     container.addEventListener("keydown", moveFocus)
     return () => {
       stopTracking()
-      model.disconnect()
+      navigationIndex.disconnect()
       cancelAnimationFrame(frame)
       container.removeEventListener("focusin", rememberFocus)
       container.removeEventListener("keydown", moveFocus)
