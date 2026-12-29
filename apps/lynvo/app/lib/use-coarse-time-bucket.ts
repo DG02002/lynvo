@@ -43,14 +43,20 @@ const createTimeBucketStore = (intervalMs: number) => {
 
 const minuteStore = createTimeBucketStore(MINUTE_MS)
 
-export const useMinuteTimeBucket = () =>
+const skipTimer = () => () => undefined
+export const useMinuteTimeBucket = (isEnabled = true) =>
   useSyncExternalStore(
-    minuteStore.subscribe,
+    isEnabled ? minuteStore.subscribe : skipTimer,
     minuteStore.getSnapshot,
     minuteStore.getSnapshot
   )
 
-export const useCurrentTimeMs = (currentTimeMs?: number): number => {
-  const minuteTimeBucket = useMinuteTimeBucket()
+export const useCurrentTimeMs = (
+  currentTimeMs?: number,
+  isEnabled = true
+): number => {
+  const minuteTimeBucket = useMinuteTimeBucket(
+    isEnabled && currentTimeMs === undefined
+  )
   return currentTimeMs ?? minuteTimeBucket
 }

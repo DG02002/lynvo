@@ -1,6 +1,6 @@
 import { PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useMemo, useRef, useState } from "react"
+import { memo, useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 import { collectConfidentDescendantIdentities } from "~shared/folder-media-identity"
 
@@ -242,194 +242,196 @@ interface FinderBrowserLinkRowProps {
   readonly onRefreshFolder: (linkKey: string, folderUrl: string) => void
 }
 
-const FinderBrowserLinkRow = ({
-  item,
-  link,
-  linkKey,
-  actions,
-  extractingItems,
-  parentFolderName,
-  show,
-  isEpisodeListing,
-  shouldStackEpisodeStill,
-  titleDisplay,
-  displayTitle,
-  onActivate,
-  onPreload,
-  onRefreshFolder,
-}: FinderBrowserLinkRowProps) => {
-  const currentTimeMs = useMinuteTimeBucket()
-  const linkTarget = getMediaNodeTargetOrUndefined(link)
-  const copyLink = () => copyText(linkTarget ?? "")
-  const copyFeedback = useCopyFeedback(copyLink)
-  const { isFolder } = getMediaNodeInteractionState(link)
-  const folderUrl =
-    isFolder && link.mediaNodeKind !== "group" && !link.copyOnly
-      ? linkTarget
-      : undefined
-  const isEpisodeRow =
-    isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
-  const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
-  const isResolving =
-    linkTarget !== undefined && extractingItems.has(linkTarget)
-  const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
-    isEnabled: isEpisodeRow,
+const FinderBrowserLinkRow = memo(
+  ({
+    item,
+    link,
+    linkKey,
+    actions,
+    extractingItems,
+    parentFolderName,
     show,
-  })
-  const rowDisplayTitle =
-    isEpisodeRow && titleDisplay === "episode"
-      ? episodeStill.episodeDisplayTitle
-      : displayTitle
-  const shouldStackIconOnMobile = shouldStackEpisodeStill && isEpisodeRow
-  const rowFallbackIcon = (
-    <HugeiconsIcon
-      icon={isFolder ? getFolderIcon(link, false) : PlayIcon}
-      className="size-6"
-    />
-  )
-  const rowStatusIcon = isResolving ? (
-    <span
-      aria-label={`Loading ${link.label}…`}
-      className="loading-skeleton-pulse inline-flex"
-      role="status"
-    >
-      {rowFallbackIcon}
-    </span>
-  ) : (
-    rowFallbackIcon
-  )
-  const episodeStillElement = (
-    <FinderArtworkDisplay
-      label={link.label}
-      fallbackIcon={rowFallbackIcon}
-      isResolving={isResolving}
-      isDimmed={isExpired}
-      isWatched={link.opened === true}
-      imagePath={episodeStill.imagePath}
-      imageType={episodeStill.imageType}
-      isLookupPending={episodeStill.isLookupPending}
-      hasNoEpisodeStill={episodeStill.hasNoEpisodeStill}
-    />
-  )
-  const renderRowIcon = (): ReactNode => {
-    if (link.copyOnly) {
-      return (
-        <SaveListRowIcon>
-          <CopyIcon isCopied={copyFeedback.isCopied} className="size-6" />
-        </SaveListRowIcon>
-      )
-    }
-    if (!isEpisodeRow) {
-      return (
-        <SaveListBrowserItemIcon
-          label={link.label}
-          parentFolderName={parentFolderName}
-          presentation={getSaveListBrowserItemIconPresentation(
-            isEpisodeListing,
-            isFolder
-          )}
-          rowFallbackIcon={rowStatusIcon}
-          isExpired={isExpired}
-        />
-      )
-    }
-    return (
-      <EpisodeStillSlot
-        stackOnMobile={shouldStackEpisodeStill}
-        mobileFallback={
-          <SaveListRowIcon
-            className={isExpired ? "text-muted-foreground" : undefined}
-          >
-            {rowStatusIcon}
-          </SaveListRowIcon>
-        }
+    isEpisodeListing,
+    shouldStackEpisodeStill,
+    titleDisplay,
+    displayTitle,
+    onActivate,
+    onPreload,
+    onRefreshFolder,
+  }: FinderBrowserLinkRowProps) => {
+    const currentTimeMs = useMinuteTimeBucket(Boolean(link.expiry))
+    const linkTarget = getMediaNodeTargetOrUndefined(link)
+    const copyLink = () => copyText(linkTarget ?? "")
+    const copyFeedback = useCopyFeedback(copyLink)
+    const { isFolder } = getMediaNodeInteractionState(link)
+    const folderUrl =
+      isFolder && link.mediaNodeKind !== "group" && !link.copyOnly
+        ? linkTarget
+        : undefined
+    const isEpisodeRow =
+      isEpisodeListing && hasEpisodeMarker(link.label, parentFolderName)
+    const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
+    const isResolving =
+      linkTarget !== undefined && extractingItems.has(linkTarget)
+    const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
+      isEnabled: isEpisodeRow,
+      show,
+    })
+    const rowDisplayTitle =
+      isEpisodeRow && titleDisplay === "episode"
+        ? episodeStill.episodeDisplayTitle
+        : displayTitle
+    const shouldStackIconOnMobile = shouldStackEpisodeStill && isEpisodeRow
+    const rowFallbackIcon = (
+      <HugeiconsIcon
+        icon={isFolder ? getFolderIcon(link, false) : PlayIcon}
+        className="size-6"
+      />
+    )
+    const rowStatusIcon = isResolving ? (
+      <span
+        aria-label={`Loading ${link.label}…`}
+        className="loading-skeleton-pulse inline-flex"
+        role="status"
       >
-        {episodeStillElement}
-      </EpisodeStillSlot>
+        {rowFallbackIcon}
+      </span>
+    ) : (
+      rowFallbackIcon
+    )
+    const episodeStillElement = (
+      <FinderArtworkDisplay
+        label={link.label}
+        fallbackIcon={rowFallbackIcon}
+        isResolving={isResolving}
+        isDimmed={isExpired}
+        isWatched={link.opened === true}
+        imagePath={episodeStill.imagePath}
+        imageType={episodeStill.imageType}
+        isLookupPending={episodeStill.isLookupPending}
+        hasNoEpisodeStill={episodeStill.hasNoEpisodeStill}
+      />
+    )
+    const renderRowIcon = (): ReactNode => {
+      if (link.copyOnly) {
+        return (
+          <SaveListRowIcon>
+            <CopyIcon isCopied={copyFeedback.isCopied} className="size-6" />
+          </SaveListRowIcon>
+        )
+      }
+      if (!isEpisodeRow) {
+        return (
+          <SaveListBrowserItemIcon
+            label={link.label}
+            parentFolderName={parentFolderName}
+            presentation={getSaveListBrowserItemIconPresentation(
+              isEpisodeListing,
+              isFolder
+            )}
+            rowFallbackIcon={rowStatusIcon}
+            isExpired={isExpired}
+          />
+        )
+      }
+      return (
+        <EpisodeStillSlot
+          stackOnMobile={shouldStackEpisodeStill}
+          mobileFallback={
+            <SaveListRowIcon
+              className={isExpired ? "text-muted-foreground" : undefined}
+            >
+              {rowStatusIcon}
+            </SaveListRowIcon>
+          }
+        >
+          {episodeStillElement}
+        </EpisodeStillSlot>
+      )
+    }
+    const rowIcon = renderRowIcon()
+    const openLinkInPlayer = (player: PlayerDefinition) => {
+      if (linkTarget === undefined) {
+        return
+      }
+      void openPlayableAndMarkOpened({
+        actions,
+        itemUrl: item.url,
+        playableLink: link,
+        open: () =>
+          openInSpecificPlayer({ url: linkTarget, title: link.label }, player),
+      })
+    }
+
+    return (
+      <MediaListRow
+        navKey={linkKey}
+        label={rowDisplayTitle}
+        icon={rowIcon}
+        title={{
+          value: rowDisplayTitle,
+          isEpisodeName: isEpisodeRow && titleDisplay === "episode",
+        }}
+        titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
+        meta={
+          <>
+            <MediaListRowMeta
+              sourceName={getResolvableSourceName(link, item)}
+              size={link.size}
+            />
+            {!isFolder && link.expiry !== undefined && (
+              <PlayableExpiryBadge expiresAt={link.expiry} />
+            )}
+          </>
+        }
+        isNew={!link.opened && !isExpired}
+        renderMenu={
+          isResolving
+            ? undefined
+            : (menu) => (
+                <LinkActionsDotMenu
+                  menu={menu}
+                  itemLabel={link.label}
+                  onCopyLink={
+                    link.mediaNodeKind === "group" ? undefined : copyLink
+                  }
+                  onOpenInPlayer={openLinkInPlayer}
+                  onRefresh={
+                    folderUrl
+                      ? () => onRefreshFolder(linkKey, folderUrl)
+                      : undefined
+                  }
+                  isPlayable={!isFolder && !link.copyOnly}
+                  removeRequest={{
+                    label: isFolder ? "Remove folder" : "Remove file",
+                    copy: {
+                      title: isFolder
+                        ? "Remove this folder?"
+                        : "Remove this file?",
+                      description: REMOVAL_DESCRIPTION,
+                      confirmLabel: "Remove",
+                    },
+                    onRemove: () => actions.removeLinks?.(item.url, [linkKey]),
+                  }}
+                />
+              )
+        }
+        onActivate={
+          link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
+        }
+        preloadHandlers={{ onPointerEnter: onPreload, onFocus: onPreload }}
+        isOpened={link.opened === true}
+        shouldStackIconOnMobile={shouldStackIconOnMobile}
+        buttonClassName={isExpired ? "text-muted-foreground" : undefined}
+        buttonDataAttributes={{
+          "data-folder-state": isFolder
+            ? getFolderVisualState(link, false)
+            : undefined,
+        }}
+      />
     )
   }
-  const rowIcon = renderRowIcon()
-  const openLinkInPlayer = (player: PlayerDefinition) => {
-    if (linkTarget === undefined) {
-      return
-    }
-    void openPlayableAndMarkOpened({
-      actions,
-      itemUrl: item.url,
-      playableLink: link,
-      open: () =>
-        openInSpecificPlayer({ url: linkTarget, title: link.label }, player),
-    })
-  }
-
-  return (
-    <MediaListRow
-      navKey={linkKey}
-      label={rowDisplayTitle}
-      icon={rowIcon}
-      title={{
-        value: rowDisplayTitle,
-        isEpisodeName: isEpisodeRow && titleDisplay === "episode",
-      }}
-      titleExtractionStatus={isResolving ? { status: "waiting" } : undefined}
-      meta={
-        <>
-          <MediaListRowMeta
-            sourceName={getResolvableSourceName(link, item)}
-            size={link.size}
-          />
-          {!isFolder && link.expiry !== undefined && (
-            <PlayableExpiryBadge expiresAt={link.expiry} />
-          )}
-        </>
-      }
-      isNew={!link.opened && !isExpired}
-      renderMenu={
-        isResolving
-          ? undefined
-          : (menu) => (
-              <LinkActionsDotMenu
-                menu={menu}
-                itemLabel={link.label}
-                onCopyLink={
-                  link.mediaNodeKind === "group" ? undefined : copyLink
-                }
-                onOpenInPlayer={openLinkInPlayer}
-                onRefresh={
-                  folderUrl
-                    ? () => onRefreshFolder(linkKey, folderUrl)
-                    : undefined
-                }
-                isPlayable={!isFolder && !link.copyOnly}
-                removeRequest={{
-                  label: isFolder ? "Remove folder" : "Remove file",
-                  copy: {
-                    title: isFolder
-                      ? "Remove this folder?"
-                      : "Remove this file?",
-                    description: REMOVAL_DESCRIPTION,
-                    confirmLabel: "Remove",
-                  },
-                  onRemove: () => actions.removeLinks?.(item.url, [linkKey]),
-                }}
-              />
-            )
-      }
-      onActivate={
-        link.copyOnly ? () => void copyFeedback.copyLink() : onActivate
-      }
-      preloadHandlers={{ onPointerEnter: onPreload, onFocus: onPreload }}
-      isOpened={link.opened === true}
-      shouldStackIconOnMobile={shouldStackIconOnMobile}
-      buttonClassName={isExpired ? "text-muted-foreground" : undefined}
-      buttonDataAttributes={{
-        "data-folder-state": isFolder
-          ? getFolderVisualState(link, false)
-          : undefined,
-      }}
-    />
-  )
-}
+)
 
 interface FinderListingOptions {
   readonly item: LinkViewItem
@@ -840,3 +842,5 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     </RowSelectionContext>
   )
 }
+
+FinderBrowserLinkRow.displayName = "FinderBrowserLinkRow"

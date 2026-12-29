@@ -1,6 +1,6 @@
 import { AlertCircleIcon, Folder02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useRef } from "react"
+import { memo, useRef } from "react"
 
 import { openLinkDialog } from "~/components/links/link-dialogs"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
@@ -239,174 +239,176 @@ const getGallerySingleItemState = (
   }
 }
 
-const GallerySaveItem = ({
-  group,
-  actions,
-  extractingItems,
-  isHighlighted,
-  isPriority,
-  currentTimeMs,
-  onOpenItem,
-  onOpenGroup,
-}: GallerySaveItemProps) => {
-  const {
-    item,
-    isSingleItem,
-    directLink,
-    extractionState,
-    isExtracting,
-    isExtractionVisual,
-    isFolderContainer,
-    statusSpec,
-  } = getGallerySingleItemState(group, extractingItems, currentTimeMs)
-  const {
-    artwork,
-    imagePath,
-    imageType,
-    isPending: isArtworkPending,
-  } = useMediaArtworkLookup(group.artworkRequest, getGroupSavedArtwork(group))
-  const openHandlers = getGroupPreloadHandlers(group, {
+const GallerySaveItem = memo(
+  ({
+    group,
     actions,
-    imagePath,
-    imageType,
-  })
-  const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
-  const isExtractionFailed = extractionState === "failed"
-  const canOpenMenu = !isExtractionVisual || isExtractionFailed
-  const { menu, menuGestureHandlers, consumeLongPress } =
-    useCardMenu(canOpenMenu)
+    extractingItems,
+    isHighlighted,
+    isPriority,
+    currentTimeMs,
+    onOpenItem,
+    onOpenGroup,
+  }: GallerySaveItemProps) => {
+    const {
+      item,
+      isSingleItem,
+      directLink,
+      extractionState,
+      isExtracting,
+      isExtractionVisual,
+      isFolderContainer,
+      statusSpec,
+    } = getGallerySingleItemState(group, extractingItems, currentTimeMs)
+    const {
+      artwork,
+      imagePath,
+      imageType,
+      isPending: isArtworkPending,
+    } = useMediaArtworkLookup(group.artworkRequest, getGroupSavedArtwork(group))
+    const openHandlers = getGroupPreloadHandlers(group, {
+      actions,
+      imagePath,
+      imageType,
+    })
+    const cardTitle = getArtworkTitle(group.displayTitle, artwork, group.show)
+    const isExtractionFailed = extractionState === "failed"
+    const canOpenMenu = !isExtractionVisual || isExtractionFailed
+    const { menu, menuGestureHandlers, consumeLongPress } =
+      useCardMenu(canOpenMenu)
 
-  const handleActivate = () => {
-    if (consumeLongPress()) {
-      return
+    const handleActivate = () => {
+      if (consumeLongPress()) {
+        return
+      }
+      if (isExtractionVisual && isExtractionFailed) {
+        menu.setOpen(true)
+        return
+      }
+      if (!isSingleItem || directLink) {
+        onOpenGroup(group.key)
+        return
+      }
+      if (!item || isExtractionVisual) {
+        return
+      }
+      actions.markOpened(item.url, item.url)
+      onOpenItem(item.url)
     }
-    if (isExtractionVisual && isExtractionFailed) {
-      menu.setOpen(true)
-      return
-    }
-    if (!isSingleItem || directLink) {
-      onOpenGroup(group.key)
-      return
-    }
-    if (!item || isExtractionVisual) {
-      return
-    }
-    actions.markOpened(item.url, item.url)
-    onOpenItem(item.url)
-  }
-  const activationLabel = getGallerySaveItemAriaLabel({
-    groupTitle: cardTitle,
-    isExtractionVisual,
-    didExtractionFail: isExtractionFailed,
-    isSingleItem,
-    itemTitle: item ? cardTitle : undefined,
-    hasDirectLink: directLink !== undefined,
-  })
+    const activationLabel = getGallerySaveItemAriaLabel({
+      groupTitle: cardTitle,
+      isExtractionVisual,
+      didExtractionFail: isExtractionFailed,
+      isSingleItem,
+      itemTitle: item ? cardTitle : undefined,
+      hasDirectLink: directLink !== undefined,
+    })
 
-  return (
-    <article
-      data-testid="gallery-save-item"
-      data-highlighted={isHighlighted ? true : undefined}
-      data-extraction-state={extractionState}
-      className="group relative w-full"
-    >
-      {isExtractionVisual && !isExtractionFailed ? null : (
-        <button
-          type="button"
-          data-nav-key={group.key}
-          onClick={handleActivate}
-          {...menuGestureHandlers}
-          {...openHandlers}
-          className={cn(
-            GALLERY_CARD_RADIUS_CLASS,
-            "absolute inset-0 z-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          )}
-          aria-label={activationLabel}
-        />
-      )}
-      <GalleryCardArtworkFrame>
-        <GallerySaveItemArtwork
-          displayTitle={cardTitle}
-          imagePath={imagePath}
-          imageType={imageType}
-          isArtworkPending={isArtworkPending}
-          isExtractionVisual={isExtractionVisual}
-          isExtractionFailed={isExtractionFailed}
-          isFolderContainer={isFolderContainer}
-          isPriority={isPriority}
-          failureMessage={getExtractionStatusLabel(
-            "failed",
-            item?.extractionStatus?.error
-          )}
-          onRetry={() => {
-            if (item) {
-              actions.retry(item.url)
-            }
-          }}
-          onChooseArtwork={
-            item && actions.setArtwork
-              ? () =>
-                  openLinkDialog({
-                    kind: "artwork",
-                    item,
-                    setArtwork: createGalleryGroupArtworkSetter(
-                      group,
-                      actions.setArtwork
-                    ),
-                  })
-              : undefined
-          }
-        />
-        <GalleryCardArtworkGloss />
-        {canOpenMenu && (
-          <div
-            data-nav-skip
-            className="pointer-events-none absolute z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 focus-within:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7! right-4 bottom-4"
-          >
-            {isSingleItem && item ? (
-              <LinkItemMenu
-                item={item}
-                actions={actions}
-                playableLink={directLink}
-                showRemove
-                isRefreshing={isExtracting}
-                triggerLook="gallery-overlay"
-                menu={menu}
-              />
-            ) : (
-              <GalleryGroupMenu
-                group={group}
-                actions={actions}
-                triggerLook="gallery-overlay"
-                menu={menu}
-              />
+    return (
+      <article
+        data-testid="gallery-save-item"
+        data-highlighted={isHighlighted ? true : undefined}
+        data-extraction-state={extractionState}
+        className="group relative w-full"
+      >
+        {isExtractionVisual && !isExtractionFailed ? null : (
+          <button
+            type="button"
+            data-nav-key={group.key}
+            onClick={handleActivate}
+            {...menuGestureHandlers}
+            {...openHandlers}
+            className={cn(
+              GALLERY_CARD_RADIUS_CLASS,
+              "absolute inset-0 z-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             )}
-          </div>
+            aria-label={activationLabel}
+          />
         )}
-      </GalleryCardArtworkFrame>
-      <div className="px-1 pt-3 text-center">
-        <ExtractionStatusTitle
-          {...statusSpec}
-          titleClassName="font-heading text-base font-normal"
-        >
-          <div className="min-h-12">
-            <h3
-              title={cardTitle}
-              className="font-heading text-base font-normal break-words line-clamp-2"
-            >
-              {cardTitle}
-            </h3>
-            {isSingleItem && directLink?.expiry !== undefined && (
-              <span className="mt-1 flex justify-center text-xs text-muted-foreground">
-                <PlayableExpiryBadge expiresAt={directLink.expiry} />
-              </span>
+        <GalleryCardArtworkFrame>
+          <GallerySaveItemArtwork
+            displayTitle={cardTitle}
+            imagePath={imagePath}
+            imageType={imageType}
+            isArtworkPending={isArtworkPending}
+            isExtractionVisual={isExtractionVisual}
+            isExtractionFailed={isExtractionFailed}
+            isFolderContainer={isFolderContainer}
+            isPriority={isPriority}
+            failureMessage={getExtractionStatusLabel(
+              "failed",
+              item?.extractionStatus?.error
             )}
-          </div>
-        </ExtractionStatusTitle>
-      </div>
-    </article>
-  )
-}
+            onRetry={() => {
+              if (item) {
+                actions.retry(item.url)
+              }
+            }}
+            onChooseArtwork={
+              item && actions.setArtwork
+                ? () =>
+                    openLinkDialog({
+                      kind: "artwork",
+                      item,
+                      setArtwork: createGalleryGroupArtworkSetter(
+                        group,
+                        actions.setArtwork
+                      ),
+                    })
+                : undefined
+            }
+          />
+          <GalleryCardArtworkGloss />
+          {canOpenMenu && (
+            <div
+              data-nav-skip
+              className="pointer-events-none absolute z-10 opacity-0 transition-opacity duration-150 has-[:focus-visible]:opacity-100 focus-within:pointer-events-auto motion-reduce:transition-none [&_svg]:size-7! right-4 bottom-4"
+            >
+              {isSingleItem && item ? (
+                <LinkItemMenu
+                  item={item}
+                  actions={actions}
+                  playableLink={directLink}
+                  showRemove
+                  isRefreshing={isExtracting}
+                  triggerLook="gallery-overlay"
+                  menu={menu}
+                />
+              ) : (
+                <GalleryGroupMenu
+                  group={group}
+                  actions={actions}
+                  triggerLook="gallery-overlay"
+                  menu={menu}
+                />
+              )}
+            </div>
+          )}
+        </GalleryCardArtworkFrame>
+        <div className="px-1 pt-3 text-center">
+          <ExtractionStatusTitle
+            {...statusSpec}
+            titleClassName="font-heading text-base font-normal"
+          >
+            <div className="min-h-12">
+              <h3
+                title={cardTitle}
+                className="font-heading text-base font-normal break-words line-clamp-2"
+              >
+                {cardTitle}
+              </h3>
+              {isSingleItem && directLink?.expiry !== undefined && (
+                <span className="mt-1 flex justify-center text-xs text-muted-foreground">
+                  <PlayableExpiryBadge expiresAt={directLink.expiry} />
+                </span>
+              )}
+            </div>
+          </ExtractionStatusTitle>
+        </div>
+      </article>
+    )
+  }
+)
 
 interface GallerySaveGridProps {
   readonly groups: ReadonlyArray<GalleryGroup>
@@ -468,3 +470,5 @@ export const GallerySaveGrid = ({
     </SaveDateGroupSection>
   )
 }
+
+GallerySaveItem.displayName = "GallerySaveItem"

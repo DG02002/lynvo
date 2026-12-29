@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { memo, useRef } from "react"
 
 import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
@@ -103,175 +103,173 @@ interface SavedLinkRowProps {
   readonly onOpenItem: (itemUrl: string) => void
 }
 
-const SavedLinkRow = ({
-  item,
-  currentTimeMs,
-  isNameRepeated,
-  onOpenItem,
-}: SavedLinkRowProps) => {
-  const { actions, extractingItems, highlightedId } = useSaveListSession()
-  const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
-  const { directLink, isDirectLinkExpired, isResolvableContainer } =
-    interactionState
-  const isExtracting = extractingItems.has(item.url)
-  const directLinkTarget = directLink
-    ? getMediaNodeTargetOrUndefined(directLink)
-    : undefined
-  const extractionState = getItemExtractionState(item, isExtracting)
-  const isExtractionIncomplete = isPendingExtractionState(extractionState)
-  const isRootItemNew = extractionState === "complete" && interactionState.isNew
-  const { menu, menuGestureHandlers, consumeLongPress } = useCardMenu(
-    !isExtractionIncomplete
-  )
-
-  if (
-    directLink &&
-    isResolvableContainer &&
-    directLinkTarget !== undefined &&
-    !isPendingExtractionState(
-      getItemExtractionState(
-        item,
-        isExtracting && directLinkTarget !== item.url
-      )
+const SavedLinkRow = memo(
+  ({ item, currentTimeMs, isNameRepeated, onOpenItem }: SavedLinkRowProps) => {
+    const { actions, extractingItems, highlightedId } = useSaveListSession()
+    const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
+    const { directLink, isDirectLinkExpired, isResolvableContainer } =
+      interactionState
+    const isExtracting = extractingItems.has(item.url)
+    const directLinkTarget = directLink
+      ? getMediaNodeTargetOrUndefined(directLink)
+      : undefined
+    const extractionState = getItemExtractionState(item, isExtracting)
+    const isExtractionIncomplete = isPendingExtractionState(extractionState)
+    const isRootItemNew =
+      extractionState === "complete" && interactionState.isNew
+    const { menu, menuGestureHandlers, consumeLongPress } = useCardMenu(
+      !isExtractionIncomplete
     )
-  ) {
+
+    if (
+      directLink &&
+      isResolvableContainer &&
+      directLinkTarget !== undefined &&
+      !isPendingExtractionState(
+        getItemExtractionState(
+          item,
+          isExtracting && directLinkTarget !== item.url
+        )
+      )
+    ) {
+      return (
+        <ResolvableContainerRow
+          item={item}
+          link={directLink}
+          actions={actions}
+          isResolving={extractingItems.has(directLinkTarget)}
+          onRemove={() => actions.remove(item.url, item.id)}
+        />
+      )
+    }
+
     return (
-      <ResolvableContainerRow
-        item={item}
-        link={directLink}
-        actions={actions}
-        isResolving={extractingItems.has(directLinkTarget)}
-        onRemove={() => actions.remove(item.url, item.id)}
-      />
+      <div
+        className={cn(
+          "group relative flex items-stretch select-none",
+          SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
+        )}
+        data-highlighted={highlightedId === item.id ? true : undefined}
+        data-extraction-state={extractionState}
+      >
+        <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
+          <button
+            type="button"
+            data-nav-key={item.url}
+            {...getFolderPreloadHandlers(item, actions, false)}
+            {...menuGestureHandlers}
+            disabled={isExtractionIncomplete}
+            aria-label={getSaveListItemAriaLabel({
+              itemTitle: getItemShowTitle(item),
+              directLink,
+              isExtractionIncomplete,
+              extractionStatusLabel: getExtractionStatusLabel(
+                extractionState,
+                item.extractionStatus?.error
+              ),
+              isOpened: directLink?.opened === true,
+              isNew: isRootItemNew,
+            })}
+            className={cn(
+              "absolute inset-0 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              !isExtractionIncomplete && MEDIA_LIST_ROW_HOVER_TINT_CLASS,
+              directLink?.opened &&
+                !isExtractionIncomplete &&
+                MEDIA_LIST_ROW_OPENED_TINT_CLASS,
+              isExtractionIncomplete && "cursor-not-allowed"
+            )}
+            onClick={() => {
+              if (consumeLongPress() || isExtractionIncomplete) {
+                return
+              }
+              if (directLink) {
+                void openPlayableAndMarkOpened({
+                  actions,
+                  itemUrl: item.url,
+                  playableLink: directLink,
+                  open: () => actions.play(directLink),
+                })
+                return
+              }
+              actions.markOpened(item.url, item.url)
+              onOpenItem(item.url)
+            }}
+          />
+          <div
+            className={cn(
+              "pointer-events-none relative min-w-0 flex-1 items-center gap-2 text-left md:gap-3",
+              "flex",
+              isDirectLinkExpired && "text-muted-foreground",
+              isExtractionIncomplete && "text-muted-foreground"
+            )}
+          >
+            <SaveListRootRowIcon
+              item={item}
+              isExtracting={isExtracting}
+              directLinkLabel={directLink?.label}
+              isDirectLinkExpired={isDirectLinkExpired}
+            />
+            <span className="min-w-0 flex-1">
+              <ExtractionStatusTitle
+                {...getExtractionStatusTitleSpec(item, isExtracting)}
+                titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
+              >
+                <ExpandableFilename
+                  value={directLink?.label || getItemShowTitle(item)}
+                  className={MEDIA_LIST_ROW_TITLE_CLASS}
+                  isInsideActivationOverlay
+                />
+                {extractionState === "failed" ? (
+                  <ExtractionFailure
+                    message={getExtractionStatusLabel(
+                      extractionState,
+                      item.extractionStatus?.error
+                    )}
+                    className="mt-1"
+                  />
+                ) : (
+                  <span className="mt-1 flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:flex-nowrap">
+                      <MediaListRowMeta
+                        sourceName={getRowSourceName(item, isNameRepeated)}
+                        size={directLink?.size}
+                        itemCount={
+                          directLink ? undefined : getLinkFileCount(item)
+                        }
+                        hasMoreItems={isLinkIncomplete(item)}
+                      />
+                      {directLink?.expiry !== undefined && (
+                        <>
+                          <span aria-hidden="true" className="hidden md:inline">
+                            ·
+                          </span>
+                          <PlayableExpiryBadge expiresAt={directLink.expiry} />
+                        </>
+                      )}
+                    </span>
+                    {isRootItemNew && <NewBadge placement="details" />}
+                  </span>
+                )}
+              </ExtractionStatusTitle>
+            </span>
+            {isRootItemNew && <NewBadge placement="row-end" />}
+          </div>
+        </div>
+        <RowMenuCell>
+          <LinkItemMenu
+            item={item}
+            actions={actions}
+            playableLink={directLink}
+            showRemove
+            isRefreshing={isExtracting}
+            triggerLook="media-row"
+            menu={menu}
+          />
+        </RowMenuCell>
+      </div>
     )
   }
-
-  return (
-    <div
-      className={cn(
-        "group relative flex items-stretch select-none",
-        SAVE_LIST_FEEDBACK_RING_CLASSES.row.highlighted
-      )}
-      data-highlighted={highlightedId === item.id ? true : undefined}
-      data-extraction-state={extractionState}
-    >
-      <div className="flex min-h-20 min-w-0 flex-1 items-center gap-0 px-3 py-4 md:gap-3 md:px-4 md:py-5">
-        <button
-          type="button"
-          data-nav-key={item.url}
-          {...getFolderPreloadHandlers(item, actions, false)}
-          {...menuGestureHandlers}
-          disabled={isExtractionIncomplete}
-          aria-label={getSaveListItemAriaLabel({
-            itemTitle: getItemShowTitle(item),
-            directLink,
-            isExtractionIncomplete,
-            extractionStatusLabel: getExtractionStatusLabel(
-              extractionState,
-              item.extractionStatus?.error
-            ),
-            isOpened: directLink?.opened === true,
-            isNew: isRootItemNew,
-          })}
-          className={cn(
-            "absolute inset-0 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            !isExtractionIncomplete && MEDIA_LIST_ROW_HOVER_TINT_CLASS,
-            directLink?.opened &&
-              !isExtractionIncomplete &&
-              MEDIA_LIST_ROW_OPENED_TINT_CLASS,
-            isExtractionIncomplete && "cursor-not-allowed"
-          )}
-          onClick={() => {
-            if (consumeLongPress() || isExtractionIncomplete) {
-              return
-            }
-            if (directLink) {
-              void openPlayableAndMarkOpened({
-                actions,
-                itemUrl: item.url,
-                playableLink: directLink,
-                open: () => actions.play(directLink),
-              })
-              return
-            }
-            actions.markOpened(item.url, item.url)
-            onOpenItem(item.url)
-          }}
-        />
-        <div
-          className={cn(
-            "pointer-events-none relative min-w-0 flex-1 items-center gap-2 text-left md:gap-3",
-            "flex",
-            isDirectLinkExpired && "text-muted-foreground",
-            isExtractionIncomplete && "text-muted-foreground"
-          )}
-        >
-          <SaveListRootRowIcon
-            item={item}
-            isExtracting={isExtracting}
-            directLinkLabel={directLink?.label}
-            isDirectLinkExpired={isDirectLinkExpired}
-          />
-          <span className="min-w-0 flex-1">
-            <ExtractionStatusTitle
-              {...getExtractionStatusTitleSpec(item, isExtracting)}
-              titleClassName={MEDIA_LIST_ROW_TITLE_CLASS}
-            >
-              <ExpandableFilename
-                value={directLink?.label || getItemShowTitle(item)}
-                className={MEDIA_LIST_ROW_TITLE_CLASS}
-                isInsideActivationOverlay
-              />
-              {extractionState === "failed" ? (
-                <ExtractionFailure
-                  message={getExtractionStatusLabel(
-                    extractionState,
-                    item.extractionStatus?.error
-                  )}
-                  className="mt-1"
-                />
-              ) : (
-                <span className="mt-1 flex min-w-0 items-center gap-2">
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:flex-nowrap">
-                    <MediaListRowMeta
-                      sourceName={getRowSourceName(item, isNameRepeated)}
-                      size={directLink?.size}
-                      itemCount={
-                        directLink ? undefined : getLinkFileCount(item)
-                      }
-                      hasMoreItems={isLinkIncomplete(item)}
-                    />
-                    {directLink?.expiry !== undefined && (
-                      <>
-                        <span aria-hidden="true" className="hidden md:inline">
-                          ·
-                        </span>
-                        <PlayableExpiryBadge expiresAt={directLink.expiry} />
-                      </>
-                    )}
-                  </span>
-                  {isRootItemNew && <NewBadge placement="details" />}
-                </span>
-              )}
-            </ExtractionStatusTitle>
-          </span>
-          {isRootItemNew && <NewBadge placement="row-end" />}
-        </div>
-      </div>
-      <RowMenuCell>
-        <LinkItemMenu
-          item={item}
-          actions={actions}
-          playableLink={directLink}
-          showRemove
-          isRefreshing={isExtracting}
-          triggerLook="media-row"
-          menu={menu}
-        />
-      </RowMenuCell>
-    </div>
-  )
-}
+)
 
 export const SaveListBrowser = ({
   items,
@@ -323,3 +321,5 @@ export const SaveListBrowser = ({
     </section>
   )
 }
+
+SavedLinkRow.displayName = "SavedLinkRow"

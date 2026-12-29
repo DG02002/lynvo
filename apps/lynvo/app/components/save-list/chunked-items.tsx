@@ -12,7 +12,7 @@ import { getRememberedFocusKey } from "~/hooks/use-spatial-navigation"
 import type { CSSVariableStyle } from "~/lib/style"
 import { cn } from "~/lib/utils"
 
-const CHUNK_SIZE = 60
+const CHUNK_SIZE = 30
 const MOUNT_DISTANCE = "1500px 0px"
 const CHUNK_HEIGHT_VARIABLE = "--chunk-height"
 
@@ -34,20 +34,49 @@ const findScrollContainer = (element: HTMLElement): HTMLElement | null => {
 
 const useIsNear = (
   placeholderRef: RefObject<HTMLElement | null>,
+  viewKey: string,
   isNeededNow: boolean
 ): boolean => {
   const [wasNear, setWasNear] = useState(isNeededNow)
-  const isNear = wasNear || isNeededNow
+  const isNear = wasNear
 
   useEffect(() => {
     const placeholder = placeholderRef.current
-    if (isNear || !placeholder) {
+    if (!placeholder) {
       return undefined
     }
+    let timer: ReturnType<typeof setTimeout>
+    let near = true
+    const remove = () => {
+      const key = getRememberedFocusKey(viewKey)?.split("\n")[0]
+      if (
+        near ||
+        placeholder.contains(document.activeElement) ||
+        placeholder.querySelector(
+          "[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
+        ) ||
+        (key &&
+          placeholder.querySelector('[data-nav-key="' + CSS.escape(key) + '"]'))
+      ) {
+        return
+      }
+      setWasNear(false)
+    }
+    const postpone = () => {
+      clearTimeout(timer)
+      if (!near) {
+        timer = setTimeout(remove, 250)
+      }
+    }
+    const show = () => setWasNear(true)
+    placeholder.addEventListener("mountchunk", show)
+    window.addEventListener("scroll", postpone, true)
+    window.addEventListener("keydown", postpone)
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect()
+        near = entries.at(-1)?.isIntersecting ?? false
+        postpone()
+        if (near) {
           startTransition(() => setWasNear(true))
         }
       },
@@ -57,8 +86,14 @@ const useIsNear = (
       }
     )
     observer.observe(placeholder)
-    return () => observer.disconnect()
-  }, [isNear, placeholderRef])
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+      placeholder.removeEventListener("mountchunk", show)
+      window.removeEventListener("scroll", postpone, true)
+      window.removeEventListener("keydown", postpone)
+    }
+  }, [viewKey, placeholderRef])
 
   return isNear
 }
@@ -67,6 +102,7 @@ interface ItemChunkProps<Item> {
   readonly items: ReadonlyArray<Item>
   readonly startIndex: number
   readonly className?: string
+  readonly viewKey: string
   readonly isNeededNow: boolean
   readonly renderItem: (item: Item, index: number) => ReactNode
 }
@@ -76,48 +112,53 @@ const ItemChunk = <Item,>({
   startIndex,
   className,
   isNeededNow,
+  viewKey,
   renderItem,
 }: ItemChunkProps<Item>) => {
   const chunkRef = useRef<HTMLDivElement>(null)
-  const isNear = useIsNear(chunkRef, isNeededNow)
+  const isNear = useIsNear(chunkRef, viewKey, isNeededNow)
   const placeholderStyle: PlaceholderStyle = {
     "--chunk-share": String(items.length / CHUNK_SIZE),
   }
 
-  return isNear ? (
-    <div className={className}>
-      {items.map((item, index) => renderItem(item, startIndex + index))}
-    </div>
-  ) : (
-    <div
-      ref={chunkRef}
-      aria-hidden="true"
-      className="h-[calc(var(--chunk-height,5760px)*var(--chunk-share))]"
-      style={placeholderStyle}
-    />
-  )
-}
-
-const useChunkHeight = (
-  containerRef: RefObject<HTMLElement | null>,
-  isChunked: boolean
-): void => {
   useLayoutEffect(() => {
-    const container = containerRef.current
-    const firstChunk = container?.firstElementChild
-    if (!isChunked || !container || !firstChunk) {
+    const chunk = chunkRef.current
+    if (!isNear || !chunk) {
       return undefined
     }
-    const measure = () =>
-      container.style.setProperty(
-        CHUNK_HEIGHT_VARIABLE,
-        `${firstChunk.getBoundingClientRect().height}px`
-      )
+    const measure = () => {
+      const { height } = chunk.getBoundingClientRect()
+      if (height > 0) {
+        chunk.style.setProperty("--measured-height", height + "px")
+        if (items.length === CHUNK_SIZE) {
+          chunk.parentElement?.style.setProperty(
+            CHUNK_HEIGHT_VARIABLE,
+            height + "px"
+          )
+        }
+      }
+    }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(firstChunk)
+    observer.observe(chunk)
     return () => observer.disconnect()
-  }, [containerRef, isChunked])
+  }, [isNear, items.length])
+  return (
+    <div
+      ref={chunkRef}
+      data-nav-chunk=""
+      aria-hidden={isNear ? undefined : true}
+      className={
+        isNear
+          ? className
+          : "h-[var(--measured-height,calc(var(--chunk-height,2880px)*var(--chunk-share)))]"
+      }
+      style={placeholderStyle}
+    >
+      {isNear &&
+        items.map((item, index) => renderItem(item, startIndex + index))}
+    </div>
+  )
 }
 
 interface ChunkedItemsProps<Item> {
@@ -156,12 +197,12 @@ export const ChunkedItems = <Item,>({
     () => getRememberedFocusKey(viewKey) ?? initialKey,
     [viewKey, initialKey]
   )
-  useChunkHeight(containerRef, startsNear && chunks.length > 1)
 
   return (
     <div ref={containerRef} className={cn("flex flex-col", className)}>
       {chunks.map((chunk) => (
         <ItemChunk
+          viewKey={viewKey}
           key={chunk.startIndex}
           items={chunk.items}
           startIndex={chunk.startIndex}
@@ -169,7 +210,9 @@ export const ChunkedItems = <Item,>({
           isNeededNow={
             (startsNear && chunk.startIndex === 0) ||
             (focusKey !== undefined &&
-              chunk.items.some((item) => getKey(item) === focusKey))
+              chunk.items.some(
+                (item) => getKey(item) === focusKey.split("\n")[0]
+              ))
           }
           renderItem={renderItem}
         />
