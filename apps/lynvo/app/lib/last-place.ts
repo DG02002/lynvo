@@ -80,15 +80,33 @@ export const rememberPlace = () => {
     })
   )
 }
+let played: HTMLElement | undefined
+export const beforePlayback = () => {
+  rememberPlace()
+  played = active
+}
+const prepareNext = () => {
+  if (document.visibilityState !== "visible" || !played) {
+    return
+  }
+  const parent = played.closest("[data-prefetch-row]")
+  played = undefined
+  const rows = [...document.querySelectorAll("[data-prefetch-row]")]
+  if (parent) {
+    rows[rows.indexOf(parent) + 1]?.dispatchEvent(new Event("prepare-next"))
+  }
+}
 export const trackPlace = (element: HTMLElement, view: string) => {
+  if (!getIsTvBroAndroidTv()) {
+    return () => undefined
+  }
+  document.addEventListener("visibilitychange", prepareNext)
   element.dataset.placeView = view
   const remember = (event: Event) => {
     const { target } = event
-    if (target && "closest" in target && typeof target.closest === "function") {
-      const row = [
-        ...element.querySelectorAll<HTMLElement>("[data-nav-key]"),
-      ].find((candidate) => candidate === target)
-      if (row) {
+    if (target && "dataset" in target && "closest" in target) {
+      const row = (target as HTMLElement).closest<HTMLElement>("[data-nav-key]")
+      if (row && element.contains(row)) {
         active = row
       }
     }
@@ -97,6 +115,7 @@ export const trackPlace = (element: HTMLElement, view: string) => {
   element.addEventListener("click", remember, true)
   window.addEventListener("pagehide", rememberPlace)
   return () => {
+    document.removeEventListener("visibilitychange", prepareNext)
     element.removeEventListener("focusin", remember)
     element.removeEventListener("click", remember, true)
     window.removeEventListener("pagehide", rememberPlace)

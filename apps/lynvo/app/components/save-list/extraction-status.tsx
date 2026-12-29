@@ -169,7 +169,7 @@ const renderExtractionStatusChildren = (
   return children
 }
 
-export const ExtractionStatusTitle = ({
+const ActiveExtractionTitle = ({
   status,
   fallbackLabel = DEFAULT_FALLBACK_LABEL,
   titleClassName,
@@ -195,3 +195,10 @@ export const ExtractionStatusTitle = ({
     />
   )
 }
+
+export const ExtractionStatusTitle = (props: ExtractionStatusTitleProps) =>
+  props.status === "idle" ? (
+    props.children
+  ) : (
+    <ActiveExtractionTitle {...props} />
+  )

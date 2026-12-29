@@ -244,7 +244,9 @@ export const useSpatialNavigation = ({
       findByKey(container, getRememberedFocusKey(currentViewKey)) ??
       findByKey(container, place?.neighbor) ??
       findByKey(container, initialKey) ??
-      container.querySelector<HTMLElement>("[data-nav-key]")
+      container.querySelector<HTMLElement>(
+        "[data-nav-key]:not(:disabled),[data-nav-back]"
+      )
     if (target) {
       focusItem(target)
     }
@@ -322,9 +324,10 @@ export const useSpatialNavigation = ({
   }, [containerRef, isReady, viewKey])
 }
 
-export const useBackKey = (onBack: () => void): void => {
+export const useBackKey = (onBack: () => void, enabled = true): void => {
   const goBack = useEffectEvent((event: KeyboardEvent) => {
     if (
+      !enabled ||
       (event.key !== "Escape" && event.key !== "Backspace") ||
       event.defaultPrevented ||
       (isElement(event.target) &&

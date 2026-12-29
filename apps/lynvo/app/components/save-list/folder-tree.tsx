@@ -117,6 +117,7 @@ export const FolderTree = ({
             )}
           >
             <button
+              data-folder-tree-button
               type="button"
               aria-label={link.label}
               aria-current={isCurrent ? "page" : undefined}
@@ -158,6 +159,7 @@ export const FolderTree = ({
     <div className="flex min-w-0 flex-col gap-1">
       <div className="group relative">
         <button
+          data-folder-tree-button
           type="button"
           aria-label={rootLabel}
           aria-current={folderPath.length === 0 ? "page" : undefined}

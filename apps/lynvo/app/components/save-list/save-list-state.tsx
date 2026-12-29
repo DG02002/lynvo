@@ -1,12 +1,16 @@
 import { AlertCircleIcon, Archive04Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
-import { useEffect, useState } from "react"
+import { useRef, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 import type { SavedArtwork } from "~shared/api-contracts"
 
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
+import {
+  useSpatialNavigation,
+  useBackKey,
+} from "~/hooks/use-spatial-navigation"
 import { cn } from "~/lib/utils"
 
 import { BrowserTitle } from "./browser-title"
@@ -150,17 +154,7 @@ const FolderAside = () => (
   <aside
     data-immersive-aside
     className="min-w-0 overflow-hidden border-b px-4 py-3 md:border-r md:border-b-0 md:p-3"
-  >
-    <Skeleton aria-hidden="true" className="h-9 w-full md:hidden" />
-    <div className="hidden flex-col gap-2 md:flex" aria-hidden="true">
-      {Array.from({ length: 5 }, (_, index) => (
-        <div key={index} className="flex h-9 items-center gap-2 px-2">
-          <Skeleton radius="md" className="size-4" />
-          <Skeleton className="h-4 flex-1" />
-        </div>
-      ))}
-    </div>
-  </aside>
+  ></aside>
 )
 
 const GalleryGroupAside = () => (
@@ -251,33 +245,44 @@ export const SaveListFolderFailedState = ({
   title,
   onNavigateBack,
   onRetry,
-}: SaveListFolderFailedStateProps) => (
-  <section
-    data-immersive-browser
-    className={cn(
-      SAVE_LIST_BROWSER_LAYOUT_CLASS,
-      "flex h-svh flex-col overflow-hidden bg-background"
-    )}
-  >
-    <ImmersiveBrowserHeader
-      onNavigateBack={onNavigateBack}
-      title={<BrowserTitle title={title} />}
-      menu={null}
-    />
-    <SaveListState
-      title="Couldn’t open this folder"
-      titleId="save-list-folder-failed-title"
-      description="Check your connection, then try again."
-      icon={AlertCircleIcon}
-      role="alert"
-      action={
-        <Button type="button" className="mt-5" onClick={onRetry}>
-          Try again
-        </Button>
-      }
-    />
-  </section>
-)
+}: SaveListFolderFailedStateProps) => {
+  const containerRef = useRef<HTMLElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: "failed", initialKey: "retry" })
+  useBackKey(onNavigateBack)
+  return (
+    <section
+      ref={containerRef}
+      data-immersive-browser
+      className={cn(
+        SAVE_LIST_BROWSER_LAYOUT_CLASS,
+        "flex h-svh flex-col overflow-hidden bg-background"
+      )}
+    >
+      <ImmersiveBrowserHeader
+        onNavigateBack={onNavigateBack}
+        title={<BrowserTitle title={title} />}
+        menu={null}
+      />
+      <SaveListState
+        title="Couldn’t open this folder"
+        titleId="save-list-folder-failed-title"
+        description="Check your connection, then try again."
+        icon={AlertCircleIcon}
+        role="alert"
+        action={
+          <Button
+            type="button"
+            className="mt-5"
+            data-nav-key="retry"
+            onClick={onRetry}
+          >
+            Try again
+          </Button>
+        }
+      />
+    </section>
+  )
+}
 
 export const SaveListEmptyState = () => (
   <SaveListState

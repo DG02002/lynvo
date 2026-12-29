@@ -1,5 +1,5 @@
 import { numeric, record } from "@dg02002/lynvo-plugin-server-protocol/decoder"
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
@@ -19,7 +19,7 @@ export const useFinderScrollRestoration = ({
 }: UseFinderScrollRestorationOptions) => {
   const scrollPositionsRef = useRef(new Map<string, number>())
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!storageKey || globalThis.window === undefined) {
       return
     }
@@ -40,7 +40,7 @@ export const useFinderScrollRestoration = ({
     }
   }, [storageKey])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = getIsTvBroAndroidTv() ? window : contentRef.current
     target?.scrollTo({
       top: scrollPositionsRef.current.get(currentFolderKey) ?? 0,

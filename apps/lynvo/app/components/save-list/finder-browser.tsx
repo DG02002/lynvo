@@ -101,6 +101,7 @@ interface FinderBrowserProps {
 interface FinderEmptyStateProps {
   item: LinkViewItem
   actions: LinkItemActions
+  browserRef: RefObject<HTMLElement | null>
   refreshing: boolean
   onExit: () => void
   contentRef: RefObject<HTMLDivElement | null>
@@ -184,11 +185,13 @@ const SaveListBrowserItemIcon = ({
 const FinderEmptyState = ({
   item,
   actions,
+  browserRef,
   refreshing,
   onExit,
   contentRef,
 }: FinderEmptyStateProps) => (
   <section
+    ref={browserRef}
     data-immersive-browser
     className={cn(
       SAVE_LIST_BROWSER_LAYOUT_CLASS,
@@ -621,7 +624,6 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     containerRef: browserRef,
     viewKey,
     initialKey: nextEpisodeKey,
-    isReady: rootLinks.length > 0,
   })
   const selection = useListSelection({
     viewKey,
@@ -635,6 +637,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
   if (rootLinks.length === 0) {
     return (
       <FinderEmptyState
+        browserRef={browserRef}
         item={item}
         actions={actions}
         refreshing={refreshing}

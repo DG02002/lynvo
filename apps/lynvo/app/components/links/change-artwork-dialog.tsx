@@ -44,6 +44,7 @@ import {
 } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import type { LinkViewItem } from "~/features/links/types"
+import { getIsTvBroAndroidTv } from "~/lib/client-profile"
 import { MEDIA_ARTWORK_SEARCH_DEBOUNCE_MS } from "~/lib/constants"
 
 interface ArtworkDialogProps {
@@ -587,6 +588,14 @@ const ArtworkDialog = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
+          initialFocus={
+            getIsTvBroAndroidTv()
+              ? () =>
+                  document.querySelector<HTMLElement>(
+                    "[data-tvbro-scrollable-dialog] button"
+                  )
+              : undefined
+          }
           data-tvbro-scrollable-dialog="full"
           size="wide"
           className="flex h-[min(90vh,52rem)] w-full max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"

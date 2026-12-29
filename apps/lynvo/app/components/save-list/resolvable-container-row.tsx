@@ -360,6 +360,12 @@ const ResolvedMirrorRows = ({
 const PREFETCH_DELAY_MS = 200
 
 const useMirrorPrefetch = (prefetch: () => void) => {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = ref.current
+    row?.addEventListener("prepare-next", prefetch)
+    return () => row?.removeEventListener("prepare-next", prefetch)
+  }, [prefetch])
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const cancel = () => clearTimeout(timer.current)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -368,6 +374,7 @@ const useMirrorPrefetch = (prefetch: () => void) => {
     timer.current = setTimeout(prefetch, PREFETCH_DELAY_MS)
   }
   return {
+    ref,
     onFocus: schedule,
     onBlur: cancel,
     onPointerEnter: schedule,
