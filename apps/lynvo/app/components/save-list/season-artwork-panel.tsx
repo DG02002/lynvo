@@ -4,7 +4,6 @@ import type { SavedArtwork } from "~shared/api-contracts"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
-import { cn } from "~/lib/utils"
 
 import { GalleryCardArtworkGloss } from "./gallery-card-artwork-frame"
 import { GALLERY_GROUP_ARTWORK_SIZES } from "./save-list-layout-constants"
@@ -79,13 +78,8 @@ export const SeasonArtworkPanel = ({
           />
           <GalleryCardArtworkGloss />
         </SeasonArtworkFrame>
-        <div
-          className={cn(
-            "flex shrink-0 flex-col gap-1",
-            !hasDetails && "md:hidden"
-          )}
-        >
-          <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere md:hidden">
+        <div className="flex shrink-0 flex-col gap-1">
+          <h1 className="text-center text-lg font-medium tracking-tight text-balance wrap-anywhere">
             {displayTitle}
           </h1>
           {hasDetails ? (

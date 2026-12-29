@@ -31,7 +31,8 @@ const sortLabels = (links: ReadonlyArray<ExtractedLink>) =>
 it.each([
   ["AVC NF 1080p", "1080p NF AVC"],
   ["AV1 NF 1080p", "1080p NF AV1"],
-  ["HEVC NF 1080p DV HDR", "1080p NF HEVC DV-HDR"],
+  ["HEVC NF 1080p DV HDR", "1080p NF DV-HDR"],
+  ["HEVC NF 1080p SDR", "1080p NF HEVC SDR"],
   ["HEVC NF 2160p DV HDR", "2160p NF DV-HDR"],
   ["HEVC 2160p SDR", "2160p SDR"],
   ["AVC NF 2160p", "2160p NF AVC"],

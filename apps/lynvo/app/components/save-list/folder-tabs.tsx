@@ -58,6 +58,7 @@ const FolderTab = ({
     <button
       ref={tabRef}
       type="button"
+      title={name}
       aria-current={isSelected ? "page" : undefined}
       aria-busy={isResolving}
       className={cn(
@@ -69,7 +70,7 @@ const FolderTab = ({
       onClick={onSelect}
       {...createIntentPreloadHandlers(onPreload)}
     >
-      <span className="max-w-72 truncate">{name}</span>
+      <span className="max-w-32 truncate">{name}</span>
     </button>
   )
 }
@@ -90,42 +91,70 @@ interface FolderTabsProps {
   ) => void
 }
 
-export const FolderTabs = ({
-  levels,
+type FolderTabStripProps = Omit<FolderTabsProps, "levels"> & {
+  readonly level: FolderTabLevel
+}
+
+const FolderTabStrip = ({
+  level: { parentPath, folders, selectedKey },
   getFolderName,
   onSelectFolder,
   onPreloadFolder,
-}: FolderTabsProps) => (
-  <div
-    data-folder-tabs
-    className="sticky top-0 z-10 shrink-0 border-b bg-background"
-  >
-    <div className="flex flex-col gap-2 py-3">
-      {levels.map(({ parentPath, folders, selectedKey }) => (
-        <TabStrip
-          key={parentPath.length}
-          label="Folders"
-          className="px-3 md:px-4"
+}: FolderTabStripProps) => (
+  <TabStrip label="Folders" className="px-3 md:px-4">
+    {folders.map((link) => {
+      const key = getMediaNodeKey(link)
+      return (
+        <FolderTab
+          key={key}
+          link={link}
+          name={getFolderName(link.label, parentPath)}
+          isSelected={key === selectedKey}
+          onSelect={() =>
+            onSelectFolder(link, [
+              ...parentPath,
+              { id: key, label: link.label },
+            ])
+          }
+          onPreload={() => onPreloadFolder(link, parentPath)}
+        />
+      )
+    })}
+  </TabStrip>
+)
+
+export const HeaderFolderTabs = ({ levels, ...props }: FolderTabsProps) => {
+  const [firstLevel] = levels
+  return (
+    <div data-folder-tabs className="min-w-0 content-center">
+      {firstLevel && (
+        <div className="hidden md:block">
+          <FolderTabStrip level={firstLevel} {...props} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export const FolderTabs = ({
+  levels,
+  isFirstLevelInHeader,
+  ...props
+}: FolderTabsProps & { readonly isFirstLevelInHeader: boolean }) => (
+  <div data-folder-tabs className="sticky top-0 z-10 shrink-0 bg-background">
+    <div
+      className={cn(
+        "flex flex-col gap-2 border-b py-3",
+        isFirstLevelInHeader && levels.length === 1 && "md:hidden"
+      )}
+    >
+      {levels.map((level, index) => (
+        <div
+          key={level.parentPath.length}
+          className={cn(isFirstLevelInHeader && index === 0 && "md:hidden")}
         >
-          {folders.map((link) => {
-            const key = getMediaNodeKey(link)
-            return (
-              <FolderTab
-                key={key}
-                link={link}
-                name={getFolderName(link.label, parentPath)}
-                isSelected={key === selectedKey}
-                onSelect={() =>
-                  onSelectFolder(link, [
-                    ...parentPath,
-                    { id: key, label: link.label },
-                  ])
-                }
-                onPreload={() => onPreloadFolder(link, parentPath)}
-              />
-            )
-          })}
-        </TabStrip>
+          <FolderTabStrip level={level} {...props} />
+        </div>
       ))}
     </div>
     {levels.flatMap(({ parentPath, folders }) =>
@@ -136,7 +165,7 @@ export const FolderTabs = ({
             <ItemFailureNote
               key={getMediaNodeKey(link)}
               target={target}
-              name={getFolderName(link.label, parentPath)}
+              name={props.getFolderName(link.label, parentPath)}
             />
           )
         )

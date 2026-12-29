@@ -19,6 +19,8 @@ import type { ExtractedLink, LinkViewItem } from "~/features/links/types"
 import { prefersLessData } from "~/lib/prefers-less-data"
 import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 
+import { openFirstTabs } from "./folder-tab-levels"
+import { getFolderTabs } from "./folder-tabs-preference"
 import {
   getLinksAtFolderPath,
   getSingleFolderDescendPath,
@@ -92,7 +94,10 @@ export const preloadFolderArtwork = (
 
 const preloadLandingArtwork = (item: LinkViewItem): void => {
   const links = toLinkViewModel(item).extractedLinks
-  const folderPath = getSingleFolderDescendPath(links)
+  const landingPath = getSingleFolderDescendPath(links)
+  const folderPath = getFolderTabs()
+    ? openFirstTabs(links, landingPath)
+    : landingPath
   preloadFolderArtwork(
     item,
     getLinksAtFolderPath(links, folderPath),

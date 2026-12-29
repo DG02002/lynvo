@@ -67,7 +67,7 @@ import {
   useFinderMovieArtwork,
 } from "./finder-media-artwork"
 import { preloadFolderArtwork } from "./folder-preload"
-import { FolderTabs } from "./folder-tabs"
+import { FolderTabs, HeaderFolderTabs } from "./folder-tabs"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import { ItemFailureNote } from "./item-failure-note"
 import {
@@ -576,6 +576,15 @@ const useFinderListing = ({
   }
 }
 
+const useSelectionBack = (
+  { selectedKeys, stop }: ReturnType<typeof useListSelection>,
+  onBack: () => void
+): void => {
+  const isSelecting = selectedKeys !== undefined
+  useBackDismiss(isSelecting, stop, BACK_DISMISS_PRIORITY.selection)
+  useBackKey(isSelecting ? stop : onBack)
+}
+
 const getBodyClass = (hasArtworkPanel: boolean, hasTabs: boolean): string => {
   if (hasArtworkPanel) {
     return GALLERY_GROUP_CONTENT_CLASS
@@ -667,16 +676,15 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
     containerRef: browserRef,
   })
 
-  useBackDismiss(
-    selection.selectedKeys !== undefined,
-    selection.stop,
-    BACK_DISMISS_PRIORITY.selection
-  )
-  useBackKey(
-    selection.selectedKeys !== undefined
-      ? selection.stop
-      : navigateToParentFolder
-  )
+  useSelectionBack(selection, navigateToParentFolder)
+
+  const folderTabsProps = {
+    levels: tabLevels,
+    getFolderName,
+    onSelectFolder: (link: ExtractedLink, path: Array<FolderLevel>) =>
+      void openFolder(link, path),
+    onPreloadFolder: preloadLink,
+  }
 
   if (rootLinks.length === 0) {
     return (
@@ -711,9 +719,13 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           <ImmersiveBrowserHeader
             onNavigateBack={navigateToParentFolder}
             title={
-              <BrowserTitle
-                title={showTitle ?? movieTitle ?? getItemTitle(item)}
-              />
+              shouldShowArtworkPanel ? (
+                <HeaderFolderTabs {...folderTabsProps} />
+              ) : (
+                <BrowserTitle
+                  title={showTitle ?? movieTitle ?? getItemTitle(item)}
+                />
+              )
             }
             menu={
               <LinkItemMenu
@@ -794,10 +806,8 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           >
             {hasTabs && (
               <FolderTabs
-                levels={tabLevels}
-                getFolderName={getFolderName}
-                onSelectFolder={(link, path) => void openFolder(link, path)}
-                onPreloadFolder={preloadLink}
+                {...folderTabsProps}
+                isFirstLevelInHeader={shouldShowArtworkPanel}
               />
             )}
             <div

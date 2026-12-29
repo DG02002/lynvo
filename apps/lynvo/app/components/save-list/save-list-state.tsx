@@ -230,7 +230,7 @@ const GalleryGroupAside = () => (
       aria-hidden="true"
       className="mt-3.75 flex flex-col items-center gap-1"
     >
-      <div className="flex h-7 items-center md:hidden">
+      <div className="flex h-7 items-center">
         <Skeleton className="h-4 w-40" />
       </div>
       <div className="flex h-5 items-center md:h-6">
@@ -287,6 +287,10 @@ export const SaveListImmersiveLoadingState = ({
   const preset =
     immersiveLoadingPresets[rows === "episode" ? "gallery-group" : kind]
   const Aside = rows === "compact" ? CompactAside : preset.Aside
+  const hasArtwork = Boolean(
+    savedArtwork?.posterPath ?? savedArtwork?.stillPath
+  )
+  const isTitleInHeader = !hasArtwork && Aside !== GalleryGroupAside
   return (
     <section
       data-immersive-browser
@@ -297,11 +301,11 @@ export const SaveListImmersiveLoadingState = ({
     >
       <ImmersiveBrowserHeader
         onNavigateBack={onNavigateBack}
-        title={title ? <BrowserTitle title={title} /> : null}
+        title={title && isTitleInHeader ? <BrowserTitle title={title} /> : null}
         menu={null}
       />
       <div data-immersive-body className={preset.contentGridClass}>
-        {savedArtwork?.posterPath || savedArtwork?.stillPath ? (
+        {hasArtwork ? (
           <SeasonArtworkAside>
             <SeasonArtworkPanel
               savedArtwork={savedArtwork}

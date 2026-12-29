@@ -5,8 +5,12 @@ import {
 
 const preference = createBrowserPreference<boolean>({
   key: "lynvo:settings:folder-tabs",
-  fallback: false,
+  fallback: true,
   parse: parseBooleanPreference,
 })
 
-export const { set: setFolderTabs, use: useFolderTabs } = preference
+export const {
+  get: getFolderTabs,
+  set: setFolderTabs,
+  use: useFolderTabs,
+} = preference

@@ -413,7 +413,6 @@ test("folders open as tabs with the best quality first", async ({
   await page
     .getByRole("button", { name: /View Night Harbor/ })
     .click({ position: { x: 20, y: 20 } })
-  await expect(page.getByRole("button", { name: /^Season 1/ })).toBeVisible()
   const toggleTabs = async () => {
     await page
       .getByRole("button", { name: "Open menu for Night Harbor", exact: true })
@@ -421,9 +420,10 @@ test("folders open as tabs with the best quality first", async ({
     await page.getByText("Show folders as tabs").click()
     await page.keyboard.press("Escape")
   }
-  await toggleTabs()
-  const tabs = page.locator("[data-folder-tabs] button")
-  const openTabs = page.locator("[data-folder-tabs] [aria-current=page]")
+  const tabs = page.locator("[data-folder-tabs] button:visible")
+  const openTabs = page.locator(
+    "[data-folder-tabs] [aria-current=page]:visible"
+  )
   await expect(tabs).toHaveText([
     "Season 1",
     "Season 2",

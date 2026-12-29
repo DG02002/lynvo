@@ -72,14 +72,17 @@ export const getReleaseFolderName = (label: string): string => {
   const others = parts.filter((_, index) => index !== resolutionIndex)
   const pick = (wanted: ReleasePart | undefined) =>
     others.flatMap(({ word, part }) => (part === wanted ? [word] : []))
+  const dynamicRange = pick("dynamicRange")
+  const isHevcExpected =
+    isUltraHd(resolution) || dynamicRange.some((word) => !/^sdr$/i.test(word))
   const codecs = [...new Set(pick("codec").map(getCodec))].filter(
-    (codec) => codec !== "HEVC" || !isUltraHd(resolution)
+    (codec) => codec !== "HEVC" || !isHevcExpected
   )
   return [
     resolution,
     ...pick("service"),
     ...codecs,
-    pick("dynamicRange").join("-"),
+    dynamicRange.join("-"),
     ...pick("releaseType"),
     ...pick(undefined),
   ]

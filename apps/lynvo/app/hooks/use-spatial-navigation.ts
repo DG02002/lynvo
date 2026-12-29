@@ -182,11 +182,27 @@ const sideTarget = ({
   }
   return undefined
 }
-const preferOpenTab = (current: Element, target: HTMLElement | undefined) => {
-  const tabs = target?.closest("[data-folder-tabs] nav")
-  return tabs && !tabs.contains(current)
-    ? (tabs.querySelector<HTMLElement>("[aria-current=page]") ?? target)
-    : target
+const TAB_SCOPE = "[data-folder-tabs] nav,[data-immersive-header]"
+const OPEN_TAB = "[data-folder-tabs] [aria-current=page]"
+const preferOpenTab = (
+  current: Element,
+  direction: Direction,
+  target: HTMLElement | undefined
+) => {
+  const scope = target?.closest(TAB_SCOPE)
+  if (
+    !scope ||
+    scope.contains(current) ||
+    direction === "left" ||
+    direction === "right"
+  ) {
+    return target
+  }
+  return (
+    [...scope.querySelectorAll<HTMLElement>(OPEN_TAB)].find(
+      (tab) => tab.getClientRects().length
+    ) ?? target
+  )
 }
 const resolveTarget = (options: MoveOptions) => {
   const { navigationIndex, current, direction, page, container } = options
@@ -284,12 +300,7 @@ export const useSpatialNavigation = ({
     ) {
       return
     }
-    if (
-      !container ||
-      container
-        .querySelector("[data-folder-tabs]")
-        ?.contains(document.activeElement)
-    ) {
+    if (!container || document.activeElement?.closest("[data-folder-tabs]")) {
       return
     }
     const place = consumePlace(currentViewKey)
@@ -370,6 +381,7 @@ export const useSpatialNavigation = ({
       const page = event.key.startsWith("Page")
       const next = preferOpenTab(
         current,
+        direction,
         resolveTarget({
           container,
           current,

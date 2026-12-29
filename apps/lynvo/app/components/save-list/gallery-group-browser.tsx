@@ -34,7 +34,6 @@ import {
 import { joinNavKey } from "~/lib/navigation-keys"
 import { useCurrentTimeMs } from "~/lib/use-coarse-time-bucket"
 
-import { BrowserTitle } from "./browser-title"
 import { ChunkedItems } from "./chunked-items"
 import {
   getExtractionStatusInput,
@@ -362,7 +361,7 @@ export const GalleryGroupBrowser = ({
         ) : (
           <ImmersiveBrowserHeader
             onNavigateBack={onExit}
-            title={<BrowserTitle title={groupTitle} />}
+            title={null}
             menu={
               <GalleryGroupMenu
                 folderOptions={{ episodeNames }}
