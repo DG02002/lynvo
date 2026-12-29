@@ -4,7 +4,10 @@ import { vi, it, expect, afterEach } from "vitest"
 
 import { GalleryLibrary } from "~/components/save-list/gallery-library"
 import { SaveListSessionProvider } from "~/components/save-list/save-list-session"
-import { useMediaArtworkLookup } from "~/features/links/media-artwork"
+import {
+  getGalleryGroups,
+  useMediaArtworkLookup,
+} from "~/features/links/media-artwork"
 import type { SavedLinkListItem } from "~/features/links/types"
 import { linkItemActions } from "~/features/links/use-link-actions/item-actions"
 vi.mock("~/features/links/media-artwork", async (importOriginal) => ({
@@ -24,6 +27,7 @@ const links = Array.from({ length: 300 }, (_, index): SavedLinkListItem => ({
     playback: { openedUrls: [] },
   },
 }))
+const actions = { ...linkItemActions, markOpened: vi.fn() }
 const handlers = {
   onOpenItem: vi.fn(),
   onOpenGroup: vi.fn(),
@@ -32,7 +36,7 @@ const handlers = {
 }
 const gallery = (items: Array<SavedLinkListItem>) => (
   <SaveListSessionProvider
-    actions={linkItemActions}
+    actions={actions}
     isLoading={false}
     shouldShowRowPosters
   >
@@ -95,6 +99,26 @@ it("changes one gallery card, keeps focus and reclaims distant chunks", async ()
   expect(container.querySelectorAll("[data-nav-key]").length).toBe(60)
   await show(0)
   expect(container.querySelectorAll("*").length).toBeLessThanOrEqual(1500)
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+it("replays a preview activation once only when the live key exists", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  vi.stubGlobal("IntersectionObserver", Visibility)
+  const container = document.createElement("div")
+  document.body.insertAdjacentElement("beforeend", container)
+  const root = createRoot(container)
+  const [group] = getGalleryGroups(links)
+  window.lynvoEarlyPress = group.key
+  handlers.onOpenItem.mockClear()
+  await act(async () => root.render(gallery(links)))
+  expect(handlers.onOpenItem).toHaveBeenCalledTimes(1)
+  await act(async () => root.render(null))
+  window.lynvoEarlyPress = "gone"
+  await act(async () => root.render(gallery(links)))
+  expect(handlers.onOpenItem).toHaveBeenCalledTimes(1)
+  expect(window.lynvoEarlyPress).toBeUndefined()
   await act(async () => root.unmount())
   container.remove()
 })
