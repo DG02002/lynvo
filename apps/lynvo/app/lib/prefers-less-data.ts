@@ -8,9 +8,15 @@ interface NetworkNavigator extends Navigator {
   }
 }
 
-export const prefersLessData = (): boolean => {
+const getConnection = () => {
   const browser: NetworkNavigator | undefined = globalThis.navigator
-  const connection = browser?.connection
+  return browser?.connection
+}
+
+export const isDataSaverOn = (): boolean => getConnection()?.saveData === true
+
+export const prefersLessData = (): boolean => {
+  const connection = getConnection()
   if (!connection) {
     return false
   }

@@ -182,7 +182,7 @@ export function LinkInputSection({
               variant="quiet"
               title="Enable clipboard suggestions"
               aria-label="Enable clipboard suggestions"
-              className="active:scale-[0.96]"
+              className="-mr-3 active:scale-[0.96] sm:-mr-2"
             >
               <ClipboardAccessIcon className="size-8" />
             </InputGroupButton>

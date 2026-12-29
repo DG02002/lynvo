@@ -5,7 +5,7 @@ import {
   TMDB_POSTER_SRC_WIDTHS_PX,
   TMDB_STILL_SRC_WIDTHS_PX,
 } from "~/lib/constants"
-import { prefersLessData } from "~/lib/prefers-less-data"
+import { isDataSaverOn, prefersLessData } from "~/lib/prefers-less-data"
 import {
   getReducedVisualEffectsEnabled,
   useReducedVisualEffects,
@@ -52,6 +52,9 @@ const getSources = (
         : widths.map((width) => url(width) + " " + width + "w").join(", "),
   }
 }
+const getFirstSource = (path: string, imageType: TmdbImageType): string =>
+  getSources(path, imageType, REDUCED_WIDTHS[imageType].slice(-1)).src
+
 const loadedSources = new Map<string, string>()
 if (globalThis.document !== undefined) {
   for (const image of document.querySelectorAll<HTMLImageElement>(
@@ -103,7 +106,10 @@ const TmdbPicture = ({
   useEffect(() => {
     waitStartRef.current = performance.now()
   }, [])
-  const preview = path && loadedSources.get(path)
+  const loadedSource = path && loadedSources.get(path)
+  const preview =
+    loadedSource ||
+    (path && prefersLessData() ? getFirstSource(path, imageType) : undefined)
   const isShown = path !== undefined && shownPath === path
 
   const showImage = async (element: HTMLImageElement) => {
@@ -121,19 +127,20 @@ const TmdbPicture = ({
 
   return (
     <>
-      {preview && (
-        <img
-          src={preview}
-          alt=""
-          decoding="sync"
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
-      {!preview && !isShown && (
+      {!loadedSource && !isShown && (
         <span
           role={pendingLabel ? "status" : undefined}
           aria-label={pendingLabel}
           className="slow-image-pulse absolute inset-0 bg-foreground/10"
+        />
+      )}
+      {preview && (
+        <img
+          src={preview}
+          alt=""
+          loading={loadedSource || isPriority ? "eager" : "lazy"}
+          decoding="sync"
+          className="absolute inset-0 size-full object-cover"
         />
       )}
       {path && (
@@ -161,7 +168,7 @@ const TmdbPicture = ({
 }
 
 export const TmdbImage = ({ path, pendingLabel, ...props }: TmdbImageProps) => {
-  if (useReducedVisualEffects() || prefersLessData()) {
+  if (useReducedVisualEffects() || isDataSaverOn()) {
     return path ? (
       <img
         key={path}
