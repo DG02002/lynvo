@@ -1,6 +1,7 @@
 import type { MediaArtworkRequest } from "@lynvo/lynvo-plugin-server/artwork-contracts"
 import type { SavedArtwork } from "~shared/api-contracts"
 
+import { getContentRatingLabel } from "~/features/links/content-rating"
 import { useMediaArtworkLookup } from "~/features/links/media-artwork"
 import { TmdbImage } from "~/features/links/tmdb-image"
 import { TMDB_LOGO_SHORT_SRC, TMDB_SITE_URL } from "~/lib/constants"
@@ -61,9 +62,7 @@ export const SeasonArtworkPanel = ({
   )
   const artworkDisplayTitle = artwork?.collection?.title ?? displayTitle
   const genres = artwork?.genres
-  const contentRating = artwork?.contentRating
-  const displayContentRating =
-    contentRating?.trim().toUpperCase() === "NR" ? undefined : contentRating
+  const displayContentRating = getContentRatingLabel(artwork?.contentRating)
   const hasDetails = Boolean(genres?.length || displayContentRating)
 
   return (

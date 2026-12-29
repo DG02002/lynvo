@@ -439,6 +439,23 @@ test("folders open as tabs with the best quality first", async ({
   await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
   await tabs.filter({ hasText: "Season 2" }).click()
   await expect(openTabs).toHaveText(["Season 2", "1080p NF HEVC"])
+  const desktopSize = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(tabs).toHaveCount(0)
+  await page.getByRole("button", { name: "Folder: Season 2" }).click()
+  await page.getByRole("menuitemradio", { name: "Season 1" }).click()
+  await page.getByRole("button", { name: "Folder: 2160p NF DV-HDR" }).click()
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    "2160p NF DV-HDR",
+    "1080p NF AVC",
+    "1080p NF HEVC",
+  ])
+  await page.getByRole("menuitemradio", { name: "1080p NF AVC" }).click()
+  await expect(
+    page.getByRole("button", { name: "Folder: 1080p NF AVC" })
+  ).toBeVisible()
+  await page.setViewportSize(desktopSize ?? { width: 1280, height: 720 })
+  await expect(openTabs).toHaveText(["Season 1", "1080p NF AVC"])
   await toggleTabs()
   await expect(tabs).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Season 2/ })).toBeVisible()

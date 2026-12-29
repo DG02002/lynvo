@@ -67,7 +67,12 @@ import {
   useFinderMovieArtwork,
 } from "./finder-media-artwork"
 import { preloadFolderArtwork } from "./folder-preload"
-import { FolderTabs, HeaderFolderTabs } from "./folder-tabs"
+import {
+  FolderTabs,
+  getFolderSelects,
+  HeaderFolderSelects,
+  HeaderFolderTabs,
+} from "./folder-tabs"
 import { FolderTree, MobileFolderTreeToggle } from "./folder-tree"
 import { ItemFailureNote } from "./item-failure-note"
 import {
@@ -678,13 +683,13 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
 
   useSelectionBack(selection, navigateToParentFolder)
 
-  const folderTabsProps = {
+  const folderSelects = getFolderSelects({
     levels: tabLevels,
     getFolderName,
     onSelectFolder: (link: ExtractedLink, path: Array<FolderLevel>) =>
       void openFolder(link, path),
     onPreloadFolder: preloadLink,
-  }
+  })
 
   if (rootLinks.length === 0) {
     return (
@@ -719,13 +724,18 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           <ImmersiveBrowserHeader
             onNavigateBack={navigateToParentFolder}
             title={
-              shouldShowArtworkPanel ? (
-                <HeaderFolderTabs {...folderTabsProps} />
-              ) : (
-                <BrowserTitle
-                  title={showTitle ?? movieTitle ?? getItemTitle(item)}
-                />
-              )
+              <>
+                {hasTabs && <HeaderFolderSelects selects={folderSelects} />}
+                {shouldShowArtworkPanel ? (
+                  <HeaderFolderTabs selects={folderSelects} />
+                ) : (
+                  <div className={cn("contents", hasTabs && "max-md:hidden")}>
+                    <BrowserTitle
+                      title={showTitle ?? movieTitle ?? getItemTitle(item)}
+                    />
+                  </div>
+                )}
+              </>
             }
             menu={
               <LinkItemMenu
@@ -806,7 +816,7 @@ export const FinderBrowser = ({ item, onExit }: FinderBrowserProps) => {
           >
             {hasTabs && (
               <FolderTabs
-                {...folderTabsProps}
+                selects={folderSelects}
                 isFirstLevelInHeader={shouldShowArtworkPanel}
               />
             )}

@@ -11,17 +11,11 @@ import { useIsExtracting } from "~/features/links/use-link-actions"
 import { createIntentPreloadHandlers } from "~/lib/preload-intent"
 import { cn } from "~/lib/utils"
 
+import { FolderSelect } from "./folder-select"
+import type { FolderChoice, FolderSelectProps } from "./folder-select-trigger"
 import type { FolderTabLevel } from "./folder-tab-levels"
 import { ItemFailureNote } from "./item-failure-note"
 import type { FolderLevel } from "./save-list-browser-model"
-
-interface FolderTabProps {
-  readonly link: ExtractedLink
-  readonly name: string
-  readonly isSelected: boolean
-  readonly onSelect: () => void
-  readonly onPreload: () => void
-}
 
 const revealTab = (tab: HTMLElement): void => {
   const scroller = tab.parentElement?.parentElement
@@ -36,15 +30,16 @@ const revealTab = (tab: HTMLElement): void => {
   }
 }
 
+interface FolderTabProps {
+  readonly choice: FolderChoice
+  readonly isSelected: boolean
+}
+
 const FolderTab = ({
-  link,
-  name,
+  choice: { name, target, onSelect, onPreload },
   isSelected,
-  onSelect,
-  onPreload,
 }: FolderTabProps) => {
   const tabRef = useRef<HTMLButtonElement>(null)
-  const target = getMediaNodeTargetOrUndefined(link)
   const isResolving = useIsExtracting(target)
   const hasFailed = useLinkFailure(target) !== undefined
 
@@ -75,7 +70,19 @@ const FolderTab = ({
   )
 }
 
-interface FolderTabsProps {
+const FolderTabStrip = ({ choices, selectedKey }: FolderSelectProps) => (
+  <TabStrip label="Folders" className="px-4">
+    {choices.map((choice) => (
+      <FolderTab
+        key={choice.key}
+        choice={choice}
+        isSelected={choice.key === selectedKey}
+      />
+    ))}
+  </TabStrip>
+)
+
+interface FolderTabSource {
   readonly levels: ReadonlyArray<FolderTabLevel>
   readonly getFolderName: (
     label: string,
@@ -91,85 +98,78 @@ interface FolderTabsProps {
   ) => void
 }
 
-type FolderTabStripProps = Omit<FolderTabsProps, "levels"> & {
-  readonly level: FolderTabLevel
-}
-
-const FolderTabStrip = ({
-  level: { parentPath, folders, selectedKey },
+export const getFolderSelects = ({
+  levels,
   getFolderName,
   onSelectFolder,
   onPreloadFolder,
-}: FolderTabStripProps) => (
-  <TabStrip label="Folders" className="px-3 md:px-4">
-    {folders.map((link) => {
+}: FolderTabSource): ReadonlyArray<FolderSelectProps> =>
+  levels.map(({ parentPath, folders, selectedKey }) => ({
+    levelKey: parentPath.map(({ id }) => id).join("/"),
+    selectedKey,
+    choices: folders.map((link) => {
       const key = getMediaNodeKey(link)
-      return (
-        <FolderTab
-          key={key}
-          link={link}
-          name={getFolderName(link.label, parentPath)}
-          isSelected={key === selectedKey}
-          onSelect={() =>
-            onSelectFolder(link, [
-              ...parentPath,
-              { id: key, label: link.label },
-            ])
-          }
-          onPreload={() => onPreloadFolder(link, parentPath)}
-        />
-      )
-    })}
-  </TabStrip>
+      return {
+        key,
+        name: getFolderName(link.label, parentPath),
+        target: getMediaNodeTargetOrUndefined(link),
+        onSelect: () =>
+          onSelectFolder(link, [...parentPath, { id: key, label: link.label }]),
+        onPreload: () => onPreloadFolder(link, parentPath),
+      }
+    }),
+  }))
+
+interface FolderTabsProps {
+  readonly selects: ReadonlyArray<FolderSelectProps>
+}
+
+export const HeaderFolderSelects = ({ selects }: FolderTabsProps) => (
+  <div
+    data-folder-selects
+    className="flex min-w-0 items-center justify-center gap-2 md:hidden"
+  >
+    {selects.map((select) => (
+      <FolderSelect
+        key={select.levelKey}
+        {...select}
+        isCompact={selects.length > 1}
+      />
+    ))}
+  </div>
 )
 
-export const HeaderFolderTabs = ({ levels, ...props }: FolderTabsProps) => {
-  const [firstLevel] = levels
+export const HeaderFolderTabs = ({ selects }: FolderTabsProps) => {
+  const [firstSelect] = selects
   return (
-    <div data-folder-tabs className="min-w-0 content-center">
-      {firstLevel && (
-        <div className="hidden md:block">
-          <FolderTabStrip level={firstLevel} {...props} />
-        </div>
-      )}
+    <div data-folder-tabs className="hidden min-w-0 content-center md:block">
+      {firstSelect && <FolderTabStrip {...firstSelect} />}
     </div>
   )
 }
 
 export const FolderTabs = ({
-  levels,
+  selects,
   isFirstLevelInHeader,
-  ...props
-}: FolderTabsProps & { readonly isFirstLevelInHeader: boolean }) => (
-  <div data-folder-tabs className="sticky top-0 z-10 shrink-0 bg-background">
-    <div
-      className={cn(
-        "flex flex-col gap-2 border-b py-3",
-        isFirstLevelInHeader && levels.length === 1 && "md:hidden"
-      )}
-    >
-      {levels.map((level, index) => (
-        <div
-          key={level.parentPath.length}
-          className={cn(isFirstLevelInHeader && index === 0 && "md:hidden")}
-        >
-          <FolderTabStrip level={level} {...props} />
+}: FolderTabsProps & { readonly isFirstLevelInHeader: boolean }) => {
+  const strips = isFirstLevelInHeader ? selects.slice(1) : selects
+  return (
+    <div data-folder-tabs className="shrink-0">
+      {strips.length > 0 && (
+        <div className="hidden flex-col gap-2 border-b py-3 md:flex">
+          {strips.map((select) => (
+            <FolderTabStrip key={select.levelKey} {...select} />
+          ))}
         </div>
-      ))}
-    </div>
-    {levels.flatMap(({ parentPath, folders }) =>
-      folders.map((link) => {
-        const target = getMediaNodeTargetOrUndefined(link)
-        return (
-          target !== undefined && (
-            <ItemFailureNote
-              key={getMediaNodeKey(link)}
-              target={target}
-              name={props.getFolderName(link.label, parentPath)}
-            />
-          )
+      )}
+      {selects.flatMap(({ choices }) =>
+        choices.map(
+          ({ key, target, name }) =>
+            target !== undefined && (
+              <ItemFailureNote key={key} target={target} name={name} />
+            )
         )
-      })
-    )}
-  </div>
-)
+      )}
+    </div>
+  )
+}

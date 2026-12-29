@@ -71,7 +71,7 @@ const LAUNCH_CHECK_DELAY_MS = 2000
 const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
   rangeSupportedPlayerId: "just",
   rangeUnsupportedPlayerId: "vlc",
-  autoPickServer: false,
+  autoPickServer: true,
   videoQualities: [],
 }
 
@@ -85,15 +85,18 @@ export const subscribeToPlayerPreferences = playerPreferencesStore.subscribe
 export const getDefaultPlayerPreferences = (): ResolvedPlayerPreferences =>
   DEFAULT_PLAYER_PREFERENCES
 
-export const setPlayerPreferences = (preferences: PlayerPreferences): void => {
+export const setPlayerPreferences = (
+  preferences: PlayerPreferences,
+  unset = playerPreferencesStore.getSnapshot()
+): void => {
   const current = playerPreferencesStore.getSnapshot()
   const next: ResolvedPlayerPreferences = {
     rangeSupportedPlayerId:
-      preferences.rangeSupportedPlayerId ?? current.rangeSupportedPlayerId,
+      preferences.rangeSupportedPlayerId ?? unset.rangeSupportedPlayerId,
     rangeUnsupportedPlayerId:
-      preferences.rangeUnsupportedPlayerId ?? current.rangeUnsupportedPlayerId,
-    autoPickServer: preferences.autoPickServer ?? current.autoPickServer,
-    videoQualities: preferences.videoQualities ?? current.videoQualities,
+      preferences.rangeUnsupportedPlayerId ?? unset.rangeUnsupportedPlayerId,
+    autoPickServer: preferences.autoPickServer ?? unset.autoPickServer,
+    videoQualities: preferences.videoQualities ?? unset.videoQualities,
   }
   if (
     next.rangeSupportedPlayerId === current.rangeSupportedPlayerId &&
