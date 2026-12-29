@@ -130,7 +130,8 @@
 {"name":"keeps the folder names when the files name their show","fn":"getListingContextName","args":["Shows 2026",["Overlord S02"],["Overlord.S02E01.mkv"]],"result":"Overlord S02"}
 {"name":"uses the provider's show name without a year","fn":"getArtworkTitle","args":["Sample Show S02",{"identity":{"providerId":1,"title":"The Sample Show"}},{"seasonNumber":2}],"result":"The Sample Show S02"}
 {"name":"keeps the year of a show that shares its name","fn":"getArtworkTitle","args":["Sample Show",{"identity":{"providerId":1,"title":"Sample Show"}},{"year":2005}],"result":"Sample Show (2005)"}
-{"name":"keeps a movie title as it is","fn":"getArtworkTitle","args":["Sample Movie (2022)",{"identity":{"providerId":1,"title":"Sample Movie"}}],"result":"Sample Movie (2022)"}
+{"name":"uses the provider's punctuation in a movie title","fn":"getArtworkTitle","args":["Sample Man Brand New Day (2026)",{"identity":{"providerId":1,"title":"Sample-Man: Brand New Day"}}],"result":"Sample-Man: Brand New Day (2026)"}
+{"name":"keeps a movie title as it is","fn":"getArtworkTitle","args":["Sample Movie (2022)",{"identity":{"providerId":1,"title":"Another Movie"}}],"result":"Sample Movie (2022)"}
 {"name":"leaves only the release details in a season's folder name","fn":"getShowFolderName","args":["AVC AMZN 720p Re:ZERO -Starting Life in Another World- S04",["Re:ZERO -Starting Life in Another World-"],["Season 4"]],"result":"720p AMZN AVC"}
 {"name":"removes a show name written without a space before it","fn":"getShowFolderName","args":["HEVC S01 1080p BluRay BluRayRe:ZERO -Starting Life in Another World- 10bit",["Re:ZERO -Starting Life in Another World-"],["Season 1"]],"result":"1080p HEVC BluRay 10bit"}
 {"name":"removes a one-word show name glued to a release word","fn":"getShowFolderName","args":["AVC S01 1080p BluRay BluRay REMUX REMUXOverlord AMZN [5.1 · Hindi, English]",["Overlord"],["Season 1"]],"result":"1080p AMZN AVC REMUX · 5.1 · Hindi, English"}

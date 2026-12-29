@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 
 import {
   getCollectionArtworkRequest,
+  getArtworkTitle,
   getFolderCollectionMembers,
   getMediaArtworkRequest,
   getMediaEpisodeDisplayTitle,
@@ -72,11 +73,16 @@ export const useFinderMovieArtwork = ({
       }
     )
   }, [isEnabled, item])
-  const { imagePath } = useMediaArtworkLookup(
+  const { artwork, imagePath } = useMediaArtworkLookup(
     movie?.artworkRequest,
     item.artwork
   )
-  return imagePath ? movie : undefined
+  return movie && imagePath
+    ? {
+        artworkRequest: movie.artworkRequest,
+        displayTitle: getArtworkTitle(movie.displayTitle, artwork),
+      }
+    : undefined
 }
 
 interface FinderArtworkImageProps {

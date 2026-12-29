@@ -89,6 +89,19 @@ export const getMediaArtworkRequest = (
   return undefined
 }
 
+const YEAR_SUFFIX_PATTERN = /(?: \(\d{4}\))?$/
+
+const getLetters = (title: string): string =>
+  title.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, "")
+
+const withProviderSpelling = (title: string, providerTitle: string): string => {
+  const yearSuffix = YEAR_SUFFIX_PATTERN.exec(title)?.[0] ?? ""
+  return getLetters(title.replace(YEAR_SUFFIX_PATTERN, "")) ===
+    getLetters(providerTitle)
+    ? `${providerTitle}${yearSuffix}`
+    : title
+}
+
 export const getArtworkTitle = (
   title: string,
   artwork: MediaArtworkResult | undefined,
@@ -97,9 +110,12 @@ export const getArtworkTitle = (
   if (artwork?.collection) {
     return artwork.collection.title
   }
-  return show && artwork?.identity
+  if (!artwork?.identity) {
+    return title
+  }
+  return show
     ? getTvDisplayTitle(artwork.identity.title, show.seasonNumber, show.year)
-    : title
+    : withProviderSpelling(title, artwork.identity.title)
 }
 
 const NAME_PUNCTUATION = String.raw`[\s\-–:()\[\]._|]*`
