@@ -2,6 +2,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { vi, it, expect, afterEach } from "vitest"
 
+import { ChunkedItems } from "~/components/save-list/chunked-items"
 import { GalleryLibrary } from "~/components/save-list/gallery-library"
 import { SaveListSessionProvider } from "~/components/save-list/save-list-session"
 import {
@@ -121,4 +122,99 @@ it("replays a preview activation once only when the live key exists", async () =
   expect(window.lynvoEarlyPress).toBeUndefined()
   await act(async () => root.unmount())
   container.remove()
+})
+
+vi.mock("~/lib/session-store", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getSessionUser: () => ({ userId: "owner" }),
+}))
+it("captures only completed, unhighlighted gallery entries without expiry", async ({
+  onTestFinished,
+}) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  vi.stubGlobal("IntersectionObserver", Visibility)
+  vi.stubGlobal("__BUILD_TIME__", 1)
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 100, 50)
+  )
+  const original = location.href
+  history.replaceState(null, "", "/save")
+  const host = document.createElement("div")
+  host.dataset.library = ""
+  document.body.insertAdjacentElement("beforeend", host)
+  const root = createRoot(host)
+  const key = "lynvo-first-screen:v1"
+  onTestFinished(async () => {
+    await act(async () => root.unmount())
+    host.remove()
+    history.replaceState(null, "", original)
+    localStorage.removeItem(key)
+  })
+  const [item] = links.slice(4)
+  const expiring: SavedLinkListItem = {
+    ...item,
+    metadata: {
+      ...item.metadata,
+      extraction: {
+        extractedAt: 1,
+        extractedLinks: [
+          {
+            id: "file",
+            label: "Film",
+            type: "file",
+            mediaNodeKind: "playable",
+            url: "https://example.com/film",
+            expiry: Date.now() + 60_000,
+          },
+        ],
+      },
+    },
+  }
+  await act(async () => root.render(gallery([...links.slice(0, 4), expiring])))
+  const [safe, pending, failed, highlighted] =
+    host.querySelectorAll<HTMLElement>("[data-extraction-state]")
+  pending.dataset.extractionState = "running"
+  failed.dataset.extractionState = "failed"
+  highlighted.dataset.highlighted = "true"
+  window.dispatchEvent(new Event("pagehide"))
+  expect(JSON.parse(localStorage.getItem(key) ?? "null")).toMatchObject({
+    items: [{ title: safe.dataset.previewTitle }],
+  })
+})
+
+it("defers recycling while dragging and mounts a late focus target", async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  vi.stubGlobal("IntersectionObserver", Visibility)
+  const host = document.createElement("div")
+  const root = createRoot(host)
+  const render = (initialKey?: string) =>
+    act(async () =>
+      root.render(
+        <ChunkedItems
+          items={links}
+          viewKey="drag"
+          initialKey={initialKey}
+          getKey={(item) => item.id ?? item.url}
+          renderItem={(item) => (
+            <button key={item.id} data-nav-key={item.id} type="button">
+              {item.title}
+            </button>
+          )}
+        />
+      )
+    )
+  await render()
+  window.dispatchEvent(new Event("pointerdown"))
+  await show(9)
+  const first = () => host.querySelector('[data-nav-key="0"]')
+  expect(first()).toBeTruthy()
+  window.dispatchEvent(new Event("pointerup"))
+  await act(async () => {
+    vi.advanceTimersByTime(300)
+  })
+  expect(first()).toBeNull()
+  await render("0")
+  expect(first()).toBeTruthy()
+  await act(async () => root.unmount())
 })

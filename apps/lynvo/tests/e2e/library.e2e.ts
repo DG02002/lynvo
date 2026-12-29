@@ -229,15 +229,27 @@ test("arrow keys move between cards in the TV browser", async ({
     "data-lynvo-reduced-effects",
     "true"
   )
-  const iterations = await page.evaluate(() => {
+  const motion = await page.evaluate(() => {
     const spinner = document.createElement("span")
     spinner.className = "animate-spin"
     document.body.insertAdjacentElement("beforeend", spinner)
     const count = getComputedStyle(spinner).animationIterationCount
+    spinner.className = "animate-pulse"
+    const animation = getComputedStyle(spinner)
+    const result = {
+      count,
+      iterations: animation.animationIterationCount,
+      duration: animation.animationDuration,
+    }
     spinner.remove()
-    return count
+    return result
   })
-  expect(iterations).toBe("infinite")
+  expect(motion.count).toBe("infinite")
+  expect(motion.iterations).toBe("1")
+  expect(
+    Number.parseFloat(motion.duration) *
+      (motion.duration.endsWith("ms") ? 1 : 1000)
+  ).toBeLessThanOrEqual(0.01)
 })
 
 test("a link added inside an open show joins it without leaving the page", async ({

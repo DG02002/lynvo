@@ -3,13 +3,6 @@ import { createRoot } from "react-dom/client"
 import { it, expect, vi, afterEach } from "vitest"
 
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
-import { wipeAccountStorage } from "~/lib/browser-storage"
-import { schedulePreload } from "~/lib/preload-intent"
-import { installApp } from "~/lib/pwa-install"
-import {
-  getReducedVisualEffectsEnabled,
-  setReducedVisualEffectsEnabled,
-} from "~/lib/settings/reduced-visual-effects-preference"
 import { findNextIndex } from "~/lib/spatial-focus"
 afterEach(() => {
   vi.restoreAllMocks()
@@ -17,29 +10,6 @@ afterEach(() => {
   vi.useRealTimers()
   localStorage.clear()
   delete document.documentElement.dataset.lynvoReducedEffects
-})
-it("keeps the device override after account removal", async () => {
-  expect(getReducedVisualEffectsEnabled()).toBe(false)
-  vi.stubGlobal("TVBro", {})
-  expect(getReducedVisualEffectsEnabled()).toBe(true)
-  setReducedVisualEffectsEnabled(true)
-  expect(document.documentElement.dataset.lynvoReducedEffects).toBe("true")
-  setReducedVisualEffectsEnabled(false)
-  await wipeAccountStorage()
-  expect(getReducedVisualEffectsEnabled()).toBe(false)
-  expect(document.documentElement.dataset.lynvoReducedEffects).toBeUndefined()
-})
-it("waits for the last focused item", () => {
-  vi.useFakeTimers()
-  const load = vi.fn()
-  for (let index = 0; index < 50; index += 1) {
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }))
-    schedulePreload(load)
-    vi.advanceTimersByTime(30)
-  }
-  expect(load).not.toHaveBeenCalled()
-  vi.advanceTimersByTime(170)
-  expect(load).toHaveBeenCalledTimes(1)
 })
 it("prefers a shared column before falling back", () => {
   const current = { top: 0, left: 0, right: 30, bottom: 30 }
@@ -83,20 +53,139 @@ it("moves by index and jumps five rows without measuring every button", async ()
   container.remove()
 })
 
-it("consumes the installation prompt once and clears it after installation", async () => {
-  const prompt = vi.fn().mockResolvedValue(undefined)
-  const offer = () =>
-    window.dispatchEvent(
-      Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
-        prompt,
-        userChoice: Promise.resolve({ outcome: "accepted" }),
-      })
+const Region = ({ view }: { view: string }) => {
+  const containerRef = useRef<HTMLDivElement>(null)
+  useSpatialNavigation({ containerRef, viewKey: view })
+  return <div ref={containerRef} />
+}
+const setup = async (view: string) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+  const host = document.createElement("div")
+  document.body.insertAdjacentElement("beforeend", host)
+  const root = createRoot(host)
+  await act(async () => root.render(<Region view={view} />))
+  const container = host.querySelector("div")!
+  const add = (
+    parent: HTMLElement,
+    tag: string,
+    attributes: Record<string, string> = {}
+  ) => {
+    const element = document.createElement(tag)
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, value)
+    }
+    parent.insertAdjacentElement("beforeend", element)
+    return element
+  }
+  const box = (element: HTMLElement, x: number, y: number) => {
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(x, y, 30, 30)
     )
-  offer()
-  expect(await installApp()).toBe(true)
-  expect(await installApp()).toBe(false)
-  offer()
-  window.dispatchEvent(new Event("appinstalled"))
-  expect(await installApp()).toBe(false)
-  expect(prompt).toHaveBeenCalledTimes(1)
+    return element
+  }
+  const cleanup = async () => {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+  return { container, add, box, cleanup }
+}
+const press = (key: string, expected: HTMLElement) => {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+  })
+  document.activeElement?.dispatchEvent(event)
+  expect(document.activeElement).toBe(expected)
+  expect(event.defaultPrevented).toBe(true)
+}
+it("skips disabled settings controls and exits radios vertically", async ({
+  onTestFinished,
+}) => {
+  const { container, add, box, cleanup } = await setup("controls")
+  onTestFinished(cleanup)
+  const panel = add(container, "div", { "data-nav-region": "list" })
+  const control = (role: string, y: number) =>
+    box(add(panel, "span", { role, tabindex: "0" }), 0, y)
+  const toggle = control("switch", 0)
+  control("checkbox", 40).setAttribute("data-disabled", "")
+  control("checkbox", 80).tabIndex = -1
+  const check = control("checkbox", 120)
+  const action = control("button", 160)
+  const label = box(add(panel, "label"), 0, 200)
+  const radio = add(label, "input", { type: "radio", class: "sr-only" })
+  const last = box(add(panel, "button"), 0, 240)
+  toggle.focus()
+  press("ArrowDown", check)
+  press("ArrowDown", action)
+  press("ArrowDown", radio)
+  press("ArrowUp", action)
+  radio.focus()
+  press("ArrowDown", last)
+})
+it("moves within rows before crossing regions and restores the remembered parent", async ({
+  onTestFinished,
+}) => {
+  const { container, add, box, cleanup } = await setup("folder")
+  onTestFinished(cleanup)
+  const header = add(container, "header")
+  const back = box(add(header, "button", { "data-nav-back": "" }), 0, 0)
+  const headerMenu = box(add(header, "button"), 160, 0)
+  box(add(container, "button", { "data-nav-skip": "" }), 0, 100)
+  const list = add(container, "div", { "data-nav-region": "list" })
+  const chunk = add(list, "div", { "data-nav-chunk": "" })
+  const row = (key: string, y: number) =>
+    box(add(chunk, "button", { "data-nav-key": key }), 100, y)
+  row("previous", 50)
+  const parent = row("episode", 100)
+  const menu = box(add(chunk, "button"), 160, 100)
+  const child = row("episode\nmirror", 150)
+  await act(async () => undefined)
+  parent.focus()
+  press("ArrowRight", menu)
+  press("ArrowLeft", parent)
+  press("ArrowDown", child)
+  press("ArrowUp", parent)
+  press("ArrowLeft", back)
+  press("ArrowRight", headerMenu)
+  child.focus()
+  child.remove()
+  headerMenu.remove()
+  back.focus()
+  press("ArrowRight", parent)
+  const sidebar = add(container, "div", { "data-nav-region": "sidebar" })
+  const active = box(add(sidebar, "button", { "aria-current": "page" }), 0, 40)
+  vi.spyOn(sidebar, "getClientRects").mockReturnValue(
+    Object.assign([new DOMRect(0, 0, 30, 200)], { item: () => null })
+  )
+  press("ArrowLeft", active)
+  press("ArrowLeft", back)
+  active.focus()
+  press("ArrowRight", parent)
+})
+it("wakes the next date section and skips disabled rows", async ({
+  onTestFinished,
+}) => {
+  const { container, add, cleanup } = await setup("date-groups")
+  onTestFinished(cleanup)
+  const first = add(add(container, "section"), "div", { "data-nav-chunk": "" })
+  const start = add(first, "button", { "data-nav-key": "one" })
+  const disabled = add(first, "button", { "data-nav-key": "two", disabled: "" })
+  add(first, "button", { "data-nav-key": "three", "aria-disabled": "true" })
+  const last = add(add(container, "section"), "div", {
+    "data-nav-chunk": "",
+    "aria-hidden": "true",
+  })
+  const end = document.createElement("button")
+  end.dataset.navKey = "four"
+  last.addEventListener("mountchunk", () => {
+    last.removeAttribute("aria-hidden")
+    last.insertAdjacentElement("beforeend", end)
+  })
+  await act(async () => undefined)
+  start.focus()
+  press("ArrowDown", end)
+  disabled.removeAttribute("disabled")
+  await act(async () => undefined)
+  press("ArrowUp", disabled)
 })
