@@ -14,8 +14,7 @@ const ORIGINAL_FONTS = path.join(
   "node_modules/@fontsource-variable/inter"
 )
 const VIEWPORT = { width: 1280, height: 1600 }
-const ORIGINAL_WEIGHTS = "100 900"
-const SUBSET_WEIGHTS = "400 700"
+const INTER_WEIGHTS = "100 900"
 const CHANNEL_TOLERANCE = 32
 const PAGES = [
   "/",
@@ -81,9 +80,8 @@ const capture = async (
       face.status === "loaded" ? [face.weight] : []
     )
   })
-  const expectedWeights = faces ? ORIGINAL_WEIGHTS : SUBSET_WEIGHTS
-  if (!loadedWeights.includes(expectedWeights)) {
-    throw new Error(`${url.pathname} did not load Inter ${expectedWeights}.`)
+  if (!loadedWeights.includes(INTER_WEIGHTS)) {
+    throw new Error(`${url.pathname} did not load Inter ${INTER_WEIGHTS}.`)
   }
   const screenshot = await page.screenshot({ animations: "disabled" })
   await context.close()
