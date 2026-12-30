@@ -34,7 +34,7 @@
     "cf": "1.4.0",
     "dependency-cruiser": "18.9.1",
     "husky": "catalog:",
-    "knip": "6.57.0",
+    "knip": "6.59.0",
     "lint-staged": "catalog:",
     "markdownlint-cli2": "^0.25.0",
     "oxfmt": "catalog:",

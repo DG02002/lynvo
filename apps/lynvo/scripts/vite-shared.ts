@@ -41,7 +41,7 @@ export const sharedPlugins = (): Array<PluginOption> => [
     generatedRouteTree: "./app/routeTree.gen.ts",
     autoCodeSplitting: true,
   }),
-  viteReact({ compiler: { experimentalSsrTransform: true } }),
+  viteReact({ compiler: true }),
   tailwindcss(),
   cn({
     content: ["app/**/*.{ts,tsx,mdx}"],
