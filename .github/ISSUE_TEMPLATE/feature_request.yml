@@ -1,5 +1,5 @@
 name: Feature request
-description: Propose a focused product improvement or new capability.
+description: Propose a focused improvement or new capability.
 title: "[Feature]: "
 labels:
   - enhancement
@@ -8,33 +8,33 @@ body:
   - type: markdown
     attributes:
       value: |
-        Start with the problem, not a complete implementation plan. Keep one
-        proposal focused. Security issues belong in private reporting.
+        Describe the user problem, not a full implementation plan. Keep one proposal
+        per issue, and read CONTRIBUTING.md before proposing scope changes.
 
   - type: checkboxes
-    id: before-submitting
+    id: checks
     attributes:
       label: Before submitting
       options:
         - label: I searched existing issues and did not find a duplicate.
           required: true
-        - label: I read the contribution policy for changes that affect product scope.
+        - label: I read CONTRIBUTING.md.
           required: true
 
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What user or maintainer problem should Lynvo solve?
-      placeholder: When ... I need to ... because ...
+      description: What real problem does this solve?
+      placeholder: When ... I cannot ... because ...
     validations:
       required: true
 
   - type: textarea
-    id: desired-outcome
+    id: outcome
     attributes:
       label: Desired outcome
-      description: What should be possible after this change? Describe the result, not the preferred implementation.
+      description: What should be possible afterward? Describe the result, not the implementation.
     validations:
       required: true
 
@@ -42,16 +42,14 @@ body:
     id: area
     attributes:
       label: Area
-      description: Which part of Lynvo would this affect?
       options:
-        - Lynvo app UI or routing
-        - Saved links or synchronization
-        - Authentication or sessions
+        - Library, UI, PWA, or Android TV
+        - Sign-in, sessions, or sync
         - Extraction or Plugin Server
-        - Remote Play or Android player handoff
-        - Public protocol or generated package
-        - CI, release, or operations
-        - Documentation
+        - Remote Play or Android player
+        - Protocol or creator package
+        - Build, CI, or release
+        - Docs
         - Not sure
     validations:
       required: true
@@ -59,11 +57,5 @@ body:
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      description: What do you use today, and why is it insufficient?
-
-  - type: textarea
-    id: constraints
-    attributes:
-      label: Constraints or risks
-      description: Note compatibility, privacy, performance, reliability, or scope concerns you already see.
+      label: Alternatives and constraints
+      description: What do you do today, and what scope, privacy, or compatibility risks do you see?

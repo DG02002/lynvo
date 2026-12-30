@@ -1,83 +1,58 @@
 # Contributing
 
-## Developer Setup
+Lynvo is a small live product built with a tight scope and a clear direction.
 
-See the [development guide](docs/internals/development.md#first-checkout) for
-the initial checkout, development commands, tests, and local D1 workflow.
+That said, it is also opinionated by necessity. Review capacity—not code volume—is the bottleneck. Reviewing a pull request takes more effort than opening one in almost every case.
 
-## Read This First
+If you are looking for a casual first project to land feature PRs in, look elsewhere. Drive-by feature PRs are usually closed quickly.
 
-Lynvo is a small live product. We accept focused fixes and maintenance work,
-but large feature requests and direction changes need discussion first.
+So who should contribute? People who use Lynvo and hit a specific bug, reliability failure, or measurable performance regression that has not been fixed yet.
 
-You can report a bug or open a PR, but please keep it focused, tested, and
-consistent with the product's direction.
+Things we are explicitly NOT interested in (and are likely to close without review):
 
-Feature requests and proposals should start with a discussion or issue before
-implementation.
+- Unrequested new features or scope expansion
+- Large PRs (especially 1,000+ line diffs)
+- UI or architecture overhauls
+- New authentication methods or unrequested Source integrations
+- Opinionated rewrites or bundled unrelated changes
 
-PRs are automatically labeled with a `vouch:*` trust status and a `size:*` diff
-size based on changed lines.
+If you want something from that list, open an issue first to discuss the problem before writing code.
 
-If you are an external contributor, expect `vouch:unvouched` until we
-explicitly add you to [`.github/VOUCHED.td`](.github/VOUCHED.td).
+## The best way to help
 
-## What We Are Most Likely To Accept
+Help keep the issue tracker clean:
 
-Small, focused bug fixes.
+- **Duplicates.** Comment with a link to the original issue or PR.
+- **Fixed bugs.** If an open issue no longer happens on the latest release, say so and name the release tag.
+- **Strong bug reports.** Minimal repro steps, a reproducible URL (required for broken-link issues), exact error text, and redacted Request IDs help more than a speculative PR.
 
-Small reliability fixes for retries, reconnects, partial failures, or stale
-data.
+Search open issues and PRs before starting. Adding a `+1` or fresh reproduction details to an existing issue or PR is always better than opening a duplicate.
 
-Small performance improvements.
+## Rules for a PR
 
-Tightly scoped maintenance work that clearly improves Lynvo without changing
-its direction.
+These rules apply to every external pull request, drafts included. Following them does not guarantee review or merge.
 
-## What We Are Least Likely To Accept
+### Fix a bug (or link an accepted issue)
 
-Large PRs.
+A PR should fix a concrete bug—broken behavior, a regression, stale sync/retry state, or a real performance problem. A change to product behavior or scope is a feature, even if called a fix, and needs an accepted issue first.
 
-Drive-by feature work.
+Small fixes for obvious bugs need no prior issue. For larger fixes, link the issue that documents the problem.
 
-Opinionated rewrites.
+### One problem per PR
 
-Anything that expands product scope without us asking for it first.
+Fix one underlying problem, including every change that fix needs across browser app, Worker, contracts, tests, and docs. Refactors, cleanups, and second fixes belong in separate PRs.
 
-If you open a 1,000+ line PR full of new features, we will probably close it
-quickly and remember that you ignored the clearly written instructions.
+### Show that it works
 
-## If You Still Want To Open A PR
+Explain how you reproduced the problem, list the exact verification commands you ran, and state what you observed. "Tests pass" alone is not evidence.
 
-Keep it small.
+- Attach before/after screenshots (or a short video for motion or timing changes) when helpful or requested by a maintainer.
+- Upload media directly to the PR on GitHub—never commit PR-only screenshots or recordings to the repo.
 
-Explain exactly what changed.
+## Be realistic
 
-Explain exactly why the change should exist.
+Opening a PR creates no obligation on our side. We may close it, ignore it, ask you to shrink it, or reimplement the fix differently later. If you are fine with that, proceed.
 
-Do not mix unrelated fixes together.
+## Setup
 
-If the PR makes anything resembling a UI change, include clear before/after
-images.
-
-If the change depends on motion, timing, transitions, or interaction details,
-include a short video.
-
-If we have to guess what changed, we are much less likely to review it.
-
-## Discuss Changes First
-
-If you are thinking about a non-trivial change, start a discussion or issue
-first. Use issues for bug reports and focused maintenance proposals.
-
-That still does not mean we will want the PR, but it gives you a chance to
-avoid wasting your time.
-
-## Be Realistic
-
-Opening a PR does not create an obligation on our side.
-
-We may close it. We may ignore it. We may ask you to shrink it. We may
-reimplement the idea ourselves later.
-
-If you are fine with that, proceed.
+See the [development runbook](docs/operations/00_development.md#first-checkout) for local setup, `.dev.vars`, commands, and quality gates.

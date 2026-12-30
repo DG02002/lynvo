@@ -1,282 +1,96 @@
 # Lynvo
 
-Lynvo is a link library for saving supported source URLs, extracting playable
-links, and opening them in external Android players. It began with a simple
-Android TV problem: move a link from a phone or browser to a TV without typing
-a long URL with a remote.
+Lynvo is a link library for saving supported source URLs, extracting playable links, and opening them in external Android players. A Cloudflare Worker backed by D1 and per-account Durable Objects serves a prerendered React SPA and talks to a managed Plugin Server over Worker RPC.
 
-Keep the product simple, predictable, and useful as it grows.
+It began with a simple Android TV problem: move a link from a phone or browser to a TV without typing a long URL with a remote. Keep the product simple, predictable, and useful as it grows.
 
 ## What makes Lynvo special?
 
-We now have 100 users. It is important to maintain the things that make Lynvo
-useful as we iterate. Here is what we cannot compromise on.
-
-Lynvo is not another Stremio-style catalogue. It starts with links people
-choose and helps them get those links to the player they already use.
+We have over 100 users who rely on Lynvo across phones, desktops, and Android TV. Here is what we never compromise on.
 
 ### 1. A link library, not a media catalogue
 
-Lynvo does not provide a catalogue, supply media, or decide what belongs in a
-user's library. People add their own supported URLs and are responsible for
-having permission to access and play them.
+Lynvo does not provide a catalogue, supply media, or decide what belongs in a user's Library. People add their own supported source URLs and stay responsible for having permission to access and play them. Saved links reflect the user's own selection.
 
 ### 2. Built around the player handoff
 
-The core workflow is saving a link in a browser, finding it on Android TV or
-another signed-in session, and opening it in Just (Video) Player, VLC for
-Android, MPV, or MX Player without typing a long media URL with a TV remote.
-Lynvo does not stream media or own playback position.
+The core workflow is saving a link in a browser or Android share sheet, finding it on Android TV or another signed-in session, and opening it in Just (Video) Player, VLC for Android, MPV, or MX Player. Lynvo never streams media or owns playback position.
 
-### 3. Source integrations without a media-player fork
+### 3. Fast on slow devices and TV remotes
 
-Plugins resolve supported direct media links and source pages such as Bhadoo
-Google Drive Index and OneDrive Index. The Plugin Server Protocol lets other
-compatible Sources connect without moving Source-specific complexity into the
-application core.
+Lynvo runs on budget Android phones, slow connections, and Android TV running TV Bro. Prerendered shells, local IndexedDB copies, bounded DOM virtualization, and low layout-read D-pad navigation keep it fast. Treat a lying spinner, stale label, or dropped realtime update as a product bug.
 
-### 4. The user's selections stay theirs
+### 4. Source complexity stays in Plugin Servers
 
-Catalogue products organize around their own catalogue. Lynvo starts with the
-link a user chooses, so the Saved link reflects that selection instead of an
-add-on's catalogue.
+Source-specific resolution lives in Plugin Servers (`apps/lynvo-plugin-server` or Custom Plugin Servers) behind the versioned Plugin Server Protocol. Never pull Source-specific complexity into the Lynvo core.
 
-## A small glossary
+## A note from DG02002
 
-Use the product terms in `CONTEXT.md` instead of inventing synonyms.
+I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
 
-- **you** means the agent reading this file and changing Lynvo.
-- **agent** means the coding agent working in this repository.
-- **we**, **us**, and **maintainers** mean the people building and maintaining
-  Lynvo.
-- **user** means a person using the hosted Lynvo service or a generated Plugin
-  Server project.
-- **environment** means a Lynvo deployment and the bindings, data, and
-  services it owns.
-- **Lynvo app** means the browser application and its Cloudflare Worker.
-- **managed Plugin Server** means the Worker operated by Lynvo for first-party
-  Plugins.
-- **Custom Plugin Server** means a server a Lynvo user connects and manages.
-- **public package** means the published protocol package or standalone Plugin
-  Server creator package.
+Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to honor the dev's intent in both a minimal and realistic fashion.
 
-## Product invariants
+The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here.
 
-- Each account's data lives in its `UserRealtimeRoom` Durable Object. D1 keeps
-  users, sessions, device codes, pending erasures and refresh times.
-- Every Saved link mutation goes through the Worker API with a client-generated
-  `operationId`. The server idempotency ledger handles retries.
-- The server snapshot is the persisted client state for Saved links. Use
-  server-assigned IDs, not URLs, as entity identity.
-- Each change increments the account version in the same transaction. Browsers
-  receive the change with the version it follows, and ask for a full copy when
-  they missed one.
-- Browser code uses only the HttpOnly `__Host-session` cookie for
-  authentication. Sign-in is Google-only.
-- The security model is deliberately small. Read
-  [ADR 0002](docs/adr/0002-security-and-session-model.md) before adding to it.
-- Breaking changes are made in one step. Do not add compatibility shims or
-  rollback jobs.
-- Bundle sizes are reported in CI. Do not add failing size limits or work
-  around an assumed CPU limit.
-- Plugin Server API keys stay on the server. Browser code talks to Lynvo, not
-  directly to a Plugin Server.
+## Protect production and local state
+
+> [!CAUTION]
+> Never run `cf deploy`, or any remote D1 command, from a development shell. CI owns all production migrations and deployments.
+
+Use your judgment on defaults. Get the developer's approval before overriding an explicit requirement.
+
+- **Never kill processes by pattern.** Never run `pkill -f`, pipe `pgrep` to `kill`, or kill a PID matched by name, path, or worktree string. Stop only a PID captured at launch or the verified owner of your dev port.
+- **Keep Local Explorer read-only.** Prefer `SELECT` queries against `/cdn-cgi/local/explorer/api` and never mutate local state to bypass application write paths.
+- **Keep secrets out of git and browsers.** Never commit `.dev.vars`, `.env`, credentials, test links, or local databases.
+
+## Working locally
+
+See [development](docs/operations/00_development.md) for setup, `.dev.vars`, `pnpm dev`, `pnpm dev:no-auth`, `pnpm dev:seed`, screenshots, and asset scripts.
 
 ## Hit every surface
 
-The most common defect is a change that works on the path you tested and is
-missing everywhere else. Before calling work done, walk this list and say
-which entries applied. Fixing one path is not fixing the feature.
+The most common defect here is fixing only the path you tested. Before calling work done, walk every surface that applies and state which ones were touched.
 
-- **Entry points.** Save, settings, Plugin configuration, link selection,
-  Remote Play, and in-app docs.
-- **Sources.** Changes that touch link resolution need a decision per Source
-  adapter, even if the decision is that it does not apply here.
-- **Contracts.** Browser and Worker APIs, D1, Durable Objects, realtime
-  messages, the Plugin Server Protocol, public packages, and generated
-  projects.
-- **Reverse states.** Retry, refresh, reconnect, reopen, remove, cancel, and
-  sign out.
-- **Docs.** User-visible behavior belongs in the in-app MDX. Architecture and
-  maintainer procedures belong in `docs/internals/` or `docs/operations/`.
-
-## Ways to hurt yourself
-
-1. **Pointing `cf` at production.** `cf` commands reach the real account unless
-   they use `--local`, and a signed-in `cf` can change production data. Never
-   run `cf deploy`, or a D1 command without `--local`, from a development
-   shell; CI owns production migrations and deploys.
-2. **Killing processes by pattern.** Never `pkill -f`, pipe `pgrep` to
-   `kill`, or kill a PID found by matching a name, path, or worktree
-   string; the pattern can match your own session or an unrelated dev
-   server. Stop only a process you captured at spawn, or the owner of your
-   port after confirming it is yours.
-
-## Dev servers
-
-- `pnpm dev` applies local D1 migrations and runs the app with the auxiliary
-  managed Plugin Server.
-- `pnpm dev:plugin-server` runs the managed Plugin Server
-  alone.
-- The local resource explorer is for read-only inspection; prefer `SELECT`
-  queries and never use it to bypass application write paths.
-- Local Explorer's agent API is under `/cdn-cgi/local/explorer/api`. The local
-  development guide documents the verified two-Worker workflow.
-
-## Verifying
-
-- Use the smallest proof that demonstrates the change.
-- Test meaningful logic and observable behavior through the public interface.
-- Backend behavior changes need focused tests for the behavior they change.
-- Wait on the real completion signal — a response, a delivered realtime
-  message, a version change — never on sleeps or polling. Use fake timers only to
-  test time-based behavior.
-- Docs-only changes need a changed-link check and tests for affected in-app
-  documentation.
-- Before handoff, use the repository gates in the local development guide.
-
-## Pull requests
-
-- Never make a PR unless the developer explicitly asks you to do so.
-- Use a clear, correctly capitalized, imperative title with no trailing
-  punctuation, for example `Fix saved links losing freshness after reconnect`.
-  Do not use conventional commit prefixes (`fix:`, `feat:`, `docs:`).
-  Optionally prefix the title with the workspace package when one package is
-  the clear scope, for example `plugin server: Add the OneDrive adapter`.
-- Body: the problem in a sentence or two, then how you fixed it. Close with
-  the model and harness that did the work.
-- Include a `Release Notes:` section as the final section of the body, with a
-  blank line after the heading and exactly one bullet: `- Added ...`,
-  `- Fixed ...`, or `- Improved ...` for user-facing changes, or `- N/A` for
-  docs-only and other non-user-facing changes. For example:
-
-  ```markdown
-  Release Notes:
-
-  - Fixed saved links losing freshness after a reconnect.
-  ```
-
-- Every claim in the body must be checkable against the diff; never state an intention as a completed result.
-- Review the premise, not only the diff. Spend at least one sentence of
-  every review asking whether the spec itself is right — especially for
-  docs, where the artifact is the design.
-- UI changes need before/after images. Capture them yourself only when the
-  developer has agreed to browser or computer use; otherwise ask the
-  developer to attach them to the PR. A UI PR with no visual evidence must
-  at least carry that request.
-- Upload PR evidence to GitHub. Never commit PR-only screenshots or assets such as `.github/pr-assets/`.
-- One concern per PR, where a concern is a change that can be reviewed and
-  reverted on its own. Changes that only make sense together — a contract
-  change and its consumers, a migration and the code that reads it — are one
-  concern. An unrelated "also" in the description is a smell to raise with
-  the developer, not a mandate to spin up more PRs.
-- When babysitting: poll checks and comments newer than the last push, verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new. Stop when the bots are green on the latest commit.
-
-## Plans and work artifacts
-
-- Do not commit implementation plans, research notes, or agent scratch files.
-  Keep temporary working material outside the worktree. `.plans/` is ignored
-  as a safety net, not as an accepted project-artifact directory.
-- Track active maintainer work in the GitHub issue or project item that owns
-  it.
-- Put durable architecture, constraints, and decisions in
-  `docs/internals/`. Put deployment and operational procedures in
-  `docs/operations/`.
-- A merged PR is the implementation record. Update the tracking item when the
-  work lands; do not preserve a second checklist in the repository.
-
-## Documentation
-
-Most code changes do not need a documentation change. Agents can read the
-code.
-
-- The in-app MDX is for user-visible behavior. Give each major feature a
-  concise section covering what it does, how to start, and anything
-  unintuitive. A settings path is useful; descriptions of every button,
-  icon, or UI state are not. Before adding text, ask what task or decision
-  it helps the user with.
-- `docs/internals/` is for architectural decisions and their reasons,
-  constraints that span components, and implementation traps that are hard
-  to discover from the source. Before adding a paragraph, ask what a
-  maintainer would get wrong without it. If reading the relevant code
-  answers the question, leave it out.
-- `docs/operations/` is for maintainer setup, release, and debugging
-  procedures.
-- Do not enumerate fields or methods, narrate control flow, maintain file
-  catalogs, or append PR summaries. Types, tests, and code already record
-  the implementation.
-- When a documented decision or constraint changes, rewrite or remove the
-  affected text. Do not append another account of the new behavior.
-
-## How it works
-
-The browser calls Lynvo's same-origin API. The app Worker authenticates the
-session, passes account changes to the account's Durable Object, and routes
-extraction through the managed or Custom Plugin Server. Plugin Servers return
-versioned Media Nodes. Lynvo stores the account snapshot and hands selected
-Playable links to an external Android player.
-
-## Where code lives
-
-- `apps/lynvo` - browser app, Hono Worker, D1, Durable Objects, extraction,
-  realtime, and in-app docs.
-- `apps/lynvo/shared` - contracts and utilities imported by both the browser and
-  Worker. Browser imports use the `~shared/*` alias.
-- `apps/lynvo-plugin-server` - managed Worker, protocol routes, and Source
-  adapters.
-- `packages/plugin-server-protocol` - public contracts, decoders, runtime
-  helpers, and protocol docs.
-- `packages/create-lynvo-plugin-server` - standalone generator and template.
-- `apps/lynvo/app/components/ui/` - generated shadcn primitives. Treat them as
-  read-only and compose them from feature code outside this directory. The
-  formatter and linter configurations exclude this directory; do not reformat
-  or hand-edit its files. Delete wholly-unused components instead of keeping
-  them; knip flags them and the shadcn CLI can restore them.
-- `apps/lynvo/app/lib/api-contracts.ts` contains app-only route and settings
-  contracts. The browser SPA must never import from `apps/lynvo/workers/`.
-- Run `pnpm lint:boundaries` after moving modules or changing imports.
+- **Entry points:** Save page, Android share target (`POST /api/share`), Settings, Plugin configuration, link selection, playback check/server pick, Remote Play, and in-app docs (`/docs`, `/developer`).
+- **Clients and profiles:** Desktop browser, mobile PWA, and Android TV / TV Bro ([TV Bro UI](docs/internals/04_tv-bro-ui.md)).
+- **Sources:** Changes touching link resolution need a decision per Source adapter in `apps/lynvo-plugin-server/src/sources/`, even when the decision is that it does not apply.
+- **Contracts:** Browser SPA (`apps/lynvo/app`), shared helpers (`apps/lynvo/shared`), Worker (`apps/lynvo/workers`), D1, Durable Objects, realtime messages, `@dg02002/lynvo-plugin-server-protocol`, and `create-lynvo-plugin-server/template/`.
+- **Reverse states:** Retry, refresh, reconnect, reopen, remove, cancel, and sign out must leave a recoverable, truthful UI state.
+- **Docs:** User-visible behavior belongs in in-app MDX (`apps/lynvo/app/features/site/docs/`). Durable constraints belong in `docs/internals/` or `docs/operations/`.
 
 ## Taste
 
-- Put Source-specific complexity at the Plugin boundary. Keep shared
-  orchestration and UI state explicit.
-- Measure before adding a cache, queue, or task orchestrator.
-- Probe beats speculate. Every rule in this file is compressed experience,
-  and compression loses things — when a rule and reality disagree, run the
-  experiment and believe what you saw. Play all you want while you learn;
-  just keep the mess out of the worktree and the write paths honest.
-- Every external read has a deadline, a size bound, and a cancellation
-  path. Unbounded `.text()`, `.json()`, or `.arrayBuffer()` on an external
-  response belongs behind the validated-fetch helpers in the protocol
-  package.
-- Never silently discard errors. Handle them, propagate them, or surface them
-  to the user. When discarding an error is genuinely intended, make the
-  discard explicit in code, such as `catch { return }`.
-- When implementing async operations that may fail, make sure the error
-  reaches the UI so the user gets meaningful feedback.
-- Use full words in names (no abbreviations like `q` for `queue`).
-- A lying spinner, stale label, or dropped realtime update is a product bug.
+Use the [docs index](docs/README.md#internals-in-reading-order) to read only what touches your change. Use the product terms in [glossary](docs/internals/00_glossary.md). Code and lint configs (`oxlint.config.ts`, `scripts/check-styles.mjs`, `.dependency-cruiser.cjs`, `knip.json`) are the source of truth for style and boundary enforcement—do not duplicate them in prose.
 
-## Additional tips
+- **Probe beats speculate.** When an assumption disagrees with reality, run the experiment and believe what you saw. Keep scratch work outside the worktree.
+- **Bounded external reads.** Route every outbound HTTP read through `apps/lynvo/workers/outbound-http.ts` or `@dg02002/lynvo-plugin-server-protocol` validated-fetch helpers.
+- **Never silently discard errors.** Handle them, surface them to the user, or make an intentional discard explicit (`catch { return }`).
+- **Generated UI primitives (`apps/lynvo/app/components/ui/`) are read-only.** Compose from outside; delete wholly unused components instead of hand-editing them.
+- **Measure before adding machinery.** Do not add caches, queues, task orchestrators, or hard bundle-size gates without measured evidence.
+- **Trust boundaries:** Read [SECURITY.md](SECURITY.md) and [security and auth](docs/internals/02_security-and-auth.md) before changing auth, sessions, `/api/share`, credentials, or outbound fetches.
 
-- Don't verify with browsers or computer use unless the user explicitly agrees
-  or requests it. When they do, use a clean browser profile, never the
-  user's personal session. If the tooling fights you, stop and ask the user
-  to check the result instead of grinding.
-- When the developer asks for browser verification, drive the chrome-devtools
-  MCP server (dedicated persistent profile) against `pnpm dev:no-auth`
-  instead of automating a personal browser session.
+## Verifying
 
-## Agent skills
+- Use the smallest proof while iterating, then run the full gates in [development](docs/operations/00_development.md#quality-gates) before handoff.
+- Follow [testing](docs/internals/06_testing.md) for the keep bar and async completion rules (wait on real signals, never sleeps or polling).
+- Do not drive a browser or computer-use tool unless the developer explicitly asks or agrees. When they do, use the `chrome-devtools` MCP server (dedicated persistent profile) against `pnpm dev:no-auth`—never a personal browser session.
+- For docs-only changes, verify changed links and run `pnpm lint:markdown` plus affected doc tests. Never deploy as verification.
 
-### Issue tracker
+## Pull requests
 
-Issues and specs live in GitHub Issues; use the `gh` CLI for all operations. See `docs/agents/issue-tracker.md`.
+- Only open a PR when explicitly asked. One concern per PR, reviewable and revertible on its own.
+- Use a clear, capitalized, imperative title with no trailing punctuation and no conventional commit prefix (`Auto-save same-origin Android WebAPK shares`, not `fix: ...`). Optionally prefix with a workspace scope (`plugin server: Add the OneDrive adapter`).
+- Follow [`.github/pull_request_template.md`](.github/pull_request_template.md): problem, change, surfaces, scope, observed verification, model/harness credit, and `## Release Notes` with a blank line and one bullet (`- Added ...`, `- Fixed ...`, `- Improved ...`, or `- N/A`).
+- Every claim in the PR body must be checkable against the diff. Review the premise, not only the diff.
+- Attach before/after screenshots (or a short video for motion or timing) only when a maintainer asks for them. Upload media to GitHub—never commit PR-only assets.
+- When monitoring an open PR, check CI statuses and review comments newer than the latest push, verify each finding against the source, fix real issues, explain why false positives were dismissed, and stop once all checks and reviews are green on the latest commit.
 
-### Triage labels
+## Documentation
 
-Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+Correct outdated guidance in place. Most code changes need no doc update.
 
-### Domain docs
-
-Use a single-context layout with root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
+- **Single source of truth.** Never repeat the same fact across multiple docs, and never document rules already enforced by lint or obvious from reading the code.
+- **`docs/internals/`:** Durable architectural decisions, cross-component constraints, and traps the code alone cannot show. Link to source; skip field lists, control-flow narration, file catalogs, and PR summaries.
+- **`docs/operations/`:** Maintainer setup, release, and observability runbooks.
+- **In-app MDX (`apps/lynvo/app/features/site/docs/`):** User-visible behavior—what it does, how to start, and anything unintuitive.
+- Track active work in GitHub issues. Keep plans, research notes, and scratch files outside the worktree.

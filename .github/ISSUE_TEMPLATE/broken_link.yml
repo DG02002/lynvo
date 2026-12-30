@@ -1,0 +1,73 @@
+name: Broken link or extraction failure
+description: Report a link that fails to save, extract, or open in an Android player.
+title: "[Link]: "
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!IMPORTANT]
+        > A reproducible URL is **required** to debug link or extraction failures.
+        > Reports without a working URL cannot be investigated and will be closed as invalid.
+        > Never paste passwords, session cookies, API keys, or private credentials.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I included a reproducible URL (without passwords, cookies, or secrets).
+          required: true
+
+  - type: input
+    id: source-url
+    attributes:
+      label: Failing URL
+      description: Paste the exact Source URL (or File URL) that fails. Without a reproducible URL this issue cannot be debugged and will be closed.
+      placeholder: https://example.com/path/to/video
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did it fail?
+      options:
+        - Saving or Android share target
+        - Extraction (loading links or folders)
+        - Server check / picking a working server
+        - Opening in an Android player
+        - Remote Play
+    validations:
+      required: true
+
+  - type: textarea
+    id: report-details
+    attributes:
+      label: Error details and Request ID
+      description: In Lynvo, open the Saved link's menu → Report issue → Show details and paste the Result, Plugin, and Request ID here (or paste the visible error text and any "Reference:" ID). Redact any secrets.
+      placeholder: |
+        Result: ...
+        Plugin: ...
+        Request ID: ...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, device, Android player, and whether you use Lynvo's built-in plugins or a Custom Plugin Server.
+      placeholder: Android 15, Chrome WebAPK, Just (Video) Player, built-in plugins
+    validations:
+      required: true
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or recordings
+      description: Optional. Drag and drop redacted screenshots when helpful.

@@ -9,14 +9,16 @@ uses. From 0.3.0, Lynvo accepts only the current wire version.
 
 ## [Unreleased]
 
-### 0.3.0
+## [0.3.0] (2026-12-28)
 
-The wire protocol is now `2.0`, and the JavaScript API has changed. Lynvo
-rejects every other wire version, so update each Plugin Server to this package
-and deploy it again.
+Wire protocol version: `2.0`.
 
-- Remove `isCompatibleProtocolVersion`. Set `protocolVersion` in the manifest
-  from `PROTOCOL_VERSION`.
+> [!IMPORTANT]
+> Lynvo accepts only the current wire version (`2.0`). Update every Plugin Server to `0.3.0` and redeploy together.
+
+### Changed
+
+- Removed `isCompatibleProtocolVersion`. Set `protocolVersion` in the manifest from `PROTOCOL_VERSION`.
 - Every `extensions` object is gone. What Lynvo read from it is now a normal
   field that the schemas check:
   - `extensions.lynvo.plugins` is `plugins` in the manifest, and it is required.

@@ -5,10 +5,10 @@ contact_links:
     about: Report security issues privately through GitHub security advisories.
   - name: User help
     url: https://lynvo.dg02002.workers.dev/help-center
-    about: Contact Lynvo Support or find the right place to report a problem.
+    about: Get help using Lynvo or find where to report a problem.
   - name: Product documentation
     url: https://lynvo.dg02002.workers.dev/docs
-    about: Read the Android TV and Custom Plugin Server guides.
-  - name: Contributor setup
+    about: Read guides for players, Android TV, and Custom Plugin Servers.
+  - name: Contributing
     url: https://github.com/DG02002/lynvo/blob/main/CONTRIBUTING.md
-    about: Read the contribution policy and developer setup guide.
+    about: Read the contribution policy and local setup instructions.

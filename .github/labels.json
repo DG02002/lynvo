@@ -57,7 +57,7 @@
   {
     "name": "needs-more-info",
     "color": "d876e3",
-    "description": "The report needs more information before triage can continue."
+    "description": "The report needs more information before it can be investigated."
   },
   {
     "name": "needs-triage",
@@ -83,11 +83,6 @@
     "name": "upstream",
     "color": "0366d6",
     "description": "The fix belongs in an upstream dependency or service."
-  },
-  {
-    "name": "via-triage",
-    "color": "cfd3d7",
-    "description": "Filed through the Lynvo triage playbook."
   },
   {
     "name": "wontfix",
@@ -128,20 +123,5 @@
     "name": "size:XXL",
     "color": "b60205",
     "description": "1,000 or more changed lines, additions plus deletions."
-  },
-  {
-    "name": "vouch:trusted",
-    "color": "1f883d",
-    "description": "PR author is trusted by repository access or the VOUCHED list."
-  },
-  {
-    "name": "vouch:unvouched",
-    "color": "fbca04",
-    "description": "PR author is not yet trusted in the VOUCHED list."
-  },
-  {
-    "name": "vouch:denounced",
-    "color": "d1242f",
-    "description": "PR author is explicitly blocked by the VOUCHED list."
   }
 ]
