@@ -1,5 +1,5 @@
 name: Bug report
-description: Report broken behavior, regressions, crashes, or reliability problems.
+description: Report broken app behavior, regressions, crashes, or sync/UI bugs.
 title: "[Bug]: "
 labels:
   - bug
@@ -8,18 +8,18 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this form for one reproducible problem. Search existing issues first.
-        For security vulnerabilities, use the private reporting link instead.
-        Redact credentials, session cookies, private URLs, and personal data.
+        Use this form for one reproducible bug. Search existing issues first.
+        If a link fails to extract or play, use **Broken link or extraction failure** instead—link reports without a reproducible URL cannot be debugged and will be closed.
+        For security vulnerabilities, use private vulnerability reporting. Redact credentials, cookies, and personal data.
 
   - type: checkboxes
-    id: before-submitting
+    id: checks
     attributes:
       label: Before submitting
       options:
         - label: I searched existing issues and did not find a duplicate.
           required: true
-        - label: I removed credentials, cookies, private URLs, and personal data.
+        - label: I removed credentials, cookies, and personal data.
           required: true
 
   - type: dropdown
@@ -28,14 +28,13 @@ body:
       label: Area
       description: Which part of Lynvo is affected?
       options:
-        - Lynvo app UI or routing
-        - Saved links or synchronization
-        - Authentication or sessions
+        - Library, UI, PWA, or Android TV
+        - Sign-in, sessions, or sync
         - Extraction or Plugin Server
-        - Remote Play or Android player handoff
-        - Public protocol or generated package
-        - CI, release, or operations
-        - Documentation
+        - Remote Play or Android player
+        - Protocol or creator package
+        - Build, CI, or release
+        - Docs
         - Not sure
     validations:
       required: true
@@ -44,12 +43,11 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Give the smallest deterministic sequence that shows the problem.
+      description: Give the smallest deterministic sequence that triggers the bug.
       placeholder: |
-        1. Sign in with ...
-        2. Open ...
-        3. Save ...
-        4. Observe ...
+        1. Open Lynvo on ...
+        2. Trigger ...
+        3. Observe ...
     validations:
       required: true
 
@@ -57,7 +55,7 @@ body:
     id: expected
     attributes:
       label: Expected behavior
-      description: What should Lynvo have done?
+      placeholder: What should Lynvo have done?
     validations:
       required: true
 
@@ -65,7 +63,7 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      description: What happened instead? Include visible error text exactly when possible.
+      placeholder: What happened instead? Paste exact error text (and any Request ID from the Saved link's menu → Report issue → Show details, or "Reference:" in an error message).
     validations:
       required: true
 
@@ -75,7 +73,7 @@ body:
       label: Impact
       description: How bad is this in practice?
       options:
-        - Blocks the main workflow completely
+        - Blocks main workflow completely
         - Major degradation or frequent failure
         - Minor bug or occasional failure
         - Cosmetic issue
@@ -83,42 +81,39 @@ body:
       required: true
 
   - type: input
-    id: public-source
-    attributes:
-      label: Public source URL or hostname
-      description: Optional. Share only a public reproducible source, never a private link or credential-bearing URL.
-
-  - type: input
     id: version
     attributes:
-      label: Lynvo version or commit
-      description: Use the release version, commit SHA, or production release identity if known.
-      placeholder: 0.2.0 or main @ abc1234
+      label: Version or commit
+      description: Release tag, `/api/version` value, or commit SHA if known.
+      placeholder: v0.5.5 or main @ abc1234
 
-  - type: textarea
+  - type: input
     id: environment
     attributes:
       label: Environment
-      description: Include browser, device, Android player, network, or local development details that matter.
-      placeholder: |
-        Browser and version:
-        Device or Android player:
-        Network or local development mode:
+      description: Browser, OS/device, Android player, or local dev mode (`pnpm dev`, `dev:no-auth`).
+      placeholder: Android 15, Chrome WebAPK, Just (Video) Player
     validations:
       required: true
+
+  - type: input
+    id: source-url
+    attributes:
+      label: Reproducible URL (required for link/extraction issues)
+      description: Required if this bug involves a specific URL failing to save, extract, or play. Reports about broken links without a URL will be closed.
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs or stack traces
-      description: Paste only relevant output and redact secrets, cookies, URLs, and personal data.
+      label: Logs, Request ID, or stack traces
+      description: Paste only relevant output and redact secrets.
       render: shell
 
   - type: textarea
     id: attachments
     attributes:
       label: Screenshots or recordings
-      description: Add screenshots or a short recording when they clarify the problem. Redact sensitive information first.
+      description: Drag and drop redacted screenshots or a short recording when helpful.
 
   - type: textarea
     id: workaround

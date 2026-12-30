@@ -1,77 +1,47 @@
 # @dg02002/lynvo-plugin-server-protocol
 
-Public protocol package for Lynvo-compatible Custom Plugin Servers.
+Versioned contract and runtime helpers for Lynvo-compatible Custom Plugin Servers (current wire version: `protocolVersion: "2.0"`).
 
-It provides:
+Framework-agnostic and built for Cloudflare Workers or any runtime supporting standard Web APIs.
 
-- protocol schemas and TypeScript interfaces
-- `createPluginServerRuntime` for Plugin Server route behavior
-- URL matcher helpers
-- node builders for playable items, unresolved items, groups, and web pages
-- protocol error/request builders
-- shared outbound IP-literal and local-host safety checks
-  (`isBlockedIpUrl`, `isLocalUrl`)
-- contract parsers and diagnostic validation helpers
-- mandatory finite usage schemas and authenticated runtime handling
+## Quick start
 
-The package is the versioned contract for standalone Plugin Servers. It is
-framework-agnostic and can run in Cloudflare Workers or another runtime that
-provides the web platform APIs used by the runtime helper.
-
-For the fastest standalone setup, use the published starter:
+Scaffold a standalone Worker with the starter generator:
 
 ```sh
 pnpm create lynvo-plugin-server@latest my-plugin-server
 ```
 
-Inside the Lynvo monorepo, keep using the workspace protocol so local changes
-are tested together:
-
-```json
-{
-  "@dg02002/lynvo-plugin-server-protocol": "workspace:*"
-}
-```
-
-Outside the monorepo, install a published semver version instead:
+Or install the published package directly in a standalone project:
 
 ```sh
 pnpm add @dg02002/lynvo-plugin-server-protocol
 ```
 
-Do not use `workspace:`, `link:`, or a relative Lynvo path in a standalone
-Plugin Server.
+Inside the Lynvo monorepo, keep `"@dg02002/lynvo-plugin-server-protocol": "workspace:*"`. Never use `workspace:`, `link:`, `file:`, or relative paths in standalone Plugin Servers.
 
-Documentation:
+## What it provides
+
+- Protocol schemas, TypeScript types, and error/request builders
+- `createPluginServerRuntime` for `/manifest`, `/verify`, `/usage`, and `/extract`
+- URL matcher helpers and Media Node builders (playable items, folders, groups, unresolved items)
+- Outbound SSRF and bounded-fetch helpers (`fetchValidatedRedirects`, `isBlockedIpUrl`, `isLocalUrl`)
+- Strict contract parsers (`parsePluginServerManifestContract`, `parseExtractSuccessContract`, `parseUsageResponseContract`) and diagnostic validators (`validate*Contract`)
+- Server-only logging subpaths (`./wide-event`, `./dev-logs`, `./decoder`) kept off the root entry point so browser bundles cannot pull them in
+
+Use `parse*Contract` at runtime (returns `.value` or `.issues`) and `validate*Contract` in contract tests and diagnostics. Structural schemas are for narrow decoding or display-only paths, not for accepting live Plugin Server responses.
+
+## Compatibility
+
+The npm package follows semver independently of the wire protocol. Lynvo accepts only the current `PROTOCOL_VERSION` (`"2.0"`) and rejects older manifests with `PROTOCOL_MISMATCH`—upgrade deployed Plugin Servers together when the wire version changes.
+
+## Documentation
 
 - [Protocol specification](docs/spec.md)
 - [Plugin Server author guide](docs/author-guide.md)
 - [Compatibility checklist](docs/compatibility-checklist.md)
-
-Inspect the starter template in
-[`create-lynvo-plugin-server`](https://github.com/DG02002/lynvo/tree/main/packages/create-lynvo-plugin-server/template)
-for the generated Worker and its contract tests.
-
-The package follows semver for its JavaScript API. Protocol compatibility is
-declared separately by the manifest's `protocolVersion` field; the current
-protocol is v2 (`"2.0"`). Lynvo accepts only that version, so upgrade the
-package in every deployed Worker when it changes.
-
-Contract helpers:
-
-- `validatePluginServerManifestContract(value)`
-- `validateExtractSuccessContract(value)`
-- `validateUsageContract(value)`
-- `parsePluginServerManifestContract(value)`
-- `parseExtractSuccessContract(value)`
-- `parseUsageResponseContract(value)`
-
-Use the typed `parse*Contract` helpers at runtime: an accepted value is
-available as `.value`, while a rejected value includes detailed `.issues`.
-Use the `validate*Contract` helpers for diagnostics and contract-test
-assertions. The exported structural schemas are for narrow decoding or
-display-only paths, not for accepting live Plugin Server responses.
+- [Starter template](https://github.com/DG02002/lynvo/tree/main/packages/create-lynvo-plugin-server/template)
 
 ## License
 
-This package is licensed under the MIT License. See [LICENSE](LICENSE).
+Licensed under the [MIT License](LICENSE).

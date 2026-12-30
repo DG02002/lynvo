@@ -1,30 +1,38 @@
 # Lynvo docs
 
-The app owns user-facing help and product documentation. This directory is
-for contributors and maintainers.
+## Using Lynvo
+
+User-facing guides live in the app itself (MDX under `apps/lynvo/app/features/site/docs/`):
+
+- [Start guide](https://lynvo.dg02002.workers.dev/docs/start-guide) · [Saving links](https://lynvo.dg02002.workers.dev/docs/saving-links) · [Opening links](https://lynvo.dg02002.workers.dev/docs/opening-links) · [Android TV](https://lynvo.dg02002.workers.dev/docs/android-tv) · [Remote Play](https://lynvo.dg02002.workers.dev/docs/remote-play)
+- [Plugin Server developer guide](https://lynvo.dg02002.workers.dev/developer) · [Help center](https://lynvo.dg02002.workers.dev/help-center)
+
+---
 
 ## Working on Lynvo
 
-Everything below is for contributors and maintainers. Setup and contribution
-policy live in [CONTRIBUTING.md](../CONTRIBUTING.md); agent rules live in
-[AGENTS.md](../AGENTS.md).
+Start with [development](./operations/00_development.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [AGENTS.md](../AGENTS.md), and [SECURITY.md](../SECURITY.md).
 
-- [Architecture](internals/architecture.md)
-- [Local development and quality gates](internals/development.md)
-- [Media artwork](internals/media-artwork.md)
-- [Code highlighting in the docs](internals/docs-highlighting.md)
-- [Security and session model](adr/0002-security-and-session-model.md)
-- [Plugin Server maintainer guide](internals/plugin-server-maintainer-guide.md)
+Code and lint configs are the source of truth for implementation details. Internal docs record only architectural decisions, trust boundaries, and traps the code alone cannot explain.
 
-## Operations
+### Internals (in reading order)
 
-- [Release and deployment runbook](operations/release.md)
-- [Extraction failure runbook](operations/extraction-resilience.md)
+- [00 · Glossary](./internals/00_glossary.md)
+- [01 · Architecture](./internals/01_architecture.md)
+- [02 · Security and auth](./internals/02_security-and-auth.md)
+- [03 · Extraction and Plugin Servers](./internals/03_extraction-and-plugins.md)
+- [04 · TV Bro UI](./internals/04_tv-bro-ui.md)
+- [05 · Media artwork](./internals/05_media-artwork.md)
+- [06 · Testing](./internals/06_testing.md)
 
-## GitHub contribution tooling
+### Runbooks
+
+- [00 · Development and local builds](./operations/00_development.md)
+- [01 · Release and deployment](./operations/01_release.md)
+- [02 · Observability and failure debugging](./operations/02_observability.md)
+
+### GitHub templates
 
 - [Pull request template](../.github/pull_request_template.md)
 - [Issue forms](../.github/ISSUE_TEMPLATE/)
-- [Triage playbook](../.github/triage/PLAYBOOK.md)
-- [Managed label definitions](../.github/labels.json)
-- [External contributor trust list](../.github/VOUCHED.td)
+- [Managed labels](../.github/labels.json)

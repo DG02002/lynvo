@@ -1,7 +1,10 @@
 import { expect, it } from "vitest"
 import type { LinkDebugLogEntry } from "~shared/link-debug-log"
 
-import { buildIssueReport } from "~/features/links/report-issue"
+import {
+  buildGitHubIssueUrl,
+  buildIssueReport,
+} from "~/features/links/report-issue"
 import type { LinkViewItem } from "~/features/links/types"
 
 const item: LinkViewItem = {
@@ -75,4 +78,34 @@ it("leaves out what it does not know", () => {
     "Device",
     "Lynvo version",
   ])
+})
+
+it("prefills the broken link GitHub issue form fields", () => {
+  const issue = buildIssueReport(item, [
+    {
+      at: Date.UTC(2026, 11, 28, 11),
+      outcome: "failed",
+      url: "https://films.example/file-2",
+      errorCode: "SOURCE_NOT_FOUND",
+      detail: "The file is gone.",
+      durationMs: 1240,
+      requestId: "request-2",
+    },
+  ])
+  const url = new URL(buildGitHubIssueUrl(issue))
+  expect(`${url.origin}${url.pathname}`).toBe(
+    "https://github.com/DG02002/lynvo/issues/new"
+  )
+  expect(url.searchParams.get("template")).toBe("broken_link.yml")
+  expect(url.searchParams.get("title")).toBe(
+    "[Link]: films.example: SOURCE_NOT_FOUND"
+  )
+  expect(url.searchParams.get("source-url")).toBe(item.url)
+  expect(url.searchParams.get("report-details")).toContain(
+    "Request ID: request-2"
+  )
+  expect(url.searchParams.get("report-details")).toContain(
+    "Result: The file is gone. (SOURCE_NOT_FOUND)"
+  )
+  expect(url.searchParams.get("environment")).toContain("Lynvo 1.2.3")
 })

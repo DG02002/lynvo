@@ -26,6 +26,14 @@
       "combine": "merge",
     },
     {
+      "filter": ["README.md"],
+      "config": {
+        "MD033": false,
+        "MD041": false,
+      },
+      "combine": "merge",
+    },
+    {
       "filter": [".github/**/*.md"],
       "config": {
         "MD041": false,

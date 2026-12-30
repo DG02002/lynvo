@@ -90,16 +90,46 @@ export const buildIssueReport = (
   }
 }
 
-const GITHUB_BODY_PROMPT = [
-  "",
-  "",
-  "## What happened?",
-  "",
-  "<!-- Describe what you did and what went wrong. -->",
-].join("\n")
+const BROKEN_LINK_TEMPLATE = "broken_link.yml"
 
-export const buildGitHubIssueUrl = (report: IssueReport): string =>
-  `${GITHUB_ISSUES_URL}?title=${encodeURIComponent(report.title)}&body=${encodeURIComponent(report.message + GITHUB_BODY_PROMPT)}`
+const findDetail = (report: IssueReport, label: string): string | undefined =>
+  report.details.find((detail) => detail.label === label)?.value
+
+const formatReportDetails = (report: IssueReport): string =>
+  report.details
+    .filter(({ label }) => label !== "Source" && label !== "Device")
+    .map(({ label, value }) => `${label}: ${value}`)
+    .join("\n")
+
+const formatEnvironment = (report: IssueReport): string =>
+  [
+    findDetail(report, "Device"),
+    findDetail(report, "Lynvo version")
+      ? `Lynvo ${findDetail(report, "Lynvo version")}`
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(", ")
+
+export const buildGitHubIssueUrl = (report: IssueReport): string => {
+  const params = new URLSearchParams({
+    template: BROKEN_LINK_TEMPLATE,
+    title: `[Link]: ${report.title}`,
+  })
+  const sourceUrl = findDetail(report, "Source")
+  const reportDetails = formatReportDetails(report)
+  const environment = formatEnvironment(report)
+  if (sourceUrl) {
+    params.set("source-url", sourceUrl)
+  }
+  if (reportDetails) {
+    params.set("report-details", reportDetails)
+  }
+  if (environment) {
+    params.set("environment", environment)
+  }
+  return `${GITHUB_ISSUES_URL}?${params.toString()}`
+}
 
 export const buildTelegramReportUrl = (report: IssueReport): string =>
   `${TELEGRAM_SHARE_URL}?text=${encodeURIComponent(report.message)}`
