@@ -27,8 +27,9 @@ it("gives the reason and does not mark the file as played", async () => {
   const { onPlayed, onProblem } = await confirm(async () =>
     Response.json({ problem: "SOURCE_QUOTA_EXCEEDED" })
   )
-  expect(onProblem).toHaveBeenCalledWith(
-    "The source site has used up its download limit for this file. Try again later or use another link."
-  )
+  expect(onProblem).toHaveBeenCalledWith({
+    message: "The source site has used up its download limit for this file.",
+    serverReason: "has used up its download limit for this file.",
+  })
   expect(onPlayed).not.toHaveBeenCalled()
 })

@@ -349,7 +349,7 @@ export class Extractor {
       if (!manifest) {
         continue
       }
-      const configured = this.registry.findDomain(server.id, hostname)
+      const configured = this.registry.matchDomain(server.id, hostname)
       const plugin = configured
         ? findPlugin(manifest, configured.plugin_id)
         : getMatchedPlugin(manifest, input.url)
@@ -366,7 +366,7 @@ export class Extractor {
     input: ExtractionInput
   ): Route => {
     const client = new PluginServerClient(server.base_url)
-    const configured = this.registry.findDomain(
+    const configured = this.registry.matchDomain(
       server.id,
       new URL(input.url).hostname
     )
@@ -410,7 +410,7 @@ export class Extractor {
     const manifest = await readManagedManifest(this.env).catch(() => {
       throw reject("TEMPORARY_FAILURE")
     })
-    const configured = this.registry.findDomain(
+    const configured = this.registry.matchDomain(
       LYNVO_PLUGIN_SERVER_ID,
       new URL(input.url).hostname
     )

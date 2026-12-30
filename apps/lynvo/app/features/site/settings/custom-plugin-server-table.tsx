@@ -227,7 +227,7 @@ const CustomPluginServerRow = ({
           />
         }
         description={`${manifest.name} and its server connection will be removed. You can add it again later.`}
-        confirmLabel="Delete server"
+        confirmLabel="Delete"
         confirmVariant="destructive"
         pending={isDeleting}
         onConfirm={() => {

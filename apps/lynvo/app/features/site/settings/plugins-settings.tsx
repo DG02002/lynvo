@@ -764,7 +764,7 @@ const PluginCredentialEditor = ({
           />
         }
         description={`${domain.domain} and its Plugin Credentials will be removed from this plugin.`}
-        confirmLabel="Remove domain"
+        confirmLabel="Remove"
         confirmVariant="destructive"
         pending={isRemovingDomain}
         onConfirm={() => {

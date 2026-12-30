@@ -59,7 +59,6 @@ export const PLAYER_DEFINITIONS: ReadonlyArray<PlayerDefinition> = [
 export interface ResolvedPlayerPreferences {
   readonly rangeSupportedPlayerId: PlayerId
   readonly rangeUnsupportedPlayerId: PlayerId
-  readonly autoPickServer: boolean
   readonly videoQualities: Array<VideoQuality>
 }
 
@@ -70,7 +69,6 @@ const LAUNCH_CHECK_DELAY_MS = 2000
 const DEFAULT_PLAYER_PREFERENCES: ResolvedPlayerPreferences = {
   rangeSupportedPlayerId: "just",
   rangeUnsupportedPlayerId: "vlc",
-  autoPickServer: true,
   videoQualities: [],
 }
 
@@ -94,13 +92,11 @@ export const setPlayerPreferences = (
       preferences.rangeSupportedPlayerId ?? unset.rangeSupportedPlayerId,
     rangeUnsupportedPlayerId:
       preferences.rangeUnsupportedPlayerId ?? unset.rangeUnsupportedPlayerId,
-    autoPickServer: preferences.autoPickServer ?? unset.autoPickServer,
     videoQualities: preferences.videoQualities ?? unset.videoQualities,
   }
   if (
     next.rangeSupportedPlayerId === current.rangeSupportedPlayerId &&
     next.rangeUnsupportedPlayerId === current.rangeUnsupportedPlayerId &&
-    next.autoPickServer === current.autoPickServer &&
     next.videoQualities.join() === current.videoQualities.join()
   ) {
     return

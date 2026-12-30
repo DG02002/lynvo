@@ -9,7 +9,6 @@ import {
   expandFolder,
   expandMirror,
   hardRefresh,
-  prefetchMirror,
   retryExtraction,
   softRefresh,
 } from "./refresh-actions"
@@ -64,7 +63,6 @@ export const commands = {
   expandMirror,
   expandSelectionFolder,
   hardRefresh,
-  prefetchMirror,
   retryExtraction,
   saveLink,
   softRefresh,

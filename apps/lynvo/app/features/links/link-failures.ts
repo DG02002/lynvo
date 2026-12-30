@@ -6,20 +6,22 @@ import {
   text,
 } from "@dg02002/lynvo-plugin-server-protocol/decoder"
 import { useSyncExternalStore } from "react"
-import { serverProblemSchema } from "~shared/server-pick"
 
 import { readStorageJson, writeStorageItem } from "~/lib/browser-storage"
 import { createExternalStore } from "~/lib/external-store"
 
-const STORAGE_KEY = "lynvo-link-failures:v1"
+const STORAGE_KEY = "lynvo-link-failures:v6"
 const MAX_FAILURES = 100
 const FORGET_AFTER_MS = 30 * 24 * 60 * 60 * 1000
-const RETRY_AFTER_MS = 12 * 60 * 60 * 1000
+
+const serverFailureSchema = struct({ target: text, name: text, reason: text })
+
+export type ServerFailure = typeof serverFailureSchema.Type
 
 const linkFailureSchema = struct({
   message: text,
   failedAt: numeric,
-  problems: list(serverProblemSchema),
+  servers: list(serverFailureSchema),
 })
 
 export type LinkFailure = typeof linkFailureSchema.Type
@@ -45,12 +47,18 @@ const setFailures = (failures: LinkFailures): void => {
 
 export const reportLinkFailure = (
   target: string,
-  { message, problems = [] }: Partial<LinkFailure> & { message: string }
+  {
+    message,
+    servers = [],
+  }: {
+    readonly message: string
+    readonly servers?: ReadonlyArray<ServerFailure>
+  }
 ): void =>
   setFailures(
     keepNewest({
       ...linkFailuresStore.getSnapshot(),
-      [target]: { message, problems, failedAt: Date.now() },
+      [target]: { message, servers: [...servers], failedAt: Date.now() },
     })
   )
 
@@ -60,9 +68,6 @@ export const clearLinkFailure = (target: string): void => {
     setFailures(others)
   }
 }
-
-export const isTooSoonToRetry = (failure: LinkFailure | undefined): boolean =>
-  failure !== undefined && Date.now() - failure.failedAt < RETRY_AFTER_MS
 
 export const useLinkFailure = (
   target: string | undefined,

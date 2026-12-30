@@ -10,6 +10,8 @@ import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { useCopyFeedback } from "~/components/links/use-copy-feedback"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
 import { Button } from "~/components/ui/button"
+import { useWasLinkClicked } from "~/features/links/clicked-links"
+import { getCopyableLinks } from "~/features/links/copyable-links"
 import {
   getEpisodeListing,
   getItemTitle,
@@ -281,8 +283,7 @@ const FinderBrowserLinkRow = memo(
   }: FinderBrowserLinkRowProps) => {
     const currentTimeMs = useMinuteTimeBucket(Boolean(link.expiry))
     const linkTarget = getMediaNodeTargetOrUndefined(link)
-    const copyLink = () => copyText(linkTarget ?? "")
-    const copyFeedback = useCopyFeedback(copyLink)
+    const copyFeedback = useCopyFeedback(() => copyText(linkTarget ?? ""))
     const { isFolder } = getMediaNodeInteractionState(link)
     const folderUrl =
       isFolder && link.mediaNodeKind !== "group" && !link.copyOnly
@@ -293,6 +294,7 @@ const FinderBrowserLinkRow = memo(
     const isExpired = !isFolder && !isPlayableLinkFresh(link, currentTimeMs)
     const isResolving = useIsExtracting(linkTarget)
     const failure = useLinkFailure(linkTarget)
+    const isClicked = useWasLinkClicked(linkTarget)
     const episodeStill = useFinderEpisodeStill(link.label, parentFolderName, {
       isEnabled: isEpisodeRow,
       show,
@@ -415,8 +417,10 @@ const FinderBrowserLinkRow = memo(
                 <LinkActionsDotMenu
                   menu={menu}
                   itemLabel={link.label}
-                  onCopyLink={
-                    link.mediaNodeKind === "group" ? undefined : copyLink
+                  copyableLinks={
+                    link.mediaNodeKind === "group"
+                      ? undefined
+                      : getCopyableLinks({ sourceUrl: item.url, link })
                   }
                   onOpenInPlayer={openLinkInPlayer}
                   onRefresh={
@@ -426,7 +430,6 @@ const FinderBrowserLinkRow = memo(
                   }
                   isPlayable={!isFolder && !link.copyOnly}
                   removeRequest={{
-                    label: isFolder ? "Remove folder" : "Remove file",
                     copy: {
                       title: isFolder
                         ? "Remove this folder?"
@@ -446,6 +449,7 @@ const FinderBrowserLinkRow = memo(
         }
         preloadHandlers={createIntentPreloadHandlers(() => onPreloadLink(link))}
         isOpened={link.opened === true}
+        isClicked={isClicked}
         shouldStackIconOnMobile={shouldStackIconOnMobile}
         buttonClassName={isExpired ? "text-muted-foreground" : undefined}
         buttonDataAttributes={{

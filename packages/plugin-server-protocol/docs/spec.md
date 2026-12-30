@@ -234,6 +234,10 @@ Every node has a `label` and may have an `id`, `badge`, `size`, and
 | `group`      | Group or folder | `children`, `selectable`                               |
 | `page`       | Web page        | `url`                                                  |
 
+When a `page` node is the page that hosts the file, set `label` and `sourceName`
+to the same host name. Lynvo then offers it as **Copy _sourceName_ link**. When
+one host led to another, return a `page` node for each.
+
 ### Playable
 
 A final URL that a player can open.
@@ -258,8 +262,7 @@ A final URL that a player can open.
 - `expiry`: Unix time in milliseconds when the URL stops working. Lynvo resolves
   the item again after that time.
 - `autoPick`: order in which Lynvo tries servers for the same file, lowest
-  first. Lynvo lists nodes without it but does not open them automatically. Use
-  it only when every node in the list plays the same file. Lynvo asks each
+  first. Lynvo tries nodes without it last. Use it only when every node in the list plays the same file. Lynvo asks each
   server for one byte and tries at most 10 servers, so list a server even when
   you cannot tell whether it works.
 

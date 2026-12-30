@@ -19,9 +19,10 @@ export const serverPickRequestSchema = struct({
   ),
 })
 
-export const serverProblemSchema = struct({ url: nonempty, code: nonempty })
-
-export type ServerProblem = typeof serverProblemSchema.Type
+const serverProblemSchema = struct({
+  url: nonempty,
+  code: nonempty,
+})
 
 export const serverPickResponseSchema = struct({
   picked: optional(struct({ url: nonempty, rangeRequest: rangeRequestSchema })),

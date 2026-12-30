@@ -1,7 +1,6 @@
 import type { Menu } from "@base-ui/react/menu"
 import {
   AiImageEditIcon,
-  ArrowUpRight01Icon,
   Bug01Icon,
   Delete02Icon,
   Refresh01Icon,
@@ -9,7 +8,6 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useMemo, useRef } from "react"
 
-import { PlayerOption } from "~/components/player-option"
 import { FolderMenuItems } from "~/components/save-list/folder-menu-items"
 import { SelectMenuItem } from "~/components/save-list/select-menu-item"
 import {
@@ -18,13 +16,15 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { getCopyableLinks } from "~/features/links/copyable-links"
 import { linkCopy } from "~/features/links/link-copy"
-import { isDirectMediaItem } from "~/features/links/link-metadata-accessors"
+import {
+  getLinkViewItemMetadata,
+  isDirectMediaItem,
+} from "~/features/links/link-metadata-accessors"
+import { keepFreshMirrors } from "~/features/links/link-playback-metadata"
 import {
   getGalleryGroups,
   useCanChangeArtwork,
@@ -40,14 +40,15 @@ import {
   getMenuRootProps,
   keepFocusOnTrigger,
 } from "~/hooks/use-card-menu-gesture"
-import { copyText } from "~/lib/copy-text"
-import { openInSpecificPlayer, PLAYER_DEFINITIONS } from "~/lib/player-utils"
+import { openInSpecificPlayer } from "~/lib/player-utils"
+import type { PlayerDefinition } from "~/lib/player-utils"
 import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
-import { CopyMenuItem } from "./copy-menu-item"
+import { CopyLinksMenu } from "./copy-links-menu"
 import { openLinkDialog } from "./link-dialogs"
 import { LinkItemMenuTrigger } from "./link-item-menu-trigger"
 import type { LinkItemMenuProps } from "./link-item-menu-trigger"
+import { OpenInMenu } from "./open-in-menu"
 
 const LinkItemDropdown = ({
   item,
@@ -77,6 +78,33 @@ const LinkItemDropdown = ({
   const canChangeArtwork = useCanChangeArtwork(artworkRequest, item.artwork)
   const menuRef = useRef<Menu.Root.Actions>(null)
 
+  const itemTarget = playableLink && getMediaNodeTargetOrUndefined(playableLink)
+  const { resolvedMirrors } = getLinkViewItemMetadata(item).playback
+  const copyableLinks = getCopyableLinks({
+    sourceUrl: item.url,
+    isSavedLink: true,
+    link: playableLink,
+    servers: keepFreshMirrors(resolvedMirrors?.[itemTarget ?? item.url] ?? []),
+  })
+
+  const openPlayableLink = (player: PlayerDefinition) => {
+    if (!playableLink || itemTarget === undefined) {
+      return
+    }
+    void openInPlayerAndLogError(
+      () =>
+        openInSpecificPlayer(
+          { url: itemTarget, title: playableLink.label },
+          player
+        ),
+      {
+        url: itemTarget,
+        itemLabel: playableLink.label,
+        markOpened: () => actions.markOpened(item.url, itemTarget),
+      }
+    )
+  }
+
   const removeItem = () => {
     actions.remove(item.url, item.id)
     onRemoved?.()
@@ -101,13 +129,7 @@ const LinkItemDropdown = ({
         <>
           {folderOptions && <FolderMenuItems {...folderOptions} />}
           <DropdownMenuGroup>
-            {!isTv && (
-              <CopyMenuItem
-                label="Copy Source link"
-                copy={() => copyText(item.url)}
-                menuRef={menuRef}
-              />
-            )}
+            {!isTv && <CopyLinksMenu links={copyableLinks} menuRef={menuRef} />}
             {!isTv && (
               <DropdownMenuItem
                 onClick={() => openLinkDialog({ kind: "report", item })}
@@ -141,46 +163,7 @@ const LinkItemDropdown = ({
             )}
             {playableLink &&
               !getMediaNodeInteractionState(playableLink).isFolder && (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <HugeiconsIcon icon={ArrowUpRight01Icon} />
-                    Open in
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-56">
-                    <DropdownMenuGroup>
-                      {PLAYER_DEFINITIONS.map((player) => (
-                        <DropdownMenuItem
-                          key={player.id}
-                          onClick={() => {
-                            const playableUrl =
-                              getMediaNodeTargetOrUndefined(playableLink)
-                            if (playableUrl === undefined) {
-                              return
-                            }
-                            void openInPlayerAndLogError(
-                              () =>
-                                openInSpecificPlayer(
-                                  {
-                                    url: playableUrl,
-                                    title: playableLink.label,
-                                  },
-                                  player
-                                ),
-                              {
-                                url: playableUrl,
-                                itemLabel: playableLink.label,
-                                markOpened: () =>
-                                  actions.markOpened(item.url, playableUrl),
-                              }
-                            )
-                          }}
-                        >
-                          <PlayerOption player={player} />
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                <OpenInMenu onOpenInPlayer={openPlayableLink} />
               )}
           </DropdownMenuGroup>
           {showRemove && (
@@ -198,7 +181,7 @@ const LinkItemDropdown = ({
                   }
                 >
                   <HugeiconsIcon icon={Delete02Icon} />
-                  Remove saved link
+                  Remove
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </>

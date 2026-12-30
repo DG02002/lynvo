@@ -7,7 +7,7 @@ contentType: How-to
 
 <DocsScreenshot
   name="settings-player"
-  alt="Settings > Player showing a player for each link type and the switch that picks the best server automatically"
+  alt="Settings > Player showing a player for each link type"
 />
 
 <DocSection id="overview">
@@ -41,11 +41,11 @@ HTTP byte-range support lets a player request part of a media file, which helps 
 
 **MX Player / PRO** opens MX Player Pro when it is installed, and MX Player when it is not. Lynvo remembers the app that opened on this device, so later links go straight to it.
 
-### Pick the best server automatically
+### How Lynvo picks a server
 
-Some Sources offer the same file on several servers. Lynvo checks those servers and opens the first one that works, in the order set by the Plugin. To choose a server yourself, turn off **Pick the best server automatically**. The setting is on by default and applies to every device signed in to your account.
+Some Sources offer the same file on several servers. Lynvo checks those servers and opens the first one that works, in the order set by the Plugin. Servers without an order are tried last. To choose a server yourself, open the item menu and choose **Play from**.
 
-Lynvo asks each server for one byte of the file. The answer shows whether the server works and whether the player can jump forward or backward, so the matching player opens. If none of the servers works, no player starts: the file turns red, says why, and keeps its server list closed until you open it. In the list, each server Lynvo tried shows its own reason. Servers without an order from the Plugin are listed but never opened automatically. Lynvo remembers a working server for ten minutes, so opening the file again starts at once. While a server works, the list stays closed. Select **Refresh** in the item menu to see every server and check them again.
+Lynvo asks each server for one byte of the file. The answer shows whether the server works and whether the player can jump forward or backward, so the matching player opens. If none of the servers works, no player starts. The file says in red what each server did, such as **PixelVault no longer has this file.** Choose the file to try again. Lynvo remembers a working server for ten minutes, so opening the file again starts at once. Select **Refresh** in the item menu to load new links and check every server again.
 
 ### Choose a player for one open
 

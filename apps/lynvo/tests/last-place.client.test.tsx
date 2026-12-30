@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
 
-import { PREPARE_NEXT_EVENT } from "~/lib/navigation-keys"
 vi.mock("~/lib/session-store", () => ({
   getSessionUser: () => ({ userId: "owner" }),
 }))
@@ -36,11 +35,10 @@ it.each([
     expect(consumePlace("library")).toBeUndefined()
   }
 )
-it("prepares only the next sibling of a connected playback row", async ({
+it("remembers the focused row when playback starts", async ({
   onTestFinished,
 }) => {
-  const { trackPlace, beforePlayback } = await import("~/lib/last-place")
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible")
+  const { trackPlace, rememberPlace } = await import("~/lib/last-place")
   const host = document.createElement("div")
   document.body.insertAdjacentElement("beforeend", host)
   const stop = trackPlace(host, "library")
@@ -48,26 +46,13 @@ it("prepares only the next sibling of a connected playback row", async ({
     stop()
     host.remove()
   })
-  const prepare = vi.fn()
   const row = document.createElement("button")
-  row.dataset.prefetchRow = ""
   row.dataset.navKey = "item"
-  const next = document.createElement("div")
-  next.dataset.prefetchRow = ""
-  next.addEventListener(PREPARE_NEXT_EVENT, prepare)
   host.insertAdjacentElement("beforeend", row)
-  host.insertAdjacentElement("beforeend", next)
   row.focus()
-  beforePlayback()
-  document.dispatchEvent(new Event("visibilitychange"))
-  expect(prepare).toHaveBeenCalledOnce()
-  beforePlayback()
-  window.dispatchEvent(new Event("pagehide"))
+  rememberPlace()
   expect(JSON.parse(localStorage.getItem(key) ?? "null")).toMatchObject({
-    played: true,
+    view: "library",
     focus: "item",
   })
-  row.remove()
-  document.dispatchEvent(new Event("visibilitychange"))
-  expect(prepare).toHaveBeenCalledOnce()
 })

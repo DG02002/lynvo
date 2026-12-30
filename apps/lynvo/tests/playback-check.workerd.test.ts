@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
+import { describeServerProblem } from "~shared/server-problems"
 
 import { createSession, createUser, sendToWorker } from "./support/account"
 
@@ -7,6 +8,12 @@ afterEach(() => vi.unstubAllGlobals())
 const FILE = "https://files.example/film.mkv"
 
 const signIn = async () => (await createSession(await createUser())).cookie
+
+const storageError = (status: number, code: string) =>
+  new Response(`<Error><Code>${code}</Code></Error>`, {
+    status,
+    headers: { "Content-Type": "application/xml" },
+  })
 
 const check = async (cookie: string, body: object = { url: FILE }) => {
   const response = await sendToWorker("/api/playback/check", { cookie, body })
@@ -27,6 +34,16 @@ it.each([
     "a deleted file",
     () => new Response("Not found", { status: 404 }),
     { problem: "SOURCE_NOT_FOUND" },
+  ],
+  [
+    "a link its own server rejects",
+    () => storageError(401, "Unauthorized"),
+    { problem: "LINK_REJECTED" },
+  ],
+  [
+    "an expired link",
+    () => storageError(403, "ExpiredRequest"),
+    { problem: "LINK_EXPIRED" },
   ],
   ["a working file", () => new Response("x", { status: 206 }), {}],
   ["a refusal", () => new Response("Forbidden", { status: 403 }), {}],
@@ -104,7 +121,33 @@ it("picks the first working server in the given order, not the fastest one", asy
     )
   ).toEqual({
     status: 200,
-    body: { picked: { url: server("slow"), rangeRequest: "supported" } },
+    body: {
+      picked: { url: server("slow"), rangeRequest: "supported" },
+    },
+  })
+})
+
+it("stops waiting for a silent server once another one works", async () => {
+  const cookie = await signIn()
+  const { setTimeout: startTimer } = globalThis
+  vi.stubGlobal("setTimeout", (run: () => void, delayMs: number) =>
+    startTimer(run, delayMs === 5000 ? 1 : delayMs)
+  )
+  answerByServer({
+    silent: () => Promise.withResolvers<Response>().promise,
+    dead: async () => new Response("Not found", { status: 404 }),
+    works: video(206),
+  })
+  const names = ["silent", "dead", "works"]
+  expect(
+    (
+      await pick(
+        cookie,
+        names.map((name) => ({ url: server(name) }))
+      )
+    ).body
+  ).toEqual({
+    picked: { url: server("works"), rangeRequest: "supported" },
   })
 })
 
@@ -145,12 +188,12 @@ it("picks nothing when no server works and refuses long or private lists", async
       problems: [
         {
           url: "http://169.254.169.254/latest",
-          code: "SOURCE_UNAVAILABLE",
+          code: "LINK_INVALID",
         },
         { url: server("denied"), code: "SOURCE_DENIED" },
         { url: server("spent"), code: "SOURCE_QUOTA_EXCEEDED" },
-        { url: server("page"), code: "SOURCE_UNAVAILABLE" },
-        { url: server("gone"), code: "SOURCE_UNAVAILABLE" },
+        { url: server("page"), code: "NOT_VIDEO" },
+        { url: server("gone"), code: "UNREACHABLE" },
       ],
     },
   })
@@ -164,4 +207,86 @@ it("picks nothing when no server works and refuses long or private lists", async
     ).status
   ).toBe(400)
   expect((await pick("", [{ url: FILE }])).status).toBe(401)
+})
+
+const status = (code: number, headers?: HeadersInit) => () =>
+  Promise.resolve(new Response("error page", { status: code, headers }))
+const answer = (contentType: string) =>
+  status(200, { "Content-Type": contentType })
+
+it.each<[string, () => Promise<Response>]>([
+  [
+    "doesn’t accept its own link to this file.",
+    async () => storageError(401, "Unauthorized"),
+  ],
+  [
+    "doesn’t accept its own link to this file.",
+    async () => storageError(403, "SignatureDoesNotMatch"),
+  ],
+  [
+    "gave a link that has expired.",
+    async () => storageError(403, "ExpiredRequest"),
+  ],
+  [
+    "gave a link that has expired.",
+    async () => new Response("Sorry, this link has expired.", { status: 403 }),
+  ],
+  ["no longer has this file.", async () => storageError(403, "NoSuchKey")],
+  ["is getting too many requests.", async () => storageError(503, "SlowDown")],
+  [
+    "has reached its bandwidth limit.",
+    async () => new Response("error code: 1027", { status: 429 }),
+  ],
+  [
+    "has used up its download limit for this file.",
+    async () =>
+      new Response("<p>Download quota exceeded</p>", {
+        headers: { "Content-Type": "text/html" },
+      }),
+  ],
+  ["needs a sign-in to send this file.", status(401)],
+  ["wants payment for this file.", status(402)],
+  ["refused to send this file.", status(403)],
+  [
+    "only sends this file after a browser check.",
+    status(403, { "cf-mitigated": "challenge" }),
+  ],
+  ["took too long to answer.", status(408)],
+  ["no longer has this file.", status(410)],
+  ["sent an empty file.", status(416, { "Content-Range": "bytes */0" })],
+  ["couldn’t send this file.", status(416)],
+  ["is getting too many requests.", status(429)],
+  ["can’t share this file for legal reasons.", status(451)],
+  ["isn’t working right now.", status(500)],
+  ["took too long to answer.", status(504)],
+  ["has reached its bandwidth limit.", status(509)],
+  ["can’t be reached right now.", status(521)],
+  ["has a broken security certificate.", status(526)],
+  ["sent a web page instead of the video.", answer("text/html")],
+  ["didn’t send a video.", answer("application/json")],
+  ["sent an archive instead of the video.", answer("application/zip")],
+  [
+    "sent an empty file.",
+    status(200, { "Content-Type": "video/mp4", "Content-Length": "0" }),
+  ],
+  [
+    "redirects too many times.",
+    status(302, { Location: "https://loop.example/film.mkv" }),
+  ],
+  [
+    "took too long to answer.",
+    () => Promise.reject(new DOMException("Timed out", "TimeoutError")),
+  ],
+  [
+    "can’t be reached right now.",
+    () => Promise.reject(new TypeError("Network connection lost.")),
+  ],
+])("says a server %s (%#)", async (reason, reply) => {
+  const cookie = await signIn()
+  vi.stubGlobal("fetch", reply)
+  const { body } = await pick(cookie, [{ url: server("only") }])
+  const { problems } = body as { problems: ReadonlyArray<{ code: string }> }
+  expect(problems.map(({ code }) => describeServerProblem(code))).toEqual([
+    reason,
+  ])
 })

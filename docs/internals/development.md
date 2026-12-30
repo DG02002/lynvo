@@ -171,7 +171,7 @@ The MCP server launches Chrome with a dedicated persistent profile, separate
 from your personal Chrome profile. State in that profile persists between runs,
 and it never attaches to a personal browser session.
 
-## Seed the docs scenario
+## Seed the library
 
 Start the app with the sample Saved links, Plugin Server settings, and device
 sessions in one command:
@@ -187,17 +187,26 @@ an earlier size, so you can switch between them:
 pnpm dev:seed --size full
 ```
 
-| Size     |  Saved links | Use it to test                                         |
-| -------- | -----------: | ------------------------------------------------------ |
-| `empty`  |            0 | The empty library                                      |
-| `small`  |            3 | A new account                                          |
-| `docs`   |           46 | Default library with a multi-season sample series      |
-| `large`  |          250 | A busy account, a long season, deep folders            |
-| `full`   |  about 4,700 | A realistic library that fills the 3 MB of storage     |
-| `most`   | about 11,800 | The most links that fit, each as small as possible     |
-| `widest` |            1 | The biggest single folder that fits, with 18,297 files |
+| Size      |  Saved links | Use it to test                                         |
+| --------- | -----------: | ------------------------------------------------------ |
+| `empty`   |            0 | The empty library                                      |
+| `small`   |            3 | A new account                                          |
+| `docs`    |           45 | The library in the checked-in screenshots              |
+| `library` |           53 | Default: `docs` plus film and series listings          |
+| `large`   |          250 | A busy account, a long season, deep folders            |
+| `full`    |  about 4,300 | A realistic library that fills the 3 MB of storage     |
+| `most`    | about 11,800 | The most links that fit, each as small as possible     |
+| `widest`  |            1 | The biggest single folder that fits, with 15,263 files |
 
-`apps/lynvo/scripts/seed-sizes.ts` defines the sizes.
+`apps/lynvo/scripts/seed-sizes.ts` defines the sizes. Keep `docs` unchanged
+unless you retake the screenshots, because it sets the names and order they
+show. Add test data to `apps/lynvo/scripts/seed-listings.ts` instead.
+
+The listings in `library` resolve for real. The local Media Index Plugin Server
+returns several servers for each file, and the servers answer with a video, a
+missing file, a used-up download limit, a refusal, too many requests, an outage,
+a web page, or nothing at all. Episodes rotate through these cases, so one
+season shows every playback error. The videos are one byte long and do not play.
 
 For network testing, the development server loads individual icons and
 compresses JavaScript and CSS for browsers that advertise Brotli or gzip.

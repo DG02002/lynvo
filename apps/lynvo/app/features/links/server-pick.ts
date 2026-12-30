@@ -2,15 +2,20 @@ import {
   MAX_SERVERS_TO_PICK_FROM,
   serverPickResponseSchema,
 } from "~shared/server-pick"
-import type { ServerProblem } from "~shared/server-pick"
+import { describeServerProblem } from "~shared/server-problems"
 
 import { requestJson } from "~/lib/api/client"
+import { getUserFacingErrorMessage } from "~/lib/user-facing-error"
 
+import type { ServerFailure } from "./link-failures"
 import { isPlayableLinkFresh } from "./link-playback-metadata"
-import { getMediaNodeInteractionState } from "./media-node-interaction"
+import {
+  getMediaNodeInteractionState,
+  getMediaNodeTarget,
+} from "./media-node-interaction"
 import type { ExtractedLink } from "./types"
 
-const PICK_TIMEOUT_MS = 8000
+const PICK_TIMEOUT_MS = 65_000
 const WORKING_SERVER_MEMORY_MS = 10 * 60 * 1000
 const REMEMBERED_SERVERS_LIMIT = 200
 
@@ -18,43 +23,26 @@ type ServerLink = ExtractedLink & { readonly url: string }
 
 type ServerPick =
   | { readonly kind: "picked"; readonly server: ExtractedLink }
-  | { readonly kind: "none"; readonly problems: Array<ServerProblem> }
-  | { readonly kind: "unchecked" }
+  | { readonly kind: "none"; readonly failures: ReadonlyArray<ServerFailure> }
+  | { readonly kind: "unchecked"; readonly message: string }
 
-export const isMirrorAvailable = (mirror: ExtractedLink): boolean =>
-  mirror.status !== "down" && isPlayableLinkFresh(mirror)
-
-export const isPlayableHttpLink = (link: ExtractedLink): link is ServerLink =>
+const isPlayableHttpLink = (link: ExtractedLink): link is ServerLink =>
   getMediaNodeInteractionState(link).kind === "playable" &&
   link.url !== undefined &&
   /^https?:\/\//i.test(link.url)
 
-export const getSinglePlayableMirror = (
-  mirrors: ReadonlyArray<ExtractedLink>
-): ServerLink | undefined => {
-  const [first, ...others] = mirrors.filter(isMirrorAvailable)
-  return first && others.length === 0 && isPlayableHttpLink(first)
-    ? first
-    : undefined
-}
-
 export const getServersToTry = (
-  links: ReadonlyArray<ExtractedLink>,
-  canPickServer: boolean
-): Array<ServerLink> => {
-  const single = getSinglePlayableMirror(links)
-  if (single) {
-    return [single]
-  }
-  if (!canPickServer) {
-    return []
-  }
-  return links
+  links: ReadonlyArray<ExtractedLink>
+): Array<ServerLink> =>
+  links
     .filter(isPlayableHttpLink)
-    .filter(({ autoPick }) => autoPick !== undefined)
-    .toSorted((first, second) => (first.autoPick ?? 0) - (second.autoPick ?? 0))
+    .filter((link) => isPlayableLinkFresh(link))
+    .toSorted(
+      (first, second) =>
+        (first.autoPick ?? Number.MAX_SAFE_INTEGER) -
+        (second.autoPick ?? Number.MAX_SAFE_INTEGER)
+    )
     .slice(0, MAX_SERVERS_TO_PICK_FROM)
-}
 
 const rememberedServers = new Map<
   string,
@@ -95,12 +83,36 @@ export const forgetServer = (serverUrl: string): void => {
   }
 }
 
+const FILE_SIZE_SUFFIX = /\s*[([]\s*\d+(?:\.\d+)?\s*[KMGT]i?B\s*[)\]]\s*$/i
+
+export const getServerName = ({ label }: ExtractedLink): string =>
+  label
+    .replace(/^(?:play|download)\s+from\s+/i, "")
+    .replace(FILE_SIZE_SUFFIX, "")
+    .trim() || label
+
+export const toServerFailure = (
+  server: ExtractedLink,
+  reason: string
+): ServerFailure => ({
+  target: getMediaNodeTarget(server),
+  name: getServerName(server),
+  reason,
+})
+
+export const describeServerFailures = (
+  failures: ReadonlyArray<ServerFailure>
+): string => failures.map(({ name, reason }) => `${name} ${reason}`).join("\n")
+
 export const pickServer = async (
   servers: ReadonlyArray<ServerLink>
 ): Promise<ServerPick> => {
   const remembered = getRememberedServer(servers)
   if (remembered) {
     return { kind: "picked", server: remembered }
+  }
+  if (servers.length === 0) {
+    return { kind: "none", failures: [] }
   }
   try {
     const { picked, problems = [] } = await requestJson(
@@ -117,58 +129,27 @@ export const pickServer = async (
       },
       serverPickResponseSchema
     )
+    const failures = problems.flatMap((problem) => {
+      const server = servers.find(({ url }) => url === problem.url)
+      return server
+        ? [toServerFailure(server, describeServerProblem(problem.code))]
+        : []
+    })
     const link = servers.find(({ url }) => url === picked?.url)
     if (!picked || !link) {
-      return { kind: "none", problems }
+      return { kind: "none", failures }
     }
     const server = { ...link, rangeRequest: picked.rangeRequest }
     rememberServer(getServersKey(servers), server)
     return { kind: "picked", server }
   } catch (error) {
     console.error("Failed to check the servers", error)
-    return { kind: "unchecked" }
+    return {
+      kind: "unchecked",
+      message: getUserFacingErrorMessage(
+        error,
+        "The servers couldn’t be checked. Check your connection, then try again."
+      ),
+    }
   }
-}
-
-const SERVER_PROBLEM_MESSAGES = new Map([
-  ["SOURCE_NOT_FOUND", "This server no longer has the file."],
-  ["SOURCE_QUOTA_EXCEEDED", "This server’s download limit is used up."],
-])
-
-export const describeServerProblem = (code?: string): string =>
-  SERVER_PROBLEM_MESSAGES.get(code ?? "") ?? "This server is down."
-
-const FILE_PROBLEM_MESSAGES = new Map([
-  ["SOURCE_NOT_FOUND", "The file was removed from its servers."],
-  [
-    "SOURCE_QUOTA_EXCEEDED",
-    "The download limit for this file is used up. Try again tomorrow.",
-  ],
-])
-
-export const describeFailedPick = (
-  pick: Exclude<ServerPick, { kind: "picked" }>,
-  links: ReadonlyArray<ExtractedLink>
-): string => {
-  if (pick.kind === "unchecked") {
-    return "The servers couldn’t be checked. Check your connection, then try again."
-  }
-  const triedUrls = new Set(pick.problems.map(({ url }) => url))
-  const hasUntriedServer = links.some(
-    (link) =>
-      !link.copyOnly &&
-      isMirrorAvailable(link) &&
-      !triedUrls.has(link.url ?? "")
-  )
-  if (hasUntriedServer) {
-    return pick.problems.length === 1
-      ? "The main server isn’t working. Open this file to choose another."
-      : "The main servers aren’t working. Open this file to choose another."
-  }
-  const codes = new Set(pick.problems.map(({ code }) => code))
-  const [onlyCode] = codes.size === 1 ? codes : []
-  return (
-    FILE_PROBLEM_MESSAGES.get(onlyCode ?? "") ??
-    "Every server for this file is down. Try again tomorrow."
-  )
 }

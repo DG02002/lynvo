@@ -4,6 +4,7 @@ import { ExpandableFilename } from "~/components/expandable-filename"
 import { LinkItemMenu } from "~/components/links/link-item-menu"
 import { NewBadge } from "~/components/save-list/new-badge"
 import { PlayableExpiryBadge } from "~/components/save-list/playable-expiry-badge"
+import { useWasLinkClicked } from "~/features/links/clicked-links"
 import { useFirstScreen } from "~/features/links/first-screen"
 import { useLinkFailure } from "~/features/links/link-failures"
 import {
@@ -48,13 +49,13 @@ import {
   SaveListRowIcon,
 } from "./media-list-row"
 import {
-  MEDIA_LIST_ROW_FAILED_TINT_CLASS,
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_OPENED_TINT_CLASS,
   MEDIA_LIST_ROW_TITLE_CLASS,
   LIBRARY_ROW_CONTENT_CLASS,
 } from "./media-list-row-constants"
 import { ResolvableContainerRow } from "./resolvable-container-row"
+import { getRowState, getStatusTint } from "./row-state"
 import {
   SAVE_LIST_SECTION_STACK_CLASS,
   SaveDateGroupSection,
@@ -129,16 +130,23 @@ const SavedLinkRow = memo(
       : undefined
 
     const failure = useLinkFailure(item.url, directLinkTarget)
+    const isClicked = useWasLinkClicked(directLinkTarget)
     const titleStatus = withLinkFailure(
       getExtractionStatusTitleSpec(item, isExtracting),
       failure?.message
     )
     const didFail = titleStatus.status === "failed"
     const extractionState = getItemExtractionState(item, isExtracting)
-    const completedState = directLink?.opened ? "opened" : "idle"
+    const completedState = getRowState({
+      isOpened: directLink?.opened === true,
+      isClicked,
+    })
     const isExtractionIncomplete = isPendingExtractionState(extractionState)
     const isRootItemNew =
-      extractionState === "complete" && !didFail && interactionState.isNew
+      extractionState === "complete" &&
+      !didFail &&
+      !isClicked &&
+      interactionState.isNew
     const { menu, menuGestureHandlers, consumeLongPress } = useCardMenu(
       !isExtractionIncomplete
     )
@@ -205,7 +213,7 @@ const SavedLinkRow = memo(
               directLink?.opened &&
                 !isExtractionIncomplete &&
                 MEDIA_LIST_ROW_OPENED_TINT_CLASS,
-              didFail && MEDIA_LIST_ROW_FAILED_TINT_CLASS,
+              getStatusTint(didFail, isClicked && !directLink?.opened),
               isExtractionIncomplete && "cursor-not-allowed"
             )}
             onClick={() => {

@@ -24,8 +24,6 @@ import type {
 } from "./extraction-status-utils"
 import { buildItemAriaLabel } from "./item-aria-label"
 import {
-  MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
-  MEDIA_LIST_ROW_FAILED_TINT_CLASS,
   MEDIA_LIST_ROW_HOVER_TINT_CLASS,
   MEDIA_LIST_ROW_MENU_CELL_CLASS,
   MEDIA_LIST_ROW_META_CLASS,
@@ -39,6 +37,7 @@ import {
 } from "./media-list-row-constants"
 import { NewBadge } from "./new-badge"
 import { RowSelectionContext, useRowSelection } from "./row-selection"
+import { getRowState, getStatusTint } from "./row-state"
 
 interface SaveListRowIconProps {
   readonly children: ReactNode
@@ -165,7 +164,7 @@ interface MediaListRowProps {
     "onPointerEnter" | "onFocus"
   >
   readonly isOpened?: boolean
-  readonly isExpanded?: boolean
+  readonly isClicked?: boolean
   readonly wrapperClassName?: string
   readonly buttonClassName?: string
   readonly contentClassName?: string
@@ -173,15 +172,6 @@ interface MediaListRowProps {
   readonly shouldStackIconOnMobile?: boolean
 }
 
-const getRowState = (selected: boolean, opened: boolean, state: string) => {
-  if (selected) {
-    return "selected"
-  }
-  if (state === "failed" || state === "expanded") {
-    return state
-  }
-  return opened ? "opened" : "idle"
-}
 export const MediaListRow = ({
   navKey,
   label,
@@ -194,14 +184,15 @@ export const MediaListRow = ({
   onActivate,
   preloadHandlers,
   isOpened = false,
-  isExpanded = false,
+  isClicked = false,
   wrapperClassName,
   buttonClassName,
   contentClassName,
   buttonDataAttributes,
   shouldStackIconOnMobile = false,
 }: MediaListRowProps) => {
-  const isNew = isUnopened && titleExtractionStatus?.status !== "failed"
+  const isNew =
+    isUnopened && !isClicked && titleExtractionStatus?.status !== "failed"
   const selection = useRowSelection()
   const isSelecting =
     navKey !== undefined && selection?.selectedKeys !== undefined
@@ -231,11 +222,12 @@ export const MediaListRow = ({
         menu.isOpen && "bg-muted"
       )}
       data-media-list-row
-      data-row-state={getRowState(
+      data-row-state={getRowState({
         isSelected,
         isOpened,
-        buttonDataAttributes?.["data-resolution-state"] ?? status
-      )}
+        isClicked,
+        status: buttonDataAttributes?.["data-resolution-state"] ?? status,
+      })}
       {...buttonDataAttributes}
     >
       <button
@@ -258,8 +250,7 @@ export const MediaListRow = ({
           isOpened && MEDIA_LIST_ROW_OPENED_TINT_CLASS,
           isOpened ? MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS : PRESS_TINT_CLASS,
           buttonClassName,
-          isExpanded && MEDIA_LIST_ROW_EXPANDED_TINT_CLASS,
-          status === "failed" && MEDIA_LIST_ROW_FAILED_TINT_CLASS,
+          getStatusTint(status === "failed", isClicked && !isOpened),
           isSelected && MEDIA_LIST_ROW_SELECTED_TINT_CLASS
         )}
         onClick={handleClick}

@@ -471,10 +471,7 @@ test("folders open as tabs with the best quality first", async ({
   await expect(tabs).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Season 2/ })).toBeVisible()
   await page.getByRole("button", { name: "Open menu for Season 2" }).click()
-  await expect(page.getByRole("menuitem")).toHaveText([
-    "Select",
-    "Remove folder",
-  ])
+  await expect(page.getByRole("menuitem")).toHaveText(["Select", "Remove"])
   await expect(page.getByRole("separator")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await toggleTabs()
@@ -937,7 +934,12 @@ test("a save error is gone after leaving the page, and a link can be removed", a
   await page
     .getByRole("button", { name: "Open actions for remove me" })
     .click({ position: { x: 20, y: 20 } })
-  await page.getByRole("menuitem", { name: "Remove saved link" }).click()
+  await page
+    .getByRole("menuitem", {
+      name: "Remove",
+      exact: true,
+    })
+    .click()
   await page.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(page.getByText("No saved links yet")).toBeVisible()
 })
@@ -1163,7 +1165,7 @@ test("opening a TV folder keeps the scrolled gallery still until it leaves", asy
       await expect(items.first()).toBeFocused()
       await expect(
         page.getByRole("menuitem", {
-          name: /Copy Source link|Report issue|Change artwork/,
+          name: /^Copy|Report issue|Change artwork/,
         })
       ).toHaveCount(0)
       await page.keyboard.press("ArrowDown")
@@ -1197,9 +1199,7 @@ test("opening a TV folder keeps the scrolled gallery still until it leaves", asy
   )
   await episodeMenu.press("Enter")
   await expect(page.getByRole("menu")).toBeVisible()
-  await expect(
-    page.getByRole("menuitem", { name: "Copy link", exact: true })
-  ).toHaveCount(0)
+  await expect(page.getByRole("menuitem", { name: /^Copy/ })).toHaveCount(0)
   await expect(episode).not.toHaveCSS("background-color", background)
   await page.keyboard.press("Escape")
   await expect(episodeMenu).toBeFocused()
@@ -1475,7 +1475,9 @@ test("TV Proxy key actions only open on activation", async ({
   await expect(trigger).toBeFocused()
   await expect(menu).toHaveCount(0)
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("menuitem", { name: "Change key" })).toBeFocused()
+  await expect(
+    page.getByRole("menuitem", { name: "Change", exact: true })
+  ).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(trigger).toBeFocused()
 })

@@ -2,6 +2,7 @@ import { once } from "node:events"
 import { createServer } from "node:http"
 import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import { buffer } from "node:stream/consumers"
+import { setTimeout as delay } from "node:timers/promises"
 
 import {
   PROTOCOL_VERSION,
@@ -14,6 +15,7 @@ import type {
   PluginServerRuntime,
 } from "@dg02002/lynvo-plugin-server-protocol"
 
+import { extractSeedListing, SEED_FILE_REPLIES } from "./seed-listings.ts"
 import {
   SEED_PLUGIN_SERVERS,
   seedPluginServerUrl,
@@ -59,12 +61,71 @@ const createSeedRuntime = ({
         throw new ProtocolError("UNSUPPORTED_URL", "Only URLs are supported.")
       }
       const { url } = target
+      const nodes = extractSeedListing(url)
+      if (nodes === "removed") {
+        throw new ProtocolError(
+          "SOURCE_NOT_FOUND",
+          "The Source removed this file."
+        )
+      }
       return {
         pluginId: getMatchedPlugin(manifest, url)?.id,
-        nodes: [{ kind: "playable", label: "Sample video.mkv", url }],
+        nodes: nodes ?? [{ kind: "playable", label: "Sample video.mkv", url }],
       }
     },
   })
+}
+
+const SLOW_REPLY_MS = 20_000
+
+const refuse = (status: number, message: string): Response =>
+  Response.json({ error: { message } }, { status })
+
+const refuseLikeStorage = (status: number, code: string): Response =>
+  new Response(`<Error><Code>${code}</Code></Error>`, {
+    status,
+    headers: { "Content-Type": "application/xml" },
+  })
+
+const FILE_REPLIES: Readonly<
+  Record<(typeof SEED_FILE_REPLIES)[number], () => Response | Promise<Response>>
+> = {
+  video: () =>
+    new Response("\0", {
+      status: 206,
+      headers: {
+        "Content-Type": "video/x-matroska",
+        "Content-Range": "bytes 0-0/1",
+      },
+    }),
+  missing: () => refuse(404, "This file does not exist."),
+  quota: () =>
+    refuse(403, "The download quota for this file has been exceeded."),
+  denied: () => refuse(403, "Forbidden"),
+  busy: () => refuse(429, "Too many requests"),
+  down: () => refuse(503, "Service unavailable"),
+  page: () =>
+    new Response("<!doctype html><title>Verify to continue</title>", {
+      headers: { "Content-Type": "text/html" },
+    }),
+  slow: async () => {
+    await delay(SLOW_REPLY_MS)
+    return refuse(504, "Gateway timeout")
+  },
+  rejected: () => refuseLikeStorage(401, "Unauthorized"),
+  expired: () => refuseLikeStorage(403, "ExpiredRequest"),
+  bandwidth: () => refuse(509, "Bandwidth Limit Exceeded"),
+  offline: () => refuse(521, "Web server is down"),
+  archive: () =>
+    new Response("PK", { headers: { "Content-Type": "application/zip" } }),
+}
+
+const answerFile = async (pathname: string): Promise<Response | undefined> => {
+  const [, directory, replyName] = pathname.split("/")
+  const reply = SEED_FILE_REPLIES.find((name) => name === replyName)
+  return directory === "files" && reply
+    ? await FILE_REPLIES[reply]()
+    : undefined
 }
 
 const answer = async (
@@ -81,7 +142,10 @@ const answer = async (
     case "POST /extract":
       return await runtime.handleExtract(request, undefined)
     default:
-      return new Response("Not found", { status: 404 })
+      return (
+        (await answerFile(new URL(request.url).pathname)) ??
+        new Response("Not found", { status: 404 })
+      )
   }
 }
 

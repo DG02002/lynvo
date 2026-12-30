@@ -1,6 +1,7 @@
 import { createRouter } from "@tanstack/react-router"
 import type { ParsedLocation, RouterHistory } from "@tanstack/react-router"
 
+import { allowCanceledFades } from "~/lib/canceled-fades"
 import { isDocsRoutePathname } from "~/lib/paths"
 import { parseSearchValues, stringifySearchValues } from "~/lib/search-params"
 import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
@@ -25,8 +26,8 @@ export const createAppRouter = ({
   history?: RouterHistory
   hasViewTransitions?: boolean
   hasScrollRestoration?: boolean
-} = {}) =>
-  createRouter({
+} = {}) => {
+  const router = createRouter({
     routeTree,
     history,
     defaultPreload: "intent",
@@ -41,6 +42,9 @@ export const createAppRouter = ({
     stringifySearch: stringifySearchValues,
     scrollRestoration: hasScrollRestoration,
   })
+  allowCanceledFades(router)
+  return router
+}
 
 declare module "@tanstack/react-router" {
   interface Register {

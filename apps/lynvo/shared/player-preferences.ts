@@ -1,6 +1,5 @@
 import {
   choices,
-  flag,
   list,
   optional,
   struct,
@@ -19,7 +18,6 @@ export const playerIdSchema = choices([
 export const playerPreferencesSchema = struct({
   rangeSupportedPlayerId: optional(playerIdSchema),
   rangeUnsupportedPlayerId: optional(playerIdSchema),
-  autoPickServer: optional(flag),
   videoQualities: optional(list(videoQualitySchema)),
 })
 

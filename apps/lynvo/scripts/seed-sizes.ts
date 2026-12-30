@@ -13,11 +13,13 @@ import {
   sourceUrl,
 } from "./seed-fixtures.ts"
 import type { LinkFixture } from "./seed-fixtures.ts"
+import { createListingFixtures } from "./seed-listings.ts"
 
 export const SEED_SIZES = [
   "empty",
   "small",
   "docs",
+  "library",
   "large",
   "full",
   "most",
@@ -91,14 +93,14 @@ const folderFixture = (
 })
 
 const filmFixture = (index: number): LinkFixture => {
-  const [title] = FILMS[index] ?? [
+  const [title, year] = FILMS[index] ?? [
     `Sample Film ${pad(index, 4)}`,
     1950 + (index % 75),
   ]
   return docsMediaFixture({
     slug: `film-${index}`,
     title,
-    filename: `Video ${pad(index, 4)}.mkv`,
+    filename: `${title.replaceAll(":", "")} (${year}) - 1080p Blu-ray HEVC.mkv`,
     daysAgo: index % DAYS_KEPT,
     size: `${1 + (index % 9)}.${index % 10} GB`,
   })
@@ -108,7 +110,7 @@ const folderFiles = (name: string, count: number): LinkFixture["nodes"] =>
   Array.from({ length: count }, (_, index) =>
     playableNode({
       key: `${name}-${index}`,
-      label: `Video ${pad(index, 4)}.mkv`,
+      label: `Sample Film ${pad(index, 4)} (${1950 + (index % 75)}) - 1080p Blu-ray HEVC.mkv`,
       url: playableUrl(`${name}-${index}`),
       size: `${1 + (index % 9)}.${index % 10} GB`,
     })
@@ -122,7 +124,7 @@ const longSeason = (episodes: number): LinkFixture =>
       Array.from({ length: episodes }, (_, index) =>
         playableNode({
           key: `long-season-${index}`,
-          label: `S01E${pad(index + 1, 3)}.mkv`,
+          label: `One Piece (1999) - S01E${pad(index + 1, 3)} - 1080p H.264.mkv`,
           url: playableUrl(`one-piece-s01e${pad(index + 1, 3)}`),
           size: "1.1 GB",
         })
@@ -169,9 +171,14 @@ const smallFixtures = (): ReadonlyArray<LinkFixture> => [
 const films = (count: number): ReadonlyArray<LinkFixture> =>
   Array.from({ length: Math.max(0, count) }, (_, index) => filmFixture(index))
 
+const libraryFixtures = (seedTime: number): ReadonlyArray<LinkFixture> => [
+  ...createListingFixtures(),
+  ...createDocsLinkFixtures(seedTime),
+]
+
 const largeFixtures = (seedTime: number): ReadonlyArray<LinkFixture> => {
   const fixtures = [
-    ...createDocsLinkFixtures(seedTime),
+    ...libraryFixtures(seedTime),
     longSeason(60),
     deepFolder(8),
     wideFolder("wide", 48 * 1024),
@@ -200,7 +207,7 @@ const fillLibrary = (
 const fullFixtures = (seedTime: number): ReadonlyArray<LinkFixture> =>
   fillLibrary(
     [
-      ...createDocsLinkFixtures(seedTime),
+      ...libraryFixtures(seedTime),
       longSeason(LONGEST_SEASON_EPISODES),
       deepFolder(DEEPEST_FOLDER_LEVELS),
       wideFolder("wide", 256 * 1024),
@@ -227,6 +234,8 @@ export const createSeedFixtures = (
       return []
     case "small":
       return smallFixtures()
+    case "library":
+      return libraryFixtures(seedTime)
     case "large":
       return largeFixtures(seedTime)
     case "full":

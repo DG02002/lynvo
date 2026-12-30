@@ -18,7 +18,7 @@ interface OutboundHttpTransportOptions {
   allowLocalDevelopment?: boolean
 }
 
-export interface OutboundHttpRequestOptions extends RequestInit {
+interface OutboundHttpRequestOptions extends RequestInit {
   protectedOrigin?: string
   allowedProtocols?: ReadonlyArray<string>
   timeoutMs?: number
@@ -33,7 +33,7 @@ interface OutboundHttpTransport {
   ) => Promise<Response>
 }
 
-class OutboundHttpError extends Error {
+export class OutboundHttpError extends Error {
   readonly code: string
 
   constructor(code: string, message: string) {

@@ -29,8 +29,6 @@ export const linkItemActions: LinkItemActions = {
   retry: (url) => void runCommand((run) => run.retryExtraction(url)),
   expandMirror: (itemUrl, lazyItemUrl, options) =>
     runCommand((run) => run.expandMirror(itemUrl, lazyItemUrl, options)),
-  prefetchMirror: (itemUrl, lazyItemUrl) =>
-    void runCommand((run) => run.prefetchMirror(itemUrl, lazyItemUrl)),
   preloadFolder: async ({ id }) =>
     id ? await preloadFolderItem(id) : undefined,
   setArtwork: (itemUrl, { providerId, title, year, mediaKind }) =>

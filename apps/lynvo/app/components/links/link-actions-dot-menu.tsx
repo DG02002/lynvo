@@ -2,6 +2,7 @@ import { lazyRouteComponent } from "@tanstack/react-router"
 
 import { LazyMenu } from "~/components/lazy-menu"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
+import type { CopyableLinks } from "~/features/links/copyable-links"
 import type { MenuControls } from "~/hooks/use-card-menu-gesture"
 import type { PlayerDefinition } from "~/lib/player-utils"
 
@@ -12,7 +13,6 @@ const LinkActionsDropdown = lazyRouteComponent(
 )
 
 interface LinkActionsRemoveRequest {
-  readonly label: string
   readonly copy: RemovalCopy
   readonly onRemove: () => void
 }
@@ -20,8 +20,7 @@ interface LinkActionsRemoveRequest {
 export interface LinkActionsDotMenuProps {
   readonly itemLabel: string
   readonly menu: MenuControls
-  readonly onCopyLink?: () => Promise<void>
-  readonly resolveCopyLink?: () => Promise<string>
+  readonly copyableLinks?: CopyableLinks
   readonly onOpenInPlayer: (player: PlayerDefinition) => void
   readonly onRefresh?: () => void
   readonly isPlayable?: boolean

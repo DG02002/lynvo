@@ -31,6 +31,11 @@ import {
   PluginServerClientError,
 } from "./plugin-server-client"
 
+const isWithinDomain = (hostname: string, domain: string): boolean => {
+  const site = domain.replace(/^www\./, "")
+  return hostname === site || hostname.endsWith(`.${site}`)
+}
+
 const SERVER_LIMIT = 5
 const USAGE_CONCURRENCY = 3
 const FAILURES_BEFORE_COOLDOWN = 3
@@ -405,6 +410,18 @@ export class PluginRegistry {
         domain
       )
       .toArray()[0]
+
+  matchDomain = (
+    pluginServerId: string,
+    hostname: string
+  ): PluginDomainRow | undefined =>
+    this.store.sql
+      .exec<PluginDomainRow>(
+        "SELECT * FROM plugin_domains WHERE plugin_server_id = ? ORDER BY length(domain) DESC",
+        pluginServerId
+      )
+      .toArray()
+      .find(({ domain }) => isWithinDomain(hostname, domain))
 
   domainCredential = async (
     row: PluginDomainRow

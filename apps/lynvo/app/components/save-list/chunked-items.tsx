@@ -8,14 +8,14 @@ import {
 import type { ReactNode, RefObject } from "react"
 
 import { getRememberedFocusKey } from "~/hooks/use-spatial-navigation"
-import { getRootNavKey, MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
+import { MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
 import { getReducedVisualEffectsEnabled } from "~/lib/settings/reduced-visual-effects-preference"
 import type { CSSVariableStyle } from "~/lib/style"
 import { cn } from "~/lib/utils"
 
 const CHUNK_RECLAIM_DELAY_MS = 250
 const ACTIVE_CONTENT =
-  "[data-expanded-row],[aria-checked=true],[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
+  "[aria-checked=true],[aria-expanded=true],[data-popup-open],[aria-selected=true],input:checked"
 const CHUNK_SIZE = 30
 const MOUNT_DISTANCE = "1500px 0px"
 const CHUNK_HEIGHT_VARIABLE = "--chunk-height"
@@ -74,7 +74,7 @@ const useIsNear = (
     let near = true
     let dragging = false
     const remove = () => {
-      const key = getRootNavKey(getRememberedFocusKey(viewKey) ?? "")
+      const key = getRememberedFocusKey(viewKey)
       if (
         near ||
         dragging ||
@@ -234,9 +234,7 @@ export const ChunkedItems = <Item,>({
       }
     }
   )
-  const focusKey = getRootNavKey(
-    getRememberedFocusKey(viewKey) ?? initialKey ?? ""
-  )
+  const focusKey = getRememberedFocusKey(viewKey) ?? initialKey ?? ""
   return (
     <div ref={containerRef} className={cn("flex flex-col", className)}>
       {chunks.map((chunk) => (

@@ -45,7 +45,7 @@ const usageLimitErrorSchema = struct({
   retryAfterSeconds: numeric,
 })
 
-const EXTRACTION_REQUEST_TIMEOUT_MS = 50_000
+const EXTRACTION_REQUEST_TIMEOUT_MS = 120_000
 const EXTRACTION_MAX_RETRIES = 2
 const EXTRACTION_RETRY_BASE_DELAY_MS = 250
 const EXTRACTION_RETRY_JITTER_MS = 250

@@ -27,7 +27,6 @@ export interface LinkItemActions {
     lazyItemUrl: string,
     options?: { bypassCache?: boolean }
   ) => Promise<Array<ExtractedLink> | null>
-  prefetchMirror?: (itemUrl: string, lazyItemUrl: string) => void
   preloadFolder?: (item: LinkViewItem) => Promise<LinkViewItem | undefined>
   setArtwork?: (itemUrl: string, identity: MediaArtworkIdentity) => void
 }
