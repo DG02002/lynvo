@@ -47,6 +47,7 @@ const FLOATING_PARTS: Readonly<Record<string, ScreenPart>> = {
 }
 const ZOOM = 0.56
 const ZOOMED_AREAS: Readonly<Record<string, Area>> = {
+  "android-tv-gallery": { x: 176, y: 265, width: 2580, height: 1285 },
   "android-tv-tv-bro": { x: 176, y: 340, width: 2580, height: 1210 },
   "library-gallery-view": { x: 196, y: 484, width: 2550, height: 1066 },
 }

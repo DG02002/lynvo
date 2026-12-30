@@ -1,44 +1,15 @@
 {
   "groups": [
     {
-      "title": "Concepts",
-      "pages": [
-        "plugin-server/what-is-a-plugin-server",
-        "plugin-server/what-is-a-plugin"
-      ]
-    },
-    {
-      "title": "Getting started",
-      "pages": [
-        "plugin-server/prerequisites",
-        "plugin-server/create-plugin-server",
-        "plugin-server/agent-prompt"
-      ]
-    },
-    {
       "title": "Build a Plugin Server",
-      "pages": [
-        "plugin-server/protocol-overview",
-        "plugin-server/manifest",
-        "plugin-server/authentication",
-        "plugin-server/plugins",
-        "plugin-server/hono-routes"
-      ]
+      "pages": ["plugin-server/build", "plugin-server/deploy"]
     },
     {
-      "title": "Protocol reference",
+      "title": "Protocol v2 reference",
       "pages": [
+        "plugin-server/protocol",
         "plugin-server/extract",
-        "plugin-server/usage-limits",
         "plugin-server/errors"
-      ]
-    },
-    {
-      "title": "Test and deploy",
-      "pages": [
-        "plugin-server/testing",
-        "plugin-server/deployment",
-        "plugin-server/connect"
       ]
     }
   ]

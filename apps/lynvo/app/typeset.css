@@ -318,7 +318,7 @@
   }
 
   .typeset-docs {
-    > section + section {
+    > * + section {
       margin-block-start: calc(var(--typeset-flow) * 1.8);
     }
 
@@ -774,8 +774,32 @@
   background-color: transparent;
 }
 
-.docs-shell a {
+.docs-shell a:not(.docs-link) {
   text-decoration-line: none;
+}
+
+.docs-content a.docs-link {
+  color: var(--color-link);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(
+    in oklab,
+    var(--color-link) 55%,
+    transparent
+  );
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 150ms ease-out;
+}
+
+.docs-content a.docs-link:hover {
+  color: var(--color-link);
+  text-decoration-color: var(--color-link);
+}
+
+.docs-content a.docs-link:focus-visible {
+  outline: 2px solid var(--color-ring, currentColor);
+  outline-offset: 2px;
+  border-radius: var(--radius-focus);
 }
 
 .docs-content > :first-child,

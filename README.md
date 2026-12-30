@@ -47,12 +47,6 @@ To add **Lynvo** to Android's share sheet, open Lynvo in **Google Chrome** or **
 
 Follow the [Android TV guide](https://lynvo.dg02002.workers.dev/docs/android-tv) to open Lynvo in TV Bro, pair your TV from a signed-in phone or computer, and open links in an Android player with a remote.
 
-## "Wait, what are you selling me?"
-
-Nothing. Lynvo was built to solve a real annoyance: getting a video link from a phone or laptop onto an Android TV player without fighting a TV remote or installing a bloated catalogue app.
-
-Core Lynvo is AGPL-3.0, and the Plugin Server Protocol and starter packages are MIT. Everything needed to inspect how it works or build your own Plugin Server is right here.
-
 ## Build a Custom Plugin Server
 
 Want to support your own source? Scaffold a standalone Cloudflare Worker implementing Plugin Server Protocol v2 (`"2.0"`):

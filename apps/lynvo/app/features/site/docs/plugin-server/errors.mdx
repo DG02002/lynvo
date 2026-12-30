@@ -1,15 +1,72 @@
 ---
-title: Protocol errors
-description: Return error codes that Lynvo can display or handle.
-navLabel: Errors
+title: Usage limits and errors
+description: Report and enforce finite usage at GET /usage, return protocol error codes, and meet Lynvo's timeout budgets.
+navLabel: Usage limits & errors
 contentType: Reference
 ---
 
+Every Plugin Server must report at least one finite allowance at `GET /usage`, enforce it atomically before upstream work, and return structured protocol error envelopes on failure.
+
+<DocSection id="usage-schema">
+
+## Usage limits (`GET /usage`)
+
+Return finite metrics rendered directly in [**Settings > Usage**](/settings/usage):
+
+<CodeBlock label="GET /usage">
+
+```json
+{
+  "metrics": [
+    {
+      "id": "extract-requests",
+      "label": "Extract requests",
+      "used": 84,
+      "limit": 1000,
+      "unit": "requests",
+      "period": "monthly",
+      "resetsAt": "2026-08-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+</CodeBlock>
+
+Contract invariants (checked by `validateUsageContract` / `parseUsageResponseContract`):
+
+- `id` is unique within `metrics`
+- `limit > 0`, `0 <= used <= limit`
+- `period` is `"daily"` or `"monthly"`
+- `resetsAt` is an ISO 8601 timestamp
+- `pluginId` (optional) scopes the metric to one Plugin
+
+### Atomic enforcement
+
+Use a Cloudflare Durable Object to reserve capacity before upstream fetches, settle after success, and release on uncharged failures. When exhausted, return HTTP `429` with `RATE_LIMITED`, `error.retryAfterSeconds`, and a matching `Retry-After` header:
+
+<CodeBlock label="429 response">
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "RATE_LIMITED",
+    "message": "Monthly extract request limit reached.",
+    "retryAfterSeconds": 3600
+  }
+}
+```
+
+</CodeBlock>
+
+</DocSection>
+
 <DocSection id="error-schema">
 
-A protocol error response tells Lynvo why an Extraction failed and whether it can recover. Return a code Lynvo can handle and a message that is safe to display as secondary detail; never expose stack traces, cookies, secret values, or internal network details.
+## Error envelope and codes
 
-Every error is an envelope with `ok: false`, the code, the message, and optional `retryAfterSeconds`:
+Every failure returns `ok: false`, a protocol `code`, a safe `message` (never stack traces, cookies, secrets, or internal network details), and optional `retryAfterSeconds`:
 
 <CodeBlock label="Error response">
 
@@ -26,7 +83,7 @@ Every error is an envelope with `ok: false`, the code, the message, and optional
 
 </CodeBlock>
 
-Throw the packaged `ProtocolError` from an extract implementation and the runtime maps it to the documented HTTP status and a `Retry-After` header:
+Throw `ProtocolError` inside your Plugin and `createPluginServerRuntime` sets the HTTP status and `Retry-After` header automatically:
 
 <CodeBlock label="src/plugins/example.ts">
 
@@ -38,8 +95,6 @@ throw new ProtocolError(
 ```
 
 </CodeBlock>
-
-Protocol version `2.0` defines these error codes and HTTP statuses:
 
 | Code                    | HTTP | Use when                                           |
 | ----------------------- | ---- | -------------------------------------------------- |
@@ -60,18 +115,17 @@ Protocol version `2.0` defines these error codes and HTTP statuses:
 | `PERMANENT_FAILURE`     | 500  | The Source cannot complete the request             |
 | `PROTOCOL_MISMATCH`     | 500  | A request or response violates the contract        |
 
-Lynvo prefers the response body's `code` over the HTTP status when classifying a failure, and maps known codes to Lynvo copy at the application seam; your message appears only as secondary debug detail. See the [route runtime reference](/developer/hono-routes) for the failures the runtime maps before your Plugin runs.
+Lynvo classifies errors primarily by `error.code` and maps known codes to its own UI copy; your `message` is secondary debug detail. See [Server contract](/developer/protocol#errors-mapped-automatically-by-the-runtime) for errors the runtime handles before calling your Plugin.
 
 </DocSection>
 
-<DocSection id="extraction-recovery">
+<DocSection id="client-retry-budgets">
 
-## Temporary extraction failures
+## Client retry and timeout budgets
 
-While the Save dialog is open, Lynvo retries a failed extraction when the connection drops, a request times out, or it receives a temporary upstream response such as a 503. Retries are bounded — two retries with a 50-second per-attempt timeout — so a page never keeps a loading state forever.
-
-- A rate-limited extraction waits for the server's retry hint when the hint is short. A `RATE_LIMITED` hint longer than about 20 seconds is shown as a rate-limit message instead of keeping the page busy.
-- An expired session asks you to sign in again and does not retry the request.
-- A Plugin Server temporary-failure response asks you to try again later or choose another Plugin Server. While the Save dialog is open, Lynvo does not retry `TEMPORARY_FAILURE`. A Saved link extracting in the background retries `TEMPORARY_FAILURE`, 408, and 5xx responses after a short pause, up to three attempts in total. It starts no new attempt after 20 seconds and stops waiting after 45 seconds, so answer within 40.
+| Context                     | Behavior                                                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Interactive Save dialog** | Retries connection drops, timeouts, and transient `503`s up to **2 retries** (**50 s** per-attempt timeout). Waits on short `RATE_LIMITED` hints (surfaces hints longer than ~20 s). Does **not** retry `TEMPORARY_FAILURE` or expired sessions. |
+| **Background queue**        | Retries `TEMPORARY_FAILURE`, `408`, and `5xx` up to **3 attempts total**. Starts no new attempt after **20 s** and stops waiting at **45 s** — answer within **40 s** or return `pending`.                                                       |
 
 </DocSection>

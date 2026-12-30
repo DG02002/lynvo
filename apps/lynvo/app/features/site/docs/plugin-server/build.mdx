@@ -1,0 +1,114 @@
+---
+title: Build a Plugin Server
+description: Scaffold a standalone Cloudflare Worker and hand the full Plugin Server Protocol v2 spec to your coding agent.
+navLabel: Build a Plugin Server
+contentType: Tutorial
+---
+
+A **Custom Plugin Server** is a standalone Cloudflare Worker that turns URLs from a Source you have access to into normalized Media Nodes for Lynvo over HTTPS JSON (**Plugin Server Protocol `2.0`**). Lynvo never talks to your Source directly; it calls your Worker and hands the resulting Playable links to an external Android player.
+
+Requires **Node.js 26.15.1+**, **pnpm 12+**, a **Cloudflare account**, and a **Lynvo account**.
+
+<DocSection id="scaffold-the-worker">
+
+## 1. Scaffold the Worker
+
+Create a standalone project anywhere (no clone of the Lynvo repo needed):
+
+<CodeBlock label="Terminal">
+
+```sh
+pnpm create lynvo-plugin-server@latest my-plugin-server
+cd my-plugin-server
+cp .dev.vars.example .dev.vars
+pnpm check && pnpm test && pnpm build
+```
+
+</CodeBlock>
+
+The starter ships:
+
+- `src/index.ts` — manifest, `createPluginServerRuntime`, and the four Hono routes (`/manifest`, `/verify`, `/usage`, `/extract`)
+- `src/plugins/example.ts` — deterministic example Source adapter to replace
+- `public/icons/sources/` — Plugin icons optimized during build
+- `tests/contract.test.ts` — baseline protocol contract tests
+
+</DocSection>
+
+<DocSection id="build-with-your-agent">
+
+## 2. Build the Source adapter with your coding agent
+
+Open the generated folder in your coding agent and send this prompt with your Source details filled in:
+
+<CodeBlock label="Agent prompt">
+
+```text
+Implement a Lynvo Plugin Server adapter for <source-name> in this generated Cloudflare Worker project.
+
+Protocol reference (Markdown):
+- https://lynvo.dg02002.workers.dev/developer/markdown/protocol
+- https://lynvo.dg02002.workers.dev/developer/markdown/extract
+- https://lynvo.dg02002.workers.dev/developer/markdown/errors
+
+Target source:
+- Host(s): <example.com>
+- Path pattern(s): </watch/**>
+- Plugin ID: <my-source>
+- Sample URL(s): <https://example.com/watch/123>
+
+Constraints:
+- Keep the generated Hono routes, `createPluginServerRuntime`, `@dg02002/lynvo-plugin-server-protocol`, and `LYNVO_PLUGIN_SERVER_API_KEY` auth wiring intact.
+- Put Source matching, upstream requests, and Media Node mapping in `src/plugins/`, and update `manifest.plugins` in `src/index.ts`.
+- Bound every upstream fetch with a timeout, response size cap, and body cancellation on header probes; never leak credentials or proxy tokens into URLs, manifests, responses, or logs.
+- Replace `validUsageResponseFixture` with durable atomic enforcement (Cloudflare Durable Object) before production deployment.
+- Add contract fixtures in `tests/contract.test.ts` covering supported/unsupported URLs, auth, malformed inputs, every emitted Media Node kind, and protocol error codes.
+
+Verify with `pnpm check && pnpm test && pnpm build`.
+```
+
+</CodeBlock>
+
+</DocSection>
+
+<DocSection id="architecture-boundary">
+
+## Responsibility boundary
+
+| Plugin Server owns                                  | Lynvo owns                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Public manifest (`GET /manifest`)                   | Registering Plugin Servers and routing matching URLs                             |
+| Bearer auth, schema validation, and protocol errors | Saving Media Nodes and syncing them across sessions                              |
+| Source requests and Media Node mapping              | Library UI, selected links, and boolean opened markers (never playback position) |
+| Finite usage limits and atomic enforcement          | Probing servers and handing Playable links to external Android players           |
+
+</DocSection>
+
+<DocSection id="next-steps">
+
+## Next steps
+
+<DocsCards>
+  <DocsCard
+    href="/developer/deploy"
+    title="Test, deploy & connect"
+    description="Test via Quick Tunnel, upload your production secret, deploy to Cloudflare, and connect in Lynvo."
+  />
+  <DocsCard
+    href="/developer/protocol"
+    title="Server contract"
+    description="Endpoints, manifest fields, bearer authentication, and createPluginServerRuntime wiring."
+  />
+  <DocsCard
+    href="/developer/extract"
+    title="Extraction & Media Nodes"
+    description="POST /extract request inputs, all five Media Node shapes, and pending responses."
+  />
+  <DocsCard
+    href="/developer/errors"
+    title="Usage limits & errors"
+    description="GET /usage schema, Durable Object enforcement, error codes, and client timeout budgets."
+  />
+</DocsCards>
+
+</DocSection>

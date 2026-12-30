@@ -370,8 +370,8 @@ export const changelogEntries: Array<ChangelogEntry> = [
             },
             {
               type: "link",
-              label: "protocol overview",
-              to: "/developer/protocol-overview",
+              label: "server contract",
+              to: "/developer/protocol",
             },
             { type: "text", text: " describes the current contract." },
           ],
@@ -783,8 +783,8 @@ export const changelogEntries: Array<ChangelogEntry> = [
             },
             {
               type: "link",
-              label: "connection guide",
-              to: "/developer/connect",
+              label: "deployment guide",
+              to: "/developer/deploy",
             },
             {
               type: "text",

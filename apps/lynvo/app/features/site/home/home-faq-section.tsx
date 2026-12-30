@@ -27,7 +27,7 @@ const HOME_FAQ_ENTRIES: ReadonlyArray<HomeFaqEntry> = [
     question: "Is Lynvo like Stremio or a streaming service?",
     answer:
       "No. You add the links you choose, and you need permission to access and play them. Lynvo does not host or stream media. It passes each Playable link to your player.",
-    link: { to: "/docs/concepts", label: "Read the concepts →" },
+    link: { to: "/docs/start-guide", label: "Read the start guide →" },
   },
   {
     question: "Do I need to install anything?",
@@ -45,7 +45,7 @@ const HOME_FAQ_ENTRIES: ReadonlyArray<HomeFaqEntry> = [
     question: "How do I sign in on my TV?",
     answer:
       "In TV Bro, choose Sign in, then Use a QR code. Scan the code with a phone or computer you are already signed in on, check that both screens show the same code, then choose Approve sign-in.",
-    link: { to: "/docs/sign-in", label: "Read the sign-in steps →" },
+    link: { to: "/docs/android-tv", label: "Read the Android TV setup →" },
   },
   {
     question: "Which players does Lynvo work with?",

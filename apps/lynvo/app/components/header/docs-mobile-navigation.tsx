@@ -60,7 +60,7 @@ export const DocsMobileNavigation = ({
             variant="ghost"
             size="icon"
             aria-label="Open navigation"
-            className="size-11 lg:hidden"
+            className="-mr-3.5 size-11 lg:hidden"
           />
         }
       >
@@ -96,7 +96,7 @@ export const DocsMobileNavigation = ({
                     variant="ghost"
                     size="icon"
                     aria-label="Close navigation"
-                    className="size-11"
+                    className="-mr-3.5 size-11"
                   />
                 }
               >

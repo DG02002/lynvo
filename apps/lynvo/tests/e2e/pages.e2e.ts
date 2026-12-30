@@ -64,7 +64,7 @@ for (const path of PUBLIC_PAGES) {
 test("page styles win over the base styles after a direct visit", async ({
   page,
 }) => {
-  await page.goto("/developer/authentication")
+  await page.goto("/developer/protocol")
   const paragraph = page.locator(".typeset p").nth(1)
   await expect(paragraph).not.toHaveCSS("margin-top", "0px")
 })
@@ -246,7 +246,7 @@ test("every public page describes itself to search and link previews", async ({
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     ([, url = ""]) => url
   )
-  expect(urls.length).toBeGreaterThan(40)
+  expect(urls.length).toBeGreaterThan(30)
   const pages = await Promise.all(
     urls.map(async (url) => {
       const path = url.replace(PRODUCTION_ORIGIN, "") || "/"

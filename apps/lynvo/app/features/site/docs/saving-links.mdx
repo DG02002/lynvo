@@ -1,159 +1,93 @@
 ---
 title: Saving links
-description: Save a Source URL to your Library and choose how Lynvo handles the links it finds.
+description: Add video links from the Save page, Android's share menu, or an open folder, and fix failed links.
 navLabel: Saving links
 contentType: How-to
 ---
 
-<DocsScreenshot
-  name="saving-links-input"
-  alt="Lynvo Save page with the Link field and Save link action visible"
-/>
+Paste any supported video or folder link on the [Save](/save) page to add it to your synced Library. You can also control automatic saving and quality filters in [General settings](/docs/general).
 
-<DocSection id="overview">
+<DocSection id="save-a-link">
 
-## Overview
-
-Save a Source URL to create a Saved link. Lynvo runs Extraction for the URL, stores the returned Media Nodes, and keeps the Saved link in your Library.
-
-</DocSection>
-
-<DocSection id="configure">
-
-## Configure
-
-Open [**Settings > General**](/settings/general) and choose whether Lynvo saves every playable choice automatically or asks you to select links. You can change this preference later; see [General settings](/docs/general). To leave out resolutions you never watch, set **Video quality** there too.
-
-</DocSection>
-
-<DocSection id="basics">
-
-## Basics
-
-### Share from another app on Android
-
-To see **Lynvo** in Android’s share menu, install it as an Android app
-(WebAPK). Open Lynvo in one of these browsers and choose **Install app**:
-
-- **Google Chrome** on Android devices with Google Play services.
-- **Samsung Internet** on Samsung devices.
-
-Edge, Firefox and Brave create home screen shortcuts that can’t register
-Lynvo in the share menu. You can keep your preferred browser as the default.
-For example, install Lynvo through Chrome, sign in to the installed app,
-then open a page in Edge and choose **Share > Lynvo**.
-
-If Lynvo is missing, check **Settings > Apps** on Android for Lynvo and try
-sharing a link instead of a video or image. For Chrome installs, you can also
-check `chrome://webapks` and follow [Chrome’s WebAPK update steps](https://web.dev/articles/manifest-updates#cr-android-test).
-
-If you share while offline, reopen Lynvo after reconnecting and save the prefilled link. The device keeps
-one pending link for up to seven days. Clearing the field or signing out
-removes it.
-
-### Save a URL
+## Save a link
 
 1. Open [Save](/save).
-2. Paste or type the Source URL into **Link**.
-3. Choose **Save link** or press Enter.
+2. Paste the URL into **Link** and press Enter (or choose **Save link**).
+3. If the link is already in your Library, Lynvo tells you **Link already saved** instead of creating a duplicate.
 
-Lynvo may offer a copied URL above the field. Choose **Enable clipboard suggestions**, then **Allow clipboard access**, if you want Lynvo to read the clipboard and offer a copied link. Nothing is saved until you choose to save it.
+### Clipboard suggestions
 
-<DocsScreenshot
-  name="saving-links-clipboard-permission"
-  alt="Paste links faster dialog explaining clipboard access, with Allow clipboard access and Not now actions"
-/>
+Choose **Enable clipboard suggestions** and allow clipboard access if you want Lynvo to spot copied URLs and offer them above the **Link** bar. Nothing is saved until you tap to save it.
 
-If the URL is already in your Library, Lynvo shows **Link already saved**. Open the existing Saved link instead of adding a duplicate.
+### Add a link while browsing
 
-### Choose links to save
+Open the menu inside any open folder or show and choose **Add link** to save another URL without leaving your place. Tap **Open** on the toast to jump to it. Adding another episode of the show you have open groups it into that show in Gallery view.
 
-When automatic saving is off, **Choose links** opens as soon as Lynvo has found more than one link. Select the Playable links you want, then choose **Save**. **Select all** toggles every selectable link. **Cancel** keeps every link. To choose again later, open the item menu and choose **Refresh link choices**. To drop a few links without a new Extraction, [select and delete them](/docs/opening-links#select-and-delete-items) inside the Saved link.
+</DocSection>
+
+<DocSection id="share-from-another-app-on-android">
+
+## Share from another app on Android
+
+To see **Lynvo** in Android's system share sheet, install Lynvo as an app from a browser that supports Android WebAPKs:
+
+- **Google Chrome** on Android devices with Google Play services
+- **Samsung Internet** on Samsung devices
+
+Other browsers such as Edge, Firefox, and Brave only create home screen shortcuts and cannot add Lynvo to Android's share menu. You can keep using any browser as your default — install Lynvo once from Chrome or Samsung Internet, sign in, and use **Share > Lynvo** from any Android app.
+
+<DocsNote title="Sharing while offline">
+
+If you share a link without an internet connection, your device keeps it for up to 7 days. Reopen Lynvo when you are back online to save the prefilled link. Clearing the field or signing out discards it.
+
+</DocsNote>
+
+If Lynvo is missing from the share sheet, confirm it appears under Android **Settings > Apps** and make sure you are sharing a web link rather than an image or video file. For Chrome installs, check `chrome://webapks` and follow [Chrome's WebAPK update steps](https://web.dev/articles/manifest-updates#cr-android-test).
+
+</DocSection>
+
+<DocSection id="choose-which-files-to-keep">
+
+## Choose which files to keep
+
+When **Save all links automatically** is off in [General settings](/docs/general#save-all-links-automatically), **Choose links** opens whenever a page contains more than one video or folder.
+
+- Pick the items you want and choose **Save**, or use **Select all**.
+- Choosing **Cancel** keeps everything Lynvo found so you do not lose the scan.
+- To pick again later, open the item menu and choose **Refresh link choices**. To delete individual items without reloading, [select and delete them](/docs/opening-links#select-and-delete-items).
 
 <DocsScreenshot
   name="saving-links-choose-links"
-  alt="Choose links dialog showing Media Nodes, Select all, Cancel, and Save"
+  alt="Choose links dialog showing folders and files with Select all, Cancel, and Save buttons"
 />
-
-### Add a link from inside a folder
-
-Open the menu of an open folder or show and choose **Add link**. The new link is saved to your Library, and you stay where you are. **Open** takes you to it. An episode of the show you have open joins that show in Gallery view. A folder shows what its Source has, so a link you add never appears inside it.
-
-### Follow Extraction status
-
-A Saved link can show **Waiting to load…** while Extraction is queued, then **Loading links…** while it runs. If it fails, Lynvo shows the returned error under the name. The item menu has **Refresh**, which tries Extraction again, **Report issue**, and **Remove**. **Report issue** prefills a message with the full Source URL, the returned error, and a Request ID that finds the same request in the server logs. When a file inside the link failed, its URL is included too. You can review or edit the message before sending.
-
-<DocsScreenshot
-  name="saving-links-extraction-failed"
-  alt="Report an issue dialog for a Saved link that failed to load, with Telegram and GitHub choices"
-/>
-
-### Read Source status
-
-During save, a Source status can explain why results are delayed or incomplete:
-
-- **Maintenance** means the Source is undergoing maintenance and some links may be unavailable.
-- **Degraded** means the Source is responding slowly and some links may be unavailable.
-- **Unavailable** means the Source is temporarily unavailable; try again later.
-
-### Add a Plugin Domain suggestion
-
-After Lynvo recognizes a domain handled by a Plugin, it may ask **Add this domain for faster loading?** Choose **Add domain** to use that Plugin for the site next time, or **Not now** to dismiss the suggestion. You can manage Plugin Domains later in [**Settings > Plugins**](/settings/plugins).
-
-If the site needs a sign-in, Lynvo asks **Sign in to load this link?** instead. Enter the site's username and password, then choose **Add and load**. Lynvo adds the domain with those credentials, stores them encrypted, and loads the link again.
-
-### Resolve URL and selection errors
-
-| Message                                                                                     | What to do                                                                            |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Enter a URL.**                                                                            | Enter a Source URL.                                                                   |
-| **Enter a valid URL.**                                                                      | Check the address, then try again.                                                    |
-| **Select at least one link.**                                                               | Select a Playable link before saving.                                                 |
-| **Link already saved**                                                                      | Open the existing Saved link.                                                         |
-| **Link not supported**: “The link is not supported.”                                        | Check that the URL is complete and points to a supported Source or Direct Media link. |
-| **Link couldn’t be opened**: “The link couldn’t be opened. Check the link, then try again.” | Check the URL and try again.                                                          |
-
-### Recover from Extraction errors
-
-| Message                                                                              | What to do                                          |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| “Links couldn’t be loaded from this address. Check the link, then try again.”        | Check the Source URL.                               |
-| “The session expired. Sign in, then save the link again.”                            | Sign in and save the link again.                    |
-| “The session expired. Sign in, then try again.”                                      | Sign in and retry.                                  |
-| “Extraction is temporarily unavailable. Try again in a moment.”                      | Wait, then refresh the Saved link.                  |
-| “Extraction is rate-limited. Wait a moment, then try again.”                         | Wait, then refresh the Saved link.                  |
-| “The Plugin Server is unavailable. Try again later or choose another Plugin Server.” | Wait or choose another Plugin Server, then refresh. |
-
-### Retry failed saves
-
-| Message                                                                      | What to do                                     |
-| ---------------------------------------------------------------------------- | ---------------------------------------------- |
-| “Unable to save link. Try again.”                                            | Retry the save.                                |
-| “Unable to save selected links. Try again.”                                  | Choose **Refresh link choices** and try again. |
-| “Unable to save the selected links. Try again.”                              | Choose **Refresh link choices** and try again. |
-| “Account storage is full. Remove a saved link, then try again.”              | Remove a Saved link, then retry.               |
-| “This saved link is too large. Remove some extracted items, then try again.” | Choose fewer items, then retry.                |
-| “The signed-in account changed. Try again from the current account.”         | Continue with the current account and retry.   |
-| “The security session expired. Refresh the page, then try again.”            | Refresh the page, then retry.                  |
-| “The link couldn’t be saved right now. Try again.”                           | Retry the save.                                |
 
 </DocSection>
 
-<DocSection id="faq">
+<DocSection id="prompts-status-and-reporting">
 
-## FAQ
+## Status, site prompts, and reporting issues
 
-<DocsFaq question="Can I close Choose links and return later?">
-  Yes. **Cancel** keeps every link Lynvo found. Open the item menu and choose
-  **Refresh link choices** to choose again.
-</DocsFaq>
+While a link loads, your Library shows **Waiting to load…** and **Loading links…**.
 
-<DocsFaq question="What should I do when Extraction fails?">
-  Match the message under [Recover from Extraction
-  errors](#recover-from-extraction-errors), then choose **Refresh** in the item
-  menu. If it keeps failing, use **Report issue** there to send the Request ID
-  and error details to maintainers. Choose **Remove** if you no longer want the
-  Saved link.
-</DocsFaq>
+- **Add this domain for faster loading?** appears when Lynvo recognizes a site handled by a Plugin. Choose **Add domain** to remember it (manage saved domains in [Plugins settings](/docs/plugins#configure-a-plugin-domain)).
+- **Sign in to load this link?** appears when a site requires a username and password. Enter them and choose **Add and load**; Lynvo encrypts them and reloads the link.
+- **Failed links:** If loading fails, Lynvo shows the error under the title. Open the item menu to **Refresh** (try again), **Remove**, or **Report issue** (prefills a GitHub issue or Telegram report with the link, error, and Request ID — editable before sending).
+
+</DocSection>
+
+<DocSection id="common-errors">
+
+## Common errors
+
+| Message                                                      | What to do                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| **Enter a URL.** / **Enter a valid URL.**                    | Check the URL for typos or a missing `https://`.                                      |
+| **Link not supported**                                       | Confirm the link is a direct video URL or from a site supported by an active Plugin.  |
+| **Link couldn't be opened** / **Links couldn't be loaded**   | Make sure the URL still opens in your browser, then try again.                        |
+| **The session expired** / **The security session expired**   | Refresh the page or sign in again, then retry.                                        |
+| **Extraction is temporarily unavailable** / **rate-limited** | Wait a moment, then choose **Refresh** from the item menu.                            |
+| **The Plugin Server is unavailable**                         | Try again later or check your connected servers in [Plugins settings](/docs/plugins). |
+| **Account storage is full**                                  | Remove older links or shorten retention in [Storage settings](/docs/storage).         |
+| **This saved link is too large**                             | Choose fewer items before saving.                                                     |
 
 </DocSection>

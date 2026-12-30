@@ -1,9 +1,6 @@
-import { stripDocumentationFrontmatter } from "./docs-frontmatter"
-import type { DocumentationImageExtension } from "./docs-image-assets"
+import { stripDocumentationFrontmatter } from "./docs-frontmatter.ts"
 
-type ScreenshotExtensionResolver = (
-  name: string
-) => DocumentationImageExtension | undefined
+type ScreenshotExtensionResolver = (name: string) => "webp" | undefined
 
 type ScreenshotReplacementArguments = [
   match: string,
@@ -46,15 +43,27 @@ const convertScreenshots = (
     }
   )
 
+const convertCards = (content: string) =>
+  content.replaceAll(/<DocsCard\s+([\s\S]*?)\/>/g, (_, attributes: string) => {
+    const href = /href="([^"]+)"/.exec(attributes)?.[1]
+    const title = /title="([^"]+)"/.exec(attributes)?.[1]
+    const description = /description="([^"]+)"/.exec(attributes)?.[1]
+    return href && title
+      ? `- [${title}](${href})${description ? ` — ${description}` : ""}`
+      : ""
+  })
+
 export const cleanDocumentationMarkdown = (
   content: string,
   getScreenshotExtension: ScreenshotExtensionResolver = () => undefined
 ) =>
-  convertScreenshots(
-    convertFaqs(convertNotes(stripDocumentationFrontmatter(content))),
-    getScreenshotExtension
+  convertCards(
+    convertScreenshots(
+      convertFaqs(convertNotes(stripDocumentationFrontmatter(content))),
+      getScreenshotExtension
+    )
   )
-    .replaceAll(/^<\/?DocSection(?:\s[^>]*)?>\s*$/gm, "")
+    .replaceAll(/^<\/?(?:DocSection|DocsCards)(?:\s[^>]*)?>\s*$/gm, "")
     .replaceAll(/^<\/?CodeBlock(?:\s[^>]*)?>\s*$/gm, "")
     .replaceAll(
       /^<\/?(?:DocsFaq|DocsInstallApps|DocsScreenshot)(?:\s[^>]*)?>\s*$/gm,

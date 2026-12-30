@@ -1,67 +1,54 @@
 ---
 title: Plugins
-description: Configure Lynvo Plugin Domains and connect Custom Plugin Servers for the Sources you use.
+description: Add custom site domains to built-in Plugins and connect your own Custom Plugin Servers.
 navLabel: Plugins
 contentType: How-to
 ---
 
+Open [**Settings > Plugins**](/settings/plugins) to tell built-in Lynvo Plugins about your private index domains, or to connect a Custom Plugin Server for additional sites.
+
 <DocsScreenshot
   name="settings-plugins"
-  alt="Settings > Plugins showing three connected Custom Plugin Servers, including a disabled server"
+  alt="Settings > Plugins showing connected Custom Plugin Servers with enable switches"
 />
 
-<DocSection id="overview">
+<DocSection id="configure-a-plugin-domain">
 
-## Overview
+## Configure a Plugin Domain
 
-Plugins recognize Sources and turn their URLs into Media Nodes. In Plugins settings, configure a domain for a Lynvo Plugin or connect a Custom Plugin Server that you manage.
+Built-in Plugins that work with custom hosts show an **Add domain** button.
 
-</DocSection>
+1. Choose **Add domain** on the matching Plugin.
+2. Enter your site's hostname (for example, `videos.example.com`).
+3. Add a username and password only if your site requires login (for Bhadoo Google Drive Index, Lynvo supports both browser Basic Auth prompts and the Bhadoo login page).
 
-<DocSection id="configure">
-
-## Configure
-
-Open [**Settings > Plugins**](/settings/plugins). The page lists Lynvo Plugins and connected Custom Plugin Servers.
-
-### Configure a Plugin Domain
-
-Choose **Add domain** for a Lynvo Plugin that supports domains. Enter the Plugin Domain and add credentials only if that Source requires them. The domain also covers its subdomains, such as `www`, but saved credentials are used only for the exact domain you entered. Lynvo encrypts saved Plugin Credentials and sends them from its server during Extraction.
-
-For a password-protected Bhadoo Index, enter the username and password for the index. Lynvo supports both an HTTP Basic Auth prompt and the Bhadoo sign-in page.
-
-Use the domain's settings to replace credentials or remove the domain. Removing a domain also removes its credentials.
-
-### Connect a Custom Plugin Server
-
-Choose **Add Custom Plugin Server**, then enter the server's HTTPS origin and API key. For local development, HTTP is accepted only for `localhost`. Do not include `/manifest` in the URL. Lynvo checks the server's manifest before it saves the connection.
-
-### Keep a server connection current
-
-Enable or disable a connected server in Plugins settings. Refresh it after changing its manifest or API key. Deleting the connection removes it from Lynvo but leaves the server under your control. An **Unavailable** status means Lynvo cannot use the server until it can connect again.
-
-To build a server, see the [Developers guide to connecting a Plugin Server](/developer/connect).
+- A domain covers its subdomains (such as `www`), while saved credentials are sent only to the exact hostname you entered.
+- Credentials are encrypted and used only on Lynvo's server when loading links.
+- Removing a domain deletes its saved credentials immediately.
 
 </DocSection>
 
-<DocSection id="faq">
+<DocSection id="connect-a-custom-plugin-server">
 
-## FAQ
+## Connect a Custom Plugin Server
 
-<DocsFaq question="Why can’t I add a Plugin Domain to a Lynvo Plugin?">
-  Only Lynvo Plugins that support domains can use a Plugin Domain. Choose a
-  Plugin that supports the Source you use.
-</DocsFaq>
+1. Choose **Add Custom Plugin Server** (**+**).
+2. Enter the server's HTTPS address without `/manifest` (plain HTTP works only for `localhost` during development).
+3. Enter the server's API key and confirm.
 
-<DocsFaq question="Where does Lynvo send Plugin Credentials?">
-  Your browser sends credentials to Lynvo through the Plugin Domain form. Lynvo
-  stores them encrypted and uses them on its server during Extraction for the
-  matching domain.
-</DocsFaq>
+From the server list you can toggle a server on or off, **Refresh** after updating its manifest or key, or **Remove** the connection from Lynvo (your deployed server stays untouched). An **Unavailable** status means Lynvo cannot reach the server right now.
 
-<DocsFaq question="Does deleting a connection remove my Custom Plugin Server?">
-  No. Deleting the connection removes it from Lynvo. The server remains under
-  your control.
-</DocsFaq>
+<DocsCards>
+  <DocsCard
+    href="/developer/build"
+    title="Build a Plugin Server"
+    description="Scaffold a Cloudflare Worker and let your coding agent implement a new site."
+  />
+  <DocsCard
+    href="/developer/deploy"
+    title="Test, deploy & connect"
+    description="Deploy your Worker and wire it into Settings > Plugins."
+  />
+</DocsCards>
 
 </DocSection>
