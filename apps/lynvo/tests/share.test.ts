@@ -22,16 +22,69 @@ describe("share target", () => {
     })
   })
 
-  it("prefills the save form for browser shares", () => {
+  it("saves same-origin WebAPK shares and direct shares", () => {
     expect(
       decideShare({
         url: "https://example.com",
         signedIn: true,
         fetchSite: "same-origin",
+        origin: "https://lynvo.example",
+        requestOrigin: "https://lynvo.example",
       })
     ).toEqual({
+      kind: "save",
+      url: "https://example.com",
+    })
+    expect(
+      decideShare({
+        url: "https://example.com",
+        signedIn: true,
+        fetchSite: "none",
+      })
+    ).toEqual({
+      kind: "save",
+      url: "https://example.com",
+    })
+  })
+
+  it("prefills the save form for cross-site or unverified shares", () => {
+    const prefill = {
       kind: "redirect",
       location: "/save#share=https%3A%2F%2Fexample.com",
-    })
+    }
+    expect(
+      decideShare({
+        url: "https://example.com",
+        signedIn: true,
+        fetchSite: "cross-site",
+        origin: "https://other.example",
+        requestOrigin: "https://lynvo.example",
+      })
+    ).toEqual(prefill)
+    expect(
+      decideShare({
+        url: "https://example.com",
+        signedIn: true,
+        fetchSite: "same-site",
+        origin: "https://sub.lynvo.example",
+        requestOrigin: "https://lynvo.example",
+      })
+    ).toEqual(prefill)
+    expect(
+      decideShare({
+        url: "https://example.com",
+        signedIn: true,
+        fetchSite: "same-origin",
+        origin: "https://other.example",
+        requestOrigin: "https://lynvo.example",
+      })
+    ).toEqual(prefill)
+    expect(
+      decideShare({
+        url: "https://example.com",
+        signedIn: true,
+        fetchSite: undefined,
+      })
+    ).toEqual(prefill)
   })
 })

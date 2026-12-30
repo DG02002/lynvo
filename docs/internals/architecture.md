@@ -184,7 +184,8 @@ service worker installation. Public pages can register immediately. Static
 asset routing uses a build-specific cache, so changes to the precache list
 must rotate its name even when shell HTML stays the same.
 
-Chrome sends an Android share as a navigation with `Sec-Fetch-Site: none`.
-Forwarding the POST through a worker can change that header and prevent
-direct saving. Only intercept the share when the browser reports offline.
-A network without internet access can still report online.
+Chrome sends an Android WebAPK share as a navigation with
+`Sec-Fetch-Site: same-origin` (matching the app's `Origin`) or
+`Sec-Fetch-Site: none`. Forwarding the POST through a worker can change those
+headers and prevent direct saving. Only intercept the share when the browser
+reports offline. A network without internet access can still report online.

@@ -18,10 +18,34 @@ export type ShareOutcome =
   | { kind: "save"; url: string }
   | { kind: "redirect"; location: string }
 
+const isTrustedShareSource = (input: {
+  fetchSite: string | undefined
+  origin?: string | undefined
+  requestOrigin?: string | undefined
+}): boolean => {
+  if (input.fetchSite === "none") {
+    return (
+      input.origin === undefined ||
+      input.origin === "null" ||
+      input.origin === input.requestOrigin
+    )
+  }
+  if (input.fetchSite === "same-origin") {
+    return (
+      input.origin === undefined ||
+      (input.requestOrigin !== undefined &&
+        input.origin === input.requestOrigin)
+    )
+  }
+  return false
+}
+
 export const decideShare = (input: {
   url: string | null
   signedIn: boolean
   fetchSite: string | undefined
+  origin?: string | undefined
+  requestOrigin?: string | undefined
 }): ShareOutcome => {
   if (!input.url) {
     return { kind: "redirect", location: "/save" }
@@ -30,7 +54,7 @@ export const decideShare = (input: {
   if (!input.signedIn) {
     return { kind: "redirect", location: `/auth/log-in${prefill}` }
   }
-  if (input.fetchSite !== "none") {
+  if (!isTrustedShareSource(input)) {
     return { kind: "redirect", location: `/save${prefill}` }
   }
   return { kind: "save", url: input.url }

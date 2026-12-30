@@ -527,10 +527,18 @@ app.post("/api/share", async (context) => {
   }
   const url = readSharedUrl(await context.req.raw.formData())
   const session = await readSession(context.req.raw, context.env)
+  const fetchSite = context.req.header("Sec-Fetch-Site")
   const outcome = decideShare({
     url,
     signedIn: session !== null,
-    fetchSite: context.req.header("Sec-Fetch-Site"),
+    fetchSite,
+    origin: context.req.header("Origin"),
+    requestOrigin: new URL(context.req.url).origin,
+  })
+  enrichEvent({
+    shareOutcome: outcome.kind,
+    shareFetchSite: fetchSite ?? "missing",
+    shareSignedIn: session !== null,
   })
   if (outcome.kind === "redirect" || !session) {
     return context.redirect(

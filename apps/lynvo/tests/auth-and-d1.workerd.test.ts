@@ -279,7 +279,12 @@ it("blocks other websites from changing or watching an account", async () => {
 it("saves a share only when the phone itself sent it", async () => {
   const { cookie } = await signIn()
   const url = "https://films.example/film"
-  const share = (fetchSite: string, value?: string) =>
+  const share = (
+    fetchSite: string,
+    value?: string,
+    origin?: string,
+    sharedUrl = url
+  ) =>
     exports.default.fetch(
       new Request(`${ORIGIN}/api/share`, {
         method: "POST",
@@ -287,9 +292,10 @@ it("saves a share only when the phone itself sent it", async () => {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           "Sec-Fetch-Site": fetchSite,
+          ...(origin && { Origin: origin }),
           ...(value && { Cookie: value }),
         },
-        body: new URLSearchParams({ text: `Watch ${url}.` }),
+        body: new URLSearchParams({ text: `Watch ${sharedUrl}.` }),
       })
     )
   const count = async () => {
@@ -307,8 +313,16 @@ it("saves a share only when the phone itself sent it", async () => {
     })
   )
   expect(oversized.status).toBe(413)
-  const foreign = await share("cross-site", cookie)
+  const foreign = await share("cross-site", cookie, "https://other.example")
   expect(foreign.headers.get("Location")).toBe(
+    `/save#share=${encodeURIComponent(url)}`
+  )
+  const mismatchedOrigin = await share(
+    "same-origin",
+    cookie,
+    "https://other.example"
+  )
+  expect(mismatchedOrigin.headers.get("Location")).toBe(
     `/save#share=${encodeURIComponent(url)}`
   )
   const signedOut = await share("none")
@@ -320,6 +334,15 @@ it("saves a share only when the phone itself sent it", async () => {
   expect(saved.status).toBe(303)
   expect(saved.headers.get("Location")).toMatch(/^\/save\?saved=.+/)
   expect(await count()).toBe(1)
+  const webapkSaved = await share(
+    "same-origin",
+    cookie,
+    ORIGIN,
+    "https://films.example/second-film"
+  )
+  expect(webapkSaved.status).toBe(303)
+  expect(webapkSaved.headers.get("Location")).toMatch(/^\/save\?saved=.+/)
+  expect(await count()).toBe(2)
   await sendToWorker("/api/auth/session", { method: "DELETE", cookie })
   const revoked = await share("none", cookie)
   expect(revoked.status).toBe(303)
