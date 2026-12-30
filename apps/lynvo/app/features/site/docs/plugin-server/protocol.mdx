@@ -1,0 +1,193 @@
+---
+title: Server contract
+description: Protocol v2 endpoints, manifest schema, Plugin metadata, bearer authentication, and createPluginServerRuntime wiring.
+navLabel: Server contract
+contentType: Reference
+---
+
+**Plugin Server Protocol `2.0`** runs over HTTPS and JSON (`Content-Type: application/json`) across four endpoints:
+
+| Method | Endpoint    | Auth   | Purpose                                                    |
+| ------ | ----------- | ------ | ---------------------------------------------------------- |
+| `GET`  | `/manifest` | Public | Declares server identity, capabilities, and hosted Plugins |
+| `POST` | `/verify`   | Bearer | Validates the bearer API key (`{ "ok": true }`)            |
+| `GET`  | `/usage`    | Bearer | Reports finite enforced usage metrics                      |
+| `POST` | `/extract`  | Bearer | Resolves a Source URL or unresolved item into Media Nodes  |
+
+`POST /verify` requires no JSON request body and returns HTTP `200` with:
+
+<CodeBlock label="POST /verify">
+
+```json
+{
+  "ok": true
+}
+```
+
+</CodeBlock>
+
+<DocSection id="manifest">
+
+## Manifest (`GET /manifest`)
+
+Lynvo fetches `GET /manifest` on connect and refresh, and uses each Plugin's matchers to route URLs:
+
+<CodeBlock label="src/index.ts">
+
+```ts
+import { PROTOCOL_VERSION } from "@dg02002/lynvo-plugin-server-protocol"
+import type { PluginServerManifest } from "@dg02002/lynvo-plugin-server-protocol"
+
+export const manifest: PluginServerManifest = {
+  protocolVersion: PROTOCOL_VERSION,
+  pluginServerId: "com.example.my-plugin-server",
+  displayName: "My Plugin Server",
+  plugins: [
+    {
+      id: "example-source",
+      displayName: "Example Source",
+      status: "active",
+      version: "0.1.0",
+      matchers: [{ hosts: ["media.example.com"] }],
+    },
+  ],
+}
+```
+
+</CodeBlock>
+
+### Top-level fields
+
+| Field                | Required | Rule                                                                                 |
+| -------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `protocolVersion`    | Yes      | Must equal `"2.0"` (any other version fails with `PROTOCOL_MISMATCH`)                |
+| `pluginServerId`     | Yes      | Stable reverse-DNS ID containing at least one dot; do not change after users connect |
+| `displayName`        | Yes      | Human-readable server name                                                           |
+| `plugins`            | Yes      | Non-empty array of Plugin definitions                                                |
+| `homepage`           | No       | HTTPS project URL                                                                    |
+| `features.basicAuth` | No       | `true` when Lynvo may forward Source-side HTTP Basic Auth credentials                |
+| `proxyProvider`      | No       | `"scrape-do"` when the server accepts a user's own Scrape.do token per request       |
+
+### Plugin fields and matchers
+
+| Field              | Required    | Purpose                                                                                                                                                                                  |
+| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | Yes         | Stable Plugin identifier, unique within `plugins`                                                                                                                                        |
+| `displayName`      | Yes         | Name shown in Lynvo                                                                                                                                                                      |
+| `status`           | Yes         | `active`, `maintenance`, `degraded`, or `down` (Lynvo skips `down` Plugins)                                                                                                              |
+| `version`          | Yes         | Adapter version string                                                                                                                                                                   |
+| `matchers`         | Conditional | Required unless `matchStrategy` is `"probe"`; each matcher requires `hosts` and accepts optional `hostPatterns`, `pathPatterns` (default `["/**"]`), and `schemes` (default `["https"]`) |
+| `matchStrategy`    | No          | `"static"` (default) or `"probe"` (invoked only for user-assigned Plugin Domains)                                                                                                        |
+| `description`      | No          | Short capability summary                                                                                                                                                                 |
+| `homepage`         | No          | HTTPS project URL                                                                                                                                                                        |
+| `iconUrl`          | No          | HTTPS WebP, PNG, or SVG icon URL                                                                                                                                                         |
+| `usageMultiplier`  | No          | Positive integer: metered units consumed per Extraction                                                                                                                                  |
+| `proxyCreditUsage` | No          | Human-readable description of proxy-credit consumption                                                                                                                                   |
+| `credential`       | No          | Declares domain password or HTTP Basic Auth support                                                                                                                                      |
+
+</DocSection>
+
+<DocSection id="authentication">
+
+## Bearer authentication
+
+One bearer API key protects `/verify`, `/usage`, and `/extract` via `Authorization: Bearer <key>`. Store local keys in gitignored `.dev.vars` and configure the production key as a Cloudflare Worker secret:
+
+<CodeBlock label=".dev.vars">
+
+```dotenv
+LYNVO_PLUGIN_SERVER_API_KEY=YOUR_PLUGIN_SERVER_API_KEY
+```
+
+</CodeBlock>
+
+- `validateBearerCredential` compares the presented token in constant time.
+- `isKeylessLocalRequest` allows keyless requests only on `localhost` during `pnpm dev`. Deployed Workers, Quick Tunnels, and LAN addresses always require the key.
+- A rejected key returns HTTP `401` with `AUTH_INVALID`:
+
+<CodeBlock label="401 response">
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "AUTH_INVALID",
+    "message": "API key was rejected."
+  }
+}
+```
+
+</CodeBlock>
+
+Never log or place API keys in manifests, URLs, or response bodies. Always authenticate before checking usage or issuing upstream requests.
+
+</DocSection>
+
+<DocSection id="route-runtime">
+
+## Route runtime (`createPluginServerRuntime`)
+
+Keep Hono routes thin and delegate directly to `createPluginServerRuntime`:
+
+<CodeBlock label="src/index.ts">
+
+```ts
+import {
+  createPluginServerRuntime,
+  isKeylessLocalRequest,
+  ProtocolError,
+  validUsageResponseFixture,
+  validateBearerCredential,
+} from "@dg02002/lynvo-plugin-server-protocol"
+
+const runtime = createPluginServerRuntime<Env>({
+  manifest,
+  auth: {
+    validate: ({ request, env }) =>
+      isKeylessLocalRequest(request, env.ENVIRONMENT) ||
+      validateBearerCredential(request, env.LYNVO_PLUGIN_SERVER_API_KEY),
+  },
+  usage: () => validUsageResponseFixture,
+  extract: ({ target }) => {
+    if (target.kind !== "url") {
+      throw new ProtocolError(
+        "UNSUPPORTED_TARGET",
+        "This example only accepts URL targets."
+      )
+    }
+    return extractExampleSource(target.url)
+  },
+})
+
+const app = new Hono<{ Bindings: Env }>()
+app.get("/manifest", (context) =>
+  runtime.handleManifest(context.req.raw, context.env)
+)
+app.post("/verify", (context) =>
+  runtime.handleVerify(context.req.raw, context.env)
+)
+app.get("/usage", (context) =>
+  runtime.handleUsage(context.req.raw, context.env)
+)
+app.post("/extract", (context) =>
+  runtime.handleExtract(context.req.raw, context.env)
+)
+```
+
+</CodeBlock>
+
+Inside `extract`, `target` is a discriminated union: `target.kind === "url"` (carrying `target.url`) or an opaque `resourceId` target. Add the `resourceId` branch whenever your Plugin emits `resolvable` nodes with `resourceId`.
+
+### Errors mapped automatically by the runtime
+
+| Condition                               | Code                                     | HTTP | Message                                                         |
+| --------------------------------------- | ---------------------------------------- | ---- | --------------------------------------------------------------- |
+| Rejected bearer key                     | `AUTH_INVALID`                           | 401  | `API key was rejected.`                                         |
+| Unparseable JSON body                   | `BAD_REQUEST`                            | 400  | `Invalid JSON body.`                                            |
+| Body fails request schema               | `BAD_REQUEST`                            | 400  | `Invalid request body.`                                         |
+| No matcher or Plugin accepts the target | `UNSUPPORTED_URL` / `UNSUPPORTED_TARGET` | 400  | `Unsupported extraction target by this Plugin Server: <target>` |
+| Manifest fails protocol v2 validation   | `PROTOCOL_MISMATCH`                      | 500  | `Plugin Server Manifest does not match protocol v2.`            |
+
+Inside `extract`, thrown `ProtocolError` instances map to their documented status and `Retry-After` header; unexpected throws map to `TEMPORARY_FAILURE` (`500`).
+
+</DocSection>

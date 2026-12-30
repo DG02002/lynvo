@@ -42,6 +42,13 @@ const documentationExpectations = new Map<
   ],
   [
     new URL(
+      "../../../apps/lynvo/app/features/site/docs/plugin-server/protocol.mdx",
+      import.meta.url
+    ),
+    ["extractTarget"],
+  ],
+  [
+    new URL(
       "../../../apps/lynvo/app/features/site/docs/plugin-server/extract.mdx",
       import.meta.url
     ),
@@ -49,38 +56,10 @@ const documentationExpectations = new Map<
   ],
   [
     new URL(
-      "../../../apps/lynvo/app/features/site/docs/plugin-server/hono-routes.mdx",
-      import.meta.url
-    ),
-    ["extractTarget"],
-  ],
-  [
-    new URL(
       "../../../apps/lynvo/app/features/site/docs/plugin-server/errors.mdx",
       import.meta.url
     ),
     ["errorCodes"],
-  ],
-  [
-    new URL(
-      "../../../apps/lynvo/app/features/site/docs/plugin-server/authentication.mdx",
-      import.meta.url
-    ),
-    [],
-  ],
-  [
-    new URL(
-      "../../../apps/lynvo/app/features/site/docs/plugin-server/manifest.mdx",
-      import.meta.url
-    ),
-    [],
-  ],
-  [
-    new URL(
-      "../../../apps/lynvo/app/features/site/docs/plugin-server/usage-limits.mdx",
-      import.meta.url
-    ),
-    [],
   ],
 ])
 

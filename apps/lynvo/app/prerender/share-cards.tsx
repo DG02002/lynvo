@@ -82,6 +82,7 @@ const pageVisuals: Readonly<Record<string, () => ShareVisual>> = {
   "/help-center": listSupport,
   "/changelog": () => describeChangelogPost(allChangelogPosts[0]),
   "/docs/library-views": () => showScreenshot("library-gallery-view"),
+  "/docs/saving-links": showTitle,
   "/docs/start-guide": showTitle,
 }
 

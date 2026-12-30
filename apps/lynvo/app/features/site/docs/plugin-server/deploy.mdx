@@ -1,0 +1,106 @@
+---
+title: Test, deploy, and connect
+description: Verify protocol contract tests, preview over a Cloudflare Quick Tunnel, deploy your Worker, and connect it in Lynvo.
+navLabel: Test, deploy & connect
+contentType: Tutorial
+---
+
+Verify your Plugin Server locally before deploying to Cloudflare, then connect its origin and API key in [**Settings > Plugins**](/settings/plugins).
+
+<DocSection id="local-checks">
+
+## 1. Run local checks
+
+None of these checks require a live Cloudflare Worker:
+
+<CodeBlock label="Terminal">
+
+```sh
+pnpm check && pnpm test && pnpm build
+```
+
+</CodeBlock>
+
+Start the local Worker with `pnpm dev` (`http://localhost:8787`, keyless on `localhost`) and exercise all four endpoints:
+
+<CodeBlock label="Terminal">
+
+```sh
+curl http://localhost:8787/manifest
+curl -X POST http://localhost:8787/verify
+curl http://localhost:8787/usage
+curl -X POST http://localhost:8787/extract \
+  -H "Content-Type: application/json" \
+  -d '{"input":{"kind":"source","sourceUrl":"https://media.example.com/watch/123"}}'
+```
+
+</CodeBlock>
+
+### Contract test coverage
+
+Expand `tests/contract.test.ts` with Source fixtures covering:
+
+- Valid and invalid manifest metadata
+- Missing, invalid, and valid bearer credentials
+- Finite usage metrics with unique IDs and limit enforcement before upstream calls
+- Supported and unsupported Source URLs
+- Every Media Node kind your Plugin emits (`playable`, `group`, `resolvable`, `page`)
+- Unresolved item follow-up requests against the same Plugin Server
+- Content password required and invalid password flows
+- Malformed JSON, invalid request shapes, and secret-free error envelopes
+
+</DocSection>
+
+<DocSection id="quick-tunnel">
+
+## 2. Test against deployed Lynvo with a Quick Tunnel
+
+Plain HTTP is accepted only when the hostname is literally `localhost` (never `127.0.0.1` or a LAN IP). To test your local Worker against the deployed Lynvo app, set `LYNVO_PLUGIN_SERVER_API_KEY` in `.dev.vars` and run:
+
+<CodeBlock label="Terminal">
+
+```sh
+pnpm dev:tunnel
+```
+
+</CodeBlock>
+
+`pnpm dev:tunnel` builds the Worker and exposes only the compiled bundle over a temporary [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) (source files, `.dev.vars`, and Local Explorer stay private).
+
+- Always derive absolute manifest URLs (such as `iconUrl`) from the incoming request URL so they match the tunnel or production origin.
+- Never expose `pnpm dev` directly through a tunnel, and never hardcode a tunnel hostname.
+
+</DocSection>
+
+<DocSection id="deploy-to-cloudflare">
+
+## 3. Set up CI/CD and deploy to Cloudflare
+
+Avoid manual laptop deploys for production — wire your repository to CI/CD so every release passes `pnpm check && pnpm test` before reaching Cloudflare.
+
+Before your first production deploy:
+
+1. Replace `validUsageResponseFixture` with durable atomic usage accounting (see [Usage limits & errors](/developer/errors)).
+2. Generate a 32-byte production bearer key with `openssl rand -base64 32` and add it as the `LYNVO_PLUGIN_SERVER_API_KEY` secret on your Worker in the Cloudflare dashboard.
+
+Choose either Git-driven deployment setup:
+
+- **Cloudflare Workers Builds + CI checks (recommended):** Run `pnpm check && pnpm test && pnpm build` on every pull request in GitHub Actions, and connect your repository to Cloudflare Workers Builds with the deploy command `pnpm run deploy` so merges to `main` build and deploy automatically.
+- **GitHub Actions deploy workflow:** Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to your repository secrets and run `pnpm check && pnpm test && pnpm run deploy` on pushes to `main`.
+
+After the first production deploy, verify `/manifest`, `/verify`, `/usage`, and `/extract` against the public HTTPS origin and confirm `GET /manifest` contains no `localhost` or tunnel URLs. Keep the production origin stable once connected.
+
+</DocSection>
+
+<DocSection id="connect-to-lynvo">
+
+## 4. Connect in Lynvo
+
+1. Open [**Settings > Plugins**](/settings/plugins) and select **Add Custom Plugin Server** (**+**).
+2. Enter your deployed HTTPS origin in **Server URL** (without `/manifest`).
+3. Enter your production bearer key in **API key** (may be left empty only for keyless `http://localhost:<port>` dev).
+4. Choose **Add Custom Plugin Server**.
+
+Lynvo validates `GET /manifest` (`protocolVersion: "2.0"`), `POST /verify`, and `GET /usage` before saving the connection. Save one real URL per declared Source in [Save](/save) and open at least one unresolved item to verify follow-up resolution end to end.
+
+</DocSection>

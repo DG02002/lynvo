@@ -2,23 +2,22 @@
   "groups": [
     {
       "title": "Getting started",
-      "pages": ["start-guide", "concepts", "sign-in", "android-tv"]
+      "pages": ["start-guide", "android-tv"]
     },
     {
-      "title": "Link library",
+      "title": "Using Lynvo",
       "pages": ["saving-links", "library-views", "opening-links", "remote-play"]
     },
     {
       "title": "Settings",
       "pages": [
         "general",
-        "account",
-        "security",
+        "player",
         "plugins",
         "proxy-keys",
         "usage",
         "storage",
-        "player"
+        "security"
       ]
     }
   ]

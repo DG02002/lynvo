@@ -99,9 +99,9 @@
       "requiredImages": [
         "Artwork for 12 Angry Men (1957)",
         "Artwork for Taxi Driver (1976)",
-        "Artwork for Mindhunter (2017) S01",
-        "Artwork for When Life Gives You Tangerines (2025) S01",
-        "Artwork for Breaking Bad (2008) S01"
+        "Artwork for MINDHUNTER S01",
+        "Artwork for When Life Gives You Tangerines S01",
+        "Artwork for Breaking Bad S01"
       ],
       "output": "app/features/site/docs/images/android-tv-gallery.webp",
       "framing": {

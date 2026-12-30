@@ -58,34 +58,21 @@ export const getDocumentationContentPath = (
   slug: string
 ) => `./${key === "developer" ? developerContentPrefix : ""}${slug}.mdx`
 
-const getDeveloperDocsRedirectSlug = (slug: string): string | undefined => {
-  if (slug === legacyDeveloperSlug) {
-    return ""
-  }
-
-  if (slug.startsWith(developerContentPrefix)) {
-    return slug.slice(developerContentPrefix.length)
-  }
-
-  return undefined
-}
-
-const mergedDeveloperSlugs = new Set([
-  "extraction-requests",
-  "media-nodes",
-  "success-responses",
-])
-
-const getMergedDeveloperDocsSlug = (slug: string): string | undefined =>
-  mergedDeveloperSlugs.has(slug) ? "extract" : undefined
-
 export const getDeveloperDocsRedirectSlugForSection = (
   section: DocumentationSectionKey,
   slug: string
-): string | undefined =>
-  section === "user"
-    ? getDeveloperDocsRedirectSlug(slug)
-    : getMergedDeveloperDocsSlug(slug)
+): string | undefined => {
+  if (section !== "user") {
+    return undefined
+  }
+  if (slug === legacyDeveloperSlug) {
+    return ""
+  }
+  if (slug.startsWith(developerContentPrefix)) {
+    return slug.slice(developerContentPrefix.length)
+  }
+  return undefined
+}
 
 export const getDocumentationSection = (key: DocumentationSectionKey) => {
   const section = documentationSections.find((item) => item.key === key)

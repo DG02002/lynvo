@@ -1,84 +1,38 @@
 ---
 title: Player
-description: Choose which Android player Lynvo uses for links with and without HTTP byte-range support.
+description: Choose which Android video player Lynvo launches for seekable and non-seekable video links.
 navLabel: Player
 contentType: How-to
 ---
 
-<DocsScreenshot
-  name="settings-player"
-  alt="Settings > Player showing a player for each link type"
-/>
+Open [**Settings > Player**](/settings/player) to choose your default Android video players. Preferences sync across all your signed-in devices.
 
-<DocSection id="overview">
+<DocSection id="default-players">
 
-## Overview
+## Default players
 
-Player settings choose the Android player Lynvo opens for links that support HTTP byte-range requests and links that do not.
+Some video hosts let players jump smoothly forward and backward (HTTP byte-range support), while others do not. Lynvo checks each link before opening it and launches the matching player:
 
-</DocSection>
+| Setting                                   | Default             | Used for                                                     |
+| ----------------------------------------- | ------------------- | ------------------------------------------------------------ |
+| **Links with HTTP byte-range support**    | Just (Video) Player | Videos that support seeking (or when the host does not say). |
+| **Links without HTTP byte-range support** | VLC                 | Videos that may not support seeking.                         |
 
-<DocSection id="configure">
-
-## Configure
-
-Open [**Settings > Player**](/settings/player). Set **Links with HTTP byte-range support** and **Links without HTTP byte-range support** independently. Lynvo saves these preferences to your account so they are available on your signed-in sessions.
+To use another player for a single video without changing these defaults, open the item menu and choose **Open in**.
 
 </DocSection>
 
-<DocSection id="basics">
+<DocSection id="supported-players">
 
-## Basics
+## Supported Android players
 
-### Choose players for each link type
+Install at least one of these players on your Android phone, tablet, or TV:
 
-HTTP byte-range support lets a player request part of a media file, which helps it seek forward or backward. Lynvo learns it while extracting a link by requesting one byte of the file; it does not rely only on the `Accept-Ranges` header. When a Source does not report the result, the link opens with the byte-range player.
+- **Just (Video) Player** (`com.brouken.player`)
+- **VLC** (`org.videolan.vlc`)
+- **mpv** (`is.xyz.mpv`)
+- **MX Player / PRO** (`com.mxtech.videoplayer.pro`, falling back to `com.mxtech.videoplayer.ad`; Lynvo remembers whichever version opened on that device)
 
-| Setting                                   | Default             | Supported players and Android package names                                                                                                                                |
-| ----------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Links with HTTP byte-range support**    | Just (Video) Player | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player / PRO — `com.mxtech.videoplayer.pro`, then `com.mxtech.videoplayer.ad` |
-| **Links without HTTP byte-range support** | VLC                 | Just (Video) Player — `com.brouken.player`; VLC — `org.videolan.vlc`; mpv — `is.xyz.mpv`; MX Player / PRO — `com.mxtech.videoplayer.pro`, then `com.mxtech.videoplayer.ad` |
-
-**MX Player / PRO** opens MX Player Pro when it is installed, and MX Player when it is not. Lynvo remembers the app that opened on this device, so later links go straight to it.
-
-### How Lynvo picks a server
-
-Some Sources offer the same file on several servers. Lynvo checks those servers and opens the first one that works, in the order set by the Plugin. Servers without an order are tried last. To choose a server yourself, open the item menu and choose **Play from**.
-
-Lynvo asks each server for one byte of the file. The answer shows whether the server works and whether the player can jump forward or backward, so the matching player opens. If none of the servers works, no player starts. The file says in red what each server did, such as **PixelVault no longer has this file.** Choose the file to try again. Lynvo remembers a working server for ten minutes, so opening the file again starts at once. Select **Refresh** in the item menu to load new links and check every server again.
-
-### Choose a player for one open
-
-Open the Saved link menu and choose **Open in** to send that link to a different player once. This does not change either default.
-
-### Fix a player handoff error
-
-If Lynvo cannot open the selected player, it shows `Couldn’t open {playerName}` and asks you to make sure that player is installed on the Android device. Install it, then open the Playable link again.
-
-<DocsScreenshot
-  name="player-not-installed"
-  alt="Couldn’t open player dialog asking the user to install the selected Android player"
-/>
-
-</DocSection>
-
-<DocSection id="faq">
-
-## FAQ
-
-<DocsFaq question="Why are there two player settings?">
-  Some media links support partial HTTP requests and some do not. Separate
-  defaults let you choose a player for each type, which can affect seeking.
-</DocsFaq>
-
-<DocsFaq question="Can I choose a different player without changing the defaults?">
-  Yes. Use **Open in** from the Saved link menu to override the default for that
-  open.
-</DocsFaq>
-
-<DocsFaq question="Why does Lynvo say it couldn’t open my player?">
-  Check that the player named in `Couldn’t open {playerName}` is installed on
-  your Android device, then try again.
-</DocsFaq>
+If Android cannot open your chosen player, Lynvo shows `Couldn't open {playerName}`. Install that player or switch your default in [**Settings > Player**](/settings/player), then try again.
 
 </DocSection>

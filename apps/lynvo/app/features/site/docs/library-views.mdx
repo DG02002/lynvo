@@ -1,94 +1,61 @@
 ---
 title: Library views
-description: Choose rows or an artwork gallery to browse your Saved links.
+description: Browse your Library in Gallery view or List view, fix posters, and use item menu actions.
 navLabel: Library views
 contentType: How-to
 ---
 
-<DocsScreenshot
-  name="library-list-view"
-  alt="Lynvo Library in List view showing date groups and Saved links in rows"
-/>
+Your Library opens in **Gallery view** by default on every device, including Android TV. Switch between Gallery view and List view any time in [General settings](/docs/general#saved-links-view) — switching changes layout only and never touches your saved links.
 
-<DocSection id="overview">
+<DocSection id="gallery-view">
 
-## Overview
+## Gallery view
 
-Your Library contains the Saved links you chose. List view shows each Saved link in a row; Gallery view groups related Saved links with Artwork.
-
-</DocSection>
-
-<DocSection id="configure">
-
-## Configure
-
-Choose a view in [**Settings > General**](/settings/general), under **Saved links view**:
-
-| Option           | Description                            | Availability                                             |
-| ---------------- | -------------------------------------- | -------------------------------------------------------- |
-| **List view**    | “Browse every saved link in rows.”     | Available on supported browsers.                         |
-| **Gallery view** | “Group movies and shows with artwork.” | Available to every account. Gallery view is the default. |
-
-The radio cards show a preview of each layout. Your selection controls how the Library appears on signed-in sessions that use that preference.
-
-</DocSection>
-
-<DocSection id="basics">
-
-## Basics
-
-### Browse Saved links in List view
-
-List view shows Saved links in rows, grouped under **Today**, weekday names, and **Older**. Each row can show its title, New or opened state, and a Playable link's expiry when one is known.
-
-### Browse related links in Gallery view
-
-Gallery view groups related movies and shows with posters and Artwork. A show can be grouped by Season and Episode, with poster or episode-still Artwork. Choose a group to browse its contents; the page lists the work's genres and content rating under the poster when the metadata source has them. Every rating with an age ends in a plus, such as **19+**. A rating that hides its age, such as TV-MA, shows the age too: **TV-MA 17+**. **Show episode names**, in the menu of an open show, switches between episode names and file names. Touch-and-hold a Saved link or Gallery group to open its menu. A group menu offers **Delete all**, which removes every Saved link in the group without opening it.
+Gallery view groups movies and shows with posters, seasons, and episode stills.
 
 <DocsScreenshot
   name="library-gallery-view"
-  alt="Lynvo Gallery view with movie posters and a show grouped by season and episode"
+  alt="Lynvo Library in Gallery view showing movie posters and TV shows"
 />
 
-### Open a Saved link menu
-
-On a small screen, touch-and-hold a row to open its menu. On a larger screen, choose the **...** button or right-click the row. The menu's actions depend on the selected Saved link:
-
-- **Copy** copies the original URL you saved. When Lynvo has more links for the item, it opens a menu with the saved link, the page that hosts the file and every extracted link.
-- **Report issue** opens a report with the Source URL, what happened when Lynvo last opened the link, and the Request ID, ready to send to GitHub or Telegram. You can edit the message before sending.
-- **Refresh** runs Extraction again. When automatic saving is off, it appears as **Refresh link choices** because the new choices need your selection. Direct Media links are their own playable link, so their menu offers no refresh.
-- **Open in** lets you choose a supported Android player for this open.
-- **Remove** removes the Saved link from your Library; you can save it again from the Source URL.
-- **Change artwork** appears when Lynvo found no poster, or is not sure about the one it found. It opens the artwork chooser, already searching for the title Lynvo parsed from the Saved link. When several works share a name, such as remakes in different years, Lynvo asks you to pick instead of guessing.
-
-In Finder, a folder with a Source URL has its own **Refresh** action. It loads fresh contents for that folder and keeps you in the current view.
-
-Shows appear under their TMDB name, and movies take its punctuation. A year follows the name only when two saved shows share it. When two Direct Media links in a list have the same name, each one shows its server's domain.
-
-### Read expiry and opened states
-
-**New** means you have not chosen a link yet. A light gray row is one you chose before, whether or not it played; Lynvo remembers this on the device you used. **Opened** marks a link that you already opened; it is not a playback position. If a Playable link reports expiry, its badge can show a value such as **Link valid for 3d 4h** or **Link may have expired**. Expiry is an estimate from the Source; a link past its estimate can still play, so the item stays openable. Open it as usual, and use **Refresh** if playback fails.
+- **Episode titles vs. filenames:** Inside an open show, open the menu and toggle **Show episode names** to switch between episode titles and original file names.
+- **Wrong or missing poster:** Open the item menu and choose **Change artwork** to search and pick the right movie or show manually.
+- **Delete a whole group:** Touch-and-hold (or open the menu on) a Gallery poster and choose **Delete all** to remove every saved link inside that group at once.
 
 </DocSection>
 
-<DocSection id="faq">
+<DocSection id="list-view">
 
-## FAQ
+## List view
 
-<DocsFaq question="Does removing a Saved link delete the source media?">
-  No. **Remove** removes the URL and its Lynvo data from your Library. It does
-  not delete anything from the Source.
-</DocsFaq>
+List view shows each saved link in rows grouped by **Today**, recent weekdays, and **Older**.
 
-<DocsFaq question="Why does an episode say No episode image?">
-  TMDB lists the episode without a still. Lynvo shows that label instead of
-  repeating the show poster on every episode row.
-</DocsFaq>
+<DocsScreenshot
+  name="library-list-view"
+  alt="Lynvo Library in List view showing date groups and saved links in rows"
+/>
 
-<DocsFaq question="Why does the link say it may have expired while it still plays?">
-  The badge shows an expiry estimate from the Source, and hosts often keep
-  serving past it. The Saved link stays openable either way; **Refresh**
-  requests a current Playable link when playback actually fails.
-</DocsFaq>
+</DocSection>
+
+<DocSection id="item-menu-and-badges">
+
+## Item menu and badges
+
+Touch-and-hold an item on mobile, or click **...** / right-click on desktop, to open its menu:
+
+| Action             | What it does                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| **Copy**           | Copies the saved link, or lets you pick between the original URL, host page, and video links. Hidden on TV Bro. |
+| **Open in**        | Launches the video in a different Android player just this once.                                                |
+| **Refresh**        | Reloads links from the source (shows as **Refresh link choices** when automatic saving is off).                 |
+| **Change artwork** | Lets you pick the right poster when a title was ambiguous or unmatched.                                         |
+| **Report issue**   | Opens a prefilled bug report with the link, error, and Request ID.                                              |
+| **Remove**         | Deletes the link from your Library without touching the source site.                                            |
+
+### Badges
+
+- **New:** You have not opened this item yet.
+- **Opened:** You already sent this link to a player. Lynvo tracks only whether a link was opened — your video player keeps playback position and resume progress.
+- **Link valid for … / Link may have expired:** An estimate from the host. Links often keep playing past their estimate, so Lynvo still lets you try them; use **Refresh** if playback fails.
 
 </DocSection>

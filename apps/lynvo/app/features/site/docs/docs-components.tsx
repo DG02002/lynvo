@@ -191,19 +191,20 @@ function DocsFaq({
         onValueChange={(value) => setUserIntent(value.includes(itemId))}
       >
         <AccordionItem id={itemId} value={itemId}>
-          <AccordionPrimitive.Header className="group/heading flex items-center">
-            <AccordionPrimitive.Trigger className="group/accordion-trigger flex flex-1 items-center gap-3 rounded-sm py-4 pr-2 text-left text-sm font-normal outline-none hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <AccordionPrimitive.Header className="group/heading flex items-center text-wrap">
+            <AccordionPrimitive.Trigger className="group/accordion-trigger flex w-full flex-1 items-center gap-3 rounded-sm py-4 text-left text-sm font-normal text-wrap outline-none hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pr-2">
               <HugeiconsIcon
                 icon={ArrowDown01Icon}
                 aria-hidden="true"
                 className="size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-out-smooth group-aria-expanded/accordion-trigger:rotate-180 motion-reduce:transition-none"
                 strokeWidth={2}
               />
-              <span className="min-w-0 flex-1">{question}</span>
+              <span className="min-w-0 flex-1 text-wrap">{question}</span>
             </AccordionPrimitive.Trigger>
             <DocsHeadingAnchor
               headingId={itemId}
               label={question}
+              className="hidden sm:flex"
               onClick={() => setUserIntent(true)}
             />
           </AccordionPrimitive.Header>
@@ -454,6 +455,48 @@ function DocsNote({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function DocsCards({ children }: { children: ReactNode }) {
+  return (
+    <div className="not-typeset mt-(--typeset-flow) grid gap-3 sm:grid-cols-2">
+      {children}
+    </div>
+  )
+}
+
+function DocsCard({
+  href,
+  title,
+  description,
+}: {
+  href: string
+  title: string
+  description: string
+}) {
+  const cardClassName =
+    "group flex flex-col gap-1.5 rounded-xl border border-border bg-background p-5 transition-colors hover:border-foreground/25 hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+
+  const content = (
+    <>
+      <span className="text-base font-semibold tracking-tight text-foreground">
+        {title}
+      </span>
+      <span className="text-sm leading-6 text-muted-foreground">
+        {description}
+      </span>
+    </>
+  )
+
+  return href.startsWith("/") ? (
+    <Link to={href} className={cardClassName}>
+      {content}
+    </Link>
+  ) : (
+    <a href={href} target="_blank" rel="noreferrer" className={cardClassName}>
+      {content}
+    </a>
+  )
+}
+
 const primitiveSchema = union([text, numeric])
 
 const getNodeText = (node: ReactNode): string => {
@@ -482,17 +525,22 @@ const createHeadingId = (children: ReactNode) =>
 const DocsHeadingAnchor = ({
   headingId,
   label,
+  className,
   onClick,
 }: {
   headingId: string
   label: string
+  className?: string
   onClick?: ComponentProps<"a">["onClick"]
 }) => (
   <a
     href={`#${headingId}`}
     onClick={onClick}
     aria-label={`Link to ${label}`}
-    className="not-typeset flex size-10 shrink-0 scale-[0.25] items-center justify-center rounded-lg text-link opacity-0 transition-opacity-scale duration-200 ease-out-smooth group-hover/heading:scale-100 group-hover/heading:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-link"
+    className={cn(
+      "not-typeset flex size-10 shrink-0 scale-[0.25] items-center justify-center rounded-lg text-link opacity-0 transition-opacity-scale duration-200 ease-out-smooth group-hover/heading:scale-100 group-hover/heading:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-link",
+      className
+    )}
   >
     <HugeiconsIcon
       icon={Link02Icon}
@@ -518,7 +566,7 @@ const DocsLink = ({
   ...props
 }: ComponentProps<"a">) =>
   href?.startsWith("/") ? (
-    <Link to={href} className={className}>
+    <Link to={href} className={cn("docs-link", className)}>
       {children}
     </Link>
   ) : (
@@ -527,14 +575,14 @@ const DocsLink = ({
       href={href}
       target={href?.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className={cn("inline-flex items-center gap-1", className)}
+      className={cn("docs-link", className)}
     >
-      <span>{children}</span>
+      {children}
       {href?.startsWith("http") && (
         <HugeiconsIcon
           icon={ArrowUpRight01Icon}
           aria-hidden="true"
-          className="size-3.5 shrink-0"
+          className="ml-0.5 inline-block size-3.5 align-[-0.125em]"
           strokeWidth={2}
         />
       )}
@@ -544,6 +592,8 @@ const DocsLink = ({
 export const docsComponents: MDXComponents = {
   DocSection,
   CodeBlock,
+  DocsCard,
+  DocsCards,
   DocsInstallApps,
   DocsZoomableFigure,
   DocsNote,

@@ -1,81 +1,38 @@
 ---
 title: Proxy keys
-description: Use your Scrape.do account with supported Custom Plugin Servers.
+description: Save your Scrape.do API token and pick which Custom Plugin Servers can use your credits.
 navLabel: Proxy
 contentType: How-to
 ---
 
+Open [**Settings > Proxy**](/settings/proxy) to add your own **Scrape.do** token so compatible Custom Plugin Servers can use your account instead of shared proxy credits. Built-in Lynvo Plugins never use a personal Proxy key.
+
 <DocsScreenshot
   name="settings-proxy"
-  alt="Settings > Proxy with one Scrape.do provider card for the account key and credit usage, and a Servers list with a Use proxy switch per server"
+  alt="Settings > Proxy showing the Scrape.do card with credit usage and per-server Use proxy switches"
 />
 
-<DocSection id="overview">
+<DocSection id="add-your-scrape-do-token">
 
-## Overview
+## Add your Scrape.do token
 
-A proxy key lets supported Custom Plugin Servers use your Scrape.do account for proxy requests instead of their shared proxy credits. You save one Scrape.do key for your Lynvo account, then choose per server whether it may use that key. Lynvo stores the key encrypted and sends it only to servers whose proxy switch is on.
+1. Choose **+** on the **Scrape.do** card.
+2. Paste your **Scrape.do API token** and choose **Save key**.
 
-</DocSection>
-
-<DocSection id="configure">
-
-## Configure
-
-Open [**Settings > Proxy**](/settings/proxy). The page has two parts: the **Proxy providers** card for your Scrape.do key, and the **Servers** list for choosing which servers use it. Only Custom Plugin Servers that declare Scrape.do support appear in the list. The Lynvo Plugin Server is not eligible for a user proxy key.
+Lynvo verifies the token, encrypts it for storage, and never sends it back to your browser. The card shows your monthly credit percentage and when it was last checked — choose **Refresh credits** to check again, or open the card menu to **Change** or **Remove** the key.
 
 </DocSection>
 
-<DocSection id="basics">
+<DocSection id="enable-per-server">
 
-## Basics
+## Choose which servers use it
 
-### Add or change the proxy key
+Only connected Custom Plugin Servers that declare Scrape.do support appear under **Servers**. Toggle **Use proxy** per server:
 
-1. In the **Scrape.do** card, choose **+** to open the key dialog.
-2. Enter your token in **Scrape.do API token**.
-3. Choose **Save key**.
+- **Off:** The server uses its own default proxy behavior.
+- **On:** Lynvo sends your Scrape.do key when loading links through that server.
+- **Disabled:** Either no key is saved yet, or the server is currently unavailable.
 
-Lynvo validates the token, encrypts it for storage, and shows the account's monthly credit usage on the same card. It does not send the key to the browser in settings data. Open the Scrape.do key actions menu to choose **Change** or **Remove**. Closing the dialog without saving leaves a saved value unchanged.
-
-### Read monthly credit usage
-
-The Scrape.do card shows the monthly credit usage for the saved key, including the percentage used and when Lynvo last checked it. Choose **Refresh credits** to check the key again.
-
-### Choose which servers use the key
-
-Each supported server has a **Use proxy** switch with three states:
-
-- No key is saved: every switch is off and disabled. Add a key before turning one on.
-- A key is saved and a switch is off: Extractions through that server use its own proxy behavior.
-- A key is saved and a switch is on: that server can use your Scrape.do credits for Extractions.
-
-If a server is unavailable, Lynvo disables its switch until it is available again. Turning a switch off keeps the key. Remove the key when you no longer want Lynvo to retain it.
-
-<DocsScreenshot
-  name="settings-proxy-key-dialog"
-  alt="Proxy key dialog showing the Scrape.do mark, the API token field, and Save key"
-/>
-
-</DocSection>
-
-<DocSection id="faq">
-
-## FAQ
-
-<DocsFaq question="Why is there no Custom Plugin Server in the Servers list?">
-Only servers whose manifest declares Scrape.do proxy support appear in **Settings > Proxy**. Connect a compatible Custom Plugin Server in [**Settings > Plugins**](/settings/plugins).
-</DocsFaq>
-
-<DocsFaq question="Does turning a server's proxy switch off remove my token?">
-  No. The switch controls whether Lynvo sends the saved key to that server
-  during Extraction. Choose **Remove** from the Scrape.do key actions menu to
-  remove the key for your whole account.
-</DocsFaq>
-
-<DocsFaq question="Why can’t I refresh credits?">
-  Add a key before refreshing. If a saved key cannot be checked, Lynvo shows an
-  error toast; confirm the token, then choose **Refresh credits** again.
-</DocsFaq>
+Turning a server's switch off keeps your key saved. Choose **Remove** on the Scrape.do card to delete the key from your account.
 
 </DocSection>

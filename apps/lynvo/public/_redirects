@@ -1,11 +1,4 @@
 /docs/plugin-server /developer 301
-/docs/markdown/plugin-server /developer/markdown/what-is-a-plugin-server 301
-/developer/extraction-requests /developer/extract 301
-/developer/media-nodes /developer/extract 301
-/developer/success-responses /developer/extract 301
-/developer/markdown/extraction-requests /developer/markdown/extract 301
-/developer/markdown/media-nodes /developer/markdown/extract 301
-/developer/markdown/success-responses /developer/markdown/extract 301
 /docs/plugin-server/* /developer/:splat 301
 /docs/markdown/plugin-server/* /developer/markdown/:splat 301
 /save/* /save 200

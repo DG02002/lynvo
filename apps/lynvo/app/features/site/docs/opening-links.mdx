@@ -1,95 +1,71 @@
 ---
 title: Opening links
-description: Browse a Saved link and send a Playable link to an Android player.
+description: Browse folders, switch video servers or players, delete individual items, and manage watched prompts.
 navLabel: Opening links
 contentType: How-to
 ---
 
+Tap any video in your Library to launch it in your Android player. Set your default players in [Player settings](/docs/player) and make sure those apps are installed on your Android device.
+
+<DocSection id="browse-folders">
+
+## Browse folders
+
+Direct video links launch immediately. Multi-file links open in the folder browser where you can move through folders using the breadcrumb, **Back**, or Escape.
+
 <DocsScreenshot
   name="opening-links-folder-browser"
-  alt="Lynvo folder browser showing a breadcrumb path, a Back control, folders, and a Playable link"
+  alt="Lynvo folder browser showing a breadcrumb path, folders, and video files"
 />
 
-<DocSection id="overview">
-
-## Overview
-
-Open a Playable link from a Saved link to send its final URL to Just (Video) Player, VLC, mpv, or MX Player on Android. Lynvo does not stream the media.
-
-</DocSection>
-
-<DocSection id="configure">
-
-## Configure
-
-Choose the default players for links with and without HTTP byte-range support in [**Settings > Player**](/settings/player). Install the selected player on your Android device before opening a link.
-
-</DocSection>
-
-<DocSection id="basics">
-
-## Basics
-
-### Open a direct media link
-
-When a URL already points to media and passes Lynvo's Direct Media validation, Lynvo can save and open it without browsing a Source page. For a Source page, choose a Playable link from the Media Nodes that its Plugin returns.
-
-### Browse a Folder
-
-Choose a Folder to see its child Media Nodes. If a Folder needs another Extraction, Lynvo resolves it when you open it. Use the breadcrumb or **Back** control to return to a parent Folder. Browser Back and Forward restore folder navigation where available. Press Escape to move to the parent Folder.
-
-Folders list before files. A Folder whose name includes a resolution, such as 1080p or 4K, lists the highest resolution first, then the largest size, and its name starts with the resolution: **1080p NF AVC**. A 2160p, HDR, or Dolby Vision Folder names its codec only when it is not HEVC. When the Source lists the audio, its quality and languages follow, such as **DDP 5.1 · Hindi, English**. Seasons stay in order. Other items list in natural order, so Episode 2 comes before Episode 10.
-
-When a Saved link holds several Folders, they show as a row of tabs with the first one open, so you can switch between them directly. On a small screen, choose the season and Folder from the selects below the poster instead. To browse them as a list instead, open the menu of the Saved link and turn off **Show folders as tabs**. Lynvo remembers the choice on this device. A Folder that also holds files keeps its list, so no file is hidden.
+- **Folder tabs:** When a saved link contains multiple folders, Lynvo shows them as tabs (or dropdowns on small screens) so you can switch quickly. Open the saved link menu and turn off **Show folders as tabs** if you prefer a plain list.
+- **Loading folders on demand:** Some folders fetch their contents when you open them — keep the page open until the list finishes loading.
 
 <DocsScreenshot
   name="opening-links-resolving-folder"
-  alt="Lynvo folder browser loading the children of a Folder after opening a Resolvable link"
-/>
-
-### Select and delete items
-
-Open the menu of a folder or file inside a Saved link and choose **Select**. Choose more items, or **Select all**, then choose the delete button and confirm. **Cancel**, Escape, or **Back** leaves without deleting anything.
-
-Deleting removes the items from your Library only. **Refresh** on the Saved link loads them from the Source again.
-
-### Open a Playable link
-
-Choose a Playable link to open its final URL in the configured Android player. Open an item's menu and choose **Open in** to select a different player for one open. After Lynvo hands the link to a player, it records an opened marker when the handoff is accepted.
-
-Some Resolvable links need resolving before Lynvo can send a final URL. Choose one and Lynvo resolves it, checks its servers and opens the first one that works. Lynvo contacts the servers only when you choose the link, not when you point at it or open its menu. To choose a server yourself after that, open the item menu and choose **Play from**. See [How Lynvo picks a server](/docs/player#how-lynvo-picks-a-server).
-
-If a file can’t be opened, its row says in red what went wrong with each server, for example that a server no longer has the file, gave a link that has expired or doesn’t accept its own link. The message stays until the file works. Choose the row to try again; when the saved links no longer work, Lynvo loads new ones first.
-
-### Copy links
-
-Open an item's menu and choose **Copy**. **Copy item link** copies the address the Source lists for the file. Once Lynvo has loaded the file’s servers, the menu also copies the page that hosts the file, under that host’s name, such as **Copy OrbitCloud link**. When one host led to another, the menu lists both. **Extracted links** lists every server Lynvo found, so you can copy a final URL. An item with only one link copies it at once. TV Bro does not offer copying.
-
-### Mark an item as watched
-
-After Lynvo opens a link in a player, it marks the item as watched. To choose whether to mark it after each handoff, turn on **Ask before marking items as watched** in **Settings > General**. The prompt changes the opened marker only; it does not set a playback position.
-
-<DocsScreenshot
-  name="opening-links-watched-confirmation"
-  alt="Mark as watched dialog with Mark as watched and Not yet actions"
+  alt="Lynvo loading the contents of a folder after selecting it"
 />
 
 </DocSection>
 
-<DocSection id="faq">
+<DocSection id="servers-and-players">
 
-## FAQ
+## Choosing a server or player
 
-<DocsFaq question="Why does a Folder take time to open?">
-  Some Folders need another Extraction before Lynvo can show their children.
-  Keep the Library open while Lynvo resolves the Folder. If the request fails,
-  check the Saved link's status, then refresh it. If it keeps failing, use
-  **Report issue** to send the failure details to maintainers.
-</DocsFaq>
+When a video is available on multiple servers, Lynvo automatically checks them when you tap the file and opens the first working server in the right player.
 
-<DocsFaq question="Can Lynvo resume a video where I stopped?">
-  No. Lynvo records whether the Playable link was opened. The external player
-  owns playback and any playback position.
-</DocsFaq>
+- **Faster replays:** Lynvo remembers a working server for 10 minutes so reopening the same video starts right away. Use **Refresh** in the menu to fetch fresh links and re-check every server.
+- **Pick a server manually:** Open the item menu and choose **Play from** to select a specific server.
+- **Pick a player once:** Open the item menu and choose **Open in** to play that video in another Android player without changing your defaults.
+- **When servers fail:** If no server works, no player opens and the row shows what went wrong in red. Tap the row to try again.
+- **Web pages:** Links that must be opened in a browser (such as Telegram or login-gated pages) open as normal web links rather than launching a video player.
+
+</DocSection>
+
+<DocSection id="select-and-delete-items">
+
+## Select and delete items
+
+To remove unwanted files or folders from inside a saved link:
+
+1. Open the menu on any item inside the saved link and choose **Select**.
+2. Pick the items you want to drop (or choose **Select all**).
+3. Tap the delete button and confirm.
+
+This removes items from your Library only; choose **Refresh** on the saved link to reload them from the source.
+
+</DocSection>
+
+<DocSection id="copy-links-and-watched-markers">
+
+## Copy links and watched markers
+
+- **Copy links:** Open any item's menu and choose **Copy**. When a file has multiple URLs, you can copy the original item link, the host page link, or any extracted server URL. Copy actions are hidden on TV Bro.
+- **Watched markers:** Lynvo marks a video as opened once your player accepts it (Lynvo does not track playback position — your player owns resume progress). Turn on **Ask before marking items as watched** in [General settings](/docs/general#ask-before-marking-items-as-watched) if you want Lynvo to ask each time.
+
+<DocsScreenshot
+  name="opening-links-watched-confirmation"
+  alt="Mark as watched dialog with Mark as watched and Not yet buttons"
+/>
 
 </DocSection>

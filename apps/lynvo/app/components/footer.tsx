@@ -42,10 +42,10 @@ const footerColumns: ReadonlyArray<{
     links: [
       { label: "Developer docs", to: sitePaths.developerDocs },
       {
-        label: "Create a Plugin Server",
-        to: "/developer/create-plugin-server",
+        label: "Build a Plugin Server",
+        to: "/developer/build",
       },
-      { label: "Connect a Plugin Server", to: "/developer/connect" },
+      { label: "Test, deploy & connect", to: "/developer/deploy" },
     ],
   },
   {

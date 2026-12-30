@@ -17,7 +17,7 @@ import type { DocumentationSectionKey } from "./docs-sections"
 import { DocsSidebarContents } from "./docs-sidebar-contents"
 
 const docsContentGridClassName =
-  "mx-auto grid w-full max-w-[80rem] gap-0 lg:grid-cols-[minmax(0,1fr)_15rem]"
+  "mx-auto grid w-full max-w-[80rem] gap-0 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]"
 
 const lastModifiedDateFormatter = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
