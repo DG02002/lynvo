@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react"
 
 import { LinkItemMenu } from "~/components/links/link-item-menu"
+import { useWasLinkClicked } from "~/features/links/clicked-links"
 import { useLinkFailure } from "~/features/links/link-failures"
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import {
@@ -106,10 +107,10 @@ const GalleryGroupItemRow = ({
 }: GalleryGroupItemRowProps) => {
   const interactionState = getSavedLinkInteractionState(item, currentTimeMs)
   const { directLink, isDirectLinkExpired } = interactionState
-  const failure = useLinkFailure(
-    item.url,
+  const directLinkTarget =
     directLink && getMediaNodeTargetOrUndefined(directLink)
-  )
+  const failure = useLinkFailure(item.url, directLinkTarget)
+  const isClicked = useWasLinkClicked(directLinkTarget)
   const extractionStatus = getExtractionStatusInput(item, isExtracting)
   const isExtractionVisual = extractionStatus !== "idle"
   const fallbackIconDescriptor = getSaveListItemFallbackIcon(
@@ -226,6 +227,7 @@ const GalleryGroupItemRow = ({
       onActivate={handleActivate}
       preloadHandlers={getFolderPreloadHandlers(item, actions, true)}
       isOpened={directLink?.opened === true}
+      isClicked={isClicked}
       shouldStackIconOnMobile={shouldShowRowArtwork}
     />
   )

@@ -48,7 +48,7 @@ const DEBUG_ENTRIES_PER_LINK = 20
 const DEFAULT_RETENTION_DAYS = 30
 const RETENTION_DELETE_BATCH = 100
 
-const CLAIM_LEASE_MS = 60_000
+const CLAIM_LEASE_MS = 150_000
 const LIBRARY_FULL_MESSAGE =
   "Your library is full. Remove some links and try again."
 

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client"
 import { it, expect, vi, afterEach } from "vitest"
 
 import { useSpatialNavigation } from "~/hooks/use-spatial-navigation"
-import { joinNavKey, MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
+import { MOUNT_CHUNK_EVENT } from "~/lib/navigation-keys"
 import { findNextIndex } from "~/lib/spatial-focus"
 afterEach(() => {
   vi.restoreAllMocks()
@@ -124,7 +124,7 @@ it("skips disabled settings controls and exits radios vertically", async ({
   radio.focus()
   press("ArrowDown", last)
 })
-it("moves within rows before crossing regions and restores the remembered parent", async ({
+it("moves within rows before crossing regions and restores the remembered row", async ({
   onTestFinished,
 }) => {
   const { container, add, box, cleanup } = await setup("folder")
@@ -140,7 +140,7 @@ it("moves within rows before crossing regions and restores the remembered parent
   row("previous", 50)
   const parent = row("episode", 100)
   const menu = box(add(chunk, "button"), 160, 100)
-  const child = row(joinNavKey("episode", "server"), 150)
+  const child = row("next", 150)
   await act(async () => undefined)
   parent.focus()
   press("ArrowRight", menu)
@@ -149,7 +149,7 @@ it("moves within rows before crossing regions and restores the remembered parent
   press("ArrowUp", parent)
   press("ArrowLeft", back)
   press("ArrowRight", headerMenu)
-  child.focus()
+  parent.focus()
   child.remove()
   headerMenu.remove()
   back.focus()

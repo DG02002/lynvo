@@ -10,9 +10,8 @@ import {
 
 export const BACK_DISMISS_PRIORITY = {
   subfolder: 0,
-  expandedRow: 10,
-  selection: 20,
-  dialog: 30,
+  selection: 10,
+  dialog: 20,
 } as const
 export type BackDismissPriority =
   (typeof BACK_DISMISS_PRIORITY)[keyof typeof BACK_DISMISS_PRIORITY]

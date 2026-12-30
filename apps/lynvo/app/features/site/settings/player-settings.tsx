@@ -2,7 +2,6 @@ import { useId, useSyncExternalStore } from "react"
 
 import { PlayerOption } from "~/components/player-option"
 import { Select, SelectItem, SelectValue } from "~/components/ui/select"
-import { Switch } from "~/components/ui/switch"
 import {
   getDefaultPlayerPreferences,
   getPlayerPreferences,
@@ -93,7 +92,6 @@ const PlayerRow = ({
 }
 
 export const PlayerSettings = () => {
-  const autoPickLabelId = useId()
   const preferences = useSyncExternalStore(
     subscribeToPlayerPreferences,
     getPlayerPreferences,
@@ -113,20 +111,6 @@ export const PlayerSettings = () => {
             }
           />
         ))}
-        <SettingsRow>
-          <SettingsRowInfo
-            label="Pick the best server automatically"
-            labelId={autoPickLabelId}
-            description="When a file has several servers, check them and play the first one that works."
-          />
-          <Switch
-            checked={preferences.autoPickServer}
-            onCheckedChange={(autoPickServer) =>
-              void saveAccountPreference({ autoPickServer })
-            }
-            aria-labelledby={autoPickLabelId}
-          />
-        </SettingsRow>
       </SettingsList>
     </SettingsPanel>
   )

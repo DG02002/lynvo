@@ -1,18 +1,22 @@
-import { readSourceError } from "@dg02002/lynvo-plugin-server-protocol"
 import type { RangeRequestCapability } from "@dg02002/lynvo-plugin-server-protocol"
-import type { ServerProblem } from "~shared/server-pick"
+import type { ServerProblemCode } from "~shared/server-problems"
 
 import { createOutboundHttpTransport } from "./outbound-http"
-import type { OutboundHttpRequestOptions } from "./outbound-http"
+import { findAnswerProblem, findRequestProblem } from "./server-answer"
 
-const CHECK_TIMEOUT_MS = 3500
-const ERROR_PAGE_LIMIT_BYTES = 256 * 1024
-const CERTAIN_PROBLEMS: ReadonlySet<string> = new Set([
+const CHECK_TIMEOUT_MS = 60_000
+const PREFERRED_SERVER_WAIT_MS = 5000
+const CERTAIN_PROBLEMS: ReadonlySet<ServerProblemCode> = new Set([
   "SOURCE_NOT_FOUND",
   "SOURCE_QUOTA_EXCEEDED",
+  "LINK_EXPIRED",
+  "LINK_REJECTED",
 ])
 
-const PAGE_CONTENT_TYPE = /^(?:text\/html|application\/(?:json|xhtml|xml))/i
+interface ServerProblem {
+  readonly url: string
+  readonly code: ServerProblemCode
+}
 
 interface ServerToCheck {
   readonly url: string
@@ -33,18 +37,13 @@ type CheckedServer =
   | { readonly kind: "working"; readonly server: PickedServer }
   | { readonly kind: "down"; readonly problem: ServerProblem }
 
-const askForFirstByte = (
-  url: string,
-  options: Pick<
-    OutboundHttpRequestOptions,
-    "maximumResponseBytes" | "responseBodyMode"
-  >
-): Promise<Response> =>
+const askForFirstByte = (url: string): Promise<Response> =>
   createOutboundHttpTransport({
     allowLocalDevelopment: import.meta.env.DEV,
   }).fetch(url, {
-    ...options,
     headers: { "Accept-Encoding": "identity", Range: "bytes=0-0" },
+    maximumResponseBytes: Number.POSITIVE_INFINITY,
+    responseBodyMode: "stream",
     timeoutMs: CHECK_TIMEOUT_MS,
   })
 
@@ -52,25 +51,13 @@ const checkServer = async ({
   url,
   rangeRequest,
 }: ServerToCheck): Promise<CheckedServer> => {
-  const down = (code = "SOURCE_UNAVAILABLE"): CheckedServer => ({
-    kind: "down",
-    problem: { url, code },
-  })
   try {
-    const response = await askForFirstByte(url, {
-      maximumResponseBytes: Number.POSITIVE_INFINITY,
-      responseBodyMode: "stream",
-    })
-    const { status, headers } = response
-    const error = await readSourceError(response)
-    if (!error) {
-      await response.body?.cancel()
+    const response = await askForFirstByte(url)
+    const code = await findAnswerProblem(response)
+    if (code) {
+      return { kind: "down", problem: { url, code } }
     }
-    const isMedia = !PAGE_CONTENT_TYPE.test(headers.get("Content-Type") ?? "")
-    if (!isMedia || (status !== 200 && status !== 206)) {
-      return down(error?.code)
-    }
-    const measured = status === 206 ? "supported" : "unsupported"
+    const measured = response.status === 206 ? "supported" : "unsupported"
     return {
       kind: "working",
       server: {
@@ -78,8 +65,8 @@ const checkServer = async ({
         rangeRequest: rangeRequest === "supported" ? rangeRequest : measured,
       },
     }
-  } catch {
-    return down()
+  } catch (error) {
+    return { kind: "down", problem: { url, code: findRequestProblem(error) } }
   }
 }
 
@@ -96,20 +83,36 @@ const findFirstWorking = async (
     : findFirstWorking(checks, [...problems, checked.problem])
 }
 
+const findAnyWorking = async (
+  checks: ReadonlyArray<Promise<CheckedServer>>
+): Promise<ServerPick> => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, PREFERRED_SERVER_WAIT_MS)
+  })
+  return Promise.any(
+    checks.map(async (check) => {
+      const checked = await check
+      if (checked.kind === "down") {
+        throw new Error("The server is down.")
+      }
+      return { picked: checked.server }
+    })
+  )
+}
+
 export const pickServer = (
   servers: ReadonlyArray<ServerToCheck>
-): Promise<ServerPick> => findFirstWorking(servers.map(checkServer))
+): Promise<ServerPick> => {
+  const checks = servers.map(checkServer)
+  const inOrder = findFirstWorking(checks)
+  return Promise.race([inOrder, findAnyWorking(checks).catch(() => inOrder)])
+}
 
 export const findPlaybackProblem = async (
   url: string
-): Promise<string | undefined> => {
-  try {
-    const response = await askForFirstByte(url, {
-      maximumResponseBytes: ERROR_PAGE_LIMIT_BYTES,
-    })
-    const code = (await readSourceError(response))?.code
-    return code && CERTAIN_PROBLEMS.has(code) ? code : undefined
-  } catch {
-    return undefined
-  }
+): Promise<ServerProblemCode | undefined> => {
+  const checked = await checkServer({ url })
+  return checked.kind === "down" && CERTAIN_PROBLEMS.has(checked.problem.code)
+    ? checked.problem.code
+    : undefined
 }

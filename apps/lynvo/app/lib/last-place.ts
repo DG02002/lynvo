@@ -1,5 +1,4 @@
 import {
-  flag,
   struct,
   text,
   numeric,
@@ -11,7 +10,6 @@ import {
   removeStorageItem,
   writeStorageItem,
 } from "./browser-storage"
-import { PREPARE_NEXT_EVENT } from "./navigation-keys"
 import { getSessionUser } from "./session-store"
 const LAST_PLACE_MAX_AGE_MS = 12 * 60 * 60 * 1000
 
@@ -25,8 +23,6 @@ const schema = struct({
   focus: text,
   neighbor: optional(text),
   scroll: numeric,
-  expanded: optional(text),
-  played: optional(flag),
 })
 type Place = typeof schema.Type
 let returning: Place | null | undefined
@@ -50,7 +46,6 @@ export const returnPlace = (view: string) => {
   const place = getReturning()
   return place?.view === view ? place : undefined
 }
-export const wasExpanded = (row: string) => getReturning()?.expanded === row
 export const consumePlace = (view: string) => {
   const place = returnPlace(view)
   if (place) {
@@ -60,8 +55,7 @@ export const consumePlace = (view: string) => {
   return place
 }
 let active: HTMLElement | undefined
-let played: HTMLElement | undefined
-const rememberPlace = () => {
+export const rememberPlace = () => {
   if (!getSessionUser() || !active?.isConnected) {
     return
   }
@@ -74,8 +68,6 @@ const rememberPlace = () => {
   const rows = [...container.querySelectorAll<HTMLElement>("[data-nav-key]")]
   const index = rows.indexOf(active)
   const neighbor = (rows[index + 1] ?? rows[index - 1])?.dataset.navKey
-  const expanded = active.closest<HTMLElement>("[data-expanded-row]")?.dataset
-    .expandedRow
   writeStorageItem(
     key,
     JSON.stringify({
@@ -85,43 +77,11 @@ const rememberPlace = () => {
       focus,
       neighbor,
       scroll: window.scrollY,
-      expanded,
-      played: active === played || undefined,
       time: Date.now(),
     })
   )
 }
-export const beforePlayback = () => {
-  played = active
-  rememberPlace()
-}
-const prepareNext = () => {
-  if (document.visibilityState !== "visible" || !played) {
-    return
-  }
-  const target = played
-  played = undefined
-  if (!target.isConnected) {
-    return
-  }
-  const container = target.closest("[data-place-view]")
-  if (container) {
-    prepareNextRow(container, target)
-  }
-}
-export const prepareNextRow = (container: Element, target: HTMLElement) => {
-  const parent = target.closest("[data-prefetch-row]")
-  if (!parent) {
-    return
-  }
-  const rows = [...container.querySelectorAll("[data-prefetch-row]")]
-  const index = rows.indexOf(parent)
-  if (index >= 0) {
-    rows[index + 1]?.dispatchEvent(new Event(PREPARE_NEXT_EVENT))
-  }
-}
 export const trackPlace = (element: HTMLElement, view: string) => {
-  document.addEventListener("visibilitychange", prepareNext)
   element.dataset.placeView = view
   active =
     element.querySelector<HTMLElement>("[data-nav-key]:focus") ?? undefined
@@ -138,13 +98,9 @@ export const trackPlace = (element: HTMLElement, view: string) => {
   element.addEventListener("click", remember, true)
   window.addEventListener("pagehide", rememberPlace)
   return () => {
-    if (played && element.contains(played)) {
-      played = undefined
-    }
     if (active && element.contains(active)) {
       active = undefined
     }
-    document.removeEventListener("visibilitychange", prepareNext)
     element.removeEventListener("focusin", remember)
     element.removeEventListener("click", remember, true)
     window.removeEventListener("pagehide", rememberPlace)

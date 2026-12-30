@@ -23,7 +23,7 @@ import type { Extractor } from "./extraction"
 import type { ExtractionResult } from "./extraction-results"
 import type { Library, LinkClaim } from "./library"
 
-export const EXTRACTION_DEADLINE_MS = 45_000
+export const EXTRACTION_DEADLINE_MS = 110_000
 
 const RETRY_WINDOW_MS = 20_000
 const MAX_ATTEMPTS = 3

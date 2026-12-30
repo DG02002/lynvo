@@ -211,10 +211,31 @@ const seedSettings = async (api: SeedApi): Promise<void> => {
   })
 }
 
+const listSeedPluginServerIds = async (
+  api: SeedApi
+): Promise<ReadonlyMap<string, string>> => {
+  const servers = await listPluginServers(api)
+  return new Map(
+    SEED_PLUGIN_SERVERS.flatMap((fixture) => {
+      const url = seedPluginServerUrl(fixture)
+      const server = servers.find(({ baseUrl }) => originOf(baseUrl) === url)
+      return server ? [[fixture.id, server.id] as const] : []
+    })
+  )
+}
+
 const seedLink = async (
   api: SeedApi,
   fixture: LinkFixture,
-  { seedTime, position }: { seedTime: number; position: number }
+  {
+    seedTime,
+    position,
+    pluginServerIds,
+  }: {
+    seedTime: number
+    position: number
+    pluginServerIds: ReadonlyMap<string, string>
+  }
 ): Promise<void> => {
   const { id } = await api.request({
     method: "POST",
@@ -223,7 +244,12 @@ const seedLink = async (
       operationId: randomUUID(),
       url: fixture.url,
       title: fixture.title,
-      meta: linkMetadata(fixture, LYNVO_PLUGIN_SERVER_ID, seedTime),
+      meta: linkMetadata(
+        fixture,
+        pluginServerIds.get(fixture.seedPluginServerId ?? "") ??
+          LYNVO_PLUGIN_SERVER_ID,
+        seedTime
+      ),
       seedFixture: {
         createdAt: seedTime - fixture.daysAgo * DAY_MS - position,
         extractionFailure: fixture.failure,
@@ -243,6 +269,7 @@ const seedLink = async (
 const seedLinks = async (api: SeedApi, size: SeedSize): Promise<number> => {
   const seedTime = Date.now()
   const fixtures = createSeedFixtures(size, seedTime)
+  const pluginServerIds = await listSeedPluginServerIds(api)
   const expectedUrls = new Set(fixtures.map(({ url }) => url))
   const { links } = await api.request({
     path: "/api/data/links",
@@ -273,6 +300,7 @@ const seedLinks = async (api: SeedApi, size: SeedSize): Promise<number> => {
         seedLink(api, fixture, {
           seedTime,
           position: batchIndex * LINKS_AT_ONCE + index,
+          pluginServerIds,
         })
       )
     )
@@ -311,7 +339,7 @@ const run = async (): Promise<void> => {
   const links = await seedLinks(api, size)
   const sessions = await seedSessions(api)
   process.stdout.write(
-    `Seeded the ${size} library with ${links} Saved links and ${sessions} active sessions at ${origin.origin}.\n`
+    `Seeded the "${size}" size with ${links} Saved links and ${sessions} active sessions at ${origin.origin}.\n`
   )
 }
 

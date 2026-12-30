@@ -1,5 +1,5 @@
 import type { Menu } from "@base-ui/react/menu"
-import type { RefObject } from "react"
+import type { ReactNode, RefObject } from "react"
 
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu"
 
@@ -7,7 +7,7 @@ import { CopyIcon } from "./copy-icon"
 import { useCopyFeedback } from "./use-copy-feedback"
 
 interface CopyMenuItemProps {
-  readonly label: string
+  readonly label: ReactNode
   readonly copy: () => Promise<void>
   readonly menuRef: RefObject<Menu.Root.Actions | null>
 }

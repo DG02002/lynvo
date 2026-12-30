@@ -13,8 +13,8 @@ export interface LinkFixture {
   readonly daysAgo: number
   readonly pluginId: string
   readonly pluginName: string
+  readonly seedPluginServerId?: string
   readonly nodes: ReadonlyArray<LinkNode>
-  readonly resolvedMirrors?: Readonly<Record<string, Array<LinkNode>>>
   readonly openedPlayableSlugs?: ReadonlyArray<string>
   readonly failure?: string
   readonly failureCode?: string
@@ -98,7 +98,7 @@ export const docsMediaFixture = ({
     openedPlayableSlugs === "self" ? [slug] : openedPlayableSlugs
   const fixture = {
     slug,
-    url: sourceUrl(`Media/${slug}/${encodeURIComponent(filename)}`),
+    url: sourceUrl(`Media/${encodeURIComponent(filename)}`),
     title,
     daysAgo,
     pluginId: "direct-media",
@@ -134,7 +134,7 @@ const createSandmanEpisodeNodes = (season: SandmanSeason, keyPrefix: string) =>
     const seasonEpisode = `s${season}e${episode}`
     return playableNode({
       key: `${keyPrefix}-${seasonEpisode}`,
-      label: `S${season}E${episode}.mkv`,
+      label: `The Sandman S${season}E${episode} 2160p Blu-ray DV.mkv`,
       url: playableUrl(`the-sandman-${seasonEpisode}`),
       size,
     })
@@ -142,97 +142,30 @@ const createSandmanEpisodeNodes = (season: SandmanSeason, keyPrefix: string) =>
 
 interface ShowEpisodeInput {
   readonly episode: string
+  readonly title?: string
   readonly size: string
   readonly expiry?: number
 }
 const createEpisodeNodes = (
-  slug: string,
+  show: { readonly name: string; readonly year: number; readonly slug: string },
   season: string,
   episodes: ReadonlyArray<ShowEpisodeInput>
 ): Array<LinkNode> =>
-  episodes.map(({ episode, size, expiry }) => {
+  episodes.map(({ episode, title, size, expiry }) => {
     const seasonEpisode = `s${season}e${episode}`
+    const titleSegment = title === undefined ? "" : ` - ${title}`
     return playableNode({
-      key: `${slug}-${seasonEpisode}`,
-      label: `S${season}E${episode}.mkv`,
-      url: playableUrl(`${slug}-${seasonEpisode}`),
+      key: `${show.slug}-${seasonEpisode}`,
+      label: `${show.name} (${show.year}) - S${season}E${episode}${titleSegment} - 1080p Blu-ray HEVC.mkv`,
+      url: playableUrl(`${show.slug}-${seasonEpisode}`),
       expiry,
       size,
     })
   })
 
-const sampleFormats = [
-  ["1080p A", 1024],
-  ["1080p B", 744],
-  ["1080p C", 1280],
-  ["1080p D", 720],
-  ["1080p E", 1376],
-  ["720p A", 584],
-  ["720p B", 352],
-  ["720p C", 624],
-  ["1080p F", 5120],
-] as const
-
-const createSampleSeries = (): LinkFixture => {
-  const resolvedMirrors: Record<string, Array<LinkNode>> = {}
-  const nodes = [1, 2, 3, 4].map((season) => {
-    const badge = "S0" + season
-    const key = "sample-" + badge
-    const formats = season <= 2 ? sampleFormats : sampleFormats.slice(0, 8)
-    const folders = formats.map(([label, megabytes]) => {
-      const folderKey = key + "-" + label.replace(" ", "-")
-      const episodes = Array.from({ length: 13 }, (_, position): LinkNode => {
-        const episode = "E" + String(position + 1).padStart(2, "0")
-        const nodeKey = folderKey + "-" + episode
-        const nodeUrl = "https://mirror.example.invalid/" + nodeKey
-        const filename = badge + episode + ".mkv"
-        const size = megabytes + position * 7 + " MB"
-        resolvedMirrors[nodeUrl] = [
-          playableNode({
-            key: nodeKey + "-file",
-            label: filename,
-            url: playableUrl(nodeKey),
-            size,
-          }),
-        ]
-        return {
-          nodeKey,
-          nodeUrl,
-          label: filename,
-          size,
-          type: "folder",
-          mediaNodeKind: "resolvable",
-          resolutionKind: "mirrors",
-          sourceName: "Sample server",
-          badge: label,
-        }
-      })
-      return Object.assign(groupNode(folderKey, label, episodes), {
-        badge: episodes.length + " EP",
-        selectable: true,
-      })
-    })
-    return Object.assign(groupNode(key, "Season " + season, folders), {
-      badge,
-      selectable: false,
-    })
-  })
-  return {
-    slug: "sample-series",
-    title: "Overlord (2015)",
-    daysAgo: 0,
-    url: sourceUrl("Sample%20Series/"),
-    pluginId: "sample-series",
-    pluginName: "Sample source",
-    nodes,
-    resolvedMirrors,
-  }
-}
-
 export const createDocsLinkFixtures = (
   seedTime: number
 ): ReadonlyArray<LinkFixture> => [
-  createSampleSeries(),
   {
     slug: "drive-library",
     url: sourceUrl("TV%20Shows/"),
@@ -245,7 +178,8 @@ export const createDocsLinkFixtures = (
         groupNode("library-mindhunter-s01", "Season 01", [
           playableNode({
             key: "library-mindhunter-s01e01",
-            label: "S01E01.mkv",
+            label:
+              "Mindhunter (2017) - S01E01 - Episode 1 - 1080p Blu-ray HEVC.mkv",
             url: playableUrl("mindhunter-s01e01"),
             size: "1.2 GB",
           }),
@@ -272,13 +206,13 @@ export const createDocsLinkFixtures = (
     nodes: [
       playableNode({
         key: "library-12-angry-men",
-        label: "Video 02.mkv",
+        label: "12 Angry Men (1957) - 2160p Blu-ray HEVC.mkv",
         url: playableUrl("12-angry-men-1957"),
         size: "1.6 GB",
       }),
       playableNode({
         key: "library-taxi-driver",
-        label: "Video 03.mkv",
+        label: "Taxi Driver (1976) - 1080p Blu-ray AVC.mkv",
         url: playableUrl("taxi-driver-1976"),
         size: "2.1 GB",
       }),
@@ -296,7 +230,7 @@ export const createDocsLinkFixtures = (
         groupNode("the-bear-s03", "Season 03", [
           playableNode({
             key: "the-bear-s03e01",
-            label: "S03E01.mkv",
+            label: "The Bear (2024) - S03E01 - Next - 1080p WEB-DL H.264.mkv",
             url: playableUrl("the-bear-s03e01"),
             size: "1.9 GB",
           }),
@@ -307,21 +241,22 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "severance-s01e01",
     title: "Severance",
-    filename: "S01E01.mkv",
+    filename:
+      "Severance (2022) - S01E01 - Good News About Hell - 1080p Blu-ray HEVC.mkv",
     daysAgo: 0,
     size: "2.2 GB",
   }),
   docsMediaFixture({
     slug: "the-sandman-s02e02",
     title: "The Sandman",
-    filename: "S02E02.mkv",
+    filename: "The Sandman S02E02 2160p Blu-ray DV.mkv",
     daysAgo: 0,
     size: "4.3 GB",
   }),
   docsMediaFixture({
     slug: "12-angry-men-1957",
     title: "12 Angry Men",
-    filename: "Video 07.mkv",
+    filename: "12 Angry Men (1957) - 2160p Blu-ray HEVC.mkv",
     daysAgo: 0,
     size: "1.6 GB",
     openedPlayableSlugs: "self",
@@ -329,21 +264,22 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "taxi-driver-1976",
     title: "Taxi Driver",
-    filename: "Video 08.mkv",
+    filename: "Taxi Driver (1976) - 1080p Blu-ray AVC.mkv",
     daysAgo: 0,
     size: "2.1 GB",
   }),
   docsMediaFixture({
     slug: "mindhunter-s01e01",
     title: "Mindhunter",
-    filename: "S01E01.mkv",
+    filename: "Mindhunter (2017) - S01E01 - Episode 1 - 1080p Blu-ray HEVC.mkv",
     daysAgo: 0,
     size: "1.2 GB",
   }),
   docsMediaFixture({
     slug: "when-life-gives-you-tangerines-s01e01",
     title: "When Life Gives You Tangerines",
-    filename: "S01E01.mkv",
+    filename:
+      "When Life Gives You Tangerines (2025) - S01E01 - Episode 1 - 1080p Blu-ray HEVC.mkv",
     daysAgo: 0,
     size: "1.3 GB",
     openedPlayableSlugs: "self",
@@ -351,42 +287,45 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "frieren-s01e01",
     title: "Frieren: Beyond Journey's End",
-    filename: "S01E01.mkv",
+    filename:
+      "Frieren Beyond Journey's End (2023) - S01E01 - The End of the Journey - 1080p Blu-ray HEVC.mkv",
     daysAgo: 1,
     size: "1.4 GB",
   }),
   docsMediaFixture({
     slug: "solo-leveling-s02e01",
     title: "Solo Leveling",
-    filename: "S02E01.mkv",
+    filename: "Solo Leveling (2024) - S02E01 - 1080p Blu-ray HEVC.mkv",
     daysAgo: 1,
     size: "1.1 GB",
   }),
   docsMediaFixture({
     slug: "shawshank-redemption-1994",
     title: "The Shawshank Redemption",
-    filename: "Video 13.mkv",
+    filename: "The Shawshank Redemption (1994) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 1,
     size: "8.4 GB",
   }),
   docsMediaFixture({
     slug: "godfather-1972",
     title: "The Godfather",
-    filename: "Video 14.mkv",
+    filename: "The Godfather (1972) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 1,
     size: "9.1 GB",
   }),
   docsMediaFixture({
     slug: "breaking-bad-s01e01",
     title: "Breaking Bad",
-    filename: "S01E01.mkv",
+    filename: "Breaking Bad (2008) - S01E01 - Pilot - 1080p Blu-ray HEVC.mkv",
     daysAgo: 1,
     size: "1.8 GB",
     openedPlayableSlugs: "self",
   }),
   {
     slug: "sopranos-failed-extraction",
-    url: sourceUrl("TV%20Shows/01/S01E01.mkv"),
+    url: sourceUrl(
+      `TV%20Shows/${encodeURIComponent("The Sopranos (1999) - S01E01 - Pilot - 1080p Blu-ray HEVC.mkv")}`
+    ),
     title: "The Sopranos",
     daysAgo: 1,
     pluginId: "bhadoo-google-drive-index",
@@ -399,7 +338,7 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "oppenheimer-2023",
     title: "Oppenheimer",
-    filename: "Video 17.mkv",
+    filename: "Oppenheimer (2023) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
     size: "21.3 GB",
     expiry: seedTime + 8 * DAY_MS,
@@ -407,63 +346,66 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "dark-knight-2008",
     title: "The Dark Knight",
-    filename: "Video 18.mkv",
+    filename: "The Dark Knight (2008) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
     size: "11.2 GB",
   }),
   docsMediaFixture({
     slug: "chernobyl-s01e01",
     title: "Chernobyl",
-    filename: "S01E01.mkv",
+    filename: "Chernobyl (2019) - S01E01 - 1080p Blu-ray HEVC.mkv",
     daysAgo: 2,
     size: "2.0 GB",
   }),
   docsMediaFixture({
     slug: "pulp-fiction-1994",
     title: "Pulp Fiction",
-    filename: "Video 20.mkv",
+    filename: "Pulp Fiction (1994) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
     size: "8.2 GB",
   }),
   docsMediaFixture({
     slug: "green-mile-1999",
     title: "The Green Mile",
-    filename: "Video 21.mkv",
+    filename: "The Green Mile (1999) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
     size: "7.4 GB",
   }),
   docsMediaFixture({
     slug: "hunter-x-hunter-s01e01",
     title: "Hunter x Hunter",
-    filename: "S01E01.mkv",
+    filename:
+      "Hunter x Hunter (2011) - S01E01 - Departure - 1080p Blu-ray HEVC.mkv",
     daysAgo: 2,
     size: "1.2 GB",
   }),
   docsMediaFixture({
     slug: "interstellar-2014",
     title: "Interstellar",
-    filename: "Video 23.mkv",
+    filename: "Interstellar (2014) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 2,
     size: "12.6 GB",
   }),
   docsMediaFixture({
     slug: "paperman-2012",
     title: "Paperman",
-    filename: "Video 24.mkv",
+    filename: "Paperman (2012) - 1080p Blu-ray HEVC.mkv",
     daysAgo: 2,
     size: "310 MB",
   }),
   docsMediaFixture({
     slug: "planet-earth-ii-s01e01",
     title: "Planet Earth II",
-    filename: "S01E01.mkv",
+    filename:
+      "Planet Earth II (2016) - S01E01 - Islands - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 4,
     size: "4.8 GB",
   }),
   docsMediaFixture({
     slug: "severance-s02e03",
     title: "Severance",
-    filename: "S02E03.mkv",
+    filename:
+      "Severance (2022) - S02E03 - Who Is Alive? - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 4,
     size: "2.4 GB",
     expiry: seedTime + 3 * DAY_MS + 5 * HOUR_MS + 30 * MINUTE_MS,
@@ -471,14 +413,14 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "the-prestige-2006",
     title: "The Prestige",
-    filename: "Video 27.mkv",
+    filename: "The Prestige (2006) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 4,
     size: "11.7 GB",
   }),
   docsMediaFixture({
     slug: "the-wire-s01e01",
     title: "The Wire",
-    filename: "S01E01.mkv",
+    filename: "The Wire (2002) - S01E01 - The Target - 1080p Blu-ray HEVC.mkv",
     daysAgo: 4,
     size: "1.6 GB",
   }),
@@ -523,41 +465,57 @@ export const createDocsLinkFixtures = (
     nodes: [
       groupNode("frieren-s01-show", "Frieren: Beyond Journey's End", [
         groupNode("frieren-s01-folder", "Season 01", [
-          ...createEpisodeNodes("frieren", "01", [
+          ...createEpisodeNodes(
             {
-              episode: "01",
-              size: "1.4 GB",
+              name: "Frieren Beyond Journey's End",
+              year: 2023,
+              slug: "frieren",
             },
-            {
-              episode: "02",
-              size: "1.3 GB",
-            },
-            { episode: "03", size: "1.4 GB" },
-            {
-              episode: "04",
-              size: "1.3 GB",
-            },
-            {
-              episode: "05",
-              size: "1.4 GB",
-            },
-            {
-              episode: "06",
-              size: "1.3 GB",
-            },
-            {
-              episode: "07",
-              size: "1.4 GB",
-            },
-            { episode: "08", size: "1.3 GB" },
-            { episode: "09", size: "1.4 GB" },
-            { episode: "10", size: "1.3 GB" },
-            {
-              episode: "11",
-              size: "1.4 GB",
-            },
-            { episode: "12", size: "1.3 GB" },
-          ]),
+            "01",
+            [
+              {
+                episode: "01",
+                title: "The End of the Journey",
+                size: "1.4 GB",
+              },
+              {
+                episode: "02",
+                title: "It Would Be Embarrassing When We Ran Into Each Other",
+                size: "1.3 GB",
+              },
+              { episode: "03", title: "Killing Magic", size: "1.4 GB" },
+              {
+                episode: "04",
+                title: "The Land Where the Soul Sleeps",
+                size: "1.3 GB",
+              },
+              {
+                episode: "05",
+                title:
+                  "A Real Hero, a True Hero, Such Things Don't Exist, and I Refuse to Accept It",
+                size: "1.4 GB",
+              },
+              {
+                episode: "06",
+                title: "The Village of the Dead",
+                size: "1.3 GB",
+              },
+              {
+                episode: "07",
+                title: "Like Any Ordinary Murderer",
+                size: "1.4 GB",
+              },
+              { episode: "08", title: "Frieren the Slayer", size: "1.3 GB" },
+              { episode: "09", title: "Aura the Guillotine", size: "1.4 GB" },
+              { episode: "10", title: "A Powerful Mage", size: "1.3 GB" },
+              {
+                episode: "11",
+                title: "Winter in the Northern Lands",
+                size: "1.4 GB",
+              },
+              { episode: "12", title: "A Real Hero", size: "1.3 GB" },
+            ]
+          ),
         ]),
       ]),
     ],
@@ -565,7 +523,7 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "godfather-part-two-1974-expired",
     title: "The Godfather Part II",
-    filename: "Video 29.mkv",
+    filename: "The Godfather Part II (1974) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 10,
     size: "10.4 GB",
     expiry: seedTime - MINUTE_MS,
@@ -573,28 +531,31 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "lord-of-the-rings-return-of-the-king-2003",
     title: "The Lord of the Rings: The Return of the King",
-    filename: "Video 30.mkv",
+    filename:
+      "The Lord of the Rings The Return of the King (2003) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 10,
     size: "15.3 GB",
   }),
   docsMediaFixture({
     slug: "schindlers-list-1993",
     title: "Schindler's List",
-    filename: "Video 31.mkv",
+    filename: "Schindler's List (1993) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 10,
     size: "11.0 GB",
   }),
   docsMediaFixture({
     slug: "lord-of-the-rings-fellowship-2001",
     title: "The Lord of the Rings: The Fellowship of the Ring",
-    filename: "Video 32.mkv",
+    filename:
+      "The Lord of the Rings The Fellowship of the Ring (2001) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 10,
     size: "14.8 GB",
   }),
   docsMediaFixture({
     slug: "band-of-brothers-s01e01",
     title: "Band of Brothers",
-    filename: "S01E01.mkv",
+    filename:
+      "Band of Brothers (2001) - S01E01 - Currahee - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 10,
     size: "3.6 GB",
   }),
@@ -609,21 +570,27 @@ export const createDocsLinkFixtures = (
     nodes: [
       groupNode("severance-s01-show", "Severance", [
         groupNode("severance-s01-folder", "Season 01", [
-          ...createEpisodeNodes("severance", "01", [
-            { episode: "01", size: "2.2 GB" },
-            { episode: "02", size: "2.3 GB" },
-            { episode: "03", size: "2.1 GB" },
-            { episode: "04", size: "2.2 GB" },
-            {
-              episode: "05",
-              size: "2.4 GB",
-            },
-            {
-              episode: "06",
-              size: "2.3 GB",
-              expiry: seedTime + 2 * DAY_MS,
-            },
-          ]),
+          ...createEpisodeNodes(
+            { name: "Severance", year: 2022, slug: "severance" },
+            "01",
+            [
+              { episode: "01", title: "Good News About Hell", size: "2.2 GB" },
+              { episode: "02", title: "Half Loop", size: "2.3 GB" },
+              { episode: "03", title: "In Perpetuity", size: "2.1 GB" },
+              { episode: "04", title: "The You You Are", size: "2.2 GB" },
+              {
+                episode: "05",
+                title: "The Grim Barbarity of Optics and Design",
+                size: "2.4 GB",
+              },
+              {
+                episode: "06",
+                title: "Hide and Seek",
+                size: "2.3 GB",
+                expiry: seedTime + 2 * DAY_MS,
+              },
+            ]
+          ),
         ]),
       ]),
     ],
@@ -638,15 +605,24 @@ export const createDocsLinkFixtures = (
     nodes: [
       groupNode("tangerines-s01-show", "When Life Gives You Tangerines", [
         groupNode("tangerines-s01-folder", "Season 01", [
-          ...createEpisodeNodes("when-life-gives-you-tangerines", "01", [
-            { episode: "01", size: "1.3 GB" },
-            { episode: "02", size: "1.2 GB" },
-            { episode: "05", size: "1.3 GB" },
-            { episode: "06", size: "1.2 GB" },
-          ]),
+          ...createEpisodeNodes(
+            {
+              name: "When Life Gives You Tangerines",
+              year: 2025,
+              slug: "when-life-gives-you-tangerines",
+            },
+            "01",
+            [
+              { episode: "01", title: "Episode 1", size: "1.3 GB" },
+              { episode: "02", title: "Episode 2", size: "1.2 GB" },
+              { episode: "05", title: "Episode 5", size: "1.3 GB" },
+              { episode: "06", title: "Episode 6", size: "1.2 GB" },
+            ]
+          ),
           playableNode({
             key: "tangerines-s01e03e04",
-            label: "S01E03-E04.mkv",
+            label:
+              "When Life Gives You Tangerines (2025) - S01E03-E04 - 1080p Blu-ray HEVC.mkv",
             url: playableUrl("when-life-gives-you-tangerines-s01e03e04"),
             size: "2.6 GB",
           }),
@@ -664,29 +640,37 @@ export const createDocsLinkFixtures = (
     nodes: [
       groupNode("breaking-bad-show", "Breaking Bad", [
         groupNode("breaking-bad-s01", "Season 01", [
-          ...createEpisodeNodes("breaking-bad", "01", [
-            { episode: "01", size: "1.8 GB" },
-            { episode: "02", size: "1.7 GB" },
-            {
-              episode: "03",
-              size: "1.7 GB",
-            },
-            { episode: "04", size: "1.8 GB" },
-            { episode: "05", size: "1.7 GB" },
-            {
-              episode: "06",
-              size: "1.8 GB",
-            },
-            {
-              episode: "07",
-              size: "1.9 GB",
-            },
-          ]),
+          ...createEpisodeNodes(
+            { name: "Breaking Bad", year: 2008, slug: "breaking-bad" },
+            "01",
+            [
+              { episode: "01", title: "Pilot", size: "1.8 GB" },
+              { episode: "02", title: "Cat's in the Bag...", size: "1.7 GB" },
+              {
+                episode: "03",
+                title: "...And the Bag's in the River",
+                size: "1.7 GB",
+              },
+              { episode: "04", title: "Cancer Man", size: "1.8 GB" },
+              { episode: "05", title: "Gray Matter", size: "1.7 GB" },
+              {
+                episode: "06",
+                title: "Crazy Handful of Nothin'",
+                size: "1.8 GB",
+              },
+              {
+                episode: "07",
+                title: "A No-Rough-Stuff-Type Deal",
+                size: "1.9 GB",
+              },
+            ]
+          ),
         ]),
         groupNode("breaking-bad-specials", "Specials", [
           playableNode({
             key: "breaking-bad-s00e01",
-            label: "S00E01.mkv",
+            label:
+              "Breaking Bad (2008) - S00E01 - Original Minisode: Wedding Day - 1080p Blu-ray HEVC.mkv",
             url: playableUrl("breaking-bad-s00e01"),
             size: "320 MB",
           }),
@@ -706,19 +690,22 @@ export const createDocsLinkFixtures = (
         groupNode("the-last-of-us-s01", "Season 01", [
           playableNode({
             key: "the-last-of-us-s01e01",
-            label: "S01E01.mkv",
+            label:
+              "The Last of Us (2023) - S01E01 - When You're Lost in the Darkness - 2160p Blu-ray HEVC HDR10.mkv",
             url: playableUrl("the-last-of-us-s01e01"),
             size: "5.8 GB",
           }),
           playableNode({
             key: "the-last-of-us-s01e02",
-            label: "S01E02.mkv",
+            label:
+              "The Last of Us (2023) - S01E02 - Infected - 2160p Blu-ray HEVC HDR10.mkv",
             url: playableUrl("the-last-of-us-s01e02"),
             size: "5.2 GB",
           }),
           playableNode({
             key: "the-last-of-us-s01e03",
-            label: "S01E03.mkv",
+            label:
+              "The Last of Us (2023) - S01E03 - Long, Long Time - 2160p Blu-ray HEVC HDR10.mkv",
             url: playableUrl("the-last-of-us-s01e03"),
             size: "6.1 GB",
           }),
@@ -737,19 +724,21 @@ export const createDocsLinkFixtures = (
     nodes: [
       playableNode({
         key: "downloads-everything-everywhere",
-        label: "Video 39.mkv",
+        label:
+          "Everything Everywhere All at Once (2022) - 2160p Blu-ray HEVC HDR10.mkv",
         url: playableUrl("everything-everywhere-all-at-once-2022"),
         size: "11.9 GB",
       }),
       playableNode({
         key: "downloads-whiplash",
-        label: "Video 40.mkv",
+        label: "Whiplash (2014) - 1080p Blu-ray AVC.mkv",
         url: playableUrl("whiplash-2014"),
         size: "2.6 GB",
       }),
       playableNode({
         key: "downloads-succession-s04e01",
-        label: "S04E01.mkv",
+        label:
+          "Succession (2018) - S04E01 - The Munsters - 1080p WEB-DL H.264.mkv",
         url: playableUrl("succession-s04e01"),
         size: "1.5 GB",
       }),
@@ -758,27 +747,29 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "the-office-us-s01e01",
     title: "The Office (US)",
-    filename: "S01E01.mkv",
+    filename: "The Office (2005) - S01E01 - Pilot - 1080p Blu-ray HEVC.mkv",
     daysAgo: 7,
     size: "1.1 GB",
   }),
   docsMediaFixture({
     slug: "the-office-uk-s01e01",
     title: "The Office (UK)",
-    filename: "S01E01.mkv",
+    filename: "The Office (2001) - S01E01 - Downsize - 1080p Blu-ray HEVC.mkv",
     daysAgo: 7,
     size: "740 MB",
   }),
   docsMediaFixture({
     slug: "parasite-2019",
     title: "Parasite",
-    filename: "Video 44.mkv",
+    filename: "기생충 (2019) - 2160p Blu-ray HEVC HDR10.mkv",
     daysAgo: 8,
     size: "6.8 GB",
   }),
   {
     slug: "mr-robot-failed-extraction",
-    url: sourceUrl("TV%20Shows/02/S01E01.mkv"),
+    url: sourceUrl(
+      `TV%20Shows/${encodeURIComponent("Mr. Robot (2015) - S01E01 - eps1.0_hellofriend.mkv - 1080p Blu-ray HEVC.mkv")}`
+    ),
     title: "Mr. Robot",
     daysAgo: 9,
     pluginId: "bhadoo-google-drive-index",
@@ -791,7 +782,8 @@ export const createDocsLinkFixtures = (
   docsMediaFixture({
     slug: "blade-runner-2049-2017",
     title: "Blade Runner 2049",
-    filename: "Video 46.mkv",
+    filename:
+      "Blade Runner 2049 (2017) - 2160p Blu-ray HEVC TrueHD 7.1 Atmos.mkv",
     daysAgo: 10,
     size: "68.5 GB",
   }),
@@ -811,10 +803,7 @@ export const linkMetadata = (
       sourceName: fixture.pluginName,
     },
     extraction: { extractedLinks: fixture.nodes, extractedAt: seedTime },
-    playback: {
-      openedUrls: [],
-      resolvedMirrors: fixture.resolvedMirrors ?? {},
-    },
+    playback: { openedUrls: [], resolvedMirrors: {} },
   }
   if (fixture.failure === undefined) {
     return JSON.stringify(metadata)

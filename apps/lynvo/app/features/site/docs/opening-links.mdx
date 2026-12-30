@@ -57,9 +57,13 @@ Deleting removes the items from your Library only. **Refresh** on the Saved link
 
 Choose a Playable link to open its final URL in the configured Android player. Open an item's menu and choose **Open in** to select a different player for one open. After Lynvo hands the link to a player, it records an opened marker when the handoff is accepted.
 
-Some Resolvable links need resolving before Lynvo can send a final URL. Choose one to resolve it first. If the Source returns one Playable link, Lynvo checks that its server works and opens it; if it returns several, Lynvo opens the first one that works. To see the list and choose one yourself, turn off **Pick the best server automatically** in [**Settings > Player**](/settings/player).
+Some Resolvable links need resolving before Lynvo can send a final URL. Choose one and Lynvo resolves it, checks its servers and opens the first one that works. Lynvo contacts the servers only when you choose the link, not when you point at it or open its menu. To choose a server yourself after that, open the item menu and choose **Play from**. See [How Lynvo picks a server](/docs/player#how-lynvo-picks-a-server).
 
-If a file can’t be opened, its row turns red and says why, for example that its servers are down or that its download limit is used up. The message stays until the file works. Choose the row to see its servers, or select **Refresh** in the item menu to check again. After 12 hours, choosing the row checks again by itself.
+If a file can’t be opened, its row says in red what went wrong with each server, for example that a server no longer has the file, gave a link that has expired or doesn’t accept its own link. The message stays until the file works. Choose the row to try again; when the saved links no longer work, Lynvo loads new ones first.
+
+### Copy links
+
+Open an item's menu and choose **Copy**. **Copy item link** copies the address the Source lists for the file. Once Lynvo has loaded the file’s servers, the menu also copies the page that hosts the file, under that host’s name, such as **Copy OrbitCloud link**. When one host led to another, the menu lists both. **Extracted links** lists every server Lynvo found, so you can copy a final URL. An item with only one link copies it at once. TV Bro does not offer copying.
 
 ### Mark an item as watched
 

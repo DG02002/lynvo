@@ -54,11 +54,11 @@ Gallery view groups related movies and shows with posters and Artwork. A show ca
 
 On a small screen, touch-and-hold a row to open its menu. On a larger screen, choose the **...** button or right-click the row. The menu's actions depend on the selected Saved link:
 
-- **Copy Source link** copies the original URL you saved.
+- **Copy** copies the original URL you saved. When Lynvo has more links for the item, it opens a menu with the saved link, the page that hosts the file and every extracted link.
 - **Report issue** opens a report with the Source URL, what happened when Lynvo last opened the link, and the Request ID, ready to send to GitHub or Telegram. You can edit the message before sending.
 - **Refresh** runs Extraction again. When automatic saving is off, it appears as **Refresh link choices** because the new choices need your selection. Direct Media links are their own playable link, so their menu offers no refresh.
 - **Open in** lets you choose a supported Android player for this open.
-- **Remove saved link** removes the Saved link from your Library; you can save it again from the Source URL.
+- **Remove** removes the Saved link from your Library; you can save it again from the Source URL.
 - **Change artwork** appears when Lynvo found no poster, or is not sure about the one it found. It opens the artwork chooser, already searching for the title Lynvo parsed from the Saved link. When several works share a name, such as remakes in different years, Lynvo asks you to pick instead of guessing.
 
 In Finder, a folder with a Source URL has its own **Refresh** action. It loads fresh contents for that folder and keeps you in the current view.
@@ -67,7 +67,7 @@ Shows appear under their TMDB name, and movies take its punctuation. A year foll
 
 ### Read expiry and opened states
 
-**New** means a link has not been opened. **Opened** marks a link that you already opened; it is not a playback position. If a Playable link reports expiry, its badge can show a value such as **Link valid for 3d 4h** or **Link may have expired**. Expiry is an estimate from the Source; a link past its estimate can still play, so the item stays openable. Open it as usual, and use **Refresh** if playback fails.
+**New** means you have not chosen a link yet. A light gray row is one you chose before, whether or not it played; Lynvo remembers this on the device you used. **Opened** marks a link that you already opened; it is not a playback position. If a Playable link reports expiry, its badge can show a value such as **Link valid for 3d 4h** or **Link may have expired**. Expiry is an estimate from the Source; a link past its estimate can still play, so the item stays openable. Open it as usual, and use **Refresh** if playback fails.
 
 </DocSection>
 
@@ -76,8 +76,8 @@ Shows appear under their TMDB name, and movies take its punctuation. A year foll
 ## FAQ
 
 <DocsFaq question="Does removing a Saved link delete the source media?">
-  No. **Remove saved link** removes the URL and its Lynvo data from your
-  Library. It does not delete anything from the Source.
+  No. **Remove** removes the URL and its Lynvo data from your Library. It does
+  not delete anything from the Source.
 </DocsFaq>
 
 <DocsFaq question="Why does an episode say No episode image?">

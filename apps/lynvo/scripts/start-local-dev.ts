@@ -21,7 +21,7 @@ const { values: options } = parseArgs({
     port: { type: "string", default: DEFAULT_PORT },
     host: { type: "boolean", default: false },
     seed: { type: "boolean", default: false },
-    size: { type: "string", default: "docs" },
+    size: { type: "string", default: "library" },
     "no-auth": { type: "boolean", default: false },
     "no-usage": { type: "boolean", default: false },
     json: { type: "boolean", default: false },

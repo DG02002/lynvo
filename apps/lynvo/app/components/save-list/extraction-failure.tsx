@@ -21,7 +21,10 @@ export const ExtractionFailure = ({
       className
     )}
   >
-    <span role="alert" className="text-xs text-pretty text-destructive">
+    <span
+      role="alert"
+      className="text-xs text-pretty whitespace-pre-line text-destructive"
+    >
       {message}
     </span>
     {onRetry && (

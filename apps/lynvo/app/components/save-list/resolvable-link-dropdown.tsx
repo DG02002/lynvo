@@ -4,7 +4,8 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useRef, useState } from "react"
 
 import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
-import { CopyMenuItem } from "~/components/links/copy-menu-item"
+import { CopyLinksMenu } from "~/components/links/copy-links-menu"
+import { OpenInMenu } from "~/components/links/open-in-menu"
 import { RowMenuTrigger } from "~/components/menu-trigger-button"
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { getCopyableLinks } from "~/features/links/copyable-links"
 import {
   getMenuPlacement,
   getMenuRootProps,
@@ -21,13 +23,19 @@ import {
 } from "~/hooks/use-card-menu-gesture"
 import { useIsTvBroAndroidTv } from "~/lib/use-client-profile"
 
+import { PlayFromMenu } from "./play-from-menu"
 import type { ResolvableLinkMenuProps } from "./resolvable-link-menu"
 import { SelectMenuItem } from "./select-menu-item"
 
 const ResolvableLinkDropdown = ({
   itemLabel,
   menu,
-  onCopyLink,
+  link,
+  sourceUrl,
+  servers,
+  serverFailures,
+  onOpenServer,
+  onOpenInPlayer,
   onRefresh,
   onRemove,
 }: ResolvableLinkMenuProps) => {
@@ -45,12 +53,18 @@ const ResolvableLinkDropdown = ({
         <DropdownMenuContent {...getMenuPlacement(menu)} className="w-48">
           <DropdownMenuGroup>
             {!isTv && (
-              <CopyMenuItem
-                label="Copy link"
-                copy={onCopyLink}
+              <CopyLinksMenu
+                links={getCopyableLinks({ sourceUrl, link, servers })}
+                serverFailures={serverFailures}
                 menuRef={menuRef}
               />
             )}
+            <PlayFromMenu
+              servers={servers}
+              serverFailures={serverFailures}
+              onOpenServer={onOpenServer}
+            />
+            <OpenInMenu onOpenInPlayer={onOpenInPlayer} />
             <DropdownMenuItem onClick={onRefresh}>
               <HugeiconsIcon icon={Refresh01Icon} />
               Refresh
@@ -64,7 +78,7 @@ const ResolvableLinkDropdown = ({
               onClick={() => setIsRemoveDialogOpen(true)}
             >
               <HugeiconsIcon icon={Delete02Icon} />
-              Remove link
+              Remove
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -75,7 +89,7 @@ const ResolvableLinkDropdown = ({
         onOpenChange={setIsRemoveDialogOpen}
         title="Remove this link?"
         description="This removes the link from the playable choices."
-        confirmLabel="Remove link"
+        confirmLabel="Remove"
         confirmVariant="destructive"
         onConfirm={() => {
           onRemove()

@@ -14,18 +14,11 @@ export const MEDIA_LIST_ROW_OPENED_TINT_CLASS =
 
 export const MEDIA_LIST_ROW_OPENED_PRESS_TINT_CLASS = "active:bg-opened/30"
 
-export const MEDIA_LIST_ROW_EXPANDED_TINT_CLASS =
-  "bg-foreground/10 group-hover:bg-foreground/15"
-
-export const MEDIA_LIST_EXPANDED_CHILDREN_TINT_CLASS = "bg-foreground/5"
-
-export const MEDIA_LIST_CHILD_ROW_HOVER_TINT_CLASS =
-  "group-hover:bg-foreground/10"
+export const MEDIA_LIST_ROW_CLICKED_TINT_CLASS =
+  "bg-foreground/5 group-hover:bg-foreground/10"
 
 export const MEDIA_LIST_ROW_FAILED_TINT_CLASS =
   "bg-destructive/15 group-hover:bg-destructive/20"
-
-export const MEDIA_LIST_FAILED_CHILDREN_TINT_CLASS = "bg-destructive/10"
 
 export const MEDIA_LIST_ROW_SELECTED_TINT_CLASS =
   "bg-primary/15 group-hover:bg-primary/20 dark:bg-primary/20 dark:group-hover:bg-primary/25"

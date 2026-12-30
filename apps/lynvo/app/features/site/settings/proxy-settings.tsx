@@ -295,7 +295,7 @@ const ProxyProviderRow = ({
                         onClick={() => setIsKeyDialogOpen(true)}
                       >
                         <HugeiconsIcon icon={Key01Icon} />
-                        Change key
+                        Change
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
@@ -305,7 +305,7 @@ const ProxyProviderRow = ({
                         }}
                       >
                         <HugeiconsIcon icon={Delete02Icon} />
-                        Remove key
+                        Remove
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>

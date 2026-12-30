@@ -661,13 +661,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
             preferences.rangeUnsupportedPlayerId
           )
         }
-        if (preferences.autoPickServer !== undefined) {
-          writeMeta(
-            sql,
-            "auto_pick_server",
-            preferences.autoPickServer ? "on" : "off"
-          )
-        }
         if (preferences.videoQualities) {
           writeMeta(
             sql,
@@ -956,7 +949,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
   }
 
   private playerPreferences = (): PlayerPreferences => {
-    const autoPickServer = readMeta(this.store.sql, "auto_pick_server")
     const videoQualities = readMeta(this.store.sql, "video_qualities")
     const decoded = playerPreferencesSchema.decode({
       rangeSupportedPlayerId: readMeta(
@@ -967,7 +959,6 @@ export class UserRealtimeRoom extends DurableObject<Env> {
         this.store.sql,
         "range_unsupported_player_id"
       ),
-      ...(autoPickServer && { autoPickServer: autoPickServer === "on" }),
       videoQualities: videoQualities?.split(",").filter(Boolean),
     })
     return decoded.ok ? decoded.success : {}

@@ -340,14 +340,10 @@ it.each([
   [
     "SOURCE_QUOTA_EXCEEDED",
     429,
-    "The source site has used up its download limit for this file. Try again later or use another link.",
+    "The source site has used up its download limit for this file.",
   ],
   ["PERMANENT_FAILURE", 500, "The source site can’t provide this link."],
-  [
-    "RATE_LIMITED",
-    429,
-    "The Plugin Server has reached its request limit. Try again later.",
-  ],
+  ["RATE_LIMITED", 429, "The Plugin Server has reached its request limit."],
 ])("tells people why a link failed with %s", async (code, status, message) => {
   const account = await openCustomAccount(() =>
     Response.json({ ok: false, error: { code, message: "No." } }, { status })
@@ -369,8 +365,7 @@ it("retries a source that is down without blaming the Plugin Server", async () =
   await account.reaches(await account.save(url), "failed")
   expect(account.calls).toHaveLength(3)
   expect(await account.read(url)).toMatchObject({
-    extractionError:
-      "The source site isn’t working right now. Try again later.",
+    extractionError: "The source site isn’t working right now.",
   })
   await runInDurableObject(account.stub, (_instance, state) => {
     expect(
@@ -456,6 +451,28 @@ it("sends a domain the user assigned to the Plugin they chose", async () => {
   const id = await account.save("https://my-films.example/film")
   await account.reaches(id, "complete")
   expect(account.calls).toMatchObject([{ body: { pluginId: "films" } }])
+})
+
+it("covers every subdomain of an added domain but no lookalike", async () => {
+  const account = await openCustomAccount(() =>
+    extracted([playable("film.mkv")])
+  )
+  const servers = await account.send("/api/plugin-servers")
+  const [{ id: pluginServerId }] = await servers.json<Array<{ id: string }>>()
+  await account.send("/api/plugin-domains", {
+    pluginServerId,
+    pluginId: "films",
+    domain: "www.my-films.example",
+  })
+  const urls = ["https://my-films.example/a", "https://new5.my-films.example/b"]
+  const ids = await Promise.all(urls.map((url) => account.save(url)))
+  await Promise.all(ids.map((id) => account.reaches(id, "complete")))
+  expect(account.calls).toHaveLength(2)
+  await account.send("/api/extract", {
+    url: "https://not-my-films.example/c",
+    kind: "source",
+  })
+  expect(account.calls).toHaveLength(2)
 })
 
 it("resolves the only mirror ahead of the first tap", async () => {

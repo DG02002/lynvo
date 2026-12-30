@@ -52,7 +52,6 @@ it("handles only history exits and dismisses one layer at a time", async () => {
   const root = createRoot(document.createElement("div"))
   const levels = [
     BACK_DISMISS_PRIORITY.subfolder,
-    BACK_DISMISS_PRIORITY.expandedRow,
     BACK_DISMISS_PRIORITY.selection,
     BACK_DISMISS_PRIORITY.dialog,
   ]
@@ -69,8 +68,7 @@ it("handles only history exits and dismisses one layer at a time", async () => {
   await back()
   await back()
   await back()
-  await back()
-  expect(dismissed).toEqual([30, 20, 10, 0])
+  expect(dismissed).toEqual([20, 10, 0])
   expect(historyState.shouldBlock({ action: "GO" })).toBe(false)
   await act(async () => root.unmount())
 })

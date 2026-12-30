@@ -1,5 +1,6 @@
-import { useId } from "react"
+import { useId, useState } from "react"
 
+import { ConfirmationAlertDialog } from "~/components/confirmation-alert-dialog"
 import { Button } from "~/components/ui/button"
 import {
   Select,
@@ -44,6 +45,7 @@ const appearanceOptions = [
 export const GeneralSettings = () => {
   const reduced = useReducedVisualEffects()
   const reducedVisualEffectsLabelId = useId()
+  const [isConfirmingReduced, setIsConfirmingReduced] = useState(false)
   const canInstall = useCanInstallApp()
   const theme = useThemePreference()
   const shouldAutoSaveAllLinks = useShouldAutoSaveAllLinks()
@@ -110,7 +112,11 @@ export const GeneralSettings = () => {
           />
           <Switch
             checked={reduced}
-            onCheckedChange={setReducedVisualEffectsEnabled}
+            onCheckedChange={(isReduced) =>
+              isReduced
+                ? setIsConfirmingReduced(true)
+                : setReducedVisualEffectsEnabled(false)
+            }
             aria-labelledby={reducedVisualEffectsLabelId}
           />
         </SettingsRow>
@@ -135,6 +141,17 @@ export const GeneralSettings = () => {
           <MediaViewSelector value={mediaView} onValueChange={setMediaView} />
         </SettingsRow>
       </SettingsList>
+      <ConfirmationAlertDialog
+        open={isConfirmingReduced}
+        onOpenChange={setIsConfirmingReduced}
+        title="Reduce visual effects?"
+        description="This option is meant for Android TV browsers. On phones and computers, Lynvo looks better with effects on."
+        confirmLabel="Reduce effects"
+        onConfirm={() => {
+          setReducedVisualEffectsEnabled(true)
+          setIsConfirmingReduced(false)
+        }}
+      />
     </SettingsPanel>
   )
 }

@@ -1,3 +1,4 @@
+import { rememberLinkClick } from "~/features/links/clicked-links"
 import {
   clearLinkFailure,
   reportLinkFailure,
@@ -5,8 +6,12 @@ import {
 import type { LinkItemActions } from "~/features/links/link-item-actions"
 import { getMediaNodeTargetOrUndefined } from "~/features/links/media-node-interaction"
 import { confirmPlayback } from "~/features/links/playback-check"
+import {
+  describeServerFailures,
+  toServerFailure,
+} from "~/features/links/server-pick"
 import type { ExtractedLink } from "~/features/links/types"
-import { beforePlayback } from "~/lib/last-place"
+import { rememberPlace } from "~/lib/last-place"
 import { markAfterPlayback } from "~/lib/opened-confirmation-events"
 
 type OpenPlayer = () => PlaybackHandoffResult | Promise<PlaybackHandoffResult>
@@ -16,7 +21,7 @@ export interface OpenInPlayerOptions {
   readonly itemLabel: string
   readonly markOpened: () => void
   readonly sourceTarget?: string
-  readonly shouldBlameSource?: boolean
+  readonly blamedServer?: ExtractedLink
 }
 
 const openInPlayerAndMarkOpened = async (
@@ -26,10 +31,14 @@ const openInPlayerAndMarkOpened = async (
     itemLabel,
     markOpened,
     sourceTarget,
-    shouldBlameSource = false,
+    blamedServer,
   }: OpenInPlayerOptions
 ): Promise<void> => {
-  beforePlayback()
+  rememberPlace()
+  const clickedTarget = sourceTarget ?? url
+  if (clickedTarget !== undefined) {
+    rememberLinkClick(clickedTarget)
+  }
   const { accepted } = await open()
   if (!accepted) {
     return
@@ -39,14 +48,23 @@ const openInPlayerAndMarkOpened = async (
     finish()
     return
   }
-  const problemTarget = (shouldBlameSource ? sourceTarget : undefined) ?? url
   void confirmPlayback(
     url,
     () => {
       clearLinkFailure(url)
       finish()
     },
-    (message) => reportLinkFailure(problemTarget, { message })
+    ({ message, serverReason }) => {
+      if (!blamedServer || sourceTarget === undefined) {
+        reportLinkFailure(url, { message })
+        return
+      }
+      const failure = toServerFailure(blamedServer, serverReason)
+      reportLinkFailure(sourceTarget, {
+        message: describeServerFailures([failure]),
+        servers: [failure],
+      })
+    }
   )
 }
 
@@ -85,7 +103,7 @@ export const openPlayableAndMarkOpened = ({
       }
     },
     sourceTarget: target,
-    shouldBlameSource,
+    blamedServer: shouldBlameSource ? playableLink : undefined,
   }
 
   return shouldPropagateError

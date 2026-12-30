@@ -562,14 +562,14 @@
           },
           "expectVisible": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           }
         },
         {
           "action": "click",
           "target": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           },
           "expectVisible": {
             "text": "Scrape.do API token",
@@ -1616,14 +1616,14 @@
           },
           "expectVisible": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           }
         },
         {
           "action": "click",
           "target": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           },
           "expectVisible": {
             "text": "Scrape.do API token",
@@ -1667,14 +1667,14 @@
           },
           "expectVisible": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           }
         },
         {
           "action": "click",
           "target": {
             "role": "menuitem",
-            "name": "Change key"
+            "name": "Change"
           },
           "expectVisible": {
             "text": "Scrape.do API token",

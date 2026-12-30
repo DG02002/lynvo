@@ -22,7 +22,7 @@ import { enrichEvent } from "@dg02002/lynvo-plugin-server-protocol/wide-event"
 import { createOutboundHttpTransport } from "./outbound-http"
 
 const PLUGIN_SERVER_REQUEST_TIMEOUT_MS = 20_000
-const EXTRACT_REQUEST_TIMEOUT_MS = 45_000
+const EXTRACT_REQUEST_TIMEOUT_MS = 110_000
 
 export interface PluginServerClientOptions {
   apiKey?: string

@@ -110,7 +110,7 @@ const playableItem = {
 
 `rangeRequest` reports whether the media endpoint honored a `Range: bytes=0-0` probe: `supported` when it returned `206` with `Content-Range`, `unsupported` when it returned `200`, and `unknown` otherwise. Cancel the probe's response body after reading headers so a probe never downloads the media file, and omit health metadata entirely when a final endpoint requires credentials the Plugin Server cannot reproduce for a safe probe.
 
-When the list holds several servers for the same file, set `autoPick` to the order in which Lynvo should try them, lowest first. Lynvo checks each server before it plays one, lists servers without `autoPick`, and tries at most 10.
+When the list holds several servers for the same file, set `autoPick` to the order in which Lynvo should try them, lowest first. Lynvo checks each server before it plays one, tries servers without `autoPick` last, and tries at most 10.
 
 ### Return a display-only group
 

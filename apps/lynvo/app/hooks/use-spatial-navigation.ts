@@ -2,14 +2,8 @@ import { useEffect, useEffectEvent, useLayoutEffect } from "react"
 import type { RefObject } from "react"
 
 import { getIsTvBroAndroidTv } from "~/lib/client-profile"
+import { returnPlace, consumePlace, trackPlace } from "~/lib/last-place"
 import {
-  returnPlace,
-  consumePlace,
-  trackPlace,
-  prepareNextRow,
-} from "~/lib/last-place"
-import {
-  getRootNavKey,
   ENABLED_ROW,
   DISABLED_SELECTOR,
   MENU_OVERLAY_SELECTOR,
@@ -355,12 +349,9 @@ const findByKey = (
 ): HTMLElement | undefined =>
   key === undefined
     ? undefined
-    : ([...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
+    : [...container.querySelectorAll<HTMLElement>(ENABLED_ROW)].find(
         (element) => element.dataset.navKey === key
-      ) ??
-      (getRootNavKey(key) !== key
-        ? findByKey(container, getRootNavKey(key))
-        : undefined))
+      )
 
 interface SpatialNavigationOptions {
   readonly containerRef: RefObject<HTMLElement | null>
@@ -405,13 +396,6 @@ export const useSpatialNavigation = ({
       container.querySelector<HTMLElement>(ENABLED_ROW + ",[data-nav-back]")
     if (target) {
       focusItem(target)
-      if (
-        place?.played &&
-        (target.dataset.navKey === place.focus ||
-          target.dataset.navKey === getRootNavKey(place.focus))
-      ) {
-        prepareNextRow(container, target)
-      }
     } else if (currentViewKey === "settings") {
       const active = activeSettingsTab(container)
       if (active) {
